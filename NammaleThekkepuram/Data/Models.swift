@@ -1,0 +1,351 @@
+import Foundation
+import FirebaseFirestore
+
+// Port of data/Models.kt. Same Firestore collections and field names as Android, so both apps share the data.
+
+typealias Doc = [String: Any]
+
+// ---------- small typed readers (manual mapping) ----------
+extension Dictionary where Key == String, Value == Any {
+    func str(_ k: String) -> String { (self[k] as? String) ?? "" }
+    func strOrNil(_ k: String) -> String? {
+        guard let s = self[k] as? String, !s.isBlank else { return nil }
+        return s
+    }
+    func bool(_ k: String, _ def: Bool = false) -> Bool { (self[k] as? Bool) ?? def }
+    func num(_ k: String) -> Double? {
+        if let d = self[k] as? Double { return d }
+        if let n = self[k] as? NSNumber { return n.doubleValue }
+        if let i = self[k] as? Int { return Double(i) }
+        if let i = self[k] as? Int64 { return Double(i) }
+        return nil
+    }
+    func ms(_ k: String) -> Int64 {
+        switch self[k] {
+        case let t as Timestamp: return Int64(t.dateValue().timeIntervalSince1970 * 1000)
+        case let d as Date: return Int64(d.timeIntervalSince1970 * 1000)
+        case let n as NSNumber: return n.int64Value
+        default: return 0
+        }
+    }
+    func strList(_ k: String) -> [String] { (self[k] as? [Any])?.compactMap { $0 as? String } ?? [] }
+    func sub(_ k: String) -> Doc { (self[k] as? Doc) ?? [:] }
+}
+
+func tsOf(_ ms: Int64) -> Timestamp { Timestamp(date: dateOf(ms)) }
+
+/// Value of a category field as text (String, number or list), as Android's `x.toString()` would show it.
+func anyText(_ v: Any?) -> String {
+    switch v {
+    case nil: return ""
+    case let s as String: return s
+    case let n as NSNumber:
+        let d = n.doubleValue
+        return d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
+    case let l as [Any]: return l.map { anyText($0) }.joined(separator: ", ")
+    default: return "\(v!)"
+    }
+}
+
+// ---------- config/app ----------
+struct AppConfig: Equatable {
+    var admins: [String] = []
+    var aiModel: String = "gemini-3.5-flash-lite"
+    var aiCapMember: Int = 10
+    var aiCapAdmin: Int = 30
+    var aiMonthlyCap: Int = 1500
+    var aiEnabled: Bool = true
+    /// false = Spark fallback: compressed photos are stored inline in Firestore (postPhotos/{id}).
+    var useStorage: Bool = false
+    var rideRequiresVerifiedParent: Bool = false
+    var committeeWhatsApp: String = ""
+    /// 2.0.5: iPhone download link for the Demise "share to a WhatsApp group" text; empty = not shown.
+    var appStoreUrl: String = ""
+    /// 2.0.5: true once the workers send FCM; devices then stop their own polling alerts.
+    var serverPush: Bool = false
+
+    static func from(_ d: Doc?) -> AppConfig {
+        guard let d = d else { return AppConfig() }
+        let caps = d.sub("aiCaps")
+        return AppConfig(
+            admins: d.strList("admins").map { $0.lowercased() },
+            aiModel: d.strOrNil("aiModel") ?? "gemini-3.5-flash-lite",
+            aiCapMember: Int(caps.num("member") ?? 10),
+            aiCapAdmin: Int(caps.num("admin") ?? 30),
+            aiMonthlyCap: Int(d.num("aiMonthlyCap") ?? 1500),
+            aiEnabled: d.bool("aiEnabled", true),
+            useStorage: d.bool("useStorage", false),
+            rideRequiresVerifiedParent: d.bool("rideRequiresVerifiedParent", false),
+            committeeWhatsApp: d.str("adminWA"),
+            appStoreUrl: d.str("appStoreUrl"), serverPush: d.bool("serverPush")
+        )
+    }
+}
+
+// ---------- users/{uid} (private: owner + admins only) ----------
+struct UserProfile: Equatable, Identifiable {
+    var uid: String = ""
+    var fullName: String = ""
+    var houseName: String = ""
+    var profession: String = ""
+    var phone: String = ""
+    var email: String = ""
+    var emirate: String = "DXB"
+    var area: String = ""
+    var workplace: String = ""
+    var hasBusiness: Bool = false
+    var businessName: String = ""
+    var businessType: String = ""
+    var gender: String = ""
+    var bloodGroup: String = ""
+    var skills: [String] = []
+    var donor: Bool = false
+    var status: String = ""
+    var profileComplete: Bool = false
+    var blocked: Bool = false
+    /// 2.0.5: repeat offender; the next post waits for an admin (cleared when that post is approved)
+    var needsApproval: Bool = false
+    var verifiedParent: Bool = false
+    var invitedBy: String = ""
+    var invitedByName: String = ""
+    var approvedBy: String = ""
+    var approvedAt: Int64 = 0
+    var createdAt: Int64 = 0
+    /// 2.0.5 welcome & house rules: when the member tapped "I agree", and which version of the rules.
+    var rulesAgreedAt: Int64 = 0
+    var rulesVersion: Int = 0
+
+    var id: String { uid }
+    var isFemale: Bool { gender == "female" }
+    var firstName: String { fullName.trimmed.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "" }
+
+    /// 2.0.5 profile progress: share of the profile fields that are filled in (0..100).
+    var profilePercent: Int {
+        let checks = [!fullName.isBlank, !houseName.isBlank, !profession.isBlank, !phone.isBlank, !area.isBlank,
+                      !workplace.isBlank, !gender.isBlank, !bloodGroup.isBlank, !skills.isEmpty, !emirate.isBlank]
+        return checks.filter { $0 }.count * 100 / checks.count
+    }
+    var isApproved: Bool { status == "approved" && !blocked }
+
+    /// Fields the owner is allowed to write (rules reject the admin-only ones).
+    func ownerFields() -> Doc {
+        [
+            "fullName": fullName.trimmed, "houseName": houseName.trimmed, "profession": profession.trimmed,
+            "phone": phone, "email": email.lowercased(), "emirate": emirate, "area": area.trimmed,
+            "workplace": workplace.trimmed, "hasBusiness": hasBusiness,
+            "businessName": hasBusiness ? businessName.trimmed : "",
+            "businessType": hasBusiness ? businessType.trimmed : "",
+            "gender": gender, "bloodGroup": bloodGroup, "skills": skills, "donor": donor,
+            "profileComplete": true, "updatedAt": FieldValue.serverTimestamp(),
+        ]
+    }
+
+    static func from(id: String, data d: Doc?) -> UserProfile? {
+        guard let d = d else { return nil }
+        return UserProfile(
+            uid: id, fullName: d.str("fullName"), houseName: d.str("houseName"),
+            profession: d.str("profession"), phone: d.str("phone"), email: d.str("email"),
+            emirate: d.strOrNil("emirate") ?? "DXB", area: d.str("area"), workplace: d.str("workplace"),
+            hasBusiness: d.bool("hasBusiness"), businessName: d.str("businessName"),
+            businessType: d.str("businessType"), gender: d.str("gender"), bloodGroup: d.str("bloodGroup"),
+            skills: d.strList("skills"), donor: d.bool("donor"), status: d.str("status"),
+            profileComplete: d.bool("profileComplete"), blocked: d.bool("blocked"),
+            needsApproval: d.bool("needsApproval"),
+            verifiedParent: d.bool("verifiedParent"), invitedBy: d.str("invitedBy"),
+            invitedByName: d.str("invitedByName"), approvedBy: d.str("approvedBy"),
+            approvedAt: d.ms("approvedAt"), createdAt: d.ms("createdAt"),
+            rulesAgreedAt: d.ms("rulesAgreedAt"), rulesVersion: Int(d.num("rulesVersion") ?? 0)
+        )
+    }
+}
+
+// ---------- posts/{id} ----------
+struct Post: Identifiable {
+    var id: String = ""
+    var category: String = Cat.help.rawValue
+    var title: String = ""
+    var description: String = ""
+    var area: String = ""
+    var emirate: String = ""
+    var priority: String = "normal"
+    var photoUrl: String = ""
+    /// true when the photo is stored inline in postPhotos/{id} (Spark fallback).
+    var inlinePhoto: Bool = false
+    var lat: Double? = nil
+    var lng: Double? = nil
+    var contactPhone: String = ""
+    var posterUid: String = ""
+    var posterName: String = ""
+    var status: String = "pending"
+    var important: Bool = false
+    var ladiesOnly: Bool = false
+    var closed: Bool = false
+    var aiFlagged: Bool = false
+    var aiDuplicateOf: String = ""
+    var aiSpamScore: Double = 0
+    var createdAt: Int64 = 0
+    var approvedAt: Int64 = 0
+    var expiresAt: Int64 = 0
+    /// Category fields (bloodGroup, hospital, rent, role, masjid, school, timing ...).
+    var x: Doc = [:]
+    /// Smart-alert audience computed on the poster's device.
+    var audience: Doc = [:]
+    // ---- 2.0.5 ----
+    /// "Seen by N": members who opened the post (each counted once)
+    var views: Int = 0
+    /// Ameen taps on Demise News (one per member)
+    var ameen: Int = 0
+    var pinned: Bool = false
+    var resolved: Bool = false
+    /// how many times the poster extended the post by 10 days (max 2)
+    var extendCount: Int = 0
+    /// an admin chose the "Show until" date (or No expiry)
+    var adminExpiry: Bool = false
+    /// reports from different members; 3 hide the post (status "flagged")
+    var flagCount: Int = 0
+    var flaggedAt: Int64 = 0
+    var removedAt: Int64 = 0
+
+    var cat: Cat { Cat.of(category) }
+    var isUrgent: Bool { priority == "urgent" || cat == .demise }
+    var isImportant: Bool { important || isUrgent }
+    var isLive: Bool { status == "approved" && !closed && expiresAt > nowMs() }
+    func xs(_ k: String) -> String { x.str(k) }
+    var noExpiry: Bool { Expiry.isNever(expiresAt) }
+    /// whole days left before the post disappears (0 = less than a day), nil when it never expires
+    func daysLeft(_ now: Int64 = nowMs()) -> Int? {
+        if noExpiry || expiresAt <= 0 { return nil }
+        return Int((max(expiresAt - now, 0) + Expiry.DAY - 1) / Expiry.DAY)
+    }
+
+    /// Keys stored at the top level of the document. Everything else in [x] is a category field.
+    /// 2.0.4: add new category keys here (and in Android's Post.CATEGORY_KEYS) so they load and save.
+    static let categoryKeys: [String] = [
+        "bloodGroup", "hospital", "unitsNeeded", "rent", "roomType", "filled", "role", "company", "skills",
+        "eventDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
+        "shop", "offer", "validity", "ladiesCategory",
+        "grade", "school", "curriculum", "subject", "condition", "mode", "size",
+        "schoolLocation", "homeArea", "homeLocation", "timing", "children", "routeArea", "seatsFree",
+        "titleMl", "descriptionMl", "moneyHelp",
+        // 2.0.4 carpool + demise relative's country
+        "carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded", "familyCountry",
+    ]
+
+    static func from(id: String, data d: Doc?) -> Post? {
+        guard let d = d else { return nil }
+        let loc = d.sub("location")
+        let flags = d.sub("aiFlags")
+        return Post(
+            id: id, category: d.str("category"), title: d.str("title"), description: d.str("description"),
+            area: d.str("area"), emirate: d.str("emirate"), priority: d.strOrNil("priority") ?? "normal",
+            photoUrl: d.str("photoUrl"), inlinePhoto: d.bool("inlinePhoto"),
+            lat: loc.num("lat"), lng: loc.num("lng"), contactPhone: d.str("contactPhone"),
+            posterUid: d.str("posterUid"), posterName: d.str("posterName"),
+            status: d.strOrNil("status") ?? "pending", important: d.bool("important"),
+            ladiesOnly: d.bool("ladiesOnly"), closed: d.bool("closed"), aiFlagged: d.bool("aiFlagged"),
+            aiDuplicateOf: flags.str("duplicateOf"), aiSpamScore: flags.num("spamScore") ?? 0,
+            createdAt: d.ms("createdAt"), approvedAt: d.ms("approvedAt"), expiresAt: d.ms("expiresAt"),
+            x: d.filter { categoryKeys.contains($0.key) }, audience: d.sub("audience"),
+            views: Int(d.num("views") ?? 0), ameen: Int(d.num("ameen") ?? 0), pinned: d.bool("pinned"),
+            resolved: d.bool("resolved"), extendCount: Int(d.num("extendCount") ?? 0), adminExpiry: d.bool("adminExpiry"),
+            flagCount: Int(d.num("flagCount") ?? 0), flaggedAt: d.ms("flaggedAt"), removedAt: d.ms("removedAt")
+        )
+    }
+}
+
+// ---------- invites/{emailLowercase} ----------
+struct Invite: Identifiable {
+    var email: String = ""
+    var invitedBy: String = ""
+    var invitedByName: String = ""
+    var status: String = "sent"
+    var createdAt: Int64 = 0
+    var id: String { email }
+
+    static func from(id: String, data d: Doc?) -> Invite? {
+        guard let d = d else { return nil }
+        return Invite(email: d.str("email").ifBlank(id), invitedBy: d.str("invitedBy"), invitedByName: d.str("invitedByName"),
+                      status: d.strOrNil("status") ?? "sent", createdAt: d.ms("createdAt"))
+    }
+}
+
+// ---------- businessDirectory/{uid} (public projection, no phone) ----------
+struct BusinessEntry: Identifiable {
+    var uid = "", displayName = "", businessName = "", businessType = "", emirate = "", area = ""
+    var id: String { uid }
+    static func from(id: String, data d: Doc?) -> BusinessEntry? {
+        guard let d = d else { return nil }
+        return BusinessEntry(uid: id, displayName: d.str("displayName"), businessName: d.str("businessName"),
+                             businessType: d.str("businessType"), emirate: d.str("emirate"), area: d.str("area"))
+    }
+}
+
+// ---------- rates/{gold|petrol|inr} ----------
+struct RatePoint: Equatable { let t: Int64; let v: Double }
+
+struct Rate: Equatable {
+    var type: String = ""
+    var value: Double = 0
+    var values: [String: Double] = [:]
+    var updatedAt: Int64 = 0
+    var source: String = ""
+    var history: [RatePoint] = []
+
+    /// change against the previous history point; 0 when unknown
+    var change: Double { history.count >= 2 ? history[history.count - 1].v - history[history.count - 2].v : 0 }
+
+    /// The values map in a stable order (Android keeps Firestore's map order; iOS dictionaries have none).
+    var orderedValues: [(String, Double)] {
+        let order = ["k22", "k24", "super98", "special95", "eplus91", "INR"]
+        return values.sorted { (order.firstIndex(of: $0.key) ?? 99, $0.key) < (order.firstIndex(of: $1.key) ?? 99, $1.key) }
+            .map { ($0.key, $0.value) }
+    }
+
+    static func from(id: String, data d: Doc?) -> Rate? {
+        guard let d = d else { return nil }
+        var vals: [String: Double] = [:]
+        for (k, v) in d.sub("values") { if let n = v as? NSNumber { vals[k] = n.doubleValue } }
+        let hist: [RatePoint] = (d["history"] as? [Any])?.compactMap { h in
+            guard let m = h as? Doc, let v = m.num("v") else { return nil }
+            return RatePoint(t: m.ms("t"), v: v)
+        } ?? []
+        return Rate(type: id, value: d.num("value") ?? 0, values: vals, updatedAt: d.ms("updatedAt"), source: d.str("source"), history: hist)
+    }
+}
+
+struct RateAlert: Identifiable, Equatable {
+    var id: String = ""
+    var type: String = "gold"
+    var condition: String = "below"
+    var target: Double = 0
+    var on: Bool = true
+
+    func toMap() -> Doc { ["type": type, "condition": condition, "target": target, "on": on] }
+
+    static func from(id: String, data d: Doc?) -> RateAlert? {
+        guard let d = d else { return nil }
+        return RateAlert(id: id, type: d.strOrNil("type") ?? "gold", condition: d.strOrNil("condition") ?? "below",
+                         target: d.num("target") ?? 0, on: d.bool("on", true))
+    }
+}
+
+struct Feedback: Identifiable {
+    var id = "", text = ""
+    var anonymous = true
+    var senderName = ""
+    var createdAt: Int64 = 0
+}
+
+struct Report: Identifiable {
+    var id = "", postId = "", postTitle = "", reason = "", reporterUid = ""
+    var createdAt: Int64 = 0
+    var resolved = false
+}
+
+struct BulkMessage {
+    var id = "", text = ""
+    /// each recipient: uid, name, phone
+    var recipients: [Doc] = []
+    var sentTo: [String] = []
+    var createdAt: Int64 = 0
+}

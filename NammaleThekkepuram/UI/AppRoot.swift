@@ -1,0 +1,317 @@
+import SwiftUI
+import UIKit
+
+// Port of ui/AppRoot.kt: gates, bottom navigation (Home, Prayer, Emergency, More), banner slot, "+ Post" button, routes.
+
+/// Every screen of the app. 2.0.4: add new screens here and in `Route.parse` / `RouteView`.
+enum Route: Hashable {
+    case home, prayer, emergency, more
+    case cat(String)
+    case post(String)
+    case create(cat: String?, share: Bool, edit: String?, urgent: Bool = false)
+    case myposts
+    case rate(String)
+    case school(Int)
+    case ladies, biz, support, invite, feedback, askai, settings, notifications, profile
+    // 2.0.4
+    case flights(String?), carpool, eventAttendees(String)
+    // 2.0.5
+    case volunteer, govt, walkers, saved, rules
+    case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
+
+    var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
+
+    /// Android route strings ("post/<id>", "school?tab=2", "create?cat=blood", "tab:prayer" ...).
+    static func parse(_ s: String) -> Route? {
+        let r = s.hasPrefix("tab:") ? String(s.dropFirst(4)) : s
+        let parts = r.split(separator: "?", maxSplits: 1).map(String.init)
+        let path = parts.first ?? ""
+        var q: [String: String] = [:]
+        if parts.count > 1 {
+            for kv in parts[1].split(separator: "&") {
+                let p = kv.split(separator: "=", maxSplits: 1).map(String.init)
+                if p.count == 2 { q[p[0]] = p[1] }
+            }
+        }
+        let seg = path.split(separator: "/").map(String.init)
+        switch seg.first ?? "" {
+        case "home": return .home
+        case "prayer": return .prayer
+        case "emergency": return .emergency
+        case "more": return .more
+        case "cat": return seg.count > 1 ? .cat(seg[1]) : nil
+        case "post": return seg.count > 1 ? .post(seg[1]) : nil
+        case "create": return .create(cat: q["cat"], share: q["share"] == "1", edit: q["edit"], urgent: q["urgent"] == "1")
+        case "myposts": return .myposts
+        case "rate": return .rate(seg.count > 1 ? seg[1] : "gold")
+        case "school": return .school(Int(q["tab"] ?? "0") ?? 0)
+        case "ladies": return .ladies
+        case "biz": return .biz
+        case "support": return .support
+        case "invite": return .invite
+        case "feedback": return .feedback
+        case "askai": return .askai
+        case "settings": return .settings
+        case "notifications": return .notifications
+        case "profile": return .profile
+        case "flights": return .flights(q["from"])
+        case "carpool": return .carpool
+        case "volunteer": return .volunteer
+        case "govt": return .govt
+        case "walkers": return .walkers
+        case "saved": return .saved
+        case "rules", "welcome": return .rules
+        case "event": return seg.count > 2 && seg[2] == "attendees" ? .eventAttendees(seg[1]) : (seg.count > 1 ? .post(seg[1]) : nil)
+        case "admin":
+            switch seg.count > 1 ? seg[1] : "" {
+            case "approvals": return .adminApprovals
+            case "posts": return .adminPosts
+            case "reports": return .adminReports
+            case "admins": return .adminAdmins
+            case "bulk": return .adminBulk
+            case "feedback": return .adminFeedback
+            case "rates": return .adminRates
+            case "invites": return .adminInvites
+            case "members": return .adminMembers
+            default: return .admin
+            }
+        default: return nil
+        }
+    }
+}
+
+/// Navigation like Android's Nav: go() pushes, back() pops (or returns Home), tab() resets to Home + tab.
+@MainActor
+final class Nav: ObservableObject {
+    @Published var path: [Route] = []
+    /// "+ Post" target per screen (nil = hidden), set by each screen with `.fab(...)`.
+    @Published var fabs: [Route: Route] = [:]
+
+    var current: Route { path.last ?? .home }
+
+    func go(_ r: Route) {
+        if r.isTab { tab(r); return }
+        if path.last == r { return }          // launchSingleTop
+        path.append(r)
+    }
+    func go(_ s: String) { if let r = Route.parse(s) { s.hasPrefix("tab:") ? tab(r) : go(r) } }
+    func back() { if path.isEmpty { return }; path.removeLast() }
+    func tab(_ r: Route) { path = r == .home ? [] : [r] }
+}
+
+private struct ScreenRouteKey: EnvironmentKey { static let defaultValue: Route = .home }
+extension EnvironmentValues {
+    var screenRoute: Route {
+        get { self[ScreenRouteKey.self] }
+        set { self[ScreenRouteKey.self] = newValue }
+    }
+}
+
+private struct FabModifier: ViewModifier {
+    let target: Route?
+    @EnvironmentObject var nav: Nav
+    @Environment(\.screenRoute) var route
+    func body(content: Content) -> some View {
+        content
+            .onAppear { nav.fabs[route] = target }
+            .onChange(of: target) { nav.fabs[route] = $0 }
+    }
+}
+
+extension View {
+    /// Where the floating "+ Post" button leads on this screen (nil = hidden).
+    func fab(_ target: Route?) -> some View { modifier(FabModifier(target: target)) }
+    func fab(_ s: String?) -> some View { modifier(FabModifier(target: s.flatMap { Route.parse($0) })) }
+}
+
+struct AppRoot: View {
+    @StateObject private var session = Session.shared
+    @StateObject private var auth = AuthManager.shared
+    @State private var agreed = false
+    var body: some View {
+        ZStack {
+            Color.lavender.ignoresSafeArea()
+            switch session.state.gate {
+            case .loading: Splash()
+            case .signedOut: WelcomeScreen()
+            case .onboarding: OnboardingScreen(edit: false, onDone: {})
+            case .pending, .rejected: WaitingScreen(rejected: session.state.gate == .rejected)
+            // 2.0.5: welcome & house rules, once, before the app (no skip)
+            case .approved:
+                if !agreed && (session.state.user?.rulesAgreedAt ?? 0) == 0 {
+                    HouseRulesScreen(me: session.state.user, onAgreed: { agreed = true })
+                } else { MainShell() }
+            }
+            ToastOverlay()
+        }
+        .environmentObject(session)
+        .environmentObject(auth)
+        .preferredColorScheme(.light)
+        .tint(.indigo)
+    }
+}
+
+struct Splash: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Image("LogoFull").resizable().scaledToFit().frame(width: 220).accessibilityLabel(S.appName)
+            Spacer().frame(height: 8)
+            Text(S.initiatedBy).font(.system(size: 13)).foregroundColor(.muted)
+            Spacer().frame(height: 24)
+            ProgressView().tint(.violet)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct MainShell: View {
+    @StateObject private var nav = Nav()
+    @ObservedObject private var bus = NavBus.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NavigationStack(path: $nav.path) {
+                RouteView(route: .home)
+                    .navigationDestination(for: Route.self) { r in RouteView(route: r) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let target = nav.fabs[nav.current] {
+                    Button { nav.go(target) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
+                            Text("Post").font(.system(size: 15, weight: .semibold))
+                        }
+                        .foregroundColor(.white).padding(.horizontal, 20).frame(height: 56)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.indigo))
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+                    }
+                    .padding(.trailing, 16).padding(.bottom, 16)
+                }
+            }
+            // Reserved empty banner slot on every screen except Home (the app is ad-free)
+            if nav.current != .home { BannerSlot() }
+            BottomBar(current: nav.current) { nav.tab($0) }
+        }
+        .background(Color.lavender.ignoresSafeArea())
+        .environmentObject(nav)
+        .task {
+            _ = await Notifier.requestPermission()      // iOS shows the system prompt only once
+            // 2.0.5: server push (FCM via APNs), saved posts, badges, presence, Walkers steps
+            Push.start()
+            V205State.shared.start()
+            await Graph.community.ping(force: true)
+            await Steps.shared.refresh()
+            // 2.0.4: current location, asked once after notifications; the fix stays on this device (Data/Loc.swift)
+            await Loc.shared.maybeAsk()
+            // content kept while the member was signing in / waiting for approval
+            if bus.request == nil {
+                let postId = Graph.local.pendingPostId
+                if !postId.isBlank { Graph.local.pendingPostId = ""; nav.go(.post(postId)) }
+            }
+        }
+        .onChange(of: phase) { p in
+            if p == .active { launch { await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
+        }
+        .onReceive(bus.$request) { r in
+            guard let r = r else { return }
+            bus.request = nil
+            if r.hasPrefix("post/") { Graph.local.pendingPostId = "" }
+            nav.go(r)
+        }
+    }
+}
+
+struct BottomBar: View {
+    let current: Route
+    let onTab: (Route) -> Void
+    var body: some View {
+        HStack(spacing: 0) {
+            item(.home, "Home") { Image(systemName: "house.fill").font(.system(size: 20)) }
+            item(.prayer, "Prayer") { Text("🕌").font(.system(size: 20)) }
+            item(.emergency, "Emergency") { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 20)) }
+            item(.more, "More") { Image(systemName: "line.3.horizontal").font(.system(size: 20)) }
+        }
+        .padding(.top, 10).padding(.bottom, 6)
+        .background(Color.white.ignoresSafeArea(edges: .bottom))
+    }
+
+    @ViewBuilder
+    private func item<I: View>(_ r: Route, _ label: String, @ViewBuilder icon: () -> I) -> some View {
+        let on = current == r
+        Button { if !on { onTab(r) } } label: {
+            VStack(spacing: 4) {
+                icon().foregroundColor(on ? .indigo : .muted)
+                    .frame(width: 64, height: 32)
+                    .background(Capsule().fill(on ? Color.lavenderChip : Color.clear))
+                Text(label).font(.system(size: 12, weight: on ? .semibold : .regular)).foregroundColor(on ? .indigo : .muted)
+            }.frame(maxWidth: .infinity)
+        }.buttonStyle(.plain)
+    }
+}
+
+/// Route -> screen. Each screen gets its own route in the environment (used by `.fab`).
+struct RouteView: View {
+    let route: Route
+    @EnvironmentObject var nav: Nav
+    var body: some View {
+        content
+            .environment(\.screenRoute, route)
+            .toolbar(.hidden, for: .navigationBar)
+            .background(Color.lavender.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var content: some View {
+        switch route {
+        case .home: HomeScreen()
+        case .prayer: PrayerScreen()
+        case .emergency: EmergencyScreen()
+        case .more: MoreScreen()
+        case .cat(let id): CategoryScreen(id: id)
+        case .post(let id): PostDetailScreen(id: id)
+        case let .create(cat, share, edit, urgent): CreatePostScreen(catId: cat, share: share, editId: edit, urgent: urgent)
+        case .myposts: MyPostsScreen()
+        case .rate(let t): RateDetailScreen(type: t)
+        case .school(let tab): SchoolScreen(startTab: tab)
+        case .ladies: LadiesScreen()
+        case .biz: BusinessSearchScreen()
+        case .support: SupportScreen()
+        case .invite: InviteScreen()
+        case .feedback: FeedbackScreen()
+        case .askai: AskAiScreen()
+        case .settings: SettingsScreen()
+        case .notifications: NotificationSettingsScreen()
+        case .profile: OnboardingScreen(edit: true, onDone: { nav.back() })
+        // FCB Dubai admin tools (each screen checks isAdmin again; the rules enforce it server-side)
+        case .flights(let from): FlightsScreen(startFrom: from)
+        case .carpool: CarpoolScreen()
+        case .eventAttendees(let id): EventAttendeesScreen(postId: id)
+        case .volunteer: VolunteerScreen()
+        case .govt: GovtScreen()
+        case .walkers: WalkersScreen()
+        case .saved: SavedScreen()
+        case .rules: HouseRulesScreen(me: Graph.me, onAgreed: nil, onBack: { nav.back() })
+        case .admin: AdminPanelScreen()
+        case .adminApprovals: AdminApprovalsScreen()
+        case .adminPosts: AdminPostsScreen()
+        case .adminReports: AdminReportsScreen()
+        case .adminAdmins: AdminAdminsScreen()
+        case .adminBulk: AdminBulkScreen()
+        case .adminFeedback: AdminFeedbackScreen()
+        case .adminRates: AdminRatesScreen()
+        case .adminInvites: AdminInvitesScreen()
+        case .adminMembers: AdminMembersScreen()
+        }
+    }
+}
+
+/// Keeps the iOS swipe-back gesture working while the navigation bar is hidden (the app draws its own back row).
+extension UINavigationController: UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        viewControllers.count > 1
+    }
+}

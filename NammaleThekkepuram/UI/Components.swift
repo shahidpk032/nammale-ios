@@ -1,0 +1,566 @@
+import SwiftUI
+import UIKit
+
+// Port of ui/Common.kt. Locked UI: same palette, shapes, sizes and wording as Android 2.0.3.
+
+// ---------- palette ----------
+extension Color {
+    init(argb: UInt32) {
+        self.init(.sRGB, red: Double((argb >> 16) & 0xFF) / 255, green: Double((argb >> 8) & 0xFF) / 255,
+                  blue: Double(argb & 0xFF) / 255, opacity: Double((argb >> 24) & 0xFF) / 255)
+    }
+    static let indigo = Color(argb: 0xFF20025A)
+    static let violet = Color(argb: 0xFF50139E)
+    static let lavender = Color(argb: 0xFFF5F1FC)
+    static let lavenderChip = Color(argb: 0xFFEDE6FA)
+    static let line = Color(argb: 0xFFE6DFF3)
+    static let muted = Color(argb: 0xFF6B6480)
+    static let urgentRed = Color(argb: 0xFFC62828)
+    static let ink = Color(argb: 0xFF1C1530)
+}
+
+extension Tint { var color: Color { Color(argb: rawValue) } }
+
+enum S {
+    static let appName = "NAMMALE THEKKEPURAM"
+    static let initiatedBy = "initiated by FCB Dubai"
+    static let managedBy = "Managed by FCB Dubai"
+    static let waitingTitle = "Waiting for FCB Dubai approval"
+    static let waitingBody = "Your details have been sent to the FCB Dubai admins. You can use the app as soon as they approve your request."
+    static let aiFreeTierNote = "AI drafts are made by Google Gemini (free tier). Google may use this content to improve its products. Always check the draft."
+    static let feedbackNote = "Only FCB Dubai can read feedback. An official feedback email will be added later."
+    static let rideSafetyNote = "Coordination is between parents; verify before sharing transport."
+    static let googleUnavailable = "Google sign-in isn't available right now, please use email"
+}
+
+// ---------- toast (Android Toast) ----------
+@MainActor
+final class Toast: ObservableObject {
+    static let shared = Toast()
+    @Published var message: String? = nil
+    private var work: DispatchWorkItem?
+    static func show(_ m: String) {
+        shared.message = m
+        shared.work?.cancel()
+        let w = DispatchWorkItem { shared.message = nil }
+        shared.work = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: w)
+    }
+}
+
+struct ToastOverlay: View {
+    @ObservedObject var t = Toast.shared
+    var body: some View {
+        VStack {
+            Spacer()
+            if let m = t.message {
+                Text(m).font(.system(size: 14)).foregroundColor(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Capsule().fill(Color(white: 0.2).opacity(0.92)))
+                    .padding(.bottom, 120).padding(.horizontal, 24)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: t.message)
+        .allowsHitTesting(false)
+    }
+}
+
+// ---------- brand header: the logo is always the image, never retyped ----------
+struct LogoHeader: View {
+    var onBell: (() -> Void)? = nil
+    /// 2.0.5: "N members | ● N online" pill, left of the bell (Home only)
+    var showMembers: Bool = false
+    var body: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 0) {
+                Image("LogoFull").resizable().scaledToFit().frame(height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(S.appName)
+                Text(S.initiatedBy).font(.system(size: 11)).foregroundColor(.muted)
+            }
+            Spacer()
+            if showMembers { MembersPill(); Spacer().frame(width: 8) }
+            if let onBell = onBell {
+                Button(action: onBell) {
+                    Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.indigo)
+                        .frame(width: 42, height: 42).background(Circle().fill(Color.white))
+                }.accessibilityLabel("Notification settings")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+    }
+}
+
+/// Reserved, empty banner slot (50 pt) directly above the bottom nav on every screen except Home.
+/// The app is ad-free: there is no ad SDK.
+struct BannerSlot: View {
+    var body: some View { Color.lavenderChip.frame(height: 50).frame(maxWidth: .infinity) }
+}
+
+/// Standard inner screen: logo header, back row with title, scrolling content.
+struct Screen<Content: View, Actions: View>: View {
+    let title: String
+    var onBack: (() -> Void)?
+    var scroll: Bool = true
+    @ViewBuilder var actions: () -> Actions
+    @ViewBuilder var content: () -> Content
+
+    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true,
+         @ViewBuilder actions: @escaping () -> Actions, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title; self.onBack = onBack; self.scroll = scroll; self.actions = actions; self.content = content
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LogoHeader()
+            HStack(spacing: 0) {
+                if let onBack = onBack {
+                    Button(action: onBack) {
+                        Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.indigo).frame(width: 48, height: 48)
+                    }.accessibilityLabel("Back")
+                } else { Spacer().frame(width: 8) }
+                Text(title).font(.system(size: 20, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
+                Spacer(minLength: 0)
+                actions()
+            }.padding(.horizontal, 8)
+            if scroll {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        content()
+                        Spacer().frame(height: 88)    // room so the last item clears the floating Post button
+                    }.padding(.horizontal, 16).padding(.top, 4)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+}
+
+extension Screen where Actions == EmptyView {
+    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, onBack: onBack, scroll: scroll, actions: { EmptyView() }, content: content)
+    }
+}
+
+struct NtCard<Content: View>: View {
+    var onClick: (() -> Void)? = nil
+    @ViewBuilder var content: () -> Content
+    init(onClick: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.content = content }
+    var body: some View {
+        let inner = VStack(alignment: .leading, spacing: 8) { content() }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 20))
+        if let onClick = onClick { inner.onTapGesture(perform: onClick) } else { inner }
+    }
+}
+
+struct GradientCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [.indigo, .violet], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+struct Pill: View {
+    let text: String
+    var icon: String? = nil
+    var filled: Bool
+    var enabled: Bool = true
+    var expand: Bool = false
+    let onClick: () -> Void
+    var body: some View {
+        let fg: Color = filled ? .white : .indigo
+        Button(action: onClick) {
+            HStack(spacing: 6) {
+                if let i = icon { Image(systemName: i).font(.system(size: 15)).foregroundColor(fg) }
+                Text(text).font(.system(size: 14, weight: .semibold)).foregroundColor(fg).lineLimit(1)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 40)
+            .frame(maxWidth: expand ? .infinity : nil)
+            .background(Capsule().fill(enabled ? (filled ? Color.indigo : Color.lavenderChip) : Color.line))
+        }.buttonStyle(.plain).disabled(!enabled)
+    }
+}
+
+/// The only two actions a post ever has: Call (lavender) and WhatsApp (indigo, filled). There is no Share.
+struct CallWhatsAppRow: View {
+    let onCall: () -> Void
+    let onWhatsApp: () -> Void
+    /// 2.0.4: "Condolence" on Demise News
+    var waLabel: String? = nil
+    var body: some View {
+        HStack(spacing: 10) {
+            Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
+            Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, onClick: onWhatsApp)
+        }
+    }
+}
+
+struct TagChip: View {
+    let text: String
+    var bg: Color = .lavenderChip
+    var fg: Color = .indigo
+    init(_ text: String, bg: Color = .lavenderChip, fg: Color = .indigo) { self.text = text; self.bg = bg; self.fg = fg }
+    var body: some View {
+        Text(text).font(.system(size: 12, weight: .semibold)).foregroundColor(fg)
+            .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(bg))
+    }
+}
+
+struct UrgentBadge: View { var body: some View { TagChip("URGENT", bg: .urgentRed, fg: .white) } }
+
+func statusLabel(_ p: Post) -> String? {
+    if p.status == "pending" { return "Waiting for approval" }
+    if p.status == "flagged" { return "Hidden for review" }
+    if p.status == "rejected" && p.removedAt > 0 { return "Removed" }
+    if p.status == "rejected" { return "Not approved" }
+    if p.closed { return "Closed" }
+    if p.status == "expired" || (p.expiresAt >= 1 && p.expiresAt < nowMs()) { return "Expired" }
+    return nil
+}
+
+/// One-line facts under the title, by category.
+func postFacts(_ p: Post) -> String {
+    func opt(_ s: String, _ f: (String) -> String) -> String { s.isBlank ? "" : f(s) }
+    let parts: [String]
+    switch p.cat {
+    case .blood: parts = [p.xs("bloodGroup"), p.xs("hospital"), opt(p.xs("unitsNeeded")) { "\($0) units" }]
+    case .rooms: parts = [p.xs("roomType"), opt(p.xs("rent")) { "AED \($0)" }]
+    case .jobs: parts = [p.xs("role"), p.xs("company")]
+    case .events: parts = [p.xs("eventDate"), p.xs("venue")]
+    case .demise: parts = [p.xs("masjid"), p.xs("prayerTime")]
+    case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \($0)" }]
+    case .schoolBook: parts = [p.xs("school"), opt(p.xs("grade")) { "Grade \($0)" }, p.xs("subject"), p.xs("condition"), p.xs("mode")]
+    case .schoolUniform: parts = [p.xs("school"), opt(p.xs("size")) { "Size \($0)" }, p.xs("condition"), p.xs("mode")]
+    case .carpoolOffer, .carpoolRequest:
+        let carpoolFor: String = p.xs("carpoolFor") == "work" ? "Work" : p.xs("carpoolFor") == "school" ? "School" : ""
+        parts = [[p.xs("carpoolFrom"), p.xs("carpoolTo")].filter { !$0.isBlank }.joined(separator: " → "),
+                 p.xs("carpoolTime"), p.xs("carpoolDays"),
+                 p.cat == .carpoolOffer ? opt(p.xs("seatsFree")) { "\($0) seats free" } : opt(p.xs("seatsNeeded")) { "\($0) seats needed" },
+                 carpoolFor]
+    default: parts = []
+    }
+    return parts.filter { !$0.isBlank }.joined(separator: " · ")
+}
+
+struct PostCard: View {
+    let p: Post
+    let onOpen: () -> Void
+    let onCall: () -> Void
+    let onWhatsApp: () -> Void
+    var showStatus = false
+    var body: some View {
+        NtCard(onClick: onOpen) {
+            HStack(spacing: 6) {
+                TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
+                if p.isUrgent { UrgentBadge() }
+                PostTopChips(p: p)
+                Spacer()
+                Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+            }
+            Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
+            let facts = postFacts(p)
+            if !facts.isBlank { Text(facts).font(.system(size: 13, weight: .medium)).foregroundColor(.violet) }
+            let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
+            if !place.isBlank {
+                HStack(spacing: 2) {
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: 12)).foregroundColor(.muted)
+                    Text(" \(place)").font(.system(size: 13)).foregroundColor(.muted).lineLimit(1)
+                }
+            }
+            if !p.posterName.isBlank { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid) }
+            if showStatus, let s = statusLabel(p) { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
+            // 2.0.5: days left, seen by, Ameen (Demise), save
+            if p.status == "approved" { PostFooterLine(p: p) }
+            Divider().background(Color.line)
+            // 2.0.4: on Demise News the WhatsApp button sends the condolence message to the relative
+            CallWhatsAppRow(onCall: onCall, onWhatsApp: onWhatsApp, waLabel: p.cat == .demise ? "Condolence" : nil)
+        }
+    }
+}
+
+/// Photo of a post: a Storage URL, or the inline (Spark fallback) copy from postPhotos/{id}.
+struct PostPhoto: View {
+    let p: Post
+    @State private var img: UIImage? = nil
+    var body: some View {
+        Group {
+            if let img = img {
+                Image(uiImage: img).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).frame(maxHeight: 260).clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+        }
+        .task(id: p.id + p.photoUrl) {
+            if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let (d, _) = try? await URLSession.shared.data(from: u) {
+                img = UIImage(data: d)
+            } else if p.inlinePhoto, let d = await Graph.posts.photoBytes(p.id) {
+                img = UIImage(data: d)
+            }
+        }
+    }
+}
+
+struct Field: View {
+    let label: String
+    @Binding var value: String
+    var error: String? = nil
+    var singleLine = true
+    var minLines = 1
+    var enabled = true
+    var keyboard: UIKeyboardType = .default
+    var placeholder: String? = nil
+    var secure = false
+
+    init(_ label: String, _ value: Binding<String>, error: String? = nil, singleLine: Bool = true, minLines: Int = 1,
+         enabled: Bool = true, keyboard: UIKeyboardType = .default, placeholder: String? = nil, secure: Bool = false) {
+        self.label = label; self._value = value; self.error = error; self.singleLine = singleLine; self.minLines = minLines
+        self.enabled = enabled; self.keyboard = keyboard; self.placeholder = placeholder; self.secure = secure
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
+            Group {
+                if secure {
+                    SecureField(placeholder ?? "", text: $value)
+                } else if singleLine {
+                    TextField(placeholder ?? "", text: $value)
+                } else {
+                    MultilineField(text: $value, placeholder: placeholder ?? "", minLines: minLines)
+                }
+            }
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .sentences)
+            .autocorrectionDisabled(keyboard == .emailAddress || keyboard == .phonePad)
+            .font(.system(size: 16)).foregroundColor(.ink)
+            .padding(.horizontal, 14).padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 14).fill(enabled ? Color.white : Color.lavenderChip))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
+            .disabled(!enabled)
+            if let e = error { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
+        }
+    }
+}
+
+/// iOS 16 multi-line text field with a minimum height.
+struct MultilineField: View {
+    @Binding var text: String
+    let placeholder: String
+    let minLines: Int
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            TextField(placeholder, text: $text, axis: .vertical).lineLimit(minLines...max(minLines, 12))
+        } else {
+            TextEditor(text: $text).frame(minHeight: CGFloat(minLines) * 22)
+        }
+    }
+}
+
+/// Simple dropdown, like Android's read-only OutlinedTextField + DropdownMenu.
+struct Dropdown: View {
+    let label: String
+    let value: String
+    let options: [String]
+    var error: String? = nil
+    let onPick: (String) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
+            Menu {
+                ForEach(options, id: \.self) { o in Button(o) { onPick(o) } }
+            } label: {
+                HStack {
+                    Text(value.isEmpty ? " " : value).font(.system(size: 16)).foregroundColor(.ink)
+                    Spacer()
+                    Image(systemName: "chevron.down").foregroundColor(.muted)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 14)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
+            }
+            if let e = error { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
+        }
+    }
+}
+
+/// Wrapping row layout (Compose FlowRow).
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 6
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxW = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, widest: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0 && x + s.width > maxW { y += rowH + lineSpacing; x = 0; rowH = 0 }
+            x += s.width + spacing; rowH = max(rowH, s.height); widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + rowH)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + s.width > bounds.maxX { y += rowH + lineSpacing; x = bounds.minX; rowH = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing; rowH = max(rowH, s.height)
+        }
+    }
+}
+
+struct ChoiceChip: View {
+    let text: String
+    let on: Bool
+    let action: () -> Void
+    var body: some View {
+        Text(text).font(.system(size: 13, weight: .semibold)).foregroundColor(on ? .white : .indigo)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
+            .onTapGesture(perform: action)
+    }
+}
+
+struct ChipRow: View {
+    let options: [String]
+    let selected: String?
+    let onPick: (String) -> Void
+    var body: some View {
+        FlowLayout { ForEach(options, id: \.self) { o in ChoiceChip(text: o, on: o == selected) { onPick(o) } } }
+    }
+}
+
+struct MultiChipRow: View {
+    let options: [String]
+    let selected: [String]
+    let onToggle: (String) -> Void
+    var body: some View {
+        FlowLayout { ForEach(options, id: \.self) { o in ChoiceChip(text: o, on: selected.contains(o)) { onToggle(o) } } }
+    }
+}
+
+struct PrimaryButton: View {
+    let text: String
+    var enabled = true
+    var busy = false
+    let onClick: () -> Void
+    init(_ text: String, enabled: Bool = true, busy: Bool = false, onClick: @escaping () -> Void) {
+        self.text = text; self.enabled = enabled; self.busy = busy; self.onClick = onClick
+    }
+    var body: some View {
+        Button(action: onClick) {
+            ZStack {
+                if busy { ProgressView().tint(.white) } else { Text(text).font(.system(size: 15, weight: .semibold)) }
+            }
+            .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: 50)
+            .background(Capsule().fill(enabled && !busy ? Color.indigo : Color.indigo.opacity(0.4)))
+        }.buttonStyle(.plain).disabled(!enabled || busy)
+    }
+}
+
+struct SecondaryButton: View {
+    let text: String
+    var enabled = true
+    let onClick: () -> Void
+    init(_ text: String, enabled: Bool = true, onClick: @escaping () -> Void) { self.text = text; self.enabled = enabled; self.onClick = onClick }
+    var body: some View {
+        Button(action: onClick) {
+            Text(text).font(.system(size: 15, weight: .semibold)).foregroundColor(enabled ? .indigo : .muted)
+                .frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(Color.lavenderChip))
+        }.buttonStyle(.plain).disabled(!enabled)
+    }
+}
+
+struct Empty: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { NtCard { Text(text).foregroundColor(.muted).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading) } }
+}
+
+struct Note: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: 12)).foregroundColor(.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
+}
+
+struct Heading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: 17, weight: .bold)).foregroundColor(.indigo) }
+}
+
+struct KeyValue: View {
+    let k: String
+    let v: String
+    init(_ k: String, _ v: String) { self.k = k; self.v = v }
+    var body: some View {
+        if !v.isBlank {
+            HStack(alignment: .top, spacing: 0) {
+                Text(k).font(.system(size: 13)).foregroundColor(.muted).frame(width: 120, alignment: .leading)
+                Text(v).font(.system(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+struct SwitchRow: View {
+    let label: String
+    let checked: Bool
+    var enabled = true
+    var sub: String? = nil
+    let onChange: (Bool) -> Void
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.system(size: 15)).foregroundColor(.ink)
+                if let s = sub { Text(s).font(.system(size: 12)).foregroundColor(.muted) }
+            }
+            Spacer()
+            Toggle("", isOn: Binding(get: { checked }, set: onChange)).labelsHidden().tint(.indigo).disabled(!enabled)
+        }
+    }
+}
+
+/// Confirm dialog (title, text, red confirm button, Cancel).
+struct ConfirmSpec: Identifiable {
+    let id = UUID()
+    let title: String
+    let text: String
+    let confirm: String
+    let action: () -> Void
+}
+
+extension View {
+    func confirm(_ spec: Binding<ConfirmSpec?>) -> some View {
+        alert(item: spec) { s in
+            Alert(title: Text(s.title), message: Text(s.text),
+                  primaryButton: .destructive(Text(s.confirm), action: s.action), secondaryButton: .cancel(Text("Cancel")))
+        }
+    }
+
+    /// Android FLAG_SECURE equivalent for the admin screens: iOS cannot block screenshots, so the content is
+    /// hidden while the screen is being recorded or mirrored.
+    func secureScreen() -> some View { modifier(SecureScreen()) }
+}
+
+struct SecureScreen: ViewModifier {
+    @State private var captured = UIScreen.main.isCaptured
+    func body(content: Content) -> some View {
+        ZStack {
+            content.opacity(captured ? 0 : 1)
+            if captured { Text("Hidden while the screen is being recorded").foregroundColor(.muted) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
+            captured = UIScreen.main.isCaptured
+        }
+    }
+}
+
+/// Small helper so async button actions read like Android's scope.launch { }.
+func launch(_ f: @escaping @MainActor () async -> Void) { Task { @MainActor in await f() } }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Post links (https://my-thekkepuram.web.app/p/<id>) and invite / email sign-in links open the app.
+	     Works once apple-app-site-association is deployed on Firebase Hosting (see BUILD_STEPS.md). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:my-thekkepuram.web.app</string>
+		<string>applinks:my-thekkepuram.firebaseapp.com</string>
+	</array>
+	<!-- Firebase App Check (App Attest): add back
+	     <key>com.apple.developer.devicecheck.appattest-environment</key><string>production</string>
+	     once "App Attest" is ticked on the App ID in the Apple Developer portal (the API cannot switch it on). -->
+	<!-- Server push (FCM through APNs) -->
+	<key>aps-environment</key>
+	<string>production</string>
+	<!-- Walkers: daily step counts are read from Apple Health (read only) -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<key>com.apple.developer.healthkit.access</key>
+	<array/>
+	<!-- Sign in with Apple (iPhone only, App Store rule 4.8) -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,25 @@
+# secrets / account-specific
+NammaleThekkepuram/Resources/GoogleService-Info.plist
+Config/Local.xcconfig
+# generated
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+build/
+.build/
+xcuserdata/
+*.ipa
+*.xcarchive
+.DS_Store
+# never commit keys or account files
+*.p8
+*.p12
+*.pem
+*.cer
+*.mobileprovision
+*.csr
+GoogleService-Info.plist
+Local.xcconfig
+secrets/
+SourcePackages/
+DD/

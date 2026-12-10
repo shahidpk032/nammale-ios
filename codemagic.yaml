@@ -1,0 +1,67 @@
+# Codemagic: build the iPhone app without a Mac (cloud Macs). See BUILD_STEPS.md, "Route B".
+# Needs this folder in a private git repo connected to Codemagic, and an environment-variable group
+# "nammale_firebase" holding GOOGLE_SERVICE_INFO_PLIST_B64 (base64 of GoogleService-Info.plist, marked Secret).
+workflows:
+  # 1) Free compile check. No Apple account needed. Builds for the iOS Simulator, unsigned.
+  ios-compile-check:
+    name: Compile check (simulator, unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      groups:
+        - nammale_firebase
+    scripts:
+      - name: Firebase config and local settings (from secure variables, never committed)
+        script: |
+          echo "$GOOGLE_SERVICE_INFO_PLIST_B64" | base64 --decode > NammaleThekkepuram/Resources/GoogleService-Info.plist
+          REV=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" NammaleThekkepuram/Resources/GoogleService-Info.plist)
+          printf 'NT_DEVELOPMENT_TEAM = %s\nGOOGLE_REVERSED_CLIENT_ID = %s\n' "${APPLE_TEAM_ID:-}" "$REV" > Config/Local.xcconfig
+      - name: Generate the Xcode project
+        script: brew install xcodegen && xcodegen generate
+      - name: Build for the simulator
+        script: |
+          xcodebuild -project NammaleThekkepuram.xcodeproj -scheme NammaleThekkepuram \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build
+    artifacts:
+      - /tmp/xcodebuild_logs/*.log
+
+  # 2) Signed build (.ipa) for TestFlight. Only after the Apple Developer Program is paid
+  #    and an App Store Connect API key is added in Codemagic (Teams > Integrations) as "NammaleASC".
+  ios-release:
+    name: Signed .ipa (App Store / TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    integrations:
+      app_store_connect: NammaleASC
+    environment:
+      xcode: latest
+      groups:
+        - nammale_firebase
+      vars:
+        APPLE_TEAM_ID: ""          # fill in the 10-character Team ID
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.mythekkepuram.app
+    scripts:
+      - name: Firebase config and local settings
+        script: |
+          echo "$GOOGLE_SERVICE_INFO_PLIST_B64" | base64 --decode > NammaleThekkepuram/Resources/GoogleService-Info.plist
+          REV=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" NammaleThekkepuram/Resources/GoogleService-Info.plist)
+          printf 'NT_DEVELOPMENT_TEAM = %s\nGOOGLE_REVERSED_CLIENT_ID = %s\n' "$APPLE_TEAM_ID" "$REV" > Config/Local.xcconfig
+      - name: Generate the Xcode project
+        script: brew install xcodegen && xcodegen generate
+      - name: Signing profiles
+        script: xcode-project use-profiles
+      - name: Build the .ipa
+        script: |
+          xcode-project build-ipa --project NammaleThekkepuram.xcodeproj --scheme NammaleThekkepuram \
+            --archive-flags="-destination 'generic/platform=iOS'"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    # Uploading to App Store Connect stays OFF until Mohamed gives the go-ahead.
+    # publishing:
+    #   app_store_connect:
+    #     auth: integration
+    #     submit_to_testflight: false

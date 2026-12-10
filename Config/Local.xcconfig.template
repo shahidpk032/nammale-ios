@@ -1,0 +1,5 @@
+// Copy this file to Config/Local.xcconfig (same folder) and fill in the two values.
+// Local.xcconfig is ignored by git and never goes into a zip.
+
+NT_DEVELOPMENT_TEAM = ABCDE12345
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

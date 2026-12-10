@@ -1,0 +1,428 @@
+import SwiftUI
+
+// Port of ui/Community205.kt (Android 2.0.5): Volunteer, UAE Govt Announcements, Walkers, Saved.
+
+/// Date + time chooser used by the admin / member forms (Android: date dialog then time dialog).
+private struct DateTimeRow: View {
+    @Binding var at: Int64
+    var defaultHour = 9
+    var body: some View {
+        DatePicker("Date and time", selection: Binding(
+            get: { at > 0 ? dateOf(at) : (Calendar.current.date(bySettingHour: defaultHour, minute: 0, second: 0, of: Date()) ?? Date()) },
+            set: { at = Int64($0.timeIntervalSince1970 * 1000) }), displayedComponents: [.date, .hourAndMinute])
+            .font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+    }
+}
+
+private func whenText(_ ms: Int64) -> String {
+    let t = fmtDateTime(ms)
+    return "\(fmtDate(ms)), \(t.components(separatedBy: ", ").last ?? t)"
+}
+
+// =====================================================================================
+// Volunteer
+// =====================================================================================
+struct VolunteerScreen: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
+    @State private var creating = false
+    @State private var openList: VolunteerNeed? = nil
+
+    var body: some View {
+        Screen("Volunteer", onBack: { nav.back() }) {
+            GradientCard {
+                Text("Lend a hand").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("Events, iftar distribution, hospital visits and more. Tap \"I'll volunteer\" to join.")
+                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+            }
+            if session.state.isAdmin { PrimaryButton("Post a volunteer need") { creating = true } }
+            if !needs.loaded { ProgressView().tint(.violet) }
+            else if needs.items.isEmpty { Empty("No volunteer needs right now.") }
+            else { ForEach(needs.items) { n in VolunteerCard(n: n, admin: session.state.isAdmin) { openList = n } } }
+        }
+        .onAppear { Graph.local205.markOpened("volunteer") }
+        .sheet(isPresented: $creating) { VolunteerCreateSheet() }
+        .sheet(item: $openList) { n in VolunteerListSheet(n: n) }
+    }
+}
+
+private struct VolunteerCard: View {
+    let n: VolunteerNeed
+    let admin: Bool
+    let onList: () -> Void
+    @StateObject private var mine: LiveDoc<Bool>
+    @State private var confirmSpec: ConfirmSpec? = nil
+
+    init(n: VolunteerNeed, admin: Bool, onList: @escaping () -> Void) {
+        self.n = n; self.admin = admin; self.onList = onList
+        let ref = Graph.volunteer.mineRef(n.id) ?? Graph.db.collection("volunteerNeeds").document(n.id).collection("signups").document("_")
+        _mine = StateObject(wrappedValue: LiveDoc(ref) { $0.exists ? true : nil })
+    }
+
+    var body: some View {
+        NtCard {
+            HStack(spacing: 6) {
+                TagChip(n.typeLabel, bg: Color(argb: 0xFFBFE6F7).opacity(0.6))
+                if n.full { TagChip("Full") }
+                Spacer()
+                Text(n.slots > 0 ? "\(n.count) of \(n.slots)" : "\(n.count) joined").font(.system(size: 12)).foregroundColor(.muted)
+            }
+            Text(n.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            if n.startAt > 0 { Text("🗓 \(whenText(n.startAt))").font(.system(size: 13, weight: .medium)).foregroundColor(.violet) }
+            if !n.place.isBlank { Text("📍 \(n.place)").font(.system(size: 13)).foregroundColor(.muted) }
+            if !n.notes.isBlank { Text(n.notes).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            Divider().background(Color.line)
+            if mine.value == true {
+                Pill(text: "Withdraw", filled: false, expand: true) { launch { try? await Graph.volunteer.withdraw(n) } }
+            } else {
+                Pill(text: "I'll volunteer", filled: true, enabled: !n.full, expand: true) {
+                    launch { do { try await Graph.volunteer.signUp(n) } catch { Toast.show("Could not sign up. It may be full.") } }
+                }
+            }
+            if admin {
+                HStack(spacing: 10) {
+                    Pill(text: "Volunteers (\(n.count))", filled: false, expand: true) { onList() }
+                    Pill(text: "Delete", filled: false, expand: true) {
+                        confirmSpec = ConfirmSpec(title: "Delete this need?", text: "Volunteers who signed up will no longer see it.", confirm: "Delete") {
+                            launch { try? await Graph.volunteer.delete(n) }
+                        }
+                    }
+                }
+            }
+        }
+        .confirm($confirmSpec)
+    }
+}
+
+private struct VolunteerListSheet: View {
+    let n: VolunteerNeed
+    @StateObject private var list: LiveList<VolunteerSignup>
+    @Environment(\.dismiss) private var dismiss
+    init(n: VolunteerNeed) {
+        self.n = n
+        _list = StateObject(wrappedValue: LiveList(Graph.volunteer.signupsQuery(n.id), map: VolunteerRepo.mapSignups))
+    }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Heading("\(list.items.count) volunteer\(list.items.count == 1 ? "" : "s")")
+                if list.items.isEmpty { Text("No one yet.").foregroundColor(.muted) }
+                ForEach(list.items) { v in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(v.name).font(.system(size: 15, weight: .semibold))
+                        CallWhatsAppRow(onCall: { Outbound.call(v.phone) }, onWhatsApp: {
+                            let first = v.name.split(separator: " ").first.map(String.init) ?? v.name
+                            Outbound.whatsApp(v.phone, "Assalamu Alaikum \(first), thank you for volunteering for \"\(n.title)\".")
+                        })
+                    }
+                }
+                SecondaryButton("Close") { dismiss() }
+            }.padding(20)
+        }.background(Color.lavender.ignoresSafeArea())
+    }
+}
+
+private struct VolunteerCreateSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var type = VolunteerRepo.types[0].1
+    @State private var place = ""
+    @State private var slots = ""
+    @State private var notes = ""
+    @State private var at: Int64 = 0
+    @State private var busy = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Heading("Volunteer need")
+                Field("Title", Binding(get: { title }, set: { title = String($0.prefix(120)) }))
+                ChipRow(options: VolunteerRepo.types.map { $0.1 }, selected: type) { type = $0 }
+                DateTimeRow(at: $at, defaultHour: 9)
+                Field("Place", Binding(get: { place }, set: { place = String($0.prefix(120)) }))
+                Field("Volunteers needed (slots)", Binding(get: { slots }, set: { slots = String($0.filter(\.isNumber).prefix(4)) }), keyboard: .numberPad)
+                Field("Notes (optional)", Binding(get: { notes }, set: { notes = String($0.prefix(500)) }), singleLine: false, minLines: 2)
+                PrimaryButton("Post", enabled: !busy && title.trimmed.count >= 3 && at > 0, busy: busy) {
+                    busy = true
+                    let need = VolunteerNeed(title: title, type: VolunteerRepo.types.first { $0.1 == type }?.0 ?? "other",
+                                             startAt: at, place: place, slots: Int(slots) ?? 0, notes: notes)
+                    launch {
+                        do { try await Graph.volunteer.create(need); Toast.show("Posted. Members will be notified."); dismiss() }
+                        catch { Toast.show("Could not post: \(error.localizedDescription)") }
+                        busy = false
+                    }
+                }
+                SecondaryButton("Cancel") { dismiss() }
+            }.padding(20)
+        }.background(Color.lavender.ignoresSafeArea())
+    }
+}
+
+// =====================================================================================
+// UAE Govt Announcements (official feeds via the worker; member posts wait for an admin)
+// =====================================================================================
+struct GovtScreen: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @StateObject private var items = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
+    @StateObject private var mine = LiveList<GovItem>(Graph.gov.minePendingQuery(), map: GovRepo.map)
+    @StateObject private var pending = LiveList<GovItem>(nil, map: GovRepo.map)
+    @State private var submitting = false
+
+    var body: some View {
+        Screen("UAE Govt Announcements", onBack: { nav.back() }) {
+            Note("Updates from official UAE government sources. Each item links to the official page.")
+            Pill(text: "Share an official announcement", filled: false, expand: true) { submitting = true }
+            if session.state.isAdmin && !pending.items.isEmpty {
+                Heading("Waiting for approval")
+                ForEach(pending.items) { g in
+                    GovCard(g: g) {
+                        HStack(spacing: 10) {
+                            Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.gov.approve(g) } }
+                            Pill(text: "Decline", filled: false, expand: true) { launch { try? await Graph.gov.reject(g) } }
+                        }
+                    }
+                }
+            }
+            ForEach(mine.items) { g in GovCard(g: g) { TagChip("Waiting for approval", bg: Color(argb: 0xFFFDD95E).opacity(0.5)) } }
+            if !items.loaded { ProgressView().tint(.violet) }
+            else if items.items.isEmpty { Empty("No announcements yet.") }
+            else { ForEach(items.items) { g in GovCard(g: g) { EmptyView() } } }
+        }
+        .onAppear {
+            Graph.local205.markOpened("govt")
+            if session.state.isAdmin { pending.attach(Graph.gov.pendingQuery) }
+        }
+        .sheet(isPresented: $submitting) { GovSubmitSheet() }
+    }
+}
+
+private struct GovCard<Extra: View>: View {
+    let g: GovItem
+    @ViewBuilder var extra: () -> Extra
+    var body: some View {
+        NtCard {
+            HStack(spacing: 6) {
+                TagChip(g.source.ifBlank("Official"), bg: Color(argb: 0xFFF7C6DA).opacity(0.5))
+                Spacer()
+                if g.publishedAt > 0 { Text(fmtDate(g.publishedAt)).font(.system(size: 12)).foregroundColor(.muted) }
+            }
+            Text(g.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            if !g.summary.isBlank { Text(g.summary).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)).lineLimit(6) }
+            if !g.auto && !g.submittedByName.isBlank { Text("Shared by \(g.submittedByName)").font(.system(size: 12)).foregroundColor(.muted) }
+            if !g.url.isBlank { Pill(text: "Official link", filled: false, expand: true) { Outbound.openUrl(g.url) } }
+            extra()
+        }
+    }
+}
+
+private struct GovSubmitSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = "", source = "", url = "", summary = ""
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Heading("Share an announcement")
+                Field("Title", Binding(get: { title }, set: { title = String($0.prefix(200)) }))
+                Field("Source (e.g. ICP, MOHRE, RTA)", Binding(get: { source }, set: { source = String($0.prefix(80)) }))
+                Field("Official link (https://...)", Binding(get: { url }, set: { url = String($0.trimmed.prefix(500)) }), keyboard: .URL)
+                Field("Short summary", Binding(get: { summary }, set: { summary = String($0.prefix(1000)) }), singleLine: false, minLines: 3)
+                Note("FCB Dubai checks it before it appears. Please share only official government sources.")
+                PrimaryButton("Send", enabled: title.trimmed.count >= 3 && url.hasPrefix("https://")) {
+                    launch {
+                        do { try await Graph.gov.submit(title: title, source: source, url: url, summary: summary)
+                             Toast.show("Sent to FCB Dubai for approval"); dismiss() }
+                        catch { Toast.show("Could not send: \(error.localizedDescription)") }
+                    }
+                }
+                SecondaryButton("Cancel") { dismiss() }
+            }.padding(20)
+        }.background(Color.lavender.ignoresSafeArea())
+    }
+}
+
+// =====================================================================================
+// Walkers: today's steps, daily goal, weekly history, opt-in leaderboard, walking groups
+// =====================================================================================
+struct WalkersScreen: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @ObservedObject private var steps = Steps.shared
+    @State private var goal = Graph.local205.stepGoal
+    @State private var optIn = Graph.local205.leaderboardOptIn
+    @State private var tab = "My steps"
+    @State private var days: [String: Int] = Graph.local205.stepDays()
+    @StateObject private var rows = LiveList<WalkerRow>(Graph.walkers.leaderboardQuery, map: WalkersRepo.mapRows)
+    @Environment(\.scenePhase) private var phase
+
+    private func n(_ v: Int) -> String {
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = Locale(identifier: "en_US")
+        return f.string(from: NSNumber(value: v)) ?? "\(v)"
+    }
+    private func dayLetter(_ key: String) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: key) else { return "" }
+        let g = DateFormatter(); g.locale = Locale(identifier: "en_US"); g.dateFormat = "EEE"
+        return String(g.string(from: d).prefix(2))
+    }
+
+    var body: some View {
+        Screen("Walkers", onBack: { nav.back() }) {
+            ChipRow(options: ["My steps", "Leaderboard", "Walking groups"], selected: tab) { tab = $0 }
+            switch tab {
+            case "My steps":
+                if !steps.healthAvailable && !steps.motionAvailable { Note("This phone has no step counter.") }
+                else if !steps.granted {
+                    NtCard {
+                        Text("Count your steps").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        Text("Walkers reads your step count from Apple Health (your iPhone's pedometer). Steps only. No location is used.")
+                            .font(.system(size: 13)).foregroundColor(.muted)
+                        PrimaryButton("Allow step count") { launch { await steps.requestAccess(); days = Graph.local205.stepDays() } }
+                    }
+                }
+                GradientCard {
+                    Text("Today").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
+                    Text(n(steps.today)).font(.system(size: 34, weight: .bold)).foregroundColor(.white)
+                    ProgressView(value: min(max(Double(steps.today) / Double(max(goal, 1)), 0), 1)).tint(.white)
+                    Text("Goal \(n(goal)) steps").font(.system(size: 12)).foregroundColor(.white.opacity(0.85)).padding(.top, 4)
+                    if steps.granted && !steps.source.isEmpty { Text("From \(steps.source)").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)) }
+                }
+                NtCard {
+                    Heading("Daily goal")
+                    ChipRow(options: ["4000", "6000", "8000", "10000"], selected: String(goal)) { v in goal = Int(v) ?? 6000; Graph.local205.stepGoal = goal }
+                }
+                NtCard {
+                    Heading("This week")
+                    let week = WalkersRepo.weekDays()
+                    let top = max(goal, week.map { days[$0] ?? 0 }.max() ?? 0, 1)
+                    HStack(alignment: .bottom, spacing: 0) {
+                        ForEach(week, id: \.self) { d in
+                            let v = days[d] ?? 0
+                            VStack(spacing: 4) {
+                                RoundedRectangle(cornerRadius: 6).fill(v >= goal ? Color.indigo : Color.lavenderChip)
+                                    .frame(width: 18, height: CGFloat(max(90 * v / top, 2)))
+                                Text(dayLetter(d)).font(.system(size: 11)).foregroundColor(.muted)
+                            }.frame(maxWidth: .infinity)
+                        }
+                    }.frame(height: 120, alignment: .bottom)
+                    Text("Week total \(n(week.reduce(0) { $0 + (days[$1] ?? 0) })) steps").font(.system(size: 12)).foregroundColor(.muted)
+                }
+                NtCard {
+                    SwitchRow(label: "Join the weekly leaderboard", checked: optIn, sub: "Shares only your name and daily step totals with members") { on in
+                        optIn = on; Graph.local205.leaderboardOptIn = on
+                        launch {
+                            if on { try? await Graph.walkers.upload(Graph.local205.stepDays(), goal: goal) } else { await Graph.walkers.optOut() }
+                        }
+                    }
+                }
+                Note("Steps come from your iPhone's own count, so nothing is lost while the app is closed.")
+            case "Leaderboard":
+                if !optIn { Note("Join the leaderboard on My steps to appear here.") }
+                if rows.items.isEmpty { Empty("No walkers this week yet.") }
+                ForEach(rows.items.indices, id: \.self) { i in
+                    let r = rows.items[i]
+                    NtCard {
+                        HStack {
+                            Text("\(i + 1)").font(.system(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .indigo)
+                                .frame(width: 30, height: 30).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
+                            Text(r.name).font(.system(size: 15, weight: .semibold)).padding(.leading, 10)
+                            Spacer()
+                            Text("\(n(r.weekTotal)) steps").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        }
+                    }
+                }
+            default:
+                WalkGroups(canLadies: session.state.user?.isFemale == true || session.state.isAdmin, admin: session.state.isAdmin)
+            }
+        }
+        .onAppear { Graph.local205.markOpened("walkers") }
+        .task { await steps.refresh(); days = Graph.local205.stepDays() }
+        .onChange(of: phase) { p in if p == .active { launch { await steps.refresh(); days = Graph.local205.stepDays() } } }
+    }
+}
+
+private struct WalkGroups: View {
+    let canLadies: Bool
+    let admin: Bool
+    @State private var ladies = false
+    @State private var creating = false
+    @StateObject private var groups = LiveList<WalkGroup>(Graph.walkers.groupsQuery(ladies: false), map: WalkersRepo.mapGroups)
+    var body: some View {
+        if canLadies {
+            ChipRow(options: ["Everyone", "Ladies only"], selected: ladies ? "Ladies only" : "Everyone") { v in
+                ladies = v == "Ladies only"; groups.attach(Graph.walkers.groupsQuery(ladies: ladies))
+            }
+        }
+        PrimaryButton("Start a walking group") { creating = true }
+        if groups.items.isEmpty { Empty("No walks planned yet. Start one!") }
+        ForEach(groups.items) { g in
+            let me = Graph.uid ?? ""
+            let joined = g.members.contains(me)
+            NtCard {
+                HStack(spacing: 6) {
+                    if g.ladiesOnly { TagChip("Ladies only", bg: Color(argb: 0xFFF7C6DA).opacity(0.5)) }
+                    Spacer()
+                    Text("\(g.members.count) joining").font(.system(size: 12)).foregroundColor(.muted)
+                }
+                Text("🚶 \(g.park)").font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                Text("🗓 \(whenText(g.time))").font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
+                if !g.note.isBlank { Text(g.note).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+                if !g.createdByName.isBlank { NameWithBadge(prefix: "Started by ", name: g.createdByName, uid: g.createdBy) }
+                HStack(spacing: 10) {
+                    Pill(text: joined ? "Joined ✓" : "Join", filled: !joined, expand: true) { launch { try? await Graph.walkers.join(g, !joined) } }
+                    if g.createdBy == me || admin {
+                        Pill(text: "Delete", filled: false, expand: true) { launch { try? await Graph.walkers.deleteGroup(g) } }
+                    }
+                }
+            }
+        }
+        Color.clear.frame(height: 0).sheet(isPresented: $creating) { WalkGroupSheet(canLadies: canLadies) }
+    }
+}
+
+private struct WalkGroupSheet: View {
+    let canLadies: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var park = "", note = ""
+    @State private var ladies = false
+    @State private var at: Int64 = 0
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Heading("Walking group")
+                Field("Park or place", Binding(get: { park }, set: { park = String($0.prefix(80)) }))
+                DateTimeRow(at: $at, defaultHour: 18)
+                if canLadies { SwitchRow(label: "Ladies only", checked: ladies) { ladies = $0 } }
+                Field("Note (optional)", Binding(get: { note }, set: { note = String($0.prefix(300)) }), singleLine: false, minLines: 2)
+                PrimaryButton("Create", enabled: park.trimmed.count >= 2 && at > nowMs() - 3_600_000) {
+                    launch {
+                        do { try await Graph.walkers.createGroup(WalkGroup(park: park, time: at, ladiesOnly: ladies, note: note)); dismiss() }
+                        catch { Toast.show("Could not create: \(error.localizedDescription)") }
+                    }
+                }
+                SecondaryButton("Cancel") { dismiss() }
+            }.padding(20)
+        }.background(Color.lavender.ignoresSafeArea())
+    }
+}
+
+// =====================================================================================
+// Saved posts (More > Saved)
+// =====================================================================================
+struct SavedScreen: View {
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var st = V205State.shared
+    @State private var posts: [Post]? = nil
+    var body: some View {
+        Screen("Saved", onBack: { nav.back() }) {
+            if let list = posts {
+                if list.isEmpty { Empty("Nothing saved yet. Tap 🔖 Save on any post.") }
+                ForEach(list) { p in
+                    PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
+                             onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+                }
+            } else { ProgressView().tint(.violet) }
+        }
+        .task(id: st.saved) { posts = await Graph.engage.posts(st.saved) }
+    }
+}

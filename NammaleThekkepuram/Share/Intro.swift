@@ -1,0 +1,57 @@
+import Foundation
+
+// 2.0.4 WhatsApp texts (port of share/Outbound.kt introFor / condolence / contactFor). Foundation only.
+extension Outbound {
+    /// Auto intro sent to the poster, tailored to the category and the post (2.0.4). Always includes the app link.
+    /// Demise News is the exception: its WhatsApp button is the condolence message (see `condolence()`).
+    static func introFor(_ p: Post) -> String {
+        if p.cat == .demise { return condolence() }
+        let me = Graph.me.fullName.ifBlank("a member")
+        let t = "'\(p.title.trimmed)'"
+        let app = "on the Nammale Thekkepuram app"
+        func opt(_ v: String, _ f: (String) -> String) -> String { v.isBlank ? "" : f(v) }
+        let body: String
+        switch p.cat {
+        case .help: body = "I saw your help request \(t) \(app). I would like to help. How can I support?"
+        case .blood: body = "I saw your blood request \(t) \(app)\(opt(p.xs("bloodGroup")) { " (\($0))" }). I would like to help. Is blood still needed?"
+        case .rooms: body = "I saw your room for rent post \(t) \(app). Is it still available? Please share the details."
+        case .jobs: body = "I saw your job post \(t) \(app)\(opt(p.xs("role")) { " for the \($0) role" }). I am interested. Is the position still open?"
+        case .businesses, .ourBusinesses: body = "I found your business post \(t) \(app). I would like to know more about your products and services."
+        case .events: body = "I saw your event \(t) \(app)\(opt(p.xs("eventDate")) { " on \($0)" }). Please share more details."
+        case .classifieds: body = "I saw your classified ad \(t) \(app). Is it still available?"
+        case .news: body = "I read your news post \(t) \(app) and would like to know more."
+        case .innovation: body = "I saw your innovation post \(t) \(app). I find it interesting and would like to know more."
+        case .committee: body = "I saw the committee notice \(t) \(app) and have a question."
+        case .support: body = "I saw the Support Thekkepuram post \(t) \(app). I would like to support. Please share details."
+        case .ladies: body = "I saw your post \(t) in Ladies Only \(app) and would like to know more."
+        case .ladiesDiscount: body = "I saw your discount offer \(t) in Ladies Only \(app). Is the offer still valid?"
+        case .schoolBook: body = "I saw your school book listing \(t) \(app). Is it still available?"
+        case .schoolUniform: body = "I saw your school uniform listing \(t) \(app). Is it still available?"
+        case .schoolRideRequest: body = "I saw your school pick-up & drop request\(opt(p.xs("school")) { " for \($0)" }) \(app). I may be able to help."
+        case .schoolRideOffer: body = "I saw your school pick-up & drop offer\(opt(p.xs("school")) { " for \($0)" }) \(app). Is a seat still free?"
+        case .carpoolOffer: body = "I saw your carpool offer\(route(p)) \(app). Is a seat still available?"
+        case .carpoolRequest: body = "I saw your carpool request\(route(p)) \(app). I am going that way and can offer a ride."
+        case .demise: body = ""
+        }
+        return "Assalamu Alaikum, I'm \(me). \(body)\n\(Links.post(p.id))"
+    }
+
+    private static func route(_ p: Post) -> String {
+        let from = p.xs("carpoolFrom"), to = p.xs("carpoolTo"), time = p.xs("carpoolTime")
+        let r = !from.isBlank && !to.isBlank ? " from \(from) to \(to)" : ""
+        return r + (time.isBlank ? "" : " at \(time)")
+    }
+
+    /// 2.0.5 Demise News: the condolence message, signed with the sender's first and last name only
+    /// (first and last word of fullName). No link, no app name, no dash.
+    static func condolence() -> String { condolenceText(Graph.me.fullName) }
+
+    nonisolated static func condolenceText(_ fullName: String) -> String {
+        let w = fullName.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let name = w.isEmpty ? "" : w.count == 1 ? w[0] : "\(w.first!) \(w.last!)"
+        return "Innalillahi wa inna ilayhi rajioon. Allahumma yarhamhu." + (name.isEmpty ? "" : "\n\n\(name)")
+    }
+
+    /// WhatsApp number for a post's contact buttons: the relative's number on Demise News, else the poster's.
+    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").ifBlank(p.contactPhone) : p.contactPhone }
+}

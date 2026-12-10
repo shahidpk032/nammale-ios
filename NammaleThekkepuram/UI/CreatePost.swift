@@ -1,0 +1,614 @@
+import SwiftUI
+import PhotosUI
+import AVFoundation
+import CoreLocation
+
+// Port of ui/CreatePost.kt: create / edit / AI-draft review, category fields, location picker, photo, priority.
+
+struct Pin: Equatable { let lat: Double; let lng: Double }
+
+private func pinMap(_ p: Pin) -> Doc { ["lat": p.lat, "lng": p.lng] }
+
+@MainActor
+final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate {
+    @Published var cat: Cat = .help
+    @Published var catLocked = false
+    @Published var editId: String? = nil
+    @Published var loading = false
+    @Published var title = ""
+    @Published var description = ""
+    @Published var area = ""
+    @Published var emirate = "DXB"
+    @Published var urgent = false
+    @Published var phone = ""
+    @Published var pin: Pin? = nil
+    @Published var schoolPin: Pin? = nil
+    @Published var homePin: Pin? = nil
+    @Published var photo: Data? = nil
+    @Published var existing: Post? = nil
+    /// category fields as plain text (bloodGroup, hospital, rent, role, masjid, school, time ...)
+    @Published var x: [String: String] = [:]
+    @Published var aiBusy = false
+    @Published var aiMessage: String? = nil
+    @Published var aiDraft = false
+    @Published var spamScore: Double = 0
+    @Published var recording = false
+    @Published var busy = false
+    @Published var error: String? = nil
+    @Published var done = false
+    /// 2.0.5: true when the post went live at once (general post)
+    @Published var published = false
+
+    private var started = false
+    private var recorder: AVAudioRecorder?
+    private var recFile: URL?
+
+    func f(_ k: String) -> String { x[k] ?? "" }
+    func setX(_ k: String, _ v: String) { x[k] = v }
+    func bindX(_ k: String, _ max: Int = 200) -> Binding<String> {
+        Binding(get: { self.x[k] ?? "" }, set: { self.x[k] = String($0.prefix(max)) })
+    }
+
+    func start(catId: String?, share: Bool, editId: String?, urgent: Bool = false) {
+        if started { return }
+        started = true
+        let me = Graph.me
+        cat = Cat.of(catId); catLocked = catId != nil; emirate = me.emirate; area = ""; phone = me.phone
+        // 2.0.4: emergency (urgent) alerts are admin-only
+        self.urgent = urgent && Graph.isAdmin
+        x = ["familyCountry": "971"]
+        self.editId = editId; loading = editId != nil
+        if let id = editId { launch { await self.loadForEdit(id) } }
+        // share == true: iOS phase 1 has no share extension yet, so there is nothing pending to draft from.
+    }
+
+    private func loadForEdit(_ id: String) async {
+        guard let p = await Graph.posts.get(id), p.posterUid == Graph.uid else {
+            loading = false; error = "This post cannot be edited."; return
+        }
+        var strings: [String: String] = [:]
+        for (k, v) in p.x {
+            if v is String || v is NSNumber || v is [Any] { strings[k] = anyText(v) }
+        }
+        if let m = p.x["moneyHelp"] as? Bool { strings["moneyHelp"] = m ? "yes" : "no" }
+        let timing = p.x.sub("timing")
+        strings["kind"] = timing.str("kind"); strings["time"] = timing.str("time"); strings["days"] = timing.str("days")
+        // 2.0.4: split the relative's E.164 number back into country code + local number for the country picker
+        for (k, v) in Family.split(strings["familyContact"] ?? "", strings["familyCountry"] ?? "") { strings[k] = v }
+        func pinOf(_ k: String) -> Pin? {
+            let m = p.x.sub(k); if let a = m.num("lat"), let b = m.num("lng") { return Pin(lat: a, lng: b) }; return nil
+        }
+        loading = false; cat = p.cat; catLocked = true; existing = p; title = p.title; description = p.description
+        area = p.area; emirate = p.emirate.ifBlank(emirate); urgent = p.priority == "urgent" && p.cat != .demise && Graph.isAdmin
+        phone = p.contactPhone.ifBlank(phone)
+        if let a = p.lat, let b = p.lng { pin = Pin(lat: a, lng: b) } else { pin = pinOf("mapPin") }
+        schoolPin = pinOf("schoolLocation"); homePin = pinOf("homeLocation"); x = strings
+    }
+
+    // ---------- AI: Malayalam voice ----------
+    private func applyOutcome(_ r: AiOutcome<AiDraft>, keepText: String = "") {
+        switch r {
+        case let .ok(d, _): applyDraft(d)
+        case let .limit(m), let .error(m):
+            aiBusy = false; aiMessage = m; description = description.ifBlank(keepText)
+        }
+    }
+
+    private func applyDraft(_ d: AiDraft) {
+        if !catLocked, let c = Cat.postable.first(where: { $0.rawValue == d.category }) { cat = c }
+        for (k, v) in d.fields { x[k] = anyText(v) }
+        if !d.descriptionMl.isBlank { x["descriptionMl"] = d.descriptionMl }
+        aiBusy = false; aiDraft = true; spamScore = d.spamScore
+        title = d.title.ifBlank(title); description = d.description.ifBlank(description)
+        area = d.area.ifBlank(area)
+        if EMIRATES.contains(where: { $0.code == d.emirate }) { emirate = d.emirate }
+        urgent = (d.priority == "urgent" || urgent) && Graph.isAdmin
+        aiMessage = "AI draft ready. Check every field before you post."
+    }
+
+    func toggleRecording() {
+        if recording { stopRecording(); return }
+        AVAudioSession.sharedInstance().requestRecordPermission { ok in
+            Task { @MainActor in
+                if ok { self.startRecording() } else { Toast.show("Microphone permission is needed for voice posts") }
+            }
+        }
+    }
+
+    private func startRecording() {
+        if recording { return }
+        do {
+            let s = AVAudioSession.sharedInstance()
+            try s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            try s.setActive(true)
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("voice")
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let f = dir.appendingPathComponent("note_\(nowMs()).wav")
+            // 16 kHz mono PCM WAV: a format Gemini reads directly (Android sends AAC ADTS)
+            let settings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+            ]
+            let r = try AVAudioRecorder(url: f, settings: settings)
+            r.delegate = self
+            guard r.record(forDuration: TimeInterval(MAX_VOICE_SECONDS)) else { throw AppError("record") }
+            recorder = r; recFile = f
+            recording = true
+            aiMessage = "Recording… speak in Malayalam (up to \(MAX_VOICE_SECONDS) seconds), then tap Stop."
+        } catch {
+            recording = false; aiMessage = "Could not start recording."
+        }
+    }
+
+    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        Task { @MainActor in self.finishRecording() }
+    }
+
+    func stopRecording() { recorder?.stop() }      // the delegate finishes the work
+
+    private func finishRecording() {
+        guard recorder != nil else { return }
+        recorder = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        let f = recFile
+        recording = false; aiBusy = true; aiMessage = nil
+        launch {
+            let bytes = f.flatMap { try? Data(contentsOf: $0) }
+            if let f = f { try? FileManager.default.removeItem(at: f) }     // voice notes are sent to AI once, then discarded
+            guard let b = bytes, b.count >= 800 else { self.aiBusy = false; self.aiMessage = "Nothing was recorded."; return }
+            self.applyOutcome(await AI.voiceToPost(b, mime: "audio/wav"))
+        }
+    }
+
+    func setPhoto(_ data: Data?) {
+        let bytes = data.flatMap { Images.compress($0) }
+        photo = bytes
+        error = bytes == nil ? "That photo could not be read." : nil
+    }
+
+    // ---------- submit ----------
+    private func validate() -> String? {
+        let ph = Phone.normalise(phone)
+        if !Phone.isValid(ph) { return "Enter a valid contact number" }
+        if cat == .blood && (f("bloodGroup").isBlank || f("hospital").isBlank) { return "Choose the blood group and enter the hospital" }
+        if cat == .demise && (f("deceasedName").isBlank || f("masjid").isBlank || f("prayerTime").isBlank) {
+            return "Enter the name, the masjid and the janaza prayer time"
+        }
+        if cat == .events && parseDate(f("eventDate")) == nil { return "Enter the event date as YYYY-MM-DD" }
+        if cat == .ladiesDiscount && (f("shop").isBlank || f("offer").isBlank) { return "Enter the shop and the offer" }
+        if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Enter the validity date as YYYY-MM-DD" }
+        if cat == .schoolUniform && (f("school").isBlank || f("size").isBlank) { return "Enter the school and the size" }
+        if cat == .schoolBook && f("grade").isBlank { return "Enter the grade" }
+        if cat == .demise && !Phone.isValid(familyNumber()) { return "Enter the relative's WhatsApp number with the right country code" }
+        if cat.isCarpool && (f("carpoolFrom").isBlank || f("carpoolTo").isBlank) { return "Enter where from and where to" }
+        if cat.isCarpool && f("carpoolTime").trimmed.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) == nil {
+            return "Enter the time as HH:MM (24 hour), for example 07:15"
+        }
+        if cat.isRide && f("school").isBlank { return "Enter the school" }
+        if cat.isRide && f("time").trimmed.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) == nil {
+            return "Enter the time as HH:MM (24 hour), for example 07:15"
+        }
+        if autoTitle().trimmed.count < 3 { return "Enter a title" }
+        return nil
+    }
+
+    private func autoTitle() -> String {
+        if !title.isBlank { return title }
+        switch cat {
+        case .demise: return f("deceasedName")
+        case .blood: return f("bloodGroup").isBlank ? "" : "\(f("bloodGroup")) blood needed at \(f("hospital"))"
+        case .ladiesDiscount: return "\(f("shop")): \(f("offer"))"
+        case .schoolUniform: return "Uniform, \(f("school")), size \(f("size"))"
+        case .schoolRideRequest: return "Pick-up & drop needed: \(f("school"))"
+        case .schoolRideOffer: return "Seats available: \(f("school"))"
+        case .carpoolOffer: return "Ride offered: \(f("carpoolFrom").trimmed) to \(f("carpoolTo").trimmed) at \(f("carpoolTime").trimmed)"
+        case .carpoolRequest: return "Anyone going from \(f("carpoolFrom").trimmed) to \(f("carpoolTo").trimmed) at \(f("carpoolTime").trimmed)?"
+        default: return ""
+        }
+    }
+
+    /// Category fields saved on the post. 2.0.4: new categories add their keys here (and to Post.categoryKeys).
+    private func categoryFields() -> Doc {
+        let keys: [String]
+        switch cat {
+        case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded"]
+        case .rooms: keys = ["rent", "roomType"]
+        case .jobs: keys = ["role", "company"]
+        case .events: keys = ["eventDate", "venue"]
+        case .demise: keys = ["deceasedName", "masjid", "prayerTime", "familyContact"]
+        case .ladies: keys = ["ladiesCategory"]
+        case .ladiesDiscount: keys = ["shop", "offer", "validity"]
+        case .schoolBook: keys = ["grade", "school", "curriculum", "subject", "condition", "mode"]
+        case .schoolUniform: keys = ["school", "size", "condition", "mode"]
+        case .schoolRideRequest: keys = ["school", "homeArea", "children"]
+        case .schoolRideOffer: keys = ["school", "routeArea", "seatsFree"]
+        case .carpoolOffer: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsFree"]
+        case .carpoolRequest: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded"]
+        default: keys = []
+        }
+        var m: Doc = [:]
+        for k in keys { let v = f(k).trimmed; if !v.isBlank { m[k] = v.take(200) } }
+        if cat.isCarpool && m["carpoolFor"] == nil { m["carpoolFor"] = "work" }
+        if cat == .demise {
+            m["familyContact"] = familyNumber()
+            m["familyCountry"] = familyDial()
+        }
+        if cat == .jobs { m["skills"] = Array(f("skills").split(separator: ",").map { String($0).trimmed }.filter { !$0.isBlank }.prefix(8)) }
+        if cat == .demise, let p = pin { m["mapPin"] = pinMap(p) }
+        if cat.isRide {
+            m["timing"] = ["kind": f("kind").ifBlank("both"), "time": f("time").trimmed, "days": f("days").trimmed.take(60)]
+            if let p = schoolPin { m["schoolLocation"] = pinMap(p) }
+            if let p = homePin { m["homeLocation"] = pinMap(p) }
+        }
+        if !f("descriptionMl").isBlank { m["descriptionMl"] = f("descriptionMl").take(2000) }
+        // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
+        if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(description) \(f("descriptionMl"))") }
+        return m
+    }
+
+    // ---------- 2.0.4 Demise News: relative's number = country code + local number (Data/Family.swift) ----------
+    func familyDial() -> String { Family.dial(country: f("familyCountry"), other: f("familyDialOther")) }
+    func familyNumber() -> String { Family.number(country: f("familyCountry"), other: f("familyDialOther"), local: f("familyLocal")) }
+
+    func submit() {
+        if let msg = validate() { error = msg; return }
+        busy = true; error = nil
+        launch {
+            do {
+                let title = self.autoTitle().trimmed
+                var x = self.categoryFields()
+
+                // Smart alerts: AI only fills a missing field (job skills). The matching rules themselves are local.
+                if self.cat == .jobs && ((x["skills"] as? [String]) ?? []).isEmpty {
+                    let skills = await AI.extractSkills("\(title). \(self.description)")
+                    if !skills.isEmpty { x["skills"] = skills }
+                }
+
+                // Duplicate check. Local trigram similarity first, Gemini only for borderline cases.
+                var duplicateOf = ""
+                if self.editId == nil {
+                    let recent = await Graph.posts.recentMine().filter { $0.category == self.cat.rawValue && !$0.closed }
+                    if let best = recent.map({ ($0, trigramSimilarity($0.title, title)) }).max(by: { $0.1 < $1.1 }) {
+                        if best.1 >= 0.80 { duplicateOf = best.0.id }
+                        else if best.1 >= 0.55, await AI.isDuplicate(best.0.title, title) { duplicateOf = best.0.id }
+                    }
+                }
+
+                let dateMs: Int64? = self.cat == .events ? parseDate(self.f("eventDate"))
+                    : self.cat == .ladiesDiscount ? parseDate(self.f("validity")) : nil
+                let post = Post(
+                    id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.description,
+                    area: self.area, emirate: self.emirate, priority: ((self.urgent && Graph.isAdmin) || self.cat == .demise) ? "urgent" : "normal",
+                    lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: Phone.normalise(self.phone),
+                    aiFlagged: !duplicateOf.isBlank || self.spamScore >= 0.6,
+                    aiDuplicateOf: duplicateOf, aiSpamScore: self.spamScore,
+                    expiresAt: Graph.posts.expiryFor(self.cat, dateMs),
+                    x: x, audience: NotifyRules.audienceFor(self.cat, emirate: self.emirate, area: self.area, x: x)
+                )
+                // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
+                let live = self.editId == nil ? Graph.posts.publishesInstantly(post)
+                    : self.existing?.status == "approved" && Graph.posts.publishesInstantly(post)
+                if self.editId == nil { _ = try await Graph.posts.create(post, photo: self.photo) }
+                else { try await Graph.posts.update(post, photo: self.photo, before: self.existing) }
+                self.busy = false; self.published = live; self.done = true
+            } catch {
+                self.busy = false; self.error = "Could not send the post: \(error.localizedDescription)"
+            }
+        }
+    }
+}
+
+/// Photo compression like Android's Images.compress: longest side 1280, JPEG, at most 300 KB.
+enum Images {
+    static func compress(_ data: Data) -> Data? {
+        guard let img = UIImage(data: data) else { return nil }
+        let maxSide: CGFloat = 1280
+        let s = img.size
+        let scale = min(1, maxSide / max(s.width, s.height))
+        let size = CGSize(width: (s.width * scale).rounded(), height: (s.height * scale).rounded())
+        let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+        var q: CGFloat = 0.85
+        while q > 0.2 {
+            if let d = small.jpegData(compressionQuality: q), d.count <= MAX_PHOTO_BYTES { return d }
+            q -= 0.1
+        }
+        return small.jpegData(compressionQuality: 0.2).flatMap { $0.count <= MAX_PHOTO_BYTES ? $0 : nil }
+    }
+}
+
+// =====================================================================================
+// Create post (also the edit screen)
+// =====================================================================================
+struct CreatePostScreen: View {
+    let catId: String?
+    let share: Bool
+    let editId: String?
+    var urgent: Bool = false
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @StateObject private var vm = CreatePostModel()
+    @State private var photoItem: PhotosPickerItem? = nil
+
+    var body: some View {
+        let cat = vm.cat
+        Screen(vm.editId != nil ? "Edit post" : share ? "Review AI draft" : "Create post", onBack: { nav.back() }) {
+            if vm.loading {
+                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+            } else {
+                // ---- AI helper: Malayalam voice ----
+                if vm.editId == nil && session.state.config.aiEnabled {
+                    NtCard {
+                        HStack(spacing: 10) {
+                            if vm.recording { Pill(text: "■  Stop", filled: true, expand: true) { vm.stopRecording() } }
+                            else { Pill(text: "🎤  Speak in Malayalam", filled: false, enabled: !vm.aiBusy, expand: true) { vm.toggleRecording() } }
+                            if vm.aiBusy { ProgressView().tint(.violet) }
+                        }
+                        if let m = vm.aiMessage { Text(m).font(.system(size: 13)).foregroundColor(vm.aiDraft ? .indigo : .muted) }
+                        Note(S.aiFreeTierNote)
+                    }
+                }
+
+                NtCard {
+                    if !vm.catLocked {
+                        let options = Cat.postable + (session.state.isAdmin ? [Cat.committee, .support] : [])
+                        Dropdown(label: "Category", value: cat.label, options: options.map { $0.label }) { l in
+                            if let c = options.first(where: { $0.label == l }) { vm.cat = c }
+                        }
+                    } else { TagChip(cat.label, bg: cat.tint.color.opacity(0.45)) }
+
+                    CategoryFields(cat: cat, vm: vm)
+
+                    if cat != .ladiesDiscount && cat != .schoolUniform && !cat.isRide && !cat.isCarpool {
+                        Field(cat == .demise || cat == .blood ? "Title (optional)" : cat == .schoolBook ? "Book title" : "Title",
+                              Binding(get: { vm.title }, set: { vm.title = String($0.prefix(140)) }))
+                    }
+                    Field("Details (English or Malayalam)", Binding(get: { vm.description }, set: { vm.description = String($0.prefix(4000)) }),
+                          singleLine: false, minLines: 3)
+                    if cat == .help {
+                        Text("Does this involve money or charity?").font(.system(size: 13)).foregroundColor(.muted)
+                        ChipRow(options: ["No", "Yes"], selected: vm.f("moneyHelp") == "yes" ? "Yes" : "No") { v in
+                            vm.setX("moneyHelp", v == "Yes" ? "yes" : "no")
+                        }
+                    }
+                    if !vm.f("descriptionMl").isBlank {
+                        Field("Malayalam version", vm.bindX("descriptionMl", 2000), singleLine: false, minLines: 2)
+                    }
+                }
+
+                NtCard {
+                    Dropdown(label: "Emirate", value: EMIRATES.first { $0.code == vm.emirate }?.name ?? "", options: EMIRATES.map { $0.name }) { n in
+                        vm.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.emirate
+                    }
+                    Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
+                    Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(16)) }), keyboard: .phonePad)
+                    Note("Members contact you only through the Call and WhatsApp buttons.")
+                }
+
+                // 2.0.4: emergency (urgent) alerts can be sent by FCB Dubai admins only (also enforced by firestore.rules)
+                if cat != .demise && session.state.isAdmin {
+                    NtCard {
+                        Text("Priority").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                        ChipRow(options: ["Normal", "High priority (urgent)"], selected: vm.urgent ? "High priority (urgent)" : "Normal") { v in
+                            vm.urgent = v != "Normal"
+                        }
+                        if vm.urgent { Note("Emergency alert: shows a red URGENT badge and notifies every member. Only admins can send these.") }
+                    }
+                }
+
+                if !cat.isRide && !cat.isCarpool {
+                    NtCard {
+                        LocationPicker(label: cat == .demise ? "Masjid map pin" : "Map location (optional)", value: vm.pin) { vm.pin = $0 }
+                    }
+                }
+
+                NtCard {
+                    Text("Photo (optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                    if let photo = vm.photo {
+                        if let img = UIImage(data: photo) {
+                            Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(maxHeight: 200).clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        Note("\(photo.count / 1024) KB after compression")
+                    } else if let e = vm.existing, e.inlinePhoto || !e.photoUrl.isBlank {
+                        Note("This post already has a photo. Choose a new one to replace it.")
+                    }
+                    HStack(spacing: 10) {
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            Text(vm.photo == nil ? "Choose photo" : "Change photo").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                                .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 40)
+                                .background(Capsule().fill(Color.lavenderChip))
+                        }
+                        if vm.photo != nil { Pill(text: "Remove", filled: false, expand: true) { vm.photo = nil } }
+                    }
+                }
+
+                if let e = vm.error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+                let goesLive = Graph.posts.publishesInstantly(Post(category: cat.rawValue,
+                    priority: ((vm.urgent && session.state.isAdmin) || cat == .demise) ? "urgent" : "normal",
+                    x: cat == .help ? ["moneyHelp": vm.f("moneyHelp") == "yes" || Approval.mentionsMoney("\(vm.title) \(vm.description)")] : [:]))
+                    && (vm.editId == nil || vm.existing?.status == "approved")
+                if !goesLive && !session.state.isAdmin {
+                    Note(session.state.user?.needsApproval == true ? "Your next post will be checked by FCB Dubai before it goes live."
+                         : "This kind of post is checked by FCB Dubai before it goes live.")
+                }
+                PrimaryButton(goesLive ? (vm.editId != nil ? "Save" : "Post now")
+                              : vm.editId != nil ? "Save and send for approval" : "Send for approval",
+                              enabled: !vm.aiBusy && !vm.recording, busy: vm.busy) { vm.submit() }
+                Note("Every post is checked by FCB Dubai admins before it becomes public.")
+            }
+        }
+        .onAppear { vm.start(catId: catId, share: share, editId: editId, urgent: urgent) }
+        .onChange(of: photoItem) { item in
+            guard let item = item else { return }
+            launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }
+        }
+        .onChange(of: vm.done) { d in
+            if d { Toast.show(vm.published ? "Posted. It is live now." : "Sent to FCB Dubai for approval"); nav.back() }
+        }
+    }
+}
+
+private struct CategoryFields: View {
+    let cat: Cat
+    @ObservedObject var vm: CreatePostModel
+
+    private func F(_ key: String, _ label: String, _ kb: UIKeyboardType = .default) -> some View {
+        Field(label, vm.bindX(key), keyboard: kb)
+    }
+
+    var body: some View {
+        switch cat {
+        case .blood:
+            Dropdown(label: "Blood group needed", value: vm.f("bloodGroup"), options: BLOOD_GROUPS) { vm.setX("bloodGroup", $0) }
+            F("hospital", "Hospital")
+            F("unitsNeeded", "Units needed", .numberPad)
+        case .rooms:
+            Dropdown(label: "Room type", value: vm.f("roomType"), options: ROOM_TYPES) { vm.setX("roomType", $0) }
+            F("rent", "Rent (AED per month)", .numberPad)
+        case .jobs:
+            F("role", "Role"); F("company", "Company"); F("skills", "Skills, separated by commas")
+        case .events:
+            F("eventDate", "Event date (YYYY-MM-DD)"); F("venue", "Venue")
+        case .demise:
+            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo)
+            F("deceasedName", "Name of the deceased")
+            F("masjid", "Masjid")
+            F("prayerTime", "Janaza prayer time (e.g. Today after Asr, 3:45 PM)")
+            // 2.0.4: the relative's WhatsApp number with a country picker (UAE, India, Saudi or any country)
+            Text("Relative's WhatsApp number (for condolences)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            let country = COUNTRIES.first { $0.dial == vm.f("familyCountry") && !$0.dial.isEmpty } ?? COUNTRIES[COUNTRIES.count - 1]
+            Dropdown(label: "Country", value: countryLabel(country), options: COUNTRIES.map(countryLabel)) { label in
+                if let c = COUNTRIES.first(where: { countryLabel($0) == label }) { vm.setX("familyCountry", c.dial) }
+            }
+            if country.dial.isEmpty {
+                Field("Country code (digits only, e.g. 20 for Egypt)", Binding(get: { vm.f("familyDialOther") },
+                      set: { vm.setX("familyDialOther", String($0.filter { $0.isNumber }.prefix(4))) }), keyboard: .numberPad)
+            }
+            Field("WhatsApp number", Binding(get: { vm.f("familyLocal") },
+                  set: { vm.setX("familyLocal", String($0.filter { $0.isNumber || $0 == " " }.prefix(16))) }), keyboard: .phonePad,
+                  placeholder: country.dial == "971" ? "50 123 4567" : country.dial == "91" ? "98765 43210" : nil)
+            Note("Members can send a condolence message to this number on WhatsApp. Janaza notices are high priority: once approved, every member is notified.")
+        case .ladies:
+            F("ladiesCategory", "Topic (e.g. tailoring, cooking, childcare)")
+        case .ladiesDiscount:
+            F("shop", "Shop"); F("offer", "Offer"); F("validity", "Valid till (YYYY-MM-DD)")
+        case .schoolBook:
+            F("school", "School")
+            Dropdown(label: "Curriculum", value: vm.f("curriculum"), options: CURRICULA) { vm.setX("curriculum", $0) }
+            F("grade", "Grade"); F("subject", "Subject")
+            Dropdown(label: "Condition", value: vm.f("condition"), options: CONDITIONS) { vm.setX("condition", $0) }
+            ChipRow(options: ["swap", "giveaway"], selected: vm.f("mode").isBlank ? nil : vm.f("mode")) { vm.setX("mode", $0) }
+        case .schoolUniform:
+            F("school", "School"); F("size", "Size")
+            Dropdown(label: "Condition", value: vm.f("condition"), options: CONDITIONS) { vm.setX("condition", $0) }
+            ChipRow(options: ["swap", "giveaway"], selected: vm.f("mode").isBlank ? nil : vm.f("mode")) { vm.setX("mode", $0) }
+        case .schoolRideRequest, .schoolRideOffer:
+            let offer = cat == .schoolRideOffer
+            F("school", "School")
+            LocationPicker(label: "School location", value: vm.schoolPin) { vm.schoolPin = $0 }
+            if offer { F("routeArea", "Route / area you drive through") } else { F("homeArea", "Home area") }
+            LocationPicker(label: "Home location (used only for matching)", value: vm.homePin) { vm.homePin = $0 }
+            Text("Timing").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: ["pickup", "drop", "both"], selected: vm.f("kind").ifBlank("both")) { vm.setX("kind", $0) }
+            F("time", "Time, 24 hour (e.g. 07:15)")
+            F("days", "Days (e.g. Mon to Fri)")
+            if offer { F("seatsFree", "Seats free", .numberPad) } else { F("children", "Number of children", .numberPad) }
+            Note(S.rideSafetyNote)
+        case .carpoolOffer, .carpoolRequest:
+            let offer = cat == .carpoolOffer
+            Text(offer ? "Offer a ride" : "Anyone going my way?").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: ["Work", "School"], selected: vm.f("carpoolFor") == "school" ? "School" : "Work") { vm.setX("carpoolFor", $0.lowercased()) }
+            F("carpoolFrom", "From (area or landmark)")
+            F("carpoolTo", "To (area, office or school)")
+            F("carpoolTime", "Time, 24 hour (e.g. 07:15)")
+            F("carpoolDays", "Days (e.g. Sun to Thu)")
+            if offer { F("seatsFree", "Seats free", .numberPad) } else { F("seatsNeeded", "Seats needed", .numberPad) }
+        default:
+            EmptyView()
+        }
+    }
+}
+
+// ---------- one-shot location ----------
+@MainActor
+final class OneShotLocation: NSObject, CLLocationManagerDelegate {
+    private let m = CLLocationManager()
+    private var cont: CheckedContinuation<CLLocation?, Never>?
+
+    func get() async -> CLLocation? {
+        await withCheckedContinuation { c in
+            cont = c
+            m.delegate = self
+            m.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            switch m.authorizationStatus {
+            case .notDetermined: m.requestWhenInUseAuthorization()
+            case .denied, .restricted: finish(nil)
+            default: m.requestLocation()
+            }
+        }
+    }
+
+    private func finish(_ l: CLLocation?) { cont?.resume(returning: l); cont = nil }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            switch manager.authorizationStatus {
+            case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+            case .denied, .restricted: self.finish(nil)
+            default: break
+            }
+        }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        Task { @MainActor in self.finish(locations.last) }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in self.finish(nil) }
+    }
+}
+
+/// Map pin without a paid Maps SDK: the device's current position, or a pasted Google Maps link.
+struct LocationPicker: View {
+    let label: String
+    let value: Pin?
+    let onChange: (Pin?) -> Void
+    @State private var link = ""
+    @State private var busy = false
+    @State private var hint: String? = nil
+    @State private var locator: OneShotLocation? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            if let v = value {
+                HStack {
+                    Text(String(format: "📍 %.5f, %.5f", v.lat, v.lng)).font(.system(size: 14)).foregroundColor(.ink)
+                    Spacer()
+                    Pill(text: "Clear", filled: false) { onChange(nil) }
+                }
+            }
+            Pill(text: busy ? "Finding…" : "Use my current location", icon: "mappin.and.ellipse", filled: false, enabled: !busy, expand: true) {
+                busy = true; hint = nil
+                let l = OneShotLocation(); locator = l
+                launch {
+                    let loc = await l.get()
+                    busy = false; locator = nil
+                    if let c = loc?.coordinate { onChange(Pin(lat: c.latitude, lng: c.longitude)) }
+                    else { hint = "Location not available. Turn on location, or paste a Google Maps link." }
+                }
+            }
+            Field("Or paste a Google Maps link", Binding(get: { link }, set: { v in
+                link = v
+                if let ll = Geo.parseLatLng(v) { onChange(Pin(lat: ll.lat, lng: ll.lng)); hint = nil }
+            }))
+            if !link.isBlank && Geo.parseLatLng(link) == nil {
+                Note("No coordinates found in that link. Open the place in Google Maps and copy the full link from the address bar, or use the button above.")
+            }
+            if let h = hint { Note(h) }
+        }
+    }
+}
+
+private func countryLabel(_ c: Country) -> String { c.dial.isEmpty ? c.name : "\(c.name) (+\(c.dial))" }
+

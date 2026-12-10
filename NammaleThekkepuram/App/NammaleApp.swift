@@ -1,0 +1,125 @@
+import SwiftUI
+import UIKit
+import UserNotifications
+import FirebaseCore
+import FirebaseAuth
+import FirebaseFirestore
+import FirebaseAppCheck
+import GoogleSignIn
+
+/// App Check: App Attest on real devices in release builds, the debug provider in debug builds / the simulator.
+/// (Firebase AI Logic is protected by App Check, same as Play Integrity on Android.)
+final class NtAppCheckFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        #if DEBUG || targetEnvironment(simulator)
+        return AppCheckDebugProvider(app: app)
+        #else
+        return AppAttestProvider(app: app)
+        #endif
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        AppCheck.setAppCheckProviderFactory(NtAppCheckFactory())
+        FirebaseApp.configure()
+        let settings = FirestoreSettings()
+        settings.cacheSettings = PersistentCacheSettings()      // offline cache, like Android's default persistence
+        Firestore.firestore().settings = settings
+        Poller.register()                                       // must be registered before launch finishes
+        UNUserNotificationCenter.current().delegate = self
+        Push.configure()                                        // 2.0.5 server push (FCM via APNs)
+        return true
+    }
+
+    // 2.0.5: APNs token -> FCM; data pushes from the workers
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Push.setApnsToken(deviceToken)
+    }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("NT APNs: \(error.localizedDescription)")
+    }
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        Task { @MainActor in
+            Push.handle(userInfo)
+            completionHandler(.newData)
+        }
+    }
+
+    func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        if GIDSignIn.sharedInstance.handle(url) { return true }
+        Task { @MainActor in AppLinks.handle(url) }
+        return true
+    }
+
+    // Show notifications while the app is open, like Android heads-up notifications.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    // Notification tap -> route (post/<id>, prayer, rate/<type>, home ...)
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        Task { @MainActor in
+            if var r = Notifier.route(from: info) {
+                if r == "welcome" { r = "rules" }
+                if r.hasPrefix("post/") { Graph.local.pendingPostId = String(r.dropFirst(5)) }
+                NavBus.shared.go(r)
+            }
+            completionHandler()
+        }
+    }
+}
+
+/// Deep links: old email invite links (invite email only), invite links, post links (https://my-thekkepuram.web.app/p/<id>, mythekkepuram://p/<id>).
+@MainActor
+enum AppLinks {
+    static func handle(_ url: URL) {
+        switch DeepLinks.parse(url) {
+        case let .emailSignIn(link, email):
+            // 2.0.4: email-link sign-in removed. An old Firebase invite link only records the invite email
+            // (onboarding locks it); the member then taps "Continue with Google".
+            if !email.isBlank && Graph.auth.currentUser == nil { Graph.local.pendingInviteEmail = email }
+        case let .openPost(id):
+            // kept until the member is signed in and approved; MainShell opens it
+            Graph.local.pendingPostId = id
+            if Session.shared.state.gate == .approved { NavBus.shared.go("post/\(id)") }
+        case let .inviteInfo(email, by):
+            if !email.isBlank { Graph.local.pendingInviteEmail = email }
+            if !by.isBlank { Graph.local.pendingInviteBy = by }
+        case .none:
+            break
+        }
+    }
+}
+
+@main
+struct NammaleApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            AppRoot()
+                .onAppear { Session.shared.start() }
+                .onOpenURL { url in
+                    if GIDSignIn.sharedInstance.handle(url) { return }
+                    AppLinks.handle(url)
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in
+                    if let url = a.webpageURL { AppLinks.handle(url) }
+                }
+        }
+        .onChange(of: phase) { p in
+            guard p == .active, Session.shared.state.gate == .approved else { return }
+            Task {
+                await Poller.pollNow()
+                await PrayerAlerts.reschedule()
+            }
+        }
+    }
+}

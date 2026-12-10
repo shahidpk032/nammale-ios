@@ -1,0 +1,104 @@
+import Foundation
+import UIKit
+import FirebaseMessaging
+
+/// 2.0.5 server push (port of notify/Notify.kt Topics + FcmService).
+/// The workers send data-only FCM messages: one topic per tab ("tab_{key}"), "all" for urgent / janaza, a personal
+/// topic "u_{uid}", and tokens in fcmTokens/{uid} for one-admin-at-a-time alerts. The phone applies the member's
+/// switches and quiet hours here, exactly as Android does. On-device polling stays on as a safety net on iPhone
+/// (iOS may hold back background pushes); the notification id is the post id, so nothing shows twice.
+@MainActor
+final class Push: NSObject, MessagingDelegate {
+    static let shared = Push()
+
+    nonisolated static func configure() {
+        Task { @MainActor in Messaging.messaging().delegate = shared }
+    }
+
+    nonisolated static func setApnsToken(_ token: Data) {
+        Task { @MainActor in Messaging.messaging().apnsToken = token }
+    }
+
+    /// After the member is in the app: register with APNs, follow the tab switches, save the token.
+    static func start() {
+        UIApplication.shared.registerForRemoteNotifications()
+        syncTopics()
+        Messaging.messaging().token { tok, _ in
+            if let tok = tok { Task { await Graph.community.saveToken(tok) } }
+        }
+    }
+
+    static func syncTopics() {
+        let u = Graph.me
+        let l = Graph.local
+        let m = Messaging.messaging()
+        func set(_ topic: String, _ on: Bool) {
+            if on { m.subscribe(toTopic: topic) } else { m.unsubscribe(fromTopic: topic) }
+        }
+        set("all", true)
+        set("important", true)
+        for t in Tabs.all where t != Tabs.members && t != Tabs.yourPosts {
+            let on = (t.notifKey == nil || l.notif(t.notifKey!)) && (t != Tabs.ladies || u.isFemale)
+            set(t.topic, on)
+        }
+        if !u.uid.isBlank { set("u_\(u.uid)", true) }
+    }
+
+    nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
+        guard let tok = fcmToken else { return }
+        Task { @MainActor in if Graph.uid != nil { await Graph.community.saveToken(tok) } }
+    }
+
+    /// A data push from the workers.
+    static func handle(_ info: [AnyHashable: Any]) {
+        var d: [String: String] = [:]
+        for (k, v) in info { if let k = k as? String, let s = v as? String { d[k] = s } }
+        let l = Graph.local
+        let l5 = Graph.local205
+        if d["type"] != "welcome" && !l.approved { return }
+        switch d["type"] ?? "" {
+        case "welcome":
+            let first = d["firstName"] ?? ""
+            if l5.once("welcome_push") {
+                Notifier.show(.important, title: "Welcome to Nammale Thekkepuram\(first.isBlank ? "" : ", \(first)")! 🤍",
+                              body: "We're so happy to have you with us. Tap to say hello to the family.", route: "welcome", tag: "welcome")
+            }
+            return
+        case "newMember":
+            guard l.admin, l.notif(NotifKeys.members) else { return }
+            let uid = d["uid"] ?? ""
+            if l5.once("nm_\(uid)") {
+                let sub = [d["houseName"] ?? "", emirateName(d["emirate"])].filter { !$0.isBlank }.joined(separator: " · ")
+                Notifier.show(.important, title: "New member waiting: \(d["name"] ?? "")", body: sub + ". Tap to review.",
+                              route: "admin/approvals", tag: "nm_\(uid)")
+            }
+            return
+        case "expiry":
+            let id = d["postId"] ?? ""
+            if !id.isBlank && l5.once("exp_\(id)_\(d["expiresAt"] ?? "")") {
+                Notifier.show(.category, title: "Your post disappears tomorrow", body: "Extend 10 more days? \"\(d["title"] ?? "")\"",
+                              postId: id, tag: "exp_\(id)")
+            }
+            return
+        case "volunteer", "govt":
+            guard let tab = Tabs.of(d["type"]) else { return }
+            if let k = tab.notifKey, !l.notif(k) { return }
+            let id = d["id"] ?? ""
+            if l5.once("\(tab.key)_\(id)") {
+                Notifier.show(.category, title: tab.label, body: d["title"] ?? "", route: tab.route, tag: "\(tab.key)_\(id)")
+            }
+            return
+        default: break
+        }
+        guard let postId = d["postId"], !postId.isBlank else { return }
+        let p = Post(id: postId, category: d["category"] ?? "", title: d["title"] ?? "", emirate: d["emirate"] ?? "",
+                     priority: d["priority"] ?? "normal", posterUid: d["posterUid"] ?? "", important: d["important"] == "true",
+                     ladiesOnly: d["ladiesOnly"] == "true",
+                     x: ["deceasedName": d["deceasedName"] ?? "", "masjid": d["masjid"] ?? "", "prayerTime": d["prayerTime"] ?? ""],
+                     audience: ["emirate": d["emirate"] ?? "",
+                                "bloodGroups": (d["bloodGroups"] ?? "").split(separator: ",").map(String.init).filter { !$0.isBlank },
+                                "skills": (d["skills"] ?? "").split(separator: ",").map(String.init).filter { !$0.isBlank }])
+        guard let ch = NotifyRules.channelFor(p, l) else { return }
+        if l.markNotified(p.id) { Notifier.showPost(ch, p) }
+    }
+}

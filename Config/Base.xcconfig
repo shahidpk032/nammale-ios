@@ -1,0 +1,10 @@
+// Shared build settings. Values that are specific to Mohamed's accounts live in the optional
+// Config/Local.xcconfig (not in the source zip). Copy Local.xcconfig.template to Local.xcconfig and fill it in.
+
+// Apple Developer Team ID (10 characters, Xcode > Settings > Accounts). Empty = choose the team in Xcode.
+NT_DEVELOPMENT_TEAM = J35LR8WZ6W
+
+// REVERSED_CLIENT_ID from GoogleService-Info.plist (needed for Google sign-in to return to the app).
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.REPLACE_WITH_REVERSED_CLIENT_ID
+
+#include? "Local.xcconfig"
