@@ -1,58 +1,52 @@
-# Prompt for Claude: NAMMALE THEKKEPURAM iPhone app (SwiftUI)
+# Prompt for Claude: NAMMALE THEKKEPURAM iPhone app (SwiftUI), version 2.0.5
 
-You are continuing the iPhone port of the Android app NAMMALE THEKKEPURAM 2.0.4 (`com.mythekkepuram.app`,
-Firebase project `my-thekkepuram`). The source is in this zip. Read `BUILD_STEPS.md` and `Features/README.md` first.
+You are continuing the iPhone app of NAMMALE THEKKEPURAM 2.0.5 (`com.mythekkepuram.app`, Firebase project `my-thekkepuram`,
+App Store Connect app id 6845664119, Team J35LR8WZ6W). It is a port of the Android app 2.0.5 (versionName 2.0.5).
+Read `BUILD_STEPS.md` and `Features/README.md` first. The Android Kotlin source is the source of truth for behaviour.
 
 ## Hard rules
-- The UI is locked: it must look and read exactly like Android. Home grid of 4 columns of round pastel emoji tiles in this
-  order: Help, Blood Needed, Rooms for Rent, Jobs, Businesses, Our Businesses, Events, Demise News, Prayer Times,
-  Classifieds, News, Emergency, Innovation, Ladies Only (lock unless woman or admin), School, Flights, Carpool. Bottom nav: Home, Prayer, Emergency, More.
-  Same colours (Indigo #20025A, Violet #50139E, Lavender #F5F1FC, LavenderChip #EDE6FA), same wording, same order.
-  Use the logo images in Assets (`LogoFull`, `LogoMark`); never retype the app name in another font.
-  Do not change the UI unless Mohamed says so.
-- Ad-free. English. iOS safe areas respected.
-- Same Firebase backend and data model as Android. Do not change Firestore data, rules or indexes, and do not deploy.
-- Never print or commit secrets. `GoogleService-Info.plist` and `Config/Local.xcconfig` stay out of git and zips.
-- Nothing is submitted to Apple or published without Mohamed's go-ahead.
-- No "test", "tester" or "beta" wording in the app or store text; promo text never says who built the app.
+- The UI is LOCKED: it must look and read exactly like Android. New elements copy existing styles; no new visual style.
+  Colours: Indigo #20025A, Violet #50139E, Lavender #F5F1FC, LavenderChip #EDE6FA. Logo images in Assets (`LogoFull`, `LogoMark`).
+- Ad-free. English. Respect the iOS safe areas (nav bar, banners, system insets).
+- Same Firebase backend and data model as Android. Do not change Firestore data, rules or indexes, and do not deploy anything.
+- Never print or commit secrets: no `.p8`, `.p12`, provisioning profile, `GoogleService-Info.plist` or `Config/Local.xcconfig`
+  in git, zips or logs. CI gets them only from encrypted GitHub Actions secrets.
+- Nothing is submitted for App Store review, and no external testers are added, without Mohamed's go-ahead.
+- No "test", "tester" or "beta" wording in the app or store text; store text never says who built the app.
+- Android is not changed for iOS-only items (Sign in with Apple).
 
 ## Architecture
-- SwiftUI, iOS 16+, Swift 5 mode, XcodeGen (`project.yml`), SPM: Firebase 12 (Auth, Firestore, Storage, AI, AppCheck), GoogleSignIn 9.
-- `App/NammaleApp.swift`: entry, App Check, Firestore cache, notifications delegate, deep links.
-- `Core/`: constants (categories `Cat`, emirates, business types, links) and pure helpers.
-- `Data/`: `Models.swift`, `Repos.swift` (UserRepo, PostRepo, InviteRepo, RatesRepo, AdminRepo), `Session.swift`
-  (gates: loading, signedOut, onboarding, pending, rejected, approved; `Graph`, `Access`, `LiveList`, `LiveDoc`), `Local.swift`.
-- `Auth/AuthManager.swift`: Google sign-in only (since the Google-only change of 10 Dec 2026), sign out, delete account.
-- `AI/AI.swift`: Gemini via Firebase AI Logic with daily caps (`aiUsage`) and a 30-day cache (`aiCache`), like Android.
-- `Notify/Notify.swift`: local notifications, background refresh poller, prayer alerts.
-- `UI/`: `AppRoot` (routes, nav, bottom bar, FAB), `Components`, `HomeAndPosts`, `AuthScreens`, `CreatePost`,
-  `Sections` (rates, school, ladies, prayer, emergency, support), `More` (more, invite, feedback, Ask AI, Our Businesses,
-  settings, notifications), `Admin` (10 admin screens), and the 2.0.4 screens `Flights`, `Carpool`, `Events`, `Location`.
-- 2.0.4 data: `Data/FlightsData.swift`, `Data/EventsData.swift`, `Data/Loc.swift` (on-device location), `Data/Family.swift`,
-  `Share/Intro.swift` (per-category WhatsApp intros, condolence). Map of features to files: `Features/README.md`.
-- The Android Kotlin source is the source of truth for behaviour; match it screen by screen.
+- SwiftUI, iOS 16+, Swift 5 mode, XcodeGen (`project.yml`). SPM: Firebase 12 (Auth, Firestore, Storage, AI, AppCheck,
+  Messaging), GoogleSignIn 9.
+- `App/NammaleApp.swift`: entry, App Check, Firestore cache, APNs/FCM hooks, notification taps, deep links.
+- `Core/`: `Constants.swift` (categories, links, notification keys), `Tabs.swift` (2.0.5 tabs/FCM topics, `Approval`,
+  `Expiry`), `Util.swift`.
+- `Data/`: `Models.swift`, `Repos.swift` (users, posts with the 2.0.5 approval model, invites, rates, admin),
+  `Session.swift` (gates and `Graph`), `Local.swift`, `Local205.swift` (unread, quiet hours, saved, steps),
+  `V205Data.swift` (engagement, community/presence, badges, welcome text, Volunteer, Walkers, Govt),
+  `Steps.swift` (HealthKit, then CoreMotion), `FlightsData.swift` (cached fares + 2.0.5 date-range search through the worker).
+- `Auth/`: `AuthManager.swift` (Google), `AppleSignIn.swift` (Sign in with Apple via Firebase `apple.com` with a nonce,
+  token revocation on account deletion).
+- `Notify/`: `Notify.swift` (local notifications, poller, prayer alerts, quiet hours), `Push.swift` (FCM topics `tab_{key}`,
+  `all`, `u_{uid}`, token in `fcmTokens/{uid}`; mirrors Android FcmService).
+- `UI/`: `AppRoot`, `Components`, `HomeAndPosts`, `AuthScreens`, `CreatePost`, `Sections`, `More`, `Admin`, `Flights`,
+  `Carpool`, `Events`, `Location`, `V205Ui` (badges, chips, report sheet, house rules, quiet hours), `Community205`
+  (Volunteer, UAE Govt Announcements, Walkers, Saved).
 
-## Status
-- Version 2.0.4 (Android 2.0.4 parity, including Flights, Carpool, event registration, current location, the condolence
-  button, per-category WhatsApp intros, admin-only emergency alerts, Ladies Only for women and admins).
-- Written without a Mac. Checked on Linux with Swift 6.1 (Swift 5 language mode): every file parses (`swiftc -parse`);
-  Constants, Util, Local, Models, Family, Intro, FlightsData and EventsData type-check against stubs, and 22 runtime checks of the
-  2.0.4 helpers pass (phone numbers, condolence and intro texts, Book URLs, fares, alerts, carpool categories).
-  The SwiftUI and Firebase files have never been compiled: the first job is to build (Xcode, or Codemagic
-  `ios-compile-check`) and fix compile errors without changing behaviour or UI.
-- Rules of thumb found while checking: anything that reads `Graph.me`, `Graph.isAdmin`, `Graph.config` or `Toast` must run on
-  the main actor (`@MainActor`), and two Swift files in the target must never share a file name.
-
-## 2.0.4 Google sign-in only (10 Dec 2026)
-Mohamed: "Now google signin working we can remove continue with email". Same change as Android versionCode 10.
-- `UI/AuthScreens.swift` `WelcomeScreen`: only "Continue with Google". Removed the "Sign in with email" / "New here? Create
-  account" buttons, the email + password / create-account / forgot-password form, the email-link "Finish your invite" card,
-  `EmailMode` and the unused `ModeLink`. If Google sign-in fails, the error is shown in red; it no longer opens the email form.
-- `Auth/AuthManager.swift`: removed `emailSignIn`, `emailSignUp`, `resetPassword`, `completeEmailLink` and
-  `pendingEmailLink`. Kept `sendVerification`. Google-unavailable message: "Google sign-in isn't available right now,
-  please use email" → "Google sign-in isn't available right now".
-- `App/NammaleApp.swift`: an old Firebase email invite link (`DeepLink.emailSignIn`) only records the invite email
-  (`pendingInviteEmail`, if not signed in), and doesn't sign in. Onboarding shows "Email (from your invite)".
-- WhatsApp invite text (`Data/Repos.swift`): "Sign in with Google or email using \(email)." → "Sign in with Google using \(email)."
-- App Store note: with email sign-in gone, Google is the only login. Apple's rule 4.8 may lead the reviewer to ask for
-  Sign in with Apple (see BUILD_STEPS.md).
+## Status (10 Dec 2026)
+- 2.0.5 feature parity: approval model (general posts live at once; Demise, Blood, urgent, important and money/charity Help
+  wait for FCB Dubai), 10-day post life with 2 extensions, views/Ameen/saved/pin/resolve, 3-report auto-hide, admin
+  flagged-post review and "next post needs approval", Volunteer, UAE Govt Announcements, Walkers (steps, opt-in leaderboard,
+  walking groups), Flights one way/return with date ranges, Bismillah welcome text from `config/welcome` (in-app fallback),
+  house rules, unread badges, members pill, quiet hours, server push (FCM via APNs) with on-device polling kept as a safety net,
+  condolence share signed with first + last name and Demise group share with store links.
+- iOS only: Sign in with Apple below the Google button (Apple's standard black button, same height and pill shape).
+  New Apple members get the same onboarding/approval/welcome flow; hidden relay emails show as "Email (hidden by Apple)",
+  and the existing Full name field asks for the name when Apple doesn't share it.
+- Built by GitHub Actions (private repo `shahidpk032/nammale-ios`, workflow `iOS build`, mode `release`), signed with the
+  App Store distribution certificate and the "Nammale AppStore" profile, uploaded to TestFlight.
+- Not done: the dissolve animation on expired posts. App Attest entitlement is commented out until "App Attest" is ticked
+  on the App ID in the developer portal (the API can't), then re-add it and regenerate the profile.
+- Linux checks: `swiftc -parse` on every file; `linuxcheck/` type-checks the pure files against stubs.
+- Rules of thumb: anything reading `Graph.me`, `Graph.isAdmin` or `Graph.config` must be `@MainActor`; Swift file names
+  must be unique; `ForEach` over tuples uses indices; write `moneyHelp` as a Bool.

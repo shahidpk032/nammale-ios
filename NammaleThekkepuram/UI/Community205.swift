@@ -218,7 +218,10 @@ private struct GovCard<Extra: View>: View {
 
 private struct GovSubmitSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var title = "", source = "", url = "", summary = ""
+    @State private var title = ""
+    @State private var source = ""
+    @State private var url = ""
+    @State private var summary = ""
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -382,8 +385,10 @@ private struct WalkGroups: View {
 
 private struct WalkGroupSheet: View {
     let canLadies: Bool
+    init(canLadies: Bool) { self.canLadies = canLadies }
     @Environment(\.dismiss) private var dismiss
-    @State private var park = "", note = ""
+    @State private var park = ""
+    @State private var note = ""
     @State private var ladies = false
     @State private var at: Int64 = 0
     var body: some View {

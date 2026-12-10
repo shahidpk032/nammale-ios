@@ -1,4 +1,4 @@
-# Android 2.0.4 features in the iOS app (done in phase 2)
+# Android 2.0.4 features in the iOS app (done in phase 2; 2.0.5 table below)
 
 All the 2.0.4 features are ported (schema: `v2.0.4/OUTPUT/SCHEMA.md` in the Android project).
 
@@ -13,3 +13,22 @@ All the 2.0.4 features are ported (schema: `v2.0.4/OUTPUT/SCHEMA.md` in the Andr
 | Event registration and the admin attendee screen | `Data/EventsData.swift`, `UI/Events.swift`, post detail in `UI/HomeAndPosts.swift`, route `event/{id}/attendees` |
 | Ladies Only open to women and admins | `Access.canSeeLadies()` in `Data/Session.swift`, home tile lock, `LadiesScreen` text |
 | Account deletion also removes flight alerts and event registrations | `UserRepo.deleteAccount()` in `Data/Repos.swift` |
+
+# Android 2.0.5 features in the iOS app
+
+| 2.0.5 feature | iOS files |
+|---|---|
+| Approval model (instant general posts; important posts wait), moneyHelp chip | `Core/Tabs.swift` (Approval), `Data/Repos.swift`, `UI/CreatePost.swift` |
+| 10-day post life, extend x2, admin show-until / no expiry | `Core/Tabs.swift` (Expiry), `Data/V205Data.swift`, `UI/V205Ui.swift` (ShowUntilSheet) |
+| Views, Ameen, save, pin, resolve, offer help | `Data/V205Data.swift` (EngageRepo), `UI/V205Ui.swift` (PostDetail205) |
+| Report sheet, auto-hide at 3 reports, admin Keep/Remove, flag reasons | `UI/V205Ui.swift`, `UI/Admin.swift`, `Data/Repos.swift` |
+| Badges, members pill, online count | `Data/V205Data.swift` (Badge, CommunityRepo), `UI/V205Ui.swift` |
+| Unread badges on tiles, "new since" divider | `Data/Local205.swift`, `UI/HomeAndPosts.swift` |
+| Volunteer, UAE Govt Announcements, Walkers, Saved | `UI/Community205.swift`, `Data/V205Data.swift`, `Data/Steps.swift` |
+| Bismillah welcome text + house rules | `Data/V205Data.swift` (WelcomeText), `UI/V205Ui.swift` (HouseRulesScreen) |
+| Server push (FCM topics, tokens) | `Notify/Push.swift`, `App/NammaleApp.swift` |
+| Quiet hours | `Data/Local205.swift`, `Notify/Notify.swift`, `UI/V205Ui.swift` (QuietHoursCard) |
+| Flights one way / return with date ranges | `Data/FlightsData.swift` (FlightSearch), `UI/Flights.swift` |
+| Condolence signed with first + last name; Demise group share with store links | `Share/Intro.swift`, `Share/Outbound.swift` |
+| Sign in with Apple (iOS only) | `Auth/AppleSignIn.swift`, `UI/AuthScreens.swift` |
+| Not ported | dissolve animation on expired posts |

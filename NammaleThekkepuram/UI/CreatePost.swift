@@ -16,7 +16,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var editId: String? = nil
     @Published var loading = false
     @Published var title = ""
-    @Published var description = ""
+    @Published var details = ""
     @Published var area = ""
     @Published var emirate = "DXB"
     @Published var urgent = false
@@ -78,7 +78,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         func pinOf(_ k: String) -> Pin? {
             let m = p.x.sub(k); if let a = m.num("lat"), let b = m.num("lng") { return Pin(lat: a, lng: b) }; return nil
         }
-        loading = false; cat = p.cat; catLocked = true; existing = p; title = p.title; description = p.description
+        loading = false; cat = p.cat; catLocked = true; existing = p; title = p.title; details = p.description
         area = p.area; emirate = p.emirate.ifBlank(emirate); urgent = p.priority == "urgent" && p.cat != .demise && Graph.isAdmin
         phone = p.contactPhone.ifBlank(phone)
         if let a = p.lat, let b = p.lng { pin = Pin(lat: a, lng: b) } else { pin = pinOf("mapPin") }
@@ -90,7 +90,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         switch r {
         case let .ok(d, _): applyDraft(d)
         case let .limit(m), let .error(m):
-            aiBusy = false; aiMessage = m; description = description.ifBlank(keepText)
+            aiBusy = false; aiMessage = m; details = details.ifBlank(keepText)
         }
     }
 
@@ -99,7 +99,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         for (k, v) in d.fields { x[k] = anyText(v) }
         if !d.descriptionMl.isBlank { x["descriptionMl"] = d.descriptionMl }
         aiBusy = false; aiDraft = true; spamScore = d.spamScore
-        title = d.title.ifBlank(title); description = d.description.ifBlank(description)
+        title = d.title.ifBlank(title); details = d.description.ifBlank(details)
         area = d.area.ifBlank(area)
         if EMIRATES.contains(where: { $0.code == d.emirate }) { emirate = d.emirate }
         urgent = (d.priority == "urgent" || urgent) && Graph.isAdmin
@@ -242,7 +242,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         if !f("descriptionMl").isBlank { m["descriptionMl"] = f("descriptionMl").take(2000) }
         // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
-        if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(description) \(f("descriptionMl"))") }
+        if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(details) \(f("descriptionMl"))") }
         return m
     }
 
@@ -260,7 +260,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
 
                 // Smart alerts: AI only fills a missing field (job skills). The matching rules themselves are local.
                 if self.cat == .jobs && ((x["skills"] as? [String]) ?? []).isEmpty {
-                    let skills = await AI.extractSkills("\(title). \(self.description)")
+                    let skills = await AI.extractSkills("\(title). \(self.details)")
                     if !skills.isEmpty { x["skills"] = skills }
                 }
 
@@ -277,12 +277,12 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 let dateMs: Int64? = self.cat == .events ? parseDate(self.f("eventDate"))
                     : self.cat == .ladiesDiscount ? parseDate(self.f("validity")) : nil
                 let post = Post(
-                    id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.description,
+                    id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.details,
                     area: self.area, emirate: self.emirate, priority: ((self.urgent && Graph.isAdmin) || self.cat == .demise) ? "urgent" : "normal",
                     lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: Phone.normalise(self.phone),
                     aiFlagged: !duplicateOf.isBlank || self.spamScore >= 0.6,
                     aiDuplicateOf: duplicateOf, aiSpamScore: self.spamScore,
-                    expiresAt: Graph.posts.expiryFor(self.cat, dateMs),
+                    expiresAt: Graph.posts.expiryFor(self.cat, dateMs: dateMs),
                     x: x, audience: NotifyRules.audienceFor(self.cat, emirate: self.emirate, area: self.area, x: x)
                 )
                 // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
@@ -363,7 +363,7 @@ struct CreatePostScreen: View {
                         Field(cat == .demise || cat == .blood ? "Title (optional)" : cat == .schoolBook ? "Book title" : "Title",
                               Binding(get: { vm.title }, set: { vm.title = String($0.prefix(140)) }))
                     }
-                    Field("Details (English or Malayalam)", Binding(get: { vm.description }, set: { vm.description = String($0.prefix(4000)) }),
+                    Field("Details (English or Malayalam)", Binding(get: { vm.details }, set: { vm.details = String($0.prefix(4000)) }),
                           singleLine: false, minLines: 3)
                     if cat == .help {
                         Text("Does this involve money or charity?").font(.system(size: 13)).foregroundColor(.muted)
@@ -426,7 +426,7 @@ struct CreatePostScreen: View {
                 if let e = vm.error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
                 let goesLive = Graph.posts.publishesInstantly(Post(category: cat.rawValue,
                     priority: ((vm.urgent && session.state.isAdmin) || cat == .demise) ? "urgent" : "normal",
-                    x: cat == .help ? ["moneyHelp": vm.f("moneyHelp") == "yes" || Approval.mentionsMoney("\(vm.title) \(vm.description)")] : [:]))
+                    x: cat == .help ? ["moneyHelp": vm.f("moneyHelp") == "yes" || Approval.mentionsMoney("\(vm.title) \(vm.details)")] : [:]))
                     && (vm.editId == nil || vm.existing?.status == "approved")
                 if !goesLive && !session.state.isAdmin {
                     Note(session.state.user?.needsApproval == true ? "Your next post will be checked by FCB Dubai before it goes live."

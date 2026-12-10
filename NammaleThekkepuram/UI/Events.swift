@@ -126,7 +126,7 @@ struct EventAttendeesScreen: View {
                             ForEach(withNotes) { r in Text("\(r.name): \(r.foodNotes)").font(.system(size: 14)).foregroundColor(.ink) }
                         }
                     }
-                    Tabs(labels: ["Attending", "Not attending", "Log"], index: tab) { tab = $0 }
+                    PillTabs(labels: ["Attending", "Not attending", "Log"], index: tab) { tab = $0 }
                     switch tab {
                     case 0:
                         if yes.isEmpty { Empty("No one has registered yet.") }

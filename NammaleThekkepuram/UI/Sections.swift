@@ -3,7 +3,7 @@ import SwiftUI
 // Port of ui/Sections.kt: rate detail + alerts, School, Ladies Only, Prayer, Emergency, Support Thekkepuram.
 
 /// Segmented tabs made from pills.
-struct Tabs: View {
+struct PillTabs: View {
     let labels: [String]
     let index: Int
     let onPick: (Int) -> Void
@@ -14,8 +14,8 @@ struct Tabs: View {
     }
 }
 
-private func callIfAny(_ p: Post) { Outbound.call(Outbound.contactFor(p)) }
-private func waIntro(_ p: Post) { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }
+@MainActor private func callIfAny(_ p: Post) { Outbound.call(Outbound.contactFor(p)) }
+@MainActor private func waIntro(_ p: Post) { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }
 
 // =====================================================================================
 // Rate detail + personal price alerts
@@ -141,7 +141,7 @@ struct SchoolScreen: View {
 
     var body: some View {
         Screen("School", onBack: { nav.back() }) {
-            Tabs(labels: ["Books", "Uniforms", "Pick-up & drop"], index: tab) { tab = $0 }
+            PillTabs(labels: ["Books", "Uniforms", "Pick-up & drop"], index: tab) { tab = $0 }
             if tab == 0 || tab == 1 { swapTab } else { rideTab }
         }
         .fab(tab == 0 ? "create?cat=\(Cat.schoolBook.rawValue)" : tab == 1 ? "create?cat=\(Cat.schoolUniform.rawValue)" : nil)
@@ -272,7 +272,7 @@ struct LadiesScreen: View {
                     Text("This section is open only to women members of the community and FCB Dubai admins.").foregroundColor(.muted)
                 }
             } else {
-                Tabs(labels: ["Posts", "Discounts"], index: tab) { tab = $0 }
+                PillTabs(labels: ["Posts", "Discounts"], index: tab) { tab = $0 }
                 if let list = (tab == 0 ? posts.posts : discounts.posts) {
                     if list.isEmpty { Empty(tab == 0 ? "No posts yet. Tap + Post to start." : "No discounts yet. Tap + Post to share a shop offer.") }
                     ForEach(list) { p in
