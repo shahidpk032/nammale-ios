@@ -46,6 +46,7 @@ struct MoreScreen: View {
             MoreRow("💬", "Feedback", "Only FCB Dubai can read it") { nav.go(.feedback) }
             MoreRow("📝", "My posts") { nav.go(.myposts) }
             MoreRow("🔖", "Saved", "Posts you bookmarked") { nav.go(.saved) }
+            MoreRow("🚫", "Blocked members", "Members you blocked") { nav.go(.blocked) }
             MoreRow("🤝", "House rules", "Our community rules") { nav.go(.rules) }
             if session.state.isAdmin {
                 MoreRow("📋", "Members", "Admins only") { nav.go(.adminMembers) }

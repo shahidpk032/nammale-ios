@@ -315,6 +315,7 @@ struct PostDetailScreen: View {
     @StateObject private var live: LiveDoc<Post>
     @State private var confirmSpec: ConfirmSpec? = nil
     @State private var reporting = false
+    @ObservedObject private var v205 = V205State.shared
 
     init(id: String) {
         self.id = id
@@ -417,8 +418,31 @@ struct PostDetailScreen: View {
                      : "Editing sends the post back to FCB Dubai for approval.")
             }
         } else if p.status == "approved" {
-            Button("Report this post") { reporting = true }
-                .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+            HStack(spacing: 10) {
+                Button("Report this post") { reporting = true }
+                    .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                if !p.posterUid.isBlank {
+                    if v205.blocked[p.posterUid] != nil {
+                        Button("Unblock this member") {
+                            launch { await Graph.engage.unblock(p.posterUid); Toast.show("Member unblocked") }
+                        }
+                        .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                    } else {
+                        Button("Block this member") {
+                            confirmSpec = ConfirmSpec(title: "Block this member?",
+                                text: "You will not see posts from \(p.posterName.ifBlank("this member")) any more. FCB Dubai admins are told, and you can unblock in More > Blocked members.",
+                                confirm: "Block") {
+                                launch {
+                                    await Graph.engage.block(p)
+                                    Toast.show("Member blocked. FCB Dubai admins have been told.")
+                                    nav.back()
+                                }
+                            }
+                        }
+                        .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                    }
+                }
+            }
         }
 
         if session.state.isAdmin {

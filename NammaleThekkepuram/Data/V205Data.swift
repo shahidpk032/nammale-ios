@@ -85,6 +85,52 @@ final class EngageRepo {
         return on
     }
 
+    // ---- 2.0.6 block a member: users/{uid}/settings/blocked { uids: [...], names: {uid: name} } (owner-only doc) ----
+    func blockedDoc() -> DocumentReference? {
+        Graph.uid.map { db.collection("users").document($0).collection("settings").document("blocked") }
+    }
+
+    /// uid -> name from the doc snapshot data; also mirrored on the phone so lists hide the members at once.
+    static func blockedMap(_ d: [String: Any]) -> [String: String] {
+        let names = d["names"] as? [String: Any] ?? [:]
+        var out: [String: String] = [:]
+        for u in d.strList("uids") { out[u] = (names[u] as? String) ?? "" }
+        return out
+    }
+
+    func pullBlocked() async {
+        guard let d = blockedDoc(), let s = try? await d.getDocument() else { return }
+        Graph.local205.setBlocked(Self.blockedMap(s.data() ?? [:]))
+    }
+
+    /// Hides every post of the poster from this member and tells the admins (a report, like "Report this post").
+    @discardableResult
+    func block(_ p: Post) async -> Bool {
+        guard let doc = blockedDoc(), !p.posterUid.isBlank, p.posterUid != Graph.uid else { return false }
+        let name = String((p.posterName.isBlank ? "Member" : p.posterName).prefix(60))
+        var m = Graph.local205.blockedNames(); m[p.posterUid] = name
+        Graph.local205.setBlocked(m)
+        var ok = true
+        do {
+            try await doc.setData(["uids": FieldValue.arrayUnion([p.posterUid]), "names": [p.posterUid: name],
+                                   "updatedAt": FieldValue.serverTimestamp()], merge: true)
+        } catch { ok = false }
+        _ = try? await db.collection("reports").addDocument(data: [
+            "postId": p.id, "postTitle": String("Member blocked: \(name)".prefix(140)),
+            "reason": "Blocked by a member (post: \(p.title.prefix(80)))", "blockedUid": p.posterUid,
+            "reporterUid": Graph.uid ?? "", "resolved": false, "createdAt": FieldValue.serverTimestamp(),
+        ])
+        return ok
+    }
+
+    func unblock(_ uid: String) async {
+        guard let doc = blockedDoc() else { return }
+        var m = Graph.local205.blockedNames(); m[uid] = nil
+        Graph.local205.setBlocked(m)
+        try? await doc.updateData(["uids": FieldValue.arrayRemove([uid]), "names.\(uid)": FieldValue.delete(),
+                                   "updatedAt": FieldValue.serverTimestamp()])
+    }
+
     func posts(_ ids: [String]) async -> [Post] {
         var out: [Post] = []
         for id in ids.prefix(60) { if let p = await Graph.posts.get(id) { out.append(p) } }

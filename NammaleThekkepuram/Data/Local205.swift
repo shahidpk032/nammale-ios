@@ -75,6 +75,16 @@ final class Local205 {
     func savedIds() -> [String] { sp.stringArray(forKey: "saved") ?? [] }
     func setSavedIds(_ ids: [String]) { sp.set(ids, forKey: "saved") }
 
+    // ---- 2.0.6 blocked members mirror (source of truth: users/{uid}/settings/blocked { uids, names }) ----
+    func blockedNames() -> [String: String] { (sp.dictionary(forKey: "blocked") as? [String: String]) ?? [:] }
+    func blockedUids() -> Set<String> { Set(blockedNames().keys) }
+    func setBlocked(_ m: [String: String]) {
+        sp.set(m, forKey: "blocked")
+        NotificationCenter.default.post(name: .ntBlockedChanged, object: nil)
+    }
+
     // ---- server push: topics this phone is subscribed to ----
     var topics: [String] { get { sp.stringArray(forKey: "topics") ?? [] } set { sp.set(newValue, forKey: "topics") } }
 }
+
+extension Notification.Name { static let ntBlockedChanged = Notification.Name("ntBlockedChanged") }

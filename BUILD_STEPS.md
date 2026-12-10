@@ -6,6 +6,11 @@ App Store Connect app "Nammale Thekkepuram" (id 6845664119). Firebase project `m
 
 > Nothing is submitted for App Store review and no external testers are added without Mohamed's go-ahead.
 
+## Build 2 (2.0.5): Block this member
+Build 2 adds member blocking (post menu: "Block this member" next to "Report this post"; More > Blocked members to unblock) and the
+optional Demise News fields (name only is required). Run the TestFlight workflow with `mode=release build_number=2`, then set export
+compliance and attach build 2 to App Store version 2.0.5. Rules for `users/{uid}/settings/blocked` are already deployed.
+
 ## 0. Not in the zip or the repo (on purpose)
 - `NammaleThekkepuram/Resources/GoogleService-Info.plist` (Firebase console > Project settings > iOS app).
 - `Config/Local.xcconfig` (Team ID + `REVERSED_CLIENT_ID` from the plist; template in `Config/`).

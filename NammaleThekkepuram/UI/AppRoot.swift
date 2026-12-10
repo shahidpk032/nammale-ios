@@ -16,7 +16,7 @@ enum Route: Hashable {
     // 2.0.4
     case flights(String?), carpool, eventAttendees(String)
     // 2.0.5
-    case volunteer, govt, walkers, saved, rules
+    case volunteer, govt, walkers, saved, rules, blocked
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
     var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
@@ -60,6 +60,7 @@ enum Route: Hashable {
         case "govt": return .govt
         case "walkers": return .walkers
         case "saved": return .saved
+        case "blocked": return .blocked
         case "rules", "welcome": return .rules
         case "event": return seg.count > 2 && seg[2] == "attendees" ? .eventAttendees(seg[1]) : (seg.count > 1 ? .post(seg[1]) : nil)
         case "admin":
@@ -296,6 +297,7 @@ struct RouteView: View {
         case .govt: GovtScreen()
         case .walkers: WalkersScreen()
         case .saved: SavedScreen()
+        case .blocked: BlockedScreen()
         case .rules: HouseRulesScreen(me: Graph.me, onAgreed: nil, onBack: { nav.back() })
         case .admin: AdminPanelScreen()
         case .adminApprovals: AdminApprovalsScreen()

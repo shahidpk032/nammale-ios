@@ -166,10 +166,19 @@ final class LiveList<T>: ObservableObject {
     @Published var loaded = false
     private var reg: ListenerRegistration?
     private let map: (QuerySnapshot) -> [T]
+    private var lastSnap: QuerySnapshot?
+    private var blockedObs: NSObjectProtocol?
 
     init(_ q: Query?, map: @escaping (QuerySnapshot) -> [T]) {
         self.map = map
         attach(q)
+        // 2.0.6: block / unblock re-maps the last snapshot at once (the map hides blocked members)
+        blockedObs = NotificationCenter.default.addObserver(forName: .ntBlockedChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self = self, let s = self.lastSnap else { return }
+                self.items = self.map(s)
+            }
+        }
     }
 
     func attach(_ q: Query?) {
@@ -181,12 +190,13 @@ final class LiveList<T>: ObservableObject {
         reg = q.addSnapshotListener { [weak self] s, e in
             guard let self = self else { return }
             if let e = e { print("NT query listener: \(e.localizedDescription)") }
+            self.lastSnap = s
             self.items = s.map(self.map) ?? []
             self.loaded = true
         }
     }
 
-    deinit { reg?.remove() }
+    deinit { reg?.remove(); if let o = blockedObs { NotificationCenter.default.removeObserver(o) } }
 }
 
 @MainActor

@@ -20,7 +20,11 @@ extension QuerySnapshot {
 }
 
 private extension Array where Element == Post {
-    func tidy() -> [Post] { filter { !$0.closed }.sorted { $0.createdAt > $1.createdAt } }
+    /// 2.0.6: posts of members this member blocked are hidden.
+    func tidy() -> [Post] {
+        let blocked = Graph.local205.blockedUids()
+        return filter { !$0.closed && !blocked.contains($0.posterUid) }.sorted { $0.createdAt > $1.createdAt }
+    }
 }
 
 // =====================================================================================
@@ -143,6 +147,7 @@ final class UserRepo {
         // 2.0.5: presence, push tokens, walkers leaderboard entry, saved posts
         await Graph.community.deleteMine()
         try? await db.collection("users").document(uid).collection("settings").document("saved").delete()
+        try? await db.collection("users").document(uid).collection("settings").document("blocked").delete()
         try? await db.collection("users").document(uid).collection("settings").document("notifications").delete()
         try await db.collection("users").document(uid).delete()
         try await u.delete()      // may throw "recent login required": the UI asks the member to sign in again

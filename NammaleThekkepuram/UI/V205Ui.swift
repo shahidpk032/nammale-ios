@@ -13,6 +13,8 @@ final class V205State: ObservableObject {
     @Published var badgeTops: [String: String] = [:]
     @Published var tick = 0
     private var savedReg: ListenerRegistration?
+    private var blockedReg: ListenerRegistration?
+    @Published var blocked: [String: String] = Graph.local205.blockedNames()
     private var badgesLoadedAt: Int64 = 0
 
     func start() {
@@ -23,12 +25,19 @@ final class V205State: ObservableObject {
                 self?.saved = ids
             }
         }
+        if blockedReg == nil, let d = Graph.engage.blockedDoc() {
+            blockedReg = d.addSnapshotListener { [weak self] s, _ in
+                let m = EngageRepo.blockedMap(s?.data() ?? [:])
+                Graph.local205.setBlocked(m)
+                self?.blocked = m
+            }
+        }
         if nowMs() - badgesLoadedAt > 10 * 60_000 {
             badgesLoadedAt = nowMs()
             launch { self.badgeTops = await Graph.community.badgeTops() }
         }
     }
-    func stop() { savedReg?.remove(); savedReg = nil }
+    func stop() { savedReg?.remove(); savedReg = nil; blockedReg?.remove(); blockedReg = nil }
 
     func toggleSave(_ id: String) {
         saved = saved.contains(id) ? saved.filter { $0 != id } : [id] + saved

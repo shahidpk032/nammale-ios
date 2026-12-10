@@ -43,6 +43,7 @@ enum Notifier {
     }
 
     static func showPost(_ channel: Channel, _ p: Post, prefix: String = "") {
+        if !p.posterUid.isBlank && Graph.local205.blockedUids().contains(p.posterUid) { return }     // 2.0.6: blocked member
         // 2.0.5: the title names the tab; tapping opens the post
         let tab = Tabs.forCat(p.cat)
         let title: String

@@ -422,12 +422,35 @@ struct SavedScreen: View {
         Screen("Saved", onBack: { nav.back() }) {
             if let list = posts {
                 if list.isEmpty { Empty("Nothing saved yet. Tap 🔖 Save on any post.") }
-                ForEach(list) { p in
+                ForEach(list.filter { !st.blocked.keys.contains($0.posterUid) }) { p in
                     PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
                              onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
                 }
             } else { ProgressView().tint(.violet) }
         }
         .task(id: st.saved) { posts = await Graph.engage.posts(st.saved) }
+    }
+}
+
+// =====================================================================================
+// Blocked members (More > Blocked members), 2.0.6
+// =====================================================================================
+struct BlockedScreen: View {
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var st = V205State.shared
+    var body: some View {
+        Screen("Blocked members", onBack: { nav.back() }) {
+            if st.blocked.isEmpty { Empty("You have not blocked anyone. Open a post and tap Block this member.") }
+            ForEach(st.blocked.keys.sorted(), id: \.self) { uid in
+                NtCard {
+                    HStack(spacing: 10) {
+                        Text((st.blocked[uid] ?? "").ifBlank("Member")).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Pill(text: "Unblock", filled: false) { launch { await Graph.engage.unblock(uid) } }
+                    }
+                }
+            }
+            Note("Posts from blocked members are hidden from you. FCB Dubai admins are told when you block someone.")
+        }
     }
 }
