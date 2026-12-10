@@ -171,15 +171,18 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         let ph = Phone.normalise(phone)
         if !Phone.isValid(ph) { return "Enter a valid contact number" }
         if cat == .blood && (f("bloodGroup").isBlank || f("hospital").isBlank) { return "Choose the blood group and enter the hospital" }
-        if cat == .demise && (f("deceasedName").isBlank || f("masjid").isBlank || f("prayerTime").isBlank) {
-            return "Enter the name, the masjid and the janaza prayer time"
+        // 2.0.6: only the name is required on Demise News; masjid, janaza prayer time and the relative's number are optional
+        if cat == .demise && f("deceasedName").isBlank {
+            return "Enter the name of the deceased"
         }
         if cat == .events && parseDate(f("eventDate")) == nil { return "Enter the event date as YYYY-MM-DD" }
         if cat == .ladiesDiscount && (f("shop").isBlank || f("offer").isBlank) { return "Enter the shop and the offer" }
         if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Enter the validity date as YYYY-MM-DD" }
         if cat == .schoolUniform && (f("school").isBlank || f("size").isBlank) { return "Enter the school and the size" }
         if cat == .schoolBook && f("grade").isBlank { return "Enter the grade" }
-        if cat == .demise && !Phone.isValid(familyNumber()) { return "Enter the relative's WhatsApp number with the right country code" }
+        if cat == .demise && !familyNumber().isBlank && !Phone.isValid(familyNumber()) {
+            return "Enter the relative's WhatsApp number with the right country code, or leave it empty"
+        }
         if cat.isCarpool && (f("carpoolFrom").isBlank || f("carpoolTo").isBlank) { return "Enter where from and where to" }
         if cat.isCarpool && f("carpoolTime").trimmed.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) == nil {
             return "Enter the time as HH:MM (24 hour), for example 07:15"
@@ -230,6 +233,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         for k in keys { let v = f(k).trimmed; if !v.isBlank { m[k] = v.take(200) } }
         if cat.isCarpool && m["carpoolFor"] == nil { m["carpoolFor"] = "work" }
         if cat == .demise {
+            // 2.0.6: saved even when empty, so clearing an optional field on edit also clears it on the saved post
+            m["masjid"] = f("masjid").trimmed.take(200)
+            m["prayerTime"] = f("prayerTime").trimmed.take(200)
             m["familyContact"] = familyNumber()
             m["familyCountry"] = familyDial()
         }
@@ -398,7 +404,7 @@ struct CreatePostScreen: View {
 
                 if !cat.isRide && !cat.isCarpool {
                     NtCard {
-                        LocationPicker(label: cat == .demise ? "Masjid map pin" : "Map location (optional)", value: vm.pin) { vm.pin = $0 }
+                        LocationPicker(label: cat == .demise ? "Masjid map pin (optional)" : "Map location (optional)", value: vm.pin) { vm.pin = $0 }
                     }
                 }
 
@@ -473,10 +479,10 @@ private struct CategoryFields: View {
         case .demise:
             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo)
             F("deceasedName", "Name of the deceased")
-            F("masjid", "Masjid")
-            F("prayerTime", "Janaza prayer time (e.g. Today after Asr, 3:45 PM)")
+            F("masjid", "Masjid (optional)")
+            F("prayerTime", "Janaza prayer time (optional, e.g. Today after Asr, 3:45 PM)")
             // 2.0.4: the relative's WhatsApp number with a country picker (UAE, India, Saudi or any country)
-            Text("Relative's WhatsApp number (for condolences)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Relative's WhatsApp number (for condolences, optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
             let country = COUNTRIES.first { $0.dial == vm.f("familyCountry") && !$0.dial.isEmpty } ?? COUNTRIES[COUNTRIES.count - 1]
             Dropdown(label: "Country", value: countryLabel(country), options: COUNTRIES.map(countryLabel)) { label in
                 if let c = COUNTRIES.first(where: { countryLabel($0) == label }) { vm.setX("familyCountry", c.dial) }

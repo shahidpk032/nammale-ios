@@ -63,3 +63,11 @@ Encrypted secrets: `ASC_KEY_P8_B64`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_
 - Background checks run when iOS allows; server push is used once the APNs key is in Firebase.
 - Steps come from Apple Health (or the motion sensor); nothing is written to Health.
 - No share extension yet. Voice-to-post records WAV. No notification channels (iPhone Settings instead).
+
+## App Store readiness (10 Dec 2026)
+- Store screenshots: GitHub Actions workflow "Store screenshots" builds the app for an iOS Simulator with the build flag
+  `SCREENSHOTS` (file `Core/ScreenshotMode.swift`, compiled out of every TestFlight/App Store build). It shows a made-up demo member and
+  sample posts, no Firebase data. Screenshots (1320x2868, iPhone 16 Pro Max simulator) are in the workflow artifact and in the App Store Connect
+  6.9" slot (`APP_IPHONE_67`). The prayer screen is left out because the simulator shows a system notification prompt there.
+- Review notes (ASC > App Review Information): see `OUTPUT/review_notes.txt`. Contact phone is required by Apple and still has to be typed in.
+- Not done through the API: App Privacy questionnaire, content rights answer, review contact phone, "Add for Review". Nothing is submitted.
