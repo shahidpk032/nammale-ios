@@ -211,6 +211,8 @@ struct Post: Identifiable {
     var isImportant: Bool { important || isUrgent }
     var isLive: Bool { status == "approved" && !closed && expiresAt > nowMs() }
     func xs(_ k: String) -> String { x.str(k) }
+    /// 2.0.7: news posted automatically by the server (no member contact)
+    var isAuto: Bool { (x["auto"] as? Bool) == true }
     var noExpiry: Bool { Expiry.isNever(expiresAt) }
     /// whole days left before the post disappears (0 = less than a day), nil when it never expires
     func daysLeft(_ now: Int64 = nowMs()) -> Int? {
@@ -229,6 +231,8 @@ struct Post: Identifiable {
         "titleMl", "descriptionMl", "moneyHelp",
         // 2.0.4 carpool + demise relative's country
         "carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded", "familyCountry",
+        // 2.0.7 auto news posts (category "news", auto == true): source link + source name
+        "auto", "link", "sourceName",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {

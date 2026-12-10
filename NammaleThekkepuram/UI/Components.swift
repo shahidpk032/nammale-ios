@@ -274,13 +274,16 @@ struct PostCard: View {
                     Text(" \(place)").font(.system(size: 13)).foregroundColor(.muted).lineLimit(1)
                 }
             }
-            if !p.posterName.isBlank { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid) }
+            if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid) }
             if showStatus, let s = statusLabel(p) { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             // 2.0.5: days left, seen by, Ameen (Demise), save
             if p.status == "approved" { PostFooterLine(p: p) }
-            Divider().background(Color.line)
-            // 2.0.4: on Demise News the WhatsApp button sends the condolence message to the relative
-            CallWhatsAppRow(onCall: onCall, onWhatsApp: onWhatsApp, waLabel: p.cat == .demise ? "Condolence" : nil)
+            // 2.0.7: auto news has no member contact, so no Call / WhatsApp
+            if !p.isAuto {
+                Divider().background(Color.line)
+                // 2.0.4: on Demise News the WhatsApp button sends the condolence message to the relative
+                CallWhatsAppRow(onCall: onCall, onWhatsApp: onWhatsApp, waLabel: p.cat == .demise ? "Condolence" : nil)
+            }
         }
     }
 }

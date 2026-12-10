@@ -38,7 +38,8 @@ private func homeTiles(canSeeLadies: Bool) -> [Tile] {
     return [
         c(.help), c(.blood), c(.rooms), c(.jobs),
         c(.businesses), Tile(label: "Our Businesses", emoji: Cat.ourBusinesses.emoji, tint: .sky, route: "biz"), c(.events), c(.demise),
-        Tile(label: "Prayer Times", emoji: "🕌", tint: .yellow, route: "tab:prayer"), c(.classifieds), c(.news),
+        // 2.0.7: Funtime replaces the Prayer Times tile (Prayer stays in the bottom nav)
+        Tile(label: "Funtime", emoji: "🎯", tint: .yellow, route: "funtime"), c(.classifieds), c(.news),
         Tile(label: "Emergency", emoji: "✱", tint: .pink, route: "tab:emergency"),
         c(.innovation), Tile(label: "Ladies Only", emoji: Cat.ladies.emoji, tint: .pink, route: "ladies", locked: !canSeeLadies),
         Tile(label: "School", emoji: "🎒", tint: .sky, route: "school"),
@@ -66,6 +67,7 @@ struct HomeScreen: View {
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
     @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
     @State private var opened = 0
+    @StateObject private var funInbox = FunInbox()   // 2.0.7: Funtime challenges / Tic-Tac-Toe turns waiting
 
     private var unread: [String: Int] {
         _ = opened
@@ -149,7 +151,7 @@ struct HomeScreen: View {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(rows[i]) { t in
                         let tab = Tabs.all.first { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }
-                        TileView(t: t, count: (t.locked || tab == nil) ? 0 : counts[tab!.key] ?? 0) { nav.go(t.route) }.frame(maxWidth: .infinity)
+                        TileView(t: t, count: t.route == "funtime" ? funInbox.count : ((t.locked || tab == nil) ? 0 : counts[tab!.key] ?? 0)) { nav.go(t.route) }.frame(maxWidth: .infinity)
                     }
                     ForEach(0..<(4 - rows[i].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
                 }
@@ -355,9 +357,15 @@ struct PostDetailScreen: View {
             if !p.description.isBlank { Text(p.description).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
             if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
             DetailFacts(p: p)
+            // 2.0.7: auto news links to the full story (same style as the Govt page's "Official link")
+            if !p.xs("link").isBlank {
+                Pill(text: ["Read full story", p.xs("sourceName")].filter { !$0.isBlank }.joined(separator: " · "), filled: false, expand: true) {
+                    Outbound.openUrl(p.xs("link"))
+                }
+            }
             let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
             if !place.isBlank { Text("📍 \(place)").font(.system(size: 14)).foregroundColor(.muted) }
-            if !p.posterName.isBlank { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid, size: 14) }
+            if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid, size: 14) }
             // map pin: janaza masjid, or the post's own location
             let pin = p.x.sub("mapPin")
             if let lat = pin.num("lat") ?? p.lat, let lng = pin.num("lng") ?? p.lng {
@@ -365,10 +373,12 @@ struct PostDetailScreen: View {
                     Outbound.openMaps(lat, lng)
                 }
             }
-            Divider().background(Color.line)
-            let phone = Outbound.contactFor(p)
-            CallWhatsAppRow(onCall: { Outbound.call(phone) }, onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
-                            waLabel: p.cat == .demise ? "Condolence" : nil)
+            if !p.isAuto {
+                Divider().background(Color.line)
+                let phone = Outbound.contactFor(p)
+                CallWhatsAppRow(onCall: { Outbound.call(phone) }, onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
+                                waLabel: p.cat == .demise ? "Condolence" : nil)
+            }
         }
 
         // 2.0.5: Ameen, I can help, seen by, days left, resolve / extend / let go, admin pin and Show until
@@ -379,7 +389,7 @@ struct PostDetailScreen: View {
             EventRegistrationCard(p: p, isAdmin: session.state.isAdmin) { nav.go(.eventAttendees(p.id)) }
         }
 
-        if p.status == "approved" {
+        if p.status == "approved" && !p.isAuto {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(p.cat == .demise ? "Condolence message" : "WhatsApp Preview").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
@@ -417,7 +427,7 @@ struct PostDetailScreen: View {
                 Note(Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
                      : "Editing sends the post back to FCB Dubai for approval.")
             }
-        } else if p.status == "approved" {
+        } else if p.status == "approved" && !p.isAuto {
             HStack(spacing: 10) {
                 Button("Report this post") { reporting = true }
                     .font(.system(size: 13)).foregroundColor(.muted).padding(6)

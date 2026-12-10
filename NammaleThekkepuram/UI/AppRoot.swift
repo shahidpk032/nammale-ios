@@ -17,6 +17,9 @@ enum Route: Hashable {
     case flights(String?), carpool, eventAttendees(String)
     // 2.0.5
     case volunteer, govt, walkers, saved, rules, blocked
+    // 2.0.7 Funtime
+    case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
+    case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
     var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
@@ -59,6 +62,7 @@ enum Route: Hashable {
         case "volunteer": return .volunteer
         case "govt": return .govt
         case "walkers": return .walkers
+        case "funtime": return .funtime
         case "saved": return .saved
         case "blocked": return .blocked
         case "rules", "welcome": return .rules
@@ -296,6 +300,15 @@ struct RouteView: View {
         case .volunteer: VolunteerScreen()
         case .govt: GovtScreen()
         case .walkers: WalkersScreen()
+        case .funtime: FuntimeScreen()
+        case .funQuiz(let seed, let ch): QuizScreen(seedArg: seed, ch: ch)
+        case .fun2048(let seed, let ch): Game2048Screen(seedArg: seed, ch: ch)
+        case .funSnake(let seed, let ch): SnakeScreen(seedArg: seed, ch: ch)
+        case .funSudoku(let seed, let level, let ch): SudokuScreen(seedArg: seed, levelArg: level, ch: ch)
+        case .funTtt: TttLobbyScreen()
+        case .funTttPhone: TttPhoneScreen()
+        case .funTttGame(let id): TttGameScreen(id: id)
+        case .funBoards: FunBoardsScreen()
         case .saved: SavedScreen()
         case .blocked: BlockedScreen()
         case .rules: HouseRulesScreen(me: Graph.me, onAgreed: nil, onBack: { nav.back() })

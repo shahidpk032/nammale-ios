@@ -208,7 +208,7 @@ private struct GovCard<Extra: View>: View {
                 if g.publishedAt > 0 { Text(fmtDate(g.publishedAt)).font(.system(size: 12)).foregroundColor(.muted) }
             }
             Text(g.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-            if !g.summary.isBlank { Text(g.summary).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)).lineLimit(6) }
+            // 2.0.7: headline only (the summary is not shown); the official link stays
             if !g.auto && !g.submittedByName.isBlank { Text("Shared by \(g.submittedByName)").font(.system(size: 12)).foregroundColor(.muted) }
             if !g.url.isBlank { Pill(text: "Official link", filled: false, expand: true) { Outbound.openUrl(g.url) } }
             extra()
