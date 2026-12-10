@@ -196,6 +196,12 @@ struct MainShell: View {
         .background(Color.lavender.ignoresSafeArea())
         .environmentObject(nav)
         .task {
+            #if SCREENSHOTS
+            // store screenshots: no permission prompts, no network jobs; open the screen named by the -ntRoute launch argument
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if let r = UserDefaults.standard.string(forKey: "ntRoute"), !r.isEmpty { nav.go(r) }
+            return
+            #endif
             _ = await Notifier.requestPermission()      // iOS shows the system prompt only once
             // 2.0.5: server push (FCM via APNs), saved posts, badges, presence, Walkers steps
             Push.start()

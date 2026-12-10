@@ -68,6 +68,9 @@ final class Session: ObservableObject {
     private var enteredFor = ""
 
     func start() {
+        #if SCREENSHOTS
+        state = DemoData.state; return
+        #endif
         guard authHandle == nil else { return }
         authHandle = Graph.auth.addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in self?.onAuth(user) }
@@ -170,6 +173,9 @@ final class LiveList<T>: ObservableObject {
     }
 
     func attach(_ q: Query?) {
+        #if SCREENSHOTS
+        if let d = DemoData.list(T.self) { items = d; loaded = true; return }
+        #endif
         reg?.remove(); reg = nil
         guard let q = q else { items = []; loaded = true; return }
         reg = q.addSnapshotListener { [weak self] s, e in
@@ -190,6 +196,9 @@ final class LiveDoc<T>: ObservableObject {
     private var reg: ListenerRegistration?
 
     init(_ ref: DocumentReference, map: @escaping (DocumentSnapshot) -> T?) {
+        #if SCREENSHOTS
+        if let d = DemoData.single(T.self, id: ref.documentID) { value = d; loaded = true; return }
+        #endif
         reg = ref.addSnapshotListener { [weak self] s, _ in
             guard let self = self else { return }
             self.value = s.flatMap { $0.exists ? map($0) : nil }
