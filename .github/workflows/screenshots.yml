@@ -51,7 +51,7 @@ jobs:
           for s in location photos microphone; do xcrun simctl privacy "$UDID" grant $s com.mythekkepuram.app || true; done
           mkdir -p shots
           i=1
-          for r in home cat/help post/demo2 prayer emergency more; do
+          for r in home cat/help post/demo2 emergency more; do
             xcrun simctl terminate "$UDID" com.mythekkepuram.app 2>/dev/null || true
             xcrun simctl launch "$UDID" com.mythekkepuram.app -ntRoute "$r"
             sleep 9
