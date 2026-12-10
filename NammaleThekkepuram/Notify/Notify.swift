@@ -19,6 +19,9 @@ enum Channel: String { case important, events, category, rates, digest, prayer, 
 
 enum Notifier {
     static func requestPermission() async -> Bool {
+        #if SCREENSHOTS
+        return true
+        #endif
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
