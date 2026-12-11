@@ -37,7 +37,7 @@ final class Local {
     func setNotif(_ key: String, _ on: Bool) { sp.set(on, forKey: "n_\(key)") }
     func allNotif() -> [String: Bool] {
         var m: [String: Bool] = [:]
-        for k in NotifKeys.choices.map({ $0.1 }) + [NotifKeys.events, NotifKeys.ladies, NotifKeys.rates, NotifKeys.digest] { m[k] = notif(k) }
+        for k in NotifKeys.choices.map({ $0.1 }) + [NotifKeys.events, NotifKeys.ladies, NotifKeys.rates, NotifKeys.digest, NotifKeys.match] { m[k] = notif(k) }
         return m
     }
 

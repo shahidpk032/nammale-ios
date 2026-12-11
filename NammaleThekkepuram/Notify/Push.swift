@@ -80,6 +80,11 @@ final class Push: NSObject, MessagingDelegate {
                               postId: id, tag: "exp_\(id)")
             }
             return
+        case "match":
+            // 2.1.0 AI smart match: the worker sends it as a visible APNs alert (tap opens postId), and it already skips
+            // members whose "Posts for my profession" switch is off (users/{uid}/settings/notifications.match).
+            // Nothing to show here, or the member would see it twice.
+            return
         case "volunteer", "govt":
             guard let tab = Tabs.of(d["type"]) else { return }
             if let k = tab.notifKey, !l.notif(k) { return }

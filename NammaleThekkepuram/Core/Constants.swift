@@ -245,6 +245,7 @@ enum NotifKeys {
     static let govt = "govt"
     static let walkers = "walkers"
     static let members = "members"      // admins: new member waiting for approval
+    static let match = "match"          // 2.1.0 AI smart match: posts that need my profession / business (read by the worker)
 
     /// label to key, in the order shown in Settings
     static let choices: [(String, String)] = [

@@ -366,6 +366,7 @@ struct NotificationSettingsScreen: View {
                 Divider().background(Color.line)
                 SwitchRow(label: "Rate alerts", checked: local.notif(NotifKeys.rates), sub: "Gold, petrol and INR targets you set") { set(NotifKeys.rates, $0) }
                 SwitchRow(label: "Daily morning digest", checked: local.notif(NotifKeys.digest), sub: "One summary around 7:30 am") { set(NotifKeys.digest, $0) }
+                SwitchRow(label: "Posts for my profession", checked: local.notif(NotifKeys.match), sub: "AI smart match: a post needs your profession or business") { set(NotifKeys.match, $0) }
                 if session.state.isAdmin {
                     SwitchRow(label: "New members", checked: local.notif(NotifKeys.members), sub: "Admins: a member is waiting for approval") { set(NotifKeys.members, $0) }
                 }
