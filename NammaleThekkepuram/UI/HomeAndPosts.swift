@@ -121,7 +121,8 @@ struct HomeScreen: View {
                     Spacer()
                     Button("View all") { nav.go(.cat("all")) }.font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(6)
                 }.padding(.horizontal, 16)
-                if let list = vm.posts {
+                // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
+                if let list = vm.posts?.filter({ $0.category != Cat.news.rawValue }) {
                     if list.isEmpty {
                         Empty("No posts yet. Tap + Post to share something with the community.").padding(.horizontal, 16)
                     } else {
@@ -259,6 +260,7 @@ private struct CategoryList: View {
 
     private var shown: [Post]? {
         vm.posts?.filter { p in
+            (cat != nil || p.category != Cat.news.rawValue) &&   // 2.0.8: "View all" never lists News posts (the News section does)
             (emirate == "All" || emirateName(p.emirate) == emirate) &&
             (cat != .blood || group == "Any" || p.xs("bloodGroup") == group) &&
             (query.isBlank || [p.title, p.description, p.area, postFacts(p)].contains { $0.localizedCaseInsensitiveContains(query.trimmed) })

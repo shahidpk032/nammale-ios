@@ -16,7 +16,7 @@ enum Route: Hashable {
     // 2.0.4
     case flights(String?), carpool, eventAttendees(String)
     // 2.0.5
-    case volunteer, govt, walkers, saved, rules, blocked
+    case volunteer, govt, walkers, saved, rules, blocked, weather
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -65,6 +65,7 @@ enum Route: Hashable {
         case "funtime": return .funtime
         case "saved": return .saved
         case "blocked": return .blocked
+        case "weather": return .weather
         case "rules", "welcome": return .rules
         case "event": return seg.count > 2 && seg[2] == "attendees" ? .eventAttendees(seg[1]) : (seg.count > 1 ? .post(seg[1]) : nil)
         case "admin":
@@ -311,6 +312,7 @@ struct RouteView: View {
         case .funBoards: FunBoardsScreen()
         case .saved: SavedScreen()
         case .blocked: BlockedScreen()
+        case .weather: WeatherScreen()
         case .rules: HouseRulesScreen(me: Graph.me, onAgreed: nil, onBack: { nav.back() })
         case .admin: AdminPanelScreen()
         case .adminApprovals: AdminApprovalsScreen()
