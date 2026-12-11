@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// 2.0.8 weather forecast (Open-Meteo, free, no API key). Place = the app's own location fix when there is one,
 /// otherwise Thekkepuram, Kozhikode. Coordinates are rounded to 2 decimals, the answer is cached for 60 minutes
@@ -11,6 +12,7 @@ enum Weather {
     }
     struct Place { let name: String; let lat: Double; let lng: Double; let fallback: Bool }
 
+    private static let log = Logger(subsystem: "com.mythekkepuram.app", category: "weather")
     private static let ttlMs: Int64 = 60 * 60_000
     private static let fallback = Place(name: "Thekkepuram, Kozhikode", lat: 11.2476, lng: 75.7766, fallback: true)
 
@@ -42,27 +44,35 @@ enum Weather {
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7"
         if let u = URL(string: url) {
             var req = URLRequest(url: u); req.timeoutInterval = 10
-            if let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
-               let rep = parse(data, p, now) {
-                sp.set(data, forKey: "nt_weather_json"); sp.set(key, forKey: "nt_weather_key"); sp.set(Double(now), forKey: "nt_weather_at")
-                return rep
-            }
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+                if status == 200 {
+                    if let rep = parse(data, p, now) {
+                        sp.set(data, forKey: "nt_weather_json"); sp.set(key, forKey: "nt_weather_key"); sp.set(Double(now), forKey: "nt_weather_at")
+                        return rep
+                    }
+                    log.error("weather parse failed (\(data.count) bytes)")
+                } else { log.error("weather HTTP \(status)") }
+            } catch { log.error("weather fetch failed: \(error.localizedDescription)") }
         }
         return cached
     }
 
     private static func parse(_ data: Data, _ p: Place, _ at: Int64) -> Report? {
+        func nums(_ a: Any?) -> [Double] { (a as? [Any] ?? []).map { ($0 as? NSNumber)?.doubleValue ?? 0 } }
         guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let cur = o["current"] as? [String: Any], let d = o["daily"] as? [String: Any],
-              let t = d["time"] as? [String], let code = d["weather_code"] as? [Int],
-              let mx = d["temperature_2m_max"] as? [Double], let mn = d["temperature_2m_min"] as? [Double],
-              let temp = cur["temperature_2m"] as? Double else { return nil }
-        let rain = d["precipitation_probability_max"] as? [Int] ?? []
+              let t = d["time"] as? [String],
+              let temp = (cur["temperature_2m"] as? NSNumber)?.doubleValue else { return nil }
+        let code = nums(d["weather_code"]).map { Int($0) }
+        let mx = nums(d["temperature_2m_max"]), mn = nums(d["temperature_2m_min"])
+        let rain = nums(d["precipitation_probability_max"]).map { Int($0) }
         let days = t.indices.compactMap { i -> Day? in
             guard i < code.count, i < mx.count, i < mn.count else { return nil }
             return Day(date: t[i], code: code[i], max: mx[i], min: mn[i], rain: i < rain.count ? rain[i] : 0)
         }
-        return Report(placeName: p.name, usingFallback: p.fallback, temp: temp, feels: cur["apparent_temperature"] as? Double ?? temp,
+        return Report(placeName: p.name, usingFallback: p.fallback, temp: temp, feels: (cur["apparent_temperature"] as? NSNumber)?.doubleValue ?? temp,
                       humidity: (cur["relative_humidity_2m"] as? NSNumber)?.intValue ?? 0, wind: (cur["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0,
                       code: (cur["weather_code"] as? NSNumber)?.intValue ?? 0, days: days, fetchedAt: at)
     }

@@ -50,44 +50,51 @@ struct WeatherScreen: View {
                     Note("Forecast for your current location. Weather data by Open-Meteo.")
                 }
             } else if failed {
-                Empty("Weather is not available right now. Check your internet connection and try again later.")
+                Empty("Weather is not available right now. Check your internet connection and try again.")
+                Pill(text: "Try again", icon: "arrow.clockwise", filled: false, expand: true) { Task { await reload(force: true) } }
             } else {
                 ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
             }
         }
-        .task(id: loc.place.code + String(loc.place.lat)) {
-            if Loc.isAuto && loc.hasPermission { _ = await Loc.shared.refresh() }
-            let r = await Weather.load()
-            report = r; failed = r == nil
-        }
+        .task(id: loc.place.code + String(loc.place.lat)) { await reload() }
+    }
+
+    private func reload(force: Bool = false) async {
+        failed = false
+        if report == nil { report = Weather.cached() }
+        if Loc.isAuto && loc.hasPermission { _ = await Loc.shared.refresh() }
+        let r = await Weather.load(force: force)
+        if let r = r { report = r }
+        failed = report == nil
     }
 }
 
 /// 2.0.8 small weather pill on Home, right of "Ask AI", in the same pill style. Tapping it opens the Weather screen.
+/// Always visible: shows a placeholder ("--°C") while loading or when the forecast could not be fetched.
 struct HomeWeatherPill: View {
     let onOpen: () -> Void
     @ObservedObject private var loc = Loc.shared
     @State private var report: Weather.Report? = Weather.cached()
 
     var body: some View {
-        Group {
-            if let r = report {
-                let (emoji, _) = Weather.describe(r.code)
-                let place = r.usingFallback ? "Thekkepuram" : r.placeName.replacingOccurrences(of: "Near ", with: "")
-                Button(action: onOpen) {
-                    HStack(spacing: 0) {
-                        Text(emoji).font(.system(size: 15))
-                        Text(" \(Int(r.temp.rounded()))°C · \(place)").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 10)
+        let emoji = report.map { Weather.describe($0.code).0 } ?? "🌡️"
+        let label: String = {
+            guard let r = report else { return " --°C · Weather" }
+            let place = r.usingFallback ? "Thekkepuram" : r.placeName.replacingOccurrences(of: "Near ", with: "")
+            return " \(Int(r.temp.rounded()))°C · \(place)"
+        }()
+        Button(action: onOpen) {
+            HStack(spacing: 0) {
+                Text(emoji).font(.system(size: 15))
+                Text(label).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
             }
+            .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
         }
+        .buttonStyle(.plain)
+        .padding(.leading, 10)
         .task(id: loc.place.code + String(loc.place.lat)) {
-            if let c = Weather.cached() { report = c }      // show the cached copy at once (no spinner)
-            if let r = await Weather.load() { report = r } // on failure keep the cached copy, or stay hidden
+            if let c = Weather.cached() { report = c }      // show the cached copy at once
+            if let r = await Weather.load() { report = r }  // on failure keep the cached copy or the placeholder
         }
     }
 }
