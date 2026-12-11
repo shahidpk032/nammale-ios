@@ -104,6 +104,8 @@ struct HomeScreen: View {
                          "Calicut community updates, support, and local connections across the Emirates.")
                         .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                 }.padding(.horizontal, 16)
+                // 2.0.8: weather for the current location (fallback Thekkepuram, Kozhikode); tap opens the 7-day forecast
+                HomeWeatherCard { nav.go(.weather) }
                 RatesStrip(rates: vm.rates) { nav.go(.rate($0)) }
                 HStack {
                     Button { nav.go(.askai) } label: {

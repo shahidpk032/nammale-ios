@@ -62,3 +62,36 @@ struct WeatherScreen: View {
         }
     }
 }
+
+/// 2.0.8 compact weather strip near the top of Home. Tapping it opens the Weather screen with the 7-day forecast.
+struct HomeWeatherCard: View {
+    let onOpen: () -> Void
+    @ObservedObject private var loc = Loc.shared
+    @State private var report: Weather.Report? = Weather.cached()
+
+    var body: some View {
+        Group {
+            if let r = report {
+                let (emoji, words) = Weather.describe(r.code)
+                let today = r.days.first
+                NtCard(onClick: onOpen) {
+                    HStack(spacing: 12) {
+                        Text(emoji).font(.system(size: 32))
+                        VStack(alignment: .leading, spacing: 4) {
+                            TagChip(r.placeName)
+                            Text(words + (today.map { " · H \(Int($0.max.rounded()))° / L \(Int($0.min.rounded()))°" } ?? ""))
+                                .font(.system(size: 13)).foregroundColor(.muted)
+                        }
+                        Spacer()
+                        Text("\(Int(r.temp.rounded()))°C").font(.system(size: 24, weight: .bold)).foregroundColor(.ink)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .task(id: loc.place.code + String(loc.place.lat)) {
+            if let c = Weather.cached() { report = c }      // show the cached copy at once (no spinner)
+            if let r = await Weather.load() { report = r } // on failure keep the cached copy, or stay hidden
+        }
+    }
+}

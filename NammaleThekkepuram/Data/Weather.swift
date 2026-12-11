@@ -18,6 +18,14 @@ enum Weather {
         if Loc.isAuto, let a = Loc.autoPlace() { return Place(name: "Near \(a.name)", lat: a.lat, lng: a.lng, fallback: false) }
         return fallback
     }
+    /// The cached report for the current place, read instantly (no network); nil when there is none yet.
+    static func cached(_ p: Place = place()) -> Report? {
+        let sp = UserDefaults.standard
+        let key = "\(r2(p.lat)),\(r2(p.lng))"
+        guard sp.string(forKey: "nt_weather_key") == key, let data = sp.data(forKey: "nt_weather_json") else { return nil }
+        return parse(data, p, Int64(sp.double(forKey: "nt_weather_at")))
+    }
+
     private static func r2(_ d: Double) -> Double { (d * 100).rounded() / 100 }
 
     static func load(_ p: Place = place(), force: Bool = false) async -> Report? {

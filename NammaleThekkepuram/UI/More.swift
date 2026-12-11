@@ -45,7 +45,6 @@ struct MoreScreen: View {
             MoreRow("✦", "Ask AI", "Answers from the app's own posts and businesses") { nav.go(.askai) }
             MoreRow("💬", "Feedback", "Only FCB Dubai can read it") { nav.go(.feedback) }
             MoreRow("📝", "My posts") { nav.go(.myposts) }
-            MoreRow("🌤️", "Weather", "Forecast for your location") { nav.go(.weather) }
             MoreRow("🔖", "Saved", "Posts you bookmarked") { nav.go(.saved) }
             MoreRow("🚫", "Blocked members", "Members you blocked") { nav.go(.blocked) }
             MoreRow("🤝", "House rules", "Our community rules") { nav.go(.rules) }
