@@ -7,6 +7,8 @@ private let NOT_ATTENDING = "Not attending"
 private let FAMILY_YES = "Yes, my family is coming"
 private let FAMILY_NO = "No, just me"
 
+func adultsKids(_ a: Int, _ k: Int) -> String { "\(a) \(a == 1 ? "adult" : "adults"), \(k) \(k == 1 ? "kid" : "kids")" }
+
 /// "you, your wife, 1 adult child and 2 kids"
 func familyWords(_ f: FamilyInfo, female: Bool) -> String {
     var parts = ["you"]
@@ -83,7 +85,7 @@ struct EventRegistrationCard: View {
                     ChipRow(options: [FAMILY_YES, FAMILY_NO], selected: familyChoice) { familyChoice = $0 }
                     if familyYes {
                         Note("Added from your profile: \(familyWords(fam, female: female)) = \(fam.size) people " +
-                             "(\(1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids) adults, \(fam.childKids) kids).")
+                             "(\(adultsKids(1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids, fam.childKids))).")
                     }
                     if let sr = spouseRow.value, sr.attending, sr.familyComing, !sr.coupleKey.isEmpty {
                         Note("Your \(female ? "husband" : "wife") has already added your family. Your family is counted only once.")
@@ -165,7 +167,7 @@ struct EventAttendeesScreen: View {
                     GradientCard {
                         Text("Headcount").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
                         Text("\(hc.total) people").font(.system(size: 30, weight: .bold)).foregroundColor(.white)
-                        Text("\(hc.adults) adults · \(hc.kids) kids").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text(adultsKids(hc.adults, hc.kids).replacingOccurrences(of: ", ", with: " · ")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                         Text("\(yes.count) attending replies · \(no.count) not attending").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
                     NtCard {
@@ -192,7 +194,7 @@ struct EventAttendeesScreen: View {
                                 Text(r.name.ifBlank("Member")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
                                 Text("\(r.people) \(r.people == 1 ? "person" : "people") · \(Food.label(r.food))").font(.system(size: 13)).foregroundColor(.violet)
                                 if r.familyComing {
-                                    Note("With family: \(max(r.adults, 1)) adults, \(r.kids) kids" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
+                                    Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
                                 }
                                 if !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 Note("Updated \(fmtDateTime(r.updatedAt))")
