@@ -17,6 +17,9 @@ enum Graph {
     // 2.0.4
     static let flights = FlightsRepo()
     static let events = EventsRepo()
+    // 2.1.1 family details, spouse link, event headcount, profile ring
+    static let family = FamilyRepo()
+    static let profileLocal = ProfileLocal()
     // 2.0.5
     static let local205 = Local205()
     static let engage = EngageRepo()
@@ -138,6 +141,10 @@ final class Session: ObservableObject {
                     ])
                 }
                 await Graph.users.syncDirectory(p)
+                // 2.1.1: so a spouse can find this member by email (once per account on this phone)
+                if Graph.profileLocal.emailIndexedFor != p.uid {
+                    await Graph.family.indexMyEmail(); Graph.profileLocal.emailIndexedFor = p.uid
+                }
                 await Graph.users.pullNotificationSettings()
                 if isAdmin {
                     await Graph.admin.cleanupExpired()

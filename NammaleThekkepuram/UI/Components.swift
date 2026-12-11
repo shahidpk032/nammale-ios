@@ -71,6 +71,9 @@ struct LogoHeader: View {
     var onBell: (() -> Void)? = nil
     /// 2.0.5: "N members | ● N online" pill, left of the bell (Home only)
     var showMembers: Bool = false
+    /// 2.1.1: profile completion ring, left of the bell (Home only)
+    var profilePercent: Int? = nil
+    var onRing: (() -> Void)? = nil
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
@@ -80,6 +83,7 @@ struct LogoHeader: View {
             }
             Spacer()
             if showMembers { MembersPill(); Spacer().frame(width: 8) }
+            if let pct = profilePercent { ProfileRing(pct: pct) { onRing?() }; Spacer().frame(width: 8) }
             if let onBell = onBell {
                 Button(action: onBell) {
                     Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.indigo)
@@ -124,12 +128,29 @@ struct Screen<Content: View, Actions: View>: View {
                 actions()
             }.padding(.horizontal, 8)
             if scroll {
+                #if SCREENSHOTS
+                // store / preview screenshots only: scroll to the view marked .id("ntShot") when -ntScroll is given
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            content()
+                            Spacer().frame(height: 88)
+                        }.padding(.horizontal, 16).padding(.top, 4)
+                    }
+                    .task {
+                        guard let a = UserDefaults.standard.string(forKey: "ntScroll"), !a.isEmpty else { return }
+                        try? await Task.sleep(nanoseconds: 2_500_000_000)
+                        proxy.scrollTo("ntShot", anchor: a == "bottom" ? .bottom : a == "center" ? .center : .top)
+                    }
+                }
+                #else
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         content()
                         Spacer().frame(height: 88)    // room so the last item clears the floating Post button
                     }.padding(.horizontal, 16).padding(.top, 4)
                 }
+                #endif
             } else {
                 VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).frame(maxHeight: .infinity, alignment: .top)
             }

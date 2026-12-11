@@ -1,6 +1,12 @@
 name: Store screenshots
 on:
   workflow_dispatch:
+    inputs:
+      set:
+        description: "store = App Store screenshots; preview = 2.1.1 UI previews (simulator only, nothing uploaded to Apple)"
+        type: choice
+        options: [store, preview]
+        default: store
 concurrency:
   group: shots-${{ github.ref }}
   cancel-in-progress: true
@@ -50,14 +56,30 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           for s in location photos microphone; do xcrun simctl privacy "$UDID" grant $s com.mythekkepuram.app || true; done
           mkdir -p shots
-          i=1
-          for r in home cat/help post/demo2 emergency more; do
-            xcrun simctl terminate "$UDID" com.mythekkepuram.app 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.mythekkepuram.app -ntRoute "$r"
-            sleep 9
-            xcrun simctl io "$UDID" screenshot "shots/0${i}_$(echo $r | tr '/' '_').png"
-            i=$((i+1))
-          done
+          if [ "${{ inputs.set }}" = "preview" ]; then
+            # name|route|extra launch args
+            SHOTS="1_home|home|
+          2_my_profile_top|profile|
+          3_my_profile_family|profile|-ntScroll center
+          4_event_rsvp_family|post/demo5|-ntScroll top
+          5_profile_finished|home|-ntCelebrate YES"
+            echo "$SHOTS" | while IFS='|' read -r name r extra; do
+              name=$(echo "$name" | xargs)
+              xcrun simctl terminate "$UDID" com.mythekkepuram.app 2>/dev/null || true
+              xcrun simctl launch "$UDID" com.mythekkepuram.app -ntRoute "$r" $extra
+              sleep 11
+              xcrun simctl io "$UDID" screenshot "shots/${name}.png"
+            done
+          else
+            i=1
+            for r in home cat/help post/demo2 emergency more; do
+              xcrun simctl terminate "$UDID" com.mythekkepuram.app 2>/dev/null || true
+              xcrun simctl launch "$UDID" com.mythekkepuram.app -ntRoute "$r"
+              sleep 9
+              xcrun simctl io "$UDID" screenshot "shots/0${i}_$(echo $r | tr '/' '_').png"
+              i=$((i+1))
+            done
+          fi
           python3 -c "import struct,glob;[print(f,struct.unpack('>II',open(f,'rb').read()[16:24])) for f in sorted(glob.glob('shots/*.png'))]"
       - uses: actions/upload-artifact@v4
         with:

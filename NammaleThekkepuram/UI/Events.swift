@@ -4,6 +4,17 @@ import SwiftUI
 
 private let ATTENDING = "Attending"
 private let NOT_ATTENDING = "Not attending"
+private let FAMILY_YES = "Yes, my family is coming"
+private let FAMILY_NO = "No, just me"
+
+/// "you, your wife, 1 adult child and 2 kids"
+func familyWords(_ f: FamilyInfo, female: Bool) -> String {
+    var parts = ["you"]
+    if f.hasSpouse { parts.append(female ? "your husband" : "your wife") }
+    if f.adultKids > 0 { parts.append("\(f.adultKids) adult \(f.adultKids == 1 ? "child" : "children")") }
+    if f.childKids > 0 { parts.append("\(f.childKids) \(f.childKids == 1 ? "kid" : "kids")") }
+    return parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+}
 
 /// Shown on an approved event's detail screen. Members register; admins also get the attendee list.
 struct EventRegistrationCard: View {
@@ -18,33 +29,73 @@ struct EventRegistrationCard: View {
     @State private var notes = ""
     @State private var busy = false
     @State private var error: String? = nil
+    // 2.1.1 family attendance: asked for members with family details or an earning profile
+    @EnvironmentObject var session: Session
+    @State private var familyChoice: String? = nil
+    @StateObject private var counts: LiveList<RsvpRow>
+    @StateObject private var spouseRow: LiveDoc<RsvpRow>
 
     init(p: Post, isAdmin: Bool, onAttendees: @escaping () -> Void) {
         self.p = p; self.isAdmin = isAdmin; self.onAttendees = onAttendees
         let ref = Graph.events.mineRef(p.id) ?? Graph.events.regs(p.id).document("-")
         _mine = StateObject(wrappedValue: LiveDoc(ref) { Registration.from(id: $0.documentID, data: $0.data()) })
+        _counts = StateObject(wrappedValue: LiveList(Graph.family.rowsQuery(p.id), map: FamilyRepo.mapRows))
+        #if SCREENSHOTS
+        _familyChoice = State(initialValue: FAMILY_YES)
+        #endif
+        let spouse = Session.shared.state.user?.linkedSpouseUid ?? ""
+        _spouseRow = StateObject(wrappedValue: LiveDoc(Graph.family.counts(p.id).document(spouse.isEmpty ? "-" : spouse)) {
+            RsvpRow.from(id: $0.documentID, data: $0.data())
+        })
     }
+
+    private var family: FamilyInfo? { session.state.user?.family.flatMap { $0.hasMembers ? $0 : nil } }
+    private var earning: Bool { session.state.user.map { Earning.isEarning($0) } ?? false }
+    private var female: Bool { session.state.user?.isFemale == true }
 
     private func loadFrom(_ r: Registration?) {
         guard let r = r else { return }
         choice = r.attending ? ATTENDING : NOT_ATTENDING
         people = String(max(r.people, 1)); food = r.food.ifBlank(Food.nonveg); notes = r.foodNotes
+        familyChoice = family == nil ? nil : (r.familyComing ? FAMILY_YES : FAMILY_NO)
     }
 
     var body: some View {
         NtCard {
             Heading("Event registration")
+            // 2.1.1: total people + adults vs kids, for every member (numbers only, no names)
+            let hc = Headcount.of(counts.items)
+            if hc.total > 0 { Text(hc.line).font(.system(size: 14, weight: .semibold)).foregroundColor(.violet) }
             let r = mine.value
             if let r = r, !editing {
                 Text(r.attending ? "You are attending with \(r.people) \(r.people == 1 ? "person" : "people")" : "You said you are not attending")
                     .font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                if r.attending && r.familyComing {
+                    Note("Your family is counted: \(max(r.adults, 1)) \(r.adults == 1 ? "adult" : "adults"), \(r.kids) \(r.kids == 1 ? "kid" : "kids")")
+                }
                 if r.attending { Note("Food: \(Food.label(r.food))" + (r.foodNotes.isBlank ? "" : " · \(r.foodNotes)")) }
                 SecondaryButton("Change my reply") { loadFrom(r); editing = true }
             } else {
                 ChipRow(options: [ATTENDING, NOT_ATTENDING], selected: choice) { choice = $0 }
+                let familyYes = choice == ATTENDING && family != nil && familyChoice == FAMILY_YES
+                if choice == ATTENDING, let fam = family {
+                    Text("Is your family coming?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                    ChipRow(options: [FAMILY_YES, FAMILY_NO], selected: familyChoice) { familyChoice = $0 }
+                    if familyYes {
+                        Note("Added from your profile: \(familyWords(fam, female: female)) = \(fam.size) people " +
+                             "(\(1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids) adults, \(fam.childKids) kids).")
+                    }
+                    if let sr = spouseRow.value, sr.attending, sr.familyComing, !sr.coupleKey.isEmpty {
+                        Note("Your \(female ? "husband" : "wife") has already added your family. Your family is counted only once.")
+                    }
+                } else if choice == ATTENDING && earning {
+                    Note("Is your family coming? Add your family details in My profile and they are counted automatically when you reply.")
+                }
                 if choice == ATTENDING {
-                    Field("How many people (including you)", Binding(get: { people }, set: { people = String($0.filter { $0.isNumber }.prefix(2)) }),
-                          keyboard: .numberPad)
+                    if !familyYes {
+                        Field("How many people (including you)", Binding(get: { people }, set: { people = String($0.filter { $0.isNumber }.prefix(2)) }),
+                              keyboard: .numberPad)
+                    }
                     Text("Food").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
                     ChipRow(options: Food.labels.map { $0.1 }, selected: Food.label(food)) { l in
                         food = Food.labels.first { $0.1 == l }?.0 ?? food
@@ -54,12 +105,15 @@ struct EventRegistrationCard: View {
                 }
                 if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
                 let n = Int(people) ?? 0
-                PrimaryButton(r == nil ? "Send my reply" : "Save changes", enabled: choice == NOT_ATTENDING || (1...50).contains(n), busy: busy) {
+                let needsFamilyAnswer = choice == ATTENDING && family != nil && familyChoice == nil
+                PrimaryButton(r == nil ? "Send my reply" : "Save changes",
+                              enabled: !needsFamilyAnswer && (choice == NOT_ATTENDING || familyYes || (1...50).contains(n)), busy: busy) {
                     busy = true; error = nil
                     let isNew = r == nil
                     launch {
                         do {
-                            try await Graph.events.save(p.id, attending: choice == ATTENDING, people: n, food: food, foodNotes: notes, isNew: isNew)
+                            try await Graph.events.save(p.id, attending: choice == ATTENDING, people: n, food: food, foodNotes: notes, isNew: isNew,
+                                                        familyComing: familyYes)
                             editing = false; Toast.show("Thank you. Your reply is saved.")
                         } catch { self.error = "Could not save your reply: \(error.localizedDescription)" }
                         busy = false
@@ -106,9 +160,12 @@ struct EventAttendeesScreen: View {
                     let list = regs.items
                     let yes = list.filter { $0.attending }
                     let no = list.filter { !$0.attending }
+                    // 2.1.1: couples' shared family counted once; adults vs kids
+                    let hc = Headcount.of(yes.map { $0.row() })
                     GradientCard {
                         Text("Headcount").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                        Text("\(yes.reduce(0) { $0 + $1.people }) people").font(.system(size: 30, weight: .bold)).foregroundColor(.white)
+                        Text("\(hc.total) people").font(.system(size: 30, weight: .bold)).foregroundColor(.white)
+                        Text("\(hc.adults) adults · \(hc.kids) kids").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                         Text("\(yes.count) attending replies · \(no.count) not attending").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
                     NtCard {
@@ -134,6 +191,9 @@ struct EventAttendeesScreen: View {
                             NtCard {
                                 Text(r.name.ifBlank("Member")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
                                 Text("\(r.people) \(r.people == 1 ? "person" : "people") · \(Food.label(r.food))").font(.system(size: 13)).foregroundColor(.violet)
+                                if r.familyComing {
+                                    Note("With family: \(max(r.adults, 1)) adults, \(r.kids) kids" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
+                                }
                                 if !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 Note("Updated \(fmtDateTime(r.updatedAt))")
                             }

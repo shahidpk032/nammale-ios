@@ -20,12 +20,27 @@ struct Registration: Identifiable {
     var food = Food.nonveg
     var foodNotes = ""
     var createdAt: Int64 = 0, updatedAt: Int64 = 0
+    /// 2.1.1 family attendance (absent on replies from older app versions)
+    var familyComing = false
+    var adults = -1, kids = 0
+    var coupleKey = ""
+    var spouse = false
+    var adultKids = 0, childKids = 0
     var id: String { uid }
+
+    /// The reply as the headcount sees it. Older replies: the member + (people - 1) extra adults.
+    func row() -> RsvpRow {
+        familyComing ? RsvpRow(uid: uid, attending: attending, familyComing: true, spouse: spouse, adultKids: adultKids, childKids: childKids, guests: 0, coupleKey: coupleKey)
+            : RsvpRow(uid: uid, attending: attending, guests: max(people - 1, 0), coupleKey: coupleKey)
+    }
 
     static func from(id: String, data d: Doc?) -> Registration? {
         guard let d = d else { return nil }
         return Registration(uid: id, name: d.str("name"), attending: d.bool("attending", true), people: Int(d.num("people") ?? 0),
-                            food: d.str("food"), foodNotes: d.str("foodNotes"), createdAt: d.ms("createdAt"), updatedAt: d.ms("updatedAt"))
+                            food: d.str("food"), foodNotes: d.str("foodNotes"), createdAt: d.ms("createdAt"), updatedAt: d.ms("updatedAt"),
+                            familyComing: d.bool("familyComing"), adults: Int(d.num("adults") ?? -1), kids: Int(d.num("kids") ?? 0),
+                            coupleKey: d.str("coupleKey"), spouse: d.bool("spouse"),
+                            adultKids: Int(d.num("adultKids") ?? 0), childKids: Int(d.num("childKids") ?? 0))
     }
 }
 
@@ -44,28 +59,55 @@ final class EventsRepo {
 
     func mineRef(_ postId: String) -> DocumentReference? { Graph.uid.map { regs(postId).document($0) } }
 
-    /// Creates or updates the member's registration and appends a log entry in one batch.
+    /// Creates or updates the member's registration, its numbers-only headcount row (2.1.1) and a log entry in one batch.
+    /// familyComing = the family from the member's profile comes too; it is added to the count at this moment.
     @MainActor
-    func save(_ postId: String, attending: Bool, people: Int, food: String, foodNotes: String, isNew: Bool) async throws {
+    func save(_ postId: String, attending: Bool, people: Int, food: String, foodNotes: String, isNew: Bool,
+              familyComing: Bool = false) async throws {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
-        let name = Graph.me.fullName
-        let p = attending ? min(max(people, 1), 50) : 0
+        let me = Graph.me
+        let name = me.fullName
+        let fam: FamilyInfo? = (attending && familyComing && (me.family?.hasMembers ?? false)) ? me.family : nil
+        let coupleKey = attending ? await Graph.family.coupleKey(me) : ""
+        let p = !attending ? 0 : (fam != nil ? min(max(fam!.size, 1), 50) : min(max(people, 1), 50))
+        let guests = attending && fam == nil ? p - 1 : 0
+        let adults = !attending ? 0 : (fam.map { 1 + ($0.hasSpouse ? 1 : 0) + $0.adultKids } ?? p)
+        let kids = fam?.childKids ?? 0
         let f = attending ? food : Food.none
         let notes = attending ? String(foodNotes.trimmed.prefix(200)) : ""
+        func n(_ v: Int) -> NSNumber { NSNumber(value: Int64(v)) }
         var data: Doc = [
-            "uid": uid, "name": name, "attending": attending, "people": NSNumber(value: Int64(p)),
+            "uid": uid, "name": name, "attending": attending, "people": n(p),
             "food": f, "foodNotes": notes, "updatedAt": FieldValue.serverTimestamp(),
+            "familyComing": fam != nil, "adults": n(adults), "kids": n(kids), "coupleKey": coupleKey,
+            "spouse": fam?.hasSpouse == true, "adultKids": n(fam?.adultKids ?? 0), "childKids": n(kids),
+        ]
+        if isNew { data["createdAt"] = FieldValue.serverTimestamp() }
+        let ref = regs(postId).document(uid)
+        let logEntry: Doc = [
+            "uid": uid, "name": name, "action": isNew ? "registered" : "updated",
+            "attending": attending, "people": n(p), "food": f, "foodNotes": notes,
+            "at": FieldValue.serverTimestamp(),
         ]
         let b = db.batch()
-        let ref = regs(postId).document(uid)
-        if isNew { data["createdAt"] = FieldValue.serverTimestamp(); b.setData(data, forDocument: ref) }
-        else { b.updateData(data, forDocument: ref) }
+        if isNew { b.setData(data, forDocument: ref) } else { b.updateData(data, forDocument: ref) }
         b.setData([
-            "uid": uid, "name": name, "action": isNew ? "registered" : "updated",
-            "attending": attending, "people": NSNumber(value: Int64(p)), "food": f, "foodNotes": notes,
-            "at": FieldValue.serverTimestamp(),
-        ], forDocument: log(postId).document())
-        try await b.commit()
+            "uid": uid, "attending": attending, "familyComing": fam != nil, "spouse": fam?.hasSpouse == true,
+            "adultKids": n(fam?.adultKids ?? 0), "childKids": n(kids), "guests": n(guests),
+            "coupleKey": coupleKey, "updatedAt": FieldValue.serverTimestamp(),
+        ], forDocument: Graph.family.counts(postId).document(uid))
+        b.setData(logEntry, forDocument: log(postId).document())
+        do {
+            try await b.commit()
+        } catch {
+            // Server rules older than 2.1.1: save the reply in the 2.0.4 shape so the member is still registered.
+            let keep: Set<String> = ["uid", "name", "attending", "people", "food", "foodNotes", "updatedAt", "createdAt"]
+            let old = data.filter { keep.contains($0.key) }
+            let b2 = db.batch()
+            if isNew { b2.setData(old, forDocument: ref) } else { b2.updateData(old, forDocument: ref) }
+            b2.setData(logEntry, forDocument: log(postId).document())
+            try await b2.commit()
+        }
     }
 
     /// Admins only (rules).
@@ -89,6 +131,10 @@ final class EventsRepo {
     func deleteMine() async {
         guard let uid = Graph.uid else { return }
         guard let s = try? await db.collectionGroup("registrations").whereField("uid", isEqualTo: uid).limit(to: 300).getDocuments() else { return }
-        for d in s.documents { try? await d.reference.delete() }
+        for d in s.documents {
+            // 2.1.1: the headcount row sits beside the registration (same uid)
+            if let post = d.reference.parent.parent { try? await post.collection("rsvpCounts").document(uid).delete() }
+            try? await d.reference.delete()
+        }
     }
 }

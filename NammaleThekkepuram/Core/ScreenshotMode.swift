@@ -10,6 +10,9 @@ enum DemoData {
         u.uid = "demo"; u.fullName = "Demo Member"; u.houseName = "Sample House"; u.profession = "Engineer"; u.phone = "+971500000000"
         u.email = "demo@example.com"; u.emirate = "DXB"; u.area = "Al Nahda"; u.workplace = "Dubai"; u.gender = "male"; u.bloodGroup = "O+"
         u.status = "approved"; u.profileComplete = true; u.rulesAgreedAt = 1; u.rulesVersion = 1
+        // 2.1.1 previews: family filled in, spouse linked, skills still empty (profile 91%)
+        u.family = FamilyInfo(hasSpouse: true, kids: [FamilyKid(gender: Kid.son, ageGroup: Kid.child), FamilyKid(gender: Kid.daughter, ageGroup: Kid.adult)])
+        u.spouseEmail = "wife@example.com"; u.linkedSpouseUid = "demo_wife"
         return u
     }()
 
@@ -41,7 +44,21 @@ enum DemoData {
         post("demo7", .news, "Weekend traffic update on Sheikh Zayed Road", "Expect slow traffic near Business Bay on Saturday morning. Plan your journey early.", area: "Dubai", hoursAgo: 52, views: 96, name: "Member"),
     ]
 
-    @MainActor static func list<T>(_ t: T.Type) -> [T]? { t == Post.self ? (posts as? [T]) : nil }
+    /// 2.1.1 sample headcount: "12 attending · 8 adults, 4 kids"
+    static let rsvps: [RsvpRow] = [
+        RsvpRow(uid: "a", attending: true, familyComing: true, spouse: true, childKids: 2),
+        RsvpRow(uid: "b", attending: true, familyComing: true, spouse: true, childKids: 1),
+        RsvpRow(uid: "c", attending: true, familyComing: true, childKids: 1),
+        RsvpRow(uid: "d", attending: true),
+        RsvpRow(uid: "e", attending: true, familyComing: true, spouse: true, coupleKey: "e_f"),
+        RsvpRow(uid: "f", attending: true, coupleKey: "e_f"),
+    ]
+
+    @MainActor static func list<T>(_ t: T.Type) -> [T]? {
+        if t == Post.self { return posts as? [T] }
+        if t == RsvpRow.self { return rsvps as? [T] }
+        return nil
+    }
     @MainActor static func single<T>(_ t: T.Type, id: String) -> T? { t == Post.self ? (posts.first { $0.id == id } as? T) : nil }
 }
 #endif

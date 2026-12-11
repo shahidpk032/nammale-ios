@@ -200,6 +200,8 @@ struct MainShell: View {
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         .background(Color.lavender.ignoresSafeArea())
+        // 2.1.1: profile reminders (10th open, then every 5) and the one-time "Your profile finished."
+        .modifier(ProfileNudges { nav.go(.profile) })
         .environmentObject(nav)
         .task {
             #if SCREENSHOTS

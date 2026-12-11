@@ -156,6 +156,9 @@ struct OnboardingScreen: View {
     let onDone: () -> Void
     @EnvironmentObject var auth: AuthManager
     @StateObject private var vm = OnboardingModel()
+    // 2.1.1: spouse link status from the saved profile
+    @EnvironmentObject var session: Session
+    @State private var linkStatus: SpouseLink? = nil
 
     private func bind(_ kp: WritableKeyPath<UserProfile, String>, _ max: Int) -> Binding<String> {
         Binding(get: { vm.p[keyPath: kp] }, set: { vm.p[keyPath: kp] = String($0.prefix(max)) })
@@ -163,6 +166,8 @@ struct OnboardingScreen: View {
 
     @ViewBuilder private var form: some View {
         let inviteLocked = !edit && !Graph.local.pendingInviteEmail.isBlank
+        // 2.1.1: profile completion bar (green fill) at the top of My profile
+        if edit { ProfileCompletionCard(pct: vm.p.profilePercent) }
         if !edit {
             GradientCard {
                 Text("Tell us about you").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
@@ -210,6 +215,9 @@ struct OnboardingScreen: View {
                 Note("Members can find your business by its type. Only the business name, type, emirate and area are shown; contact is through the WhatsApp and Call buttons.")
             }
         }
+        // 2.1.1: optional family details + spouse link
+        FamilyDetailsCard(p: $vm.p, linkStatus: vm.p.spouseEmail.trimmed.lowercased() == (session.state.user?.spouseEmail ?? "") ? linkStatus : nil)
+            .id("ntShot")
         NtCard {
             Text("Optional, for smart alerts").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
             Dropdown(label: "Blood group", value: vm.p.bloodGroup.ifBlank("Not set"), options: ["Not set"] + BLOOD_GROUPS) { g in
@@ -246,6 +254,13 @@ struct OnboardingScreen: View {
             }
         }
         .onAppear { vm.load(edit: edit) }
+        .task(id: (session.state.user?.spouseEmail ?? "") + "|" + (session.state.user?.linkedSpouseUid ?? "")) {
+            #if SCREENSHOTS
+            if !(session.state.user?.spouseEmail ?? "").isEmpty { linkStatus = .linked }
+            return
+            #endif
+            if let u = session.state.user, !u.spouseEmail.isBlank { linkStatus = await Graph.family.status(u) } else { linkStatus = nil }
+        }
     }
 }
 

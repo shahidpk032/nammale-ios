@@ -114,22 +114,22 @@ struct UserProfile: Equatable, Identifiable {
     /// 2.0.5 welcome & house rules: when the member tapped "I agree", and which version of the rules.
     var rulesAgreedAt: Int64 = 0
     var rulesVersion: Int = 0
+    /// 2.1.1 optional family details and spouse link (nil family = not filled in yet)
+    var family: FamilyInfo? = nil
+    var spouseEmail: String = ""
+    var linkedSpouseUid: String = ""
 
     var id: String { uid }
     var isFemale: Bool { gender == "female" }
     var firstName: String { fullName.trimmed.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "" }
 
-    /// 2.0.5 profile progress: share of the profile fields that are filled in (0..100).
-    var profilePercent: Int {
-        let checks = [!fullName.isBlank, !houseName.isBlank, !profession.isBlank, !phone.isBlank, !area.isBlank,
-                      !workplace.isBlank, !gender.isBlank, !bloodGroup.isBlank, !skills.isEmpty, !emirate.isBlank]
-        return checks.filter { $0 }.count * 100 / checks.count
-    }
+    /// 2.0.5 profile progress, 2.1.1: optional family details and spouse link count too (0..100).
+    var profilePercent: Int { ProfileScore.percent(self) }
     var isApproved: Bool { status == "approved" && !blocked }
 
     /// Fields the owner is allowed to write (rules reject the admin-only ones).
     func ownerFields() -> Doc {
-        [
+        let base: Doc = [
             "fullName": fullName.trimmed, "houseName": houseName.trimmed, "profession": profession.trimmed,
             "phone": phone, "email": email.lowercased(), "emirate": emirate, "area": area.trimmed,
             "workplace": workplace.trimmed, "hasBusiness": hasBusiness,
@@ -138,6 +138,14 @@ struct UserProfile: Equatable, Identifiable {
             "gender": gender, "bloodGroup": bloodGroup, "skills": skills, "donor": donor,
             "profileComplete": true, "updatedAt": FieldValue.serverTimestamp(),
         ]
+        return base.merging(familyFields()) { a, _ in a }
+    }
+
+    /// 2.1.1: written only once the member has filled in the family card (fields stay optional).
+    func familyFields() -> Doc {
+        guard let f = family else { return [:] }
+        let spouse = f.hasSpouse ? spouseEmail.trimmed.lowercased() : ""
+        return ["family": f.toMap(), "spouseEmail": spouse, "linkedSpouseUid": spouse.isEmpty ? "" : linkedSpouseUid]
     }
 
     static func from(id: String, data d: Doc?) -> UserProfile? {
@@ -154,7 +162,8 @@ struct UserProfile: Equatable, Identifiable {
             verifiedParent: d.bool("verifiedParent"), invitedBy: d.str("invitedBy"),
             invitedByName: d.str("invitedByName"), approvedBy: d.str("approvedBy"),
             approvedAt: d.ms("approvedAt"), createdAt: d.ms("createdAt"),
-            rulesAgreedAt: d.ms("rulesAgreedAt"), rulesVersion: Int(d.num("rulesVersion") ?? 0)
+            rulesAgreedAt: d.ms("rulesAgreedAt"), rulesVersion: Int(d.num("rulesVersion") ?? 0),
+            family: FamilyInfo.from(d["family"]), spouseEmail: d.str("spouseEmail"), linkedSpouseUid: d.str("linkedSpouseUid")
         )
     }
 }

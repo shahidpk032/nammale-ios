@@ -42,6 +42,7 @@ final class UserRepo {
             invite = Invite.from(id: s.documentID, data: s.data())
         }
         var q = p; q.email = email
+        q = await withSpouse(q)
         var data = q.ownerFields()
         data["status"] = "pending"
         data["blocked"] = false
@@ -58,13 +59,27 @@ final class UserRepo {
             ])
         }
         Graph.local.pendingInviteEmail = ""
+        await Graph.family.indexMyEmail()
+        if q.family != nil { await Graph.family.saveLink(q.linkedSpouseUid) }
+    }
+
+    /// 2.1.1: looks up the spouse's email; linkedSpouseUid is "" when no member has that email (yet).
+    func withSpouse(_ p: UserProfile) async -> UserProfile {
+        guard let f = p.family else { return p }
+        let me = (Graph.auth.currentUser?.email ?? "").lowercased()
+        let e = f.hasSpouse ? p.spouseEmail.trimmed.lowercased() : ""
+        let found = (e.isEmpty || e == me) ? "" : await Graph.family.findUid(e)
+        var q = p; q.spouseEmail = e; q.linkedSpouseUid = found == Graph.uid ? "" : found
+        return q
     }
 
     /// Later edits from Settings. Admin-only fields are never sent.
     func updateProfile(_ p: UserProfile) async throws {
         guard let uid = Graph.uid else { return }
-        try await db.collection("users").document(uid).updateData(p.ownerFields())
-        var q = p; q.uid = uid
+        var q = await withSpouse(p)
+        try await db.collection("users").document(uid).updateData(q.ownerFields())
+        if q.family != nil { await Graph.family.saveLink(q.linkedSpouseUid) }
+        q.uid = uid
         await syncDirectory(q)
     }
 
@@ -144,6 +159,8 @@ final class UserRepo {
         // 2.0.4: flight alerts and event registrations
         await Graph.flights.deleteAllAlerts()
         await Graph.events.deleteMine()
+        // 2.1.1: spouse link and email lookup
+        await Graph.family.deleteMine(email: u.email ?? "")
         // 2.0.5: presence, push tokens, walkers leaderboard entry, saved posts
         await Graph.community.deleteMine()
         try? await db.collection("users").document(uid).collection("settings").document("saved").delete()

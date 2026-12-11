@@ -86,7 +86,8 @@ struct HomeScreen: View {
         let me = session.state.user
         ScrollView {
             LazyVStack(spacing: 12) {
-                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true)
+                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
+                           profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) })
                 GradientCard {
                     HStack(alignment: .center) {
                         Text("Assalamu Alaikum").font(.system(size: 24, weight: .bold)).foregroundColor(.white)
@@ -391,6 +392,7 @@ struct PostDetailScreen: View {
         // 2.0.4 Events registration (members) + attendee list (admins)
         if p.cat == .events && p.status == "approved" {
             EventRegistrationCard(p: p, isAdmin: session.state.isAdmin) { nav.go(.eventAttendees(p.id)) }
+                .id("ntShot")
         }
 
         if p.status == "approved" && !p.isAuto {
