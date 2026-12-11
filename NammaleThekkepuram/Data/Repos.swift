@@ -2,7 +2,6 @@ import Foundation
 import FirebaseAuth
 import FirebaseFirestore
 import FirebaseStorage
-import FirebaseFunctions
 
 // Port of data/Repos.kt. Same queries, same fields, same rules-driven behaviour.
 
@@ -632,30 +631,38 @@ final class AdminRepo {
         try await db.document("config/app").updateData(["admins": FieldValue.arrayRemove([email.trimmed.lowercased()])])
     }
 
-    /// 2.1.0: the owner's Admin switch on a member card. The rules allow this only for the owner.
+    /// 2.1.0: any admin's Admin switch on a member card (the owner can never be switched off).
     func setAdmin(_ email: String, _ on: Bool) async throws {
         let e = email.trimmed.lowercased()
         if e.isEmpty || e == OWNER_EMAIL { return }
         if on { try await addAdmin(e) } else { try await removeAdmin(e) }
     }
 
-    /// 2.1.0: owner only. Calls the removeMember Cloud Function, which checks the caller is the owner, then deletes
-    /// the member's sign-in, profile, posts and other data. Returns nil on success, or a message for a toast.
+    /// 2.1.0: owner only. POST {uid} to the Cloudflare worker nammale-live-rates (POST /admin/removeMember) with the
+    /// owner's Firebase ID token. The worker checks the caller is the owner, then deletes the member's sign-in,
+    /// profile, posts and other data. Firebase stays on the free Spark plan (no Cloud Functions).
+    /// Returns nil on success, or a message for a toast.
     func removeMember(_ uid: String) async -> String? {
-        do {
-            _ = try await Functions.functions(region: FUNCTIONS_REGION).httpsCallable("removeMember").call(["uid": uid])
-            return nil
-        } catch let e as NSError {
-            guard e.domain == FunctionsErrorDomain, let code = FunctionsErrorCode(rawValue: e.code) else {
-                return "Could not remove the account. Check the connection and try again."
-            }
-            switch code {
-            case .notFound, .unimplemented: return "Remove account is not available yet: the server step is not set up."
-            case .permissionDenied, .unauthenticated: return "Only the owner account can remove members."
-            case .failedPrecondition, .invalidArgument: return e.localizedDescription
-            default: return "Could not remove the account. Check the connection and try again."
-            }
+        let unavailable = "Remove account is not available yet: the server step is not set up."
+        guard let user = Graph.auth.currentUser, let token = try? await user.getIDToken(),
+              let url = URL(string: "\(Links.worker)/admin/removeMember") else { return "Please sign in again and try." }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 60
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["uid": uid])
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), let http = resp as? HTTPURLResponse else {
+            return "Could not remove the account. Check the connection and try again."
         }
+        let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = http.statusCode
+        if (200..<300).contains(code) && (o?["ok"] as? Bool) == true { return nil }
+        // 404 = route not on the deployed worker yet; 5xx without JSON = not set up
+        if code == 404 || code == 503 || ((500..<600).contains(code) && o == nil) { return unavailable }
+        if code == 401 || code == 403 { return "Only the owner account can remove members." }
+        if code == 400 { let m = (o?["error"] as? String) ?? ""; return m.isEmpty ? "This account cannot be removed." : m }
+        return "Could not remove the account. Check the connection and try again."
     }
 
     var feedbackQuery: Query { db.collection("feedback").order(by: "createdAt", descending: true).limit(to: 300) }

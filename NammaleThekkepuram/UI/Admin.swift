@@ -201,23 +201,19 @@ struct AdminAdminsScreen: View {
                     HStack {
                         Text(a).foregroundColor(.ink)
                         Spacer()
-                        // 2.1.0: only the owner adds or removes admins; the owner account can never be removed
+                        // 2.1.0: any admin adds or removes admins; the owner account can never be removed
                         if a == session.state.email {
                             Text("You").font(.system(size: 12)).foregroundColor(.muted)
-                        } else if session.state.isOwner && a != OWNER_EMAIL {
+                        } else if a != OWNER_EMAIL {
                             Button("Remove") { launch { try? await Graph.admin.removeAdmin(a) } }.foregroundColor(.urgentRed)
                         }
                     }
                 }
             }
-            if session.state.isOwner {
-                NtCard {
+            NtCard {
                     Field("Add admin by email", Binding(get: { email }, set: { email = $0.trimmed }), keyboard: .emailAddress)
                     PrimaryButton("Add admin", enabled: email.contains("@")) { let e = email; launch { try? await Graph.admin.addAdmin(e); email = "" } }
                     Note("An admin must sign in with this email, and the email must be verified (Google accounts count as verified).")
-                }
-            } else {
-                Note("Only the owner account can add or remove admins.")
             }
         }
     }
@@ -448,8 +444,8 @@ struct AdminMembersScreen: View {
                                           sub: "Set automatically after 2 removed or hidden posts in 30 days") { v in
                                     launch { try? await Graph.admin.setNeedsApproval(u.uid, v); await reload() }
                                 }
-                                // 2.1.0: owner only. Live from config/app.admins; the owner account is always admin.
-                                if session.state.isOwner {
+                                // 2.1.0: every admin sees it. Live from config/app.admins; the owner account is always admin.
+                                if session.state.isAdmin {
                                     let em = u.email.trimmed.lowercased()
                                     let isOwnerRow = em == OWNER_EMAIL
                                     SwitchRow(label: "Admin", checked: !em.isEmpty && session.state.config.admins.contains(em),

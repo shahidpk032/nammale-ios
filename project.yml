@@ -69,7 +69,5 @@ targets:
         product: FirebaseAppCheck
       - package: Firebase
         product: FirebaseMessaging
-      - package: Firebase
-        product: FirebaseFunctions
       - package: GoogleSignIn
         product: GoogleSignIn
