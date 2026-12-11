@@ -2,6 +2,7 @@ import Foundation
 import FirebaseAuth
 import FirebaseFirestore
 import FirebaseStorage
+import FirebaseFunctions
 
 // Port of data/Repos.kt. Same queries, same fields, same rules-driven behaviour.
 
@@ -149,7 +150,17 @@ final class UserRepo {
         try? await db.collection("users").document(uid).collection("settings").document("saved").delete()
         try? await db.collection("users").document(uid).collection("settings").document("blocked").delete()
         try? await db.collection("users").document(uid).collection("settings").document("notifications").delete()
-        try await db.collection("users").document(uid).delete()
+        // 2.1.0: an approved member's own deletion takes 1 off the live member count, in the same batch
+        let userRef = db.collection("users").document(uid)
+        var batched = false
+        let wasApproved = await MainActor.run { Graph.me.uid == uid && Graph.me.status == "approved" }
+        if wasApproved {
+            let b = db.batch()
+            b.deleteDocument(userRef)
+            b.updateData(["count": FieldValue.increment(Int64(-1))], forDocument: db.document("stats/members"))
+            batched = (try? await b.commit()) != nil
+        }
+        if !batched { try await userRef.delete() }
         try await u.delete()      // may throw "recent login required": the UI asks the member to sign in again
         try? Graph.auth.signOut()
     }
@@ -498,9 +509,19 @@ final class AdminRepo {
     }
 
     func setUserStatus(_ u: UserProfile, _ status: String) async throws {
-        try await db.collection("users").document(u.uid).updateData([
-            "status": status, "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp(),
-        ])
+        let userRef = db.collection("users").document(u.uid)
+        let fields: [String: Any] = ["status": status, "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp()]
+        // 2.1.0: live member count. +1 / -1 only when the status really changes to / from "approved", in the same batch.
+        let delta = (status == "approved" ? 1 : 0) - (u.status == "approved" ? 1 : 0)
+        if delta != 0 {
+            let b = db.batch()
+            b.updateData(fields, forDocument: userRef)
+            b.updateData(["count": FieldValue.increment(Int64(delta)), "updatedAt": FieldValue.serverTimestamp()],
+                         forDocument: db.document("stats/members"))
+            do { try await b.commit() } catch { try await userRef.updateData(fields) }   // stats missing: approval still goes through
+        } else {
+            try await userRef.updateData(fields)
+        }
         if status == "approved" && !u.email.isBlank {
             try? await db.collection("invites").document(u.email.lowercased()).updateData(["status": "approved"])
         }
@@ -609,6 +630,32 @@ final class AdminRepo {
 
     func removeAdmin(_ email: String) async throws {
         try await db.document("config/app").updateData(["admins": FieldValue.arrayRemove([email.trimmed.lowercased()])])
+    }
+
+    /// 2.1.0: the owner's Admin switch on a member card. The rules allow this only for the owner.
+    func setAdmin(_ email: String, _ on: Bool) async throws {
+        let e = email.trimmed.lowercased()
+        if e.isEmpty || e == OWNER_EMAIL { return }
+        if on { try await addAdmin(e) } else { try await removeAdmin(e) }
+    }
+
+    /// 2.1.0: owner only. Calls the removeMember Cloud Function, which checks the caller is the owner, then deletes
+    /// the member's sign-in, profile, posts and other data. Returns nil on success, or a message for a toast.
+    func removeMember(_ uid: String) async -> String? {
+        do {
+            _ = try await Functions.functions(region: FUNCTIONS_REGION).httpsCallable("removeMember").call(["uid": uid])
+            return nil
+        } catch let e as NSError {
+            guard e.domain == FunctionsErrorDomain, let code = FunctionsErrorCode(rawValue: e.code) else {
+                return "Could not remove the account. Check the connection and try again."
+            }
+            switch code {
+            case .notFound, .unimplemented: return "Remove account is not available yet: the server step is not set up."
+            case .permissionDenied, .unauthenticated: return "Only the owner account can remove members."
+            case .failedPrecondition, .invalidArgument: return e.localizedDescription
+            default: return "Could not remove the account. Check the connection and try again."
+            }
+        }
     }
 
     var feedbackQuery: Query { db.collection("feedback").order(by: "createdAt", descending: true).limit(to: 300) }

@@ -86,7 +86,8 @@ struct HomeScreen: View {
         let me = session.state.user
         ScrollView {
             LazyVStack(spacing: 12) {
-                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true)
+                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
+                           onMembers: session.state.isAdmin ? { nav.go(.adminMembers) } : nil)
                 GradientCard {
                     HStack(alignment: .center) {
                         Text("Assalamu Alaikum").font(.system(size: 24, weight: .bold)).foregroundColor(.white)

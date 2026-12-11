@@ -71,6 +71,8 @@ struct LogoHeader: View {
     var onBell: (() -> Void)? = nil
     /// 2.0.5: "N members | ● N online" pill, left of the bell (Home only)
     var showMembers: Bool = false
+    /// 2.1.0: admins only - tapping the members pill opens Members
+    var onMembers: (() -> Void)? = nil
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
@@ -79,7 +81,7 @@ struct LogoHeader: View {
                 Text(S.initiatedBy).font(.system(size: 11)).foregroundColor(.muted)
             }
             Spacer()
-            if showMembers { MembersPill(); Spacer().frame(width: 8) }
+            if showMembers { MembersPill(onTap: onMembers); Spacer().frame(width: 8) }
             if let onBell = onBell {
                 Button(action: onBell) {
                     Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.indigo)

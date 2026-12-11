@@ -46,6 +46,8 @@ struct SessionState {
     var config = AppConfig()
     var email = ""
     var isAdmin = false
+    /// 2.1.0: signed in as the owner account (OWNER_EMAIL) with a verified email.
+    var isOwner: Bool { isAdmin && email == OWNER_EMAIL }
 }
 
 extension User {

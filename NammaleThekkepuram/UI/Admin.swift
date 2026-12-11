@@ -201,16 +201,23 @@ struct AdminAdminsScreen: View {
                     HStack {
                         Text(a).foregroundColor(.ink)
                         Spacer()
-                        if a != session.state.email {
+                        // 2.1.0: only the owner adds or removes admins; the owner account can never be removed
+                        if a == session.state.email {
+                            Text("You").font(.system(size: 12)).foregroundColor(.muted)
+                        } else if session.state.isOwner && a != OWNER_EMAIL {
                             Button("Remove") { launch { try? await Graph.admin.removeAdmin(a) } }.foregroundColor(.urgentRed)
-                        } else { Text("You").font(.system(size: 12)).foregroundColor(.muted) }
+                        }
                     }
                 }
             }
-            NtCard {
-                Field("Add admin by email", Binding(get: { email }, set: { email = $0.trimmed }), keyboard: .emailAddress)
-                PrimaryButton("Add admin", enabled: email.contains("@")) { let e = email; launch { try? await Graph.admin.addAdmin(e); email = "" } }
-                Note("An admin must sign in with this email, and the email must be verified (Google accounts count as verified).")
+            if session.state.isOwner {
+                NtCard {
+                    Field("Add admin by email", Binding(get: { email }, set: { email = $0.trimmed }), keyboard: .emailAddress)
+                    PrimaryButton("Add admin", enabled: email.contains("@")) { let e = email; launch { try? await Graph.admin.addAdmin(e); email = "" } }
+                    Note("An admin must sign in with this email, and the email must be verified (Google accounts count as verified).")
+                }
+            } else {
+                Note("Only the owner account can add or remove admins.")
             }
         }
     }
@@ -388,6 +395,8 @@ struct AdminInvitesScreen: View {
 
 // ---------- Members (admins only). No print, export, share or PDF. ----------
 struct AdminMembersScreen: View {
+    @EnvironmentObject var session: Session   // 2.1.0: live admin list + owner check
+    @State private var confirmSpec: ConfirmSpec? = nil
     @State private var members: [UserProfile]? = nil
     @State private var query = ""
     @State private var status = "All"
@@ -439,12 +448,40 @@ struct AdminMembersScreen: View {
                                           sub: "Set automatically after 2 removed or hidden posts in 30 days") { v in
                                     launch { try? await Graph.admin.setNeedsApproval(u.uid, v); await reload() }
                                 }
+                                // 2.1.0: owner only. Live from config/app.admins; the owner account is always admin.
+                                if session.state.isOwner {
+                                    let em = u.email.trimmed.lowercased()
+                                    let isOwnerRow = em == OWNER_EMAIL
+                                    SwitchRow(label: "Admin", checked: !em.isEmpty && session.state.config.admins.contains(em),
+                                              enabled: !em.isEmpty && !isOwnerRow && u.uid != Graph.uid,
+                                              sub: isOwnerRow ? "Owner account, always admin"
+                                                : (em.isEmpty ? "No email on this account" : "Can approve members and posts, and make others admins")) { v in
+                                        launch {
+                                            do { try await Graph.admin.setAdmin(em, v) } catch { Toast.show("Could not change admin") }
+                                        }
+                                    }
+                                }
                                 HStack(spacing: 10) {
                                     if u.status != "approved" {
                                         Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "approved"); await reload() } }
                                     }
                                     Pill(text: u.blocked ? "Unblock" : "Block user", filled: false, expand: true) {
                                         launch { try? await Graph.admin.setBlocked(u.uid, !u.blocked); await reload() }
+                                    }
+                                }
+                                // 2.1.0: owner only; never on the owner's own card
+                                if session.state.isOwner && u.uid != Graph.uid && u.email.trimmed.lowercased() != OWNER_EMAIL {
+                                    Pill(text: "Remove account", filled: false, expand: true) {
+                                        let name = u.fullName.isBlank ? "This member" : u.fullName
+                                        confirmSpec = ConfirmSpec(title: "Remove this account?",
+                                            text: "\(name)'s profile, posts and sign-in will be removed for good. This cannot be undone.",
+                                            confirm: "Remove account") {
+                                            launch {
+                                                let err = await Graph.admin.removeMember(u.uid)
+                                                Toast.show(err ?? "Account removed")
+                                                if err == nil { await reload() }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -456,6 +493,7 @@ struct AdminMembersScreen: View {
             }
         }
         .task { await reload() }
+        .confirm($confirmSpec)
     }
 }
 

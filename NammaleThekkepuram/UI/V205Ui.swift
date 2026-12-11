@@ -50,14 +50,24 @@ final class V205State: ObservableObject {
 // Header pill: "1,248 members | ● 86 online" (Ask AI pill style, left of the bell)
 // ---------------------------------------------------------------------------------------------
 struct MembersPill: View {
-    @State private var members: Int? = nil
+    /// 2.1.0: admins tap the pill to open Members; nil = not tappable (everyone else, unchanged)
+    var onTap: (() -> Void)? = nil
+    /// 2.1.0: live listener on stats/members (updates the moment an admin approves someone); the online count keeps
+    /// its 2-minute refresh. If stats/members is missing, the old one-off count is the fallback.
+    @StateObject private var live = LiveDoc<Int>(Graph.db.document("stats/members")) { d in d.data()?.num("count").map { Int($0) } }
+    @State private var fallback: Int? = nil
     @State private var online: Int? = nil
+    private var members: Int? { (live.value ?? 0) > 0 ? live.value : fallback }
     private func f(_ n: Int?) -> String {
         guard let n = n else { return "–" }
         let nf = NumberFormatter(); nf.numberStyle = .decimal; nf.locale = Locale(identifier: "en_US")
         return nf.string(from: NSNumber(value: n)) ?? "\(n)"
     }
     var body: some View {
+        if let onTap = onTap { pill.contentShape(Capsule()).onTapGesture(perform: onTap) } else { pill }
+    }
+
+    private var pill: some View {
         HStack(spacing: 0) {
             Text("\(f(members)) members").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
             Rectangle().fill(Color.line).frame(width: 1, height: 14).padding(.horizontal, 8)
@@ -68,7 +78,7 @@ struct MembersPill: View {
         .task {
             while !Task.isCancelled {
                 await Graph.community.ping()
-                members = await Graph.community.membersCount() ?? members
+                if (live.value ?? 0) <= 0 { fallback = await Graph.community.membersCount() ?? fallback }
                 online = await Graph.community.onlineCount() ?? online
                 try? await Task.sleep(nanoseconds: 120_000_000_000)
             }

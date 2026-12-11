@@ -29,6 +29,12 @@ enum Links {
 /// Spec 3.11: false = events go to everybody but a member may turn them off (unless an admin marked the event important).
 let EVENTS_LOCKED = false
 
+/// 2.1.0: the owner account. Always admin (the Firestore rules enforce it), and the only account that may switch
+/// admin on/off for members, add/remove admins, or remove a member's account.
+let OWNER_EMAIL = "ironaxis2026@gmail.com"
+/// 2.1.0: region of the removeMember callable Cloud Function (same as pushOnApproval).
+let FUNCTIONS_REGION = "europe-west1"
+
 let MAX_PHOTO_BYTES = 300 * 1024
 let MAX_VOICE_SECONDS = 60
 
