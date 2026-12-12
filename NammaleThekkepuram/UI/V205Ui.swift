@@ -59,7 +59,7 @@ struct MembersPill: View {
     }
     var body: some View {
         HStack(spacing: 0) {
-            Text("\(f(members)) members").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+            Text("\(f(members))").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
             Rectangle().fill(Color.line).frame(width: 1, height: 14).padding(.horizontal, 8)
             Circle().fill(Color.onlineGreen).frame(width: 7, height: 7)
             Text(" \(f(online.map { max($0, 1) })) online").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)

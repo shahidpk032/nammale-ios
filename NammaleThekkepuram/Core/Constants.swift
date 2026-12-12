@@ -82,6 +82,7 @@ let BUSINESS_TYPES = [
 ]
 
 let SKILL_SUGGESTIONS = [
+    "Visa/PRO", "Medical", "Legal", "Tuition", "Tech",
     "Accounting", "Sales", "Driving", "Engineering", "IT", "Teaching", "Nursing", "Cooking",
     "Electrician", "Plumbing", "Design", "Marketing", "HR", "Logistics", "Customer service",
 ]
@@ -131,7 +132,7 @@ enum Cat: String, CaseIterable, Identifiable {
         case .blood: return "Blood Needed"
         case .rooms: return "Rooms for Rent"
         case .jobs: return "Jobs"
-        case .businesses: return "Businesses"
+        case .businesses: return "Offers & Deals"
         case .ourBusinesses: return "Our Businesses"
         case .events: return "Events"
         case .demise: return "Demise News"
@@ -246,7 +247,7 @@ enum NotifKeys {
     static let choices: [(String, String)] = [
         ("Jobs", jobs), ("Rooms for rent", rooms), ("Blood requests (my group)", blood),
         ("Help requests", help), ("Classifieds", classifieds), ("School", school),
-        ("Businesses", businesses), ("News", news), ("Carpool", carpool),
+        ("Offers & Deals", businesses), ("News", news), ("Carpool", carpool),
         // 2.0.5
         ("Innovation", innovation), ("Volunteer", volunteer), ("UAE Govt Announcements", govt), ("Walkers", walkers),
     ]

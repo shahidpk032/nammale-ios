@@ -286,6 +286,8 @@ struct PostCard: View {
                 Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
             }
             Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
+            // 2.2.0: the uploaded photo shows right inside the feed card
+            if !p.photoUrl.isBlank || p.inlinePhoto { PostPhoto(p: p) }
             let facts = postFacts(p)
             if !facts.isBlank { Text(facts).font(.system(size: 13, weight: .medium)).foregroundColor(.violet) }
             let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")

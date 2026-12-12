@@ -191,7 +191,7 @@ struct OnboardingScreen: View {
                 vm.p.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.p.emirate
             }
             Field("Area (e.g. Deira, Al Nahda)", bind(\.area, 60), error: vm.errors["area"])
-            Field("Workplace", bind(\.workplace, 80), error: vm.errors["workplace"])
+            Field("Company", bind(\.workplace, 80), error: vm.errors["workplace"])
         }
         NtCard {
             Text("Gender").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)

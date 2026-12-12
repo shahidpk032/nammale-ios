@@ -19,7 +19,7 @@ enum Tabs {
     static let blood = TabDef(key: "blood", label: "Blood Needed", route: "cat/blood", notifKey: NotifKeys.blood, high: true)
     static let rooms = TabDef(key: "rooms", label: "Rooms for Rent", route: "cat/rooms", notifKey: NotifKeys.rooms)
     static let jobs = TabDef(key: "jobs", label: "Jobs", route: "cat/jobs", notifKey: NotifKeys.jobs)
-    static let businesses = TabDef(key: "businesses", label: "Businesses", route: "cat/businesses", notifKey: NotifKeys.businesses)
+    static let businesses = TabDef(key: "businesses", label: "Offers & Deals", route: "cat/businesses", notifKey: NotifKeys.businesses)
     static let events = TabDef(key: "events", label: "Events", route: "cat/events", notifKey: NotifKeys.events)
     static let demise = TabDef(key: "demise", label: "Demise News", route: "cat/demise", notifKey: nil, high: true)
     static let classifieds = TabDef(key: "classifieds", label: "Classifieds", route: "cat/classifieds", notifKey: NotifKeys.classifieds)

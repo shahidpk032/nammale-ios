@@ -73,7 +73,7 @@ private struct ProfileBlock: View {
         KeyValue("Phone", u.phone)
         KeyValue("Email", u.email)
         KeyValue("Lives in", [u.area, emirateName(u.emirate)].filter { !$0.isBlank }.joined(separator: ", "))
-        KeyValue("Workplace", u.workplace)
+        KeyValue("Company", u.workplace)
         KeyValue("Business", u.hasBusiness ? "\(u.businessName) (\(u.businessType))" : "No")
         KeyValue("Gender", u.gender.capitalizedFirst)
         KeyValue("Blood group", u.bloodGroup + (u.donor ? " · donor" : ""))

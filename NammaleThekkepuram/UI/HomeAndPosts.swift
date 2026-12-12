@@ -75,7 +75,7 @@ struct HomeScreen: View {
         var m: [String: Int] = [:]
         for p in vm.posts ?? [] {
             let t = Tabs.forCat(p.cat)
-            if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) { m[t.key, default: 0] += 1 }
+            if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) && !l5.viewed(p.id) && p.posterUid != Graph.uid { m[t.key, default: 0] += 1 }
         }
         m["volunteer"] = needs.items.filter { $0.createdAt > l5.lastOpened("volunteer") }.count
         m["govt"] = gov.items.filter { $0.publishedAt > l5.lastOpened("govt") }.count
@@ -85,7 +85,7 @@ struct HomeScreen: View {
     var body: some View {
         let me = session.state.user
         ScrollView {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: 8) {
                 LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
                            profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) })
                 GradientCard {
@@ -102,7 +102,7 @@ struct HomeScreen: View {
                         }.buttonStyle(.plain)
                     }
                     Text(((me?.fullName).map { $0.isBlank ? "" : "\($0), here are " } ?? "") +
-                         "Calicut community updates, support, and local connections across the Emirates.")
+                         "Thekkepuram community updates, support, and local connections across the Emirates.")
                         .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                 }.padding(.horizontal, 16)
                 RatesStrip(rates: vm.rates) { nav.go(.rate($0)) }
@@ -115,9 +115,11 @@ struct HomeScreen: View {
                         .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
                     }.buttonStyle(.plain)
                     // 2.0.8: small weather pill to the right of Ask AI (same pill style); tap opens the 7-day forecast
+                    Spacer(minLength: 0)
                     HomeWeatherPill { nav.go(.weather) }
-                    Spacer()
-                }.padding(.horizontal, 16)
+                    Spacer(minLength: 0)
+                    HomeBadgesPill(uid: me?.uid ?? "")
+                }.padding(.horizontal, 12)
                 tiles(canSeeLadies: Access.canSeeLadies())
                 HStack {
                     Text("Latest posts").font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
@@ -155,7 +157,12 @@ struct HomeScreen: View {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(rows[i]) { t in
                         let tab = Tabs.all.first { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }
-                        TileView(t: t, count: t.route == "funtime" ? funInbox.count : ((t.locked || tab == nil) ? 0 : counts[tab!.key] ?? 0)) { nav.go(t.route) }.frame(maxWidth: .infinity)
+                        TileView(t: t, count: t.route == "funtime" ? funInbox.count : ((t.locked || tab == nil) ? 0 : counts[tab!.key] ?? 0)) {
+                            // 2.2.0: opening Carpool, School, Ladies Only or Our Businesses clears its tile badge
+                            switch t.route { case "carpool": Graph.local205.markOpened("carpool"); case "school": Graph.local205.markOpened("school")
+                            case "ladies": Graph.local205.markOpened("ladies"); case "biz": Graph.local205.markOpened("businesses"); default: break }
+                            opened += 1
+                            nav.go(t.route) }.frame(maxWidth: .infinity)
                     }
                     ForEach(0..<(4 - rows[i].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
                 }
@@ -528,5 +535,24 @@ struct MyPostsScreen: View {
             }
         }
         .fab(Route.create(cat: nil, share: false, edit: nil))
+    }
+}
+
+
+/// 2.2.0: "4 Badges" pill (same white pill style); tap opens My Badges & Achievements.
+struct HomeBadgesPill: View {
+    let uid: String
+    @State private var count = 0
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: {
+            HStack(spacing: 0) {
+                Text("\u{1F3C5}").font(.system(size: 14))
+                Text(" \(count) Badges").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+        }.buttonStyle(.plain)
+        .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).count } }
+        .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }
     }
 }
