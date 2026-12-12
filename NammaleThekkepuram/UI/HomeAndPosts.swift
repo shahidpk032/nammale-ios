@@ -50,6 +50,8 @@ private func homeTiles(canSeeLadies: Bool) -> [Tile] {
         Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
         Tile(label: "UAE Govt Announcements", emoji: "🏛️", tint: .pink, route: "govt"),
         Tile(label: "Walkers", emoji: "🚶", tint: .yellow, route: "walkers"),
+        // 2.2.1: History of Thekkepuram
+        Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
         // There is no Ladies Discounts tile: it is a tab inside Ladies Only.
     ]
 }
@@ -88,6 +90,7 @@ struct HomeScreen: View {
             LazyVStack(spacing: 8) {
                 LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
                            profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) })
+                    .background(HomePopupsHost())   // 2.2.1 occasion wishes (no birthdays) + fuel popup
                 GradientCard {
                     HStack(alignment: .center) {
                         Text("Assalamu Alaikum").font(.system(size: 24, weight: .bold)).foregroundColor(.white)
@@ -179,7 +182,9 @@ private struct TileView: View {
         Button(action: onClick) {
             VStack(spacing: 0) {
                 ZStack(alignment: .topTrailing) {
-                    Text(t.emoji).font(.system(size: 24)).frame(width: 54, height: 54).background(Circle().fill(t.tint.color))
+                    // 2.2.1: Indigo vector icon in the same pastel circle
+                    Image(systemName: tileSymbol(t.route)).font(.system(size: 22, weight: .semibold)).foregroundColor(.indigo)
+                        .frame(width: 54, height: 54).background(Circle().fill(t.tint.color))
                     if t.locked {
                         Image(systemName: "lock.fill").font(.system(size: 10)).foregroundColor(.white)
                             .frame(width: 20, height: 20).background(Circle().fill(Color.indigo))
@@ -552,7 +557,7 @@ struct HomeBadgesPill: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
         }.buttonStyle(.plain)
-        .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).count } }
+        .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (Creator.isCreator(uid) ? 1 : 0) } }
         .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }
     }
 }

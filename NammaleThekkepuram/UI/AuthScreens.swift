@@ -178,6 +178,8 @@ struct OnboardingScreen: View {
         NtCard {
             Field("Full name", bind(\.fullName, 60), error: vm.errors["fullName"])
             Field("House name (Thekkepuram family / house)", bind(\.houseName, 60), error: vm.errors["houseName"])
+            // 2.2.1: shared house list + "Did you mean ...?" spelling matcher
+            HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
             Field("Profession", bind(\.profession, 60), error: vm.errors["profession"])
             HStack(alignment: .top, spacing: 8) {
                 Dropdown(label: "Code", value: vm.code, options: ["+971", "+91"]) { vm.code = $0 }.frame(width: 110)
@@ -192,6 +194,8 @@ struct OnboardingScreen: View {
             }
             Field("Area (e.g. Deira, Al Nahda)", bind(\.area, 60), error: vm.errors["area"])
             Field("Company", bind(\.workplace, 80), error: vm.errors["workplace"])
+            // 2.2.1: Company Location quick-pick (feeds car lift route matching)
+            Dropdown(label: "Company Location", value: vm.p.companyLocation.ifBlank("Not set"), options: ["Not set"] + COMPANY_LOCATIONS) { c in vm.p.companyLocation = c == "Not set" ? "" : c }
         }
         NtCard {
             Text("Gender").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
@@ -223,7 +227,7 @@ struct OnboardingScreen: View {
             Dropdown(label: "Blood group", value: vm.p.bloodGroup.ifBlank("Not set"), options: ["Not set"] + BLOOD_GROUPS) { g in
                 vm.p.bloodGroup = g == "Not set" ? "" : g
             }
-            SwitchRow(label: "Willing to donate blood", checked: vm.p.donor) { vm.p.donor = $0 }
+            SwitchRow(label: "Blood Alert (willing to donate)", checked: vm.p.donor, sub: "High-priority alert when your blood group is needed") { vm.p.donor = $0; vm.p.alerts["blood"] = $0 }
             Text("Skills").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
             MultiChipRow(options: unique(SKILL_SUGGESTIONS + vm.p.skills), selected: vm.p.skills) { s in
                 if vm.p.skills.contains(s) { vm.p.skills.removeAll { $0 == s } } else { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)) }
@@ -235,6 +239,25 @@ struct OnboardingScreen: View {
                     if !s.isBlank { vm.p.skills = Array(unique(vm.p.skills + [s]).prefix(12)); vm.customSkill = "" }
                 }.padding(.bottom, 6)
             }
+        }
+        // 2.2.1: smart alerts (1-tap switches, no typing)
+        NtCard {
+            Text("Smart alerts").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            SwitchRow(label: "Looking for Job", checked: vm.p.alert("job"), sub: "Jobs matching your profession and skills") { vm.p.alerts["job"] = $0 }
+            SwitchRow(label: "Looking for Room / Flat", checked: vm.p.alert("room")) { vm.p.alerts["room"] = $0 }
+            if vm.p.alert("room") {
+                Dropdown(label: "Preferred emirate", value: EMIRATES.first { $0.code == vm.p.roomEmirate }?.name ?? "Same as my emirate",
+                         options: ["Same as my emirate"] + EMIRATES.map { $0.name }) { n in vm.p.roomEmirate = EMIRATES.first { $0.name == n }?.code ?? "" }
+            }
+            SwitchRow(label: "Willing to Give Car Lift", checked: vm.p.alert("carGive"), sub: "Home area ↔ Company Location") { vm.p.alerts["carGive"] = $0 }
+            SwitchRow(label: "Looking for Car Lift", checked: vm.p.alert("carLook"), sub: "Home area ↔ Company Location") { vm.p.alerts["carLook"] = $0 }
+            SwitchRow(label: "Same-House Family Alerts", checked: vm.p.alert("house"), sub: "When someone from your house posts") { vm.p.alerts["house"] = $0 }
+            SwitchRow(label: "Skill-match alerts", checked: vm.p.alert("skillMatch"), sub: "Help posts that need your skills") { vm.p.alerts["skillMatch"] = $0 }
+            SwitchRow(label: "Gold & AED→INR rate alerts", checked: vm.p.alert("rates")) { vm.p.alerts["rates"] = $0 }
+            SwitchRow(label: "UAE fuel price changes", checked: vm.p.alert("fuel")) { vm.p.alerts["fuel"] = $0 }
+            SwitchRow(label: "Kozhikode flight deals", checked: vm.p.alert("flights")) { vm.p.alerts["flights"] = $0 }
+            SwitchRow(label: "Thekkepuram news teasers", checked: vm.p.alert("news")) { vm.p.alerts["news"] = $0 }
+            SwitchRow(label: "Eid & occasion wishes", checked: vm.p.alert("occasions")) { vm.p.alerts["occasions"] = $0 }
         }
         if let f = vm.failure { Text(f).font(.system(size: 13)).foregroundColor(.urgentRed) }
         PrimaryButton(edit ? "Save" : "Send to FCB Dubai for approval", busy: vm.busy) { vm.submit(edit: edit, onDone: onDone) }

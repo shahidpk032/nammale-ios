@@ -301,6 +301,7 @@ struct PostCard: View {
             if showStatus, let s = statusLabel(p) { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             // 2.0.5: days left, seen by, Ameen (Demise), save
             if p.status == "approved" { PostFooterLine(p: p) }
+            if p.status == "approved" { ReactionBar(p: p) }   // 2.2.1 emoji reactions
             // 2.0.7: auto news has no member contact, so no Call / WhatsApp
             if !p.isAuto {
                 Divider().background(Color.line)

@@ -17,6 +17,8 @@ enum Route: Hashable {
     case flights(String?), carpool, eventAttendees(String)
     // 2.0.5
     case volunteer, govt, walkers, saved, rules, blocked, weather
+    // 2.2.1
+    case history, adminSpam
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -54,6 +56,7 @@ enum Route: Hashable {
         case "invite": return .invite
         case "feedback": return .feedback
         case "askai": return .askai
+        case "history": return .history
         case "settings": return .settings
         case "notifications": return .notifications
         case "profile": return .profile
@@ -293,6 +296,8 @@ struct RouteView: View {
         case .invite: InviteScreen()
         case .feedback: FeedbackScreen()
         case .askai: AskAiScreen()
+        case .history: HistoryScreen()
+        case .adminSpam: AdminSpamScreen()
         case .settings: SettingsScreen()
         case .notifications: NotificationSettingsScreen()
         case .profile: OnboardingScreen(edit: true, onDone: { nav.back() })

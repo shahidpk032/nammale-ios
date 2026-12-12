@@ -50,6 +50,7 @@ struct AdminPanelScreen: View {
                 Text(S.managedBy).font(.system(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("New members and important posts need an admin's approval. General posts go live at once.").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
             }
+            AdminRow(emoji: "⚠️", label: "Spam guard", count: nil) { nav.go(.adminSpam) }   // 2.2.1
             AdminRow(emoji: "🙋", label: "Join approvals", count: pendingUsers.items.count) { nav.go(.adminApprovals) }
             AdminRow(emoji: "📝", label: "Post approvals", count: pendingPosts.items.count) { nav.go(.adminPosts) }
             AdminRow(emoji: "🚩", label: "Flagged, reported and AI-flagged posts",

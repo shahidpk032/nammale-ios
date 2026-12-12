@@ -100,7 +100,8 @@ struct NameWithBadge: View {
     var body: some View {
         HStack(spacing: 0) {
             Text("\(prefix)\(name)").font(.system(size: size)).foregroundColor(.muted)
-            if let b = Badge.of(st.badgeTops[uid]) {
+            if Creator.isCreator(uid) { CreatorPill() }
+            if let b = Badge.of(st.badgeTops[uid]), b != .creator {
                 Button { open = true } label: { Text(" \(b.emoji)").font(.system(size: size)) }.buttonStyle(.plain)
             }
         }
@@ -116,8 +117,10 @@ struct AchievementsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Heading(name.isBlank ? "Achievements" : "\(name)'s achievements")
-            if let l = list {
-                if l.isEmpty { Text("No achievements yet.").foregroundColor(.muted) }
+            if Creator.isCreator(uid) { CreatorAchievementRow() }
+            if let l0 = list {
+                let l = l0.filter { $0 != .creator }
+                if l.isEmpty && !Creator.isCreator(uid) { Text("No achievements yet.").foregroundColor(.muted) }
                 ForEach(l, id: \.self) { AchievementRow(b: $0) }
             } else { ProgressView().tint(.violet) }
             Spacer()
@@ -238,9 +241,12 @@ struct PostDetail205: View {
             }
 
             // the poster: resolve, extend (max twice = 30 days), let it go
-            if mine && ["approved", "expired"].contains(p.status) && !p.closed {
+            // 2.2.1: hidden on Demise News and whenever there is no button to show
+            if mine && p.cat != .demise && ["approved", "expired"].contains(p.status) && !p.closed
+                && ((p.cat.canResolve && !p.resolved) || (!p.noExpiry && (p.daysLeft() ?? 0) <= 3) || (p.stillPingAt > 0 && p.stillOpenAt < p.stillPingAt)) {
                 NtCard {
                     Heading("Keep or close")
+                    StillAvailableActions(p: p, onGone: onGone)
                     let left = p.daysLeft()
                     if !p.noExpiry, let l = left {
                         Note(p.status == "expired" ? "This post has ended." : "Stays in the app for \(l) more day\(l == 1 ? "" : "s").")

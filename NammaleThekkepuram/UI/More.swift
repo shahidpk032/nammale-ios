@@ -42,7 +42,8 @@ struct MoreScreen: View {
             MoreRow("💡", "Innovation") { nav.go(.cat(Cat.innovation.rawValue)) }
             MoreRow("👩", "Ladies Only", Access.canSeeLadies() ? "Posts and Discounts" : "Women members only") { nav.go(.ladies) }
             MoreRow("✉️", "Invite", "Invite someone by email") { nav.go(.invite) }
-            MoreRow("✦", "Ask AI", "Answers from the app's own posts and businesses") { nav.go(.askai) }
+            MoreRow("✦", "Ask AI", "Live community concierge: posts, businesses, offers and member skills") { nav.go(.askai) }
+            MoreRow("📜", "History of Thekkepuram", "Heritage, landmarks and memories") { nav.go(.history) }
             MoreRow("💬", "Feedback", "Only FCB Dubai can read it") { nav.go(.feedback) }
             MoreRow("📝", "My posts") { nav.go(.myposts) }
             MoreRow("🔖", "Saved", "Posts you bookmarked") { nav.go(.saved) }
@@ -194,7 +195,8 @@ struct AskAiScreen: View {
         busy = true; answer = nil; sources = []; notice = nil
         launch {
             // candidates come from Firestore first; with zero candidates there is no AI call at all
-            let candidates = await Retrieval.candidates(q)
+            var seenIds = Set<String>()
+            let candidates = (await Retrieval.candidates(q) + (await communityCandidates(q))).filter { seenIds.insert($0.id).inserted }
             if candidates.isEmpty {
                 busy = false; answer = "I could not find anything in the app about that yet. Try other words, or post a Help request."
                 return
@@ -204,7 +206,7 @@ struct AskAiScreen: View {
                 answer = a.answer; sources = candidates.filter { a.citedIds.contains($0.id) }
             case let .limit(m), let .error(m):
                 // AI not available: still show the matching posts so the member is not left empty-handed
-                notice = m; answer = "These posts and businesses match your question:"; sources = Array(candidates.prefix(8))
+                notice = m; answer = "These posts and businesses match your question:"; sources = Array(candidates.filter { !$0.id.hasPrefix("member_") }.prefix(8))
             }
             busy = false
         }
@@ -344,6 +346,7 @@ struct NotificationSettingsScreen: View {
 
     var body: some View {
         Screen("Notifications", onBack: { nav.back() }) {
+            ForYouCard()   // 2.2.1 matched alerts inbox
             let _ = version
             NtCard {
                 Heading("Always on")

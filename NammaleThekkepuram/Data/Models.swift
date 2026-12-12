@@ -118,6 +118,11 @@ struct UserProfile: Equatable, Identifiable {
     var family: FamilyInfo? = nil
     var spouseEmail: String = ""
     var linkedSpouseUid: String = ""
+    // 2.2.1: Company Location, smart alert switches, room preference, normalised house key
+    var companyLocation: String = ""
+    var alerts: [String: Bool] = [:]
+    var roomEmirate: String = ""
+    var houseKey: String = ""
 
     var id: String { uid }
     var isFemale: Bool { gender == "female" }
@@ -136,6 +141,7 @@ struct UserProfile: Equatable, Identifiable {
             "businessName": hasBusiness ? businessName.trimmed : "",
             "businessType": hasBusiness ? businessType.trimmed : "",
             "gender": gender, "bloodGroup": bloodGroup, "skills": skills, "donor": donor,
+            "companyLocation": companyLocation, "alerts": alerts, "roomEmirate": roomEmirate, "houseKey": HouseMatch.key(houseName),
             "profileComplete": true, "updatedAt": FieldValue.serverTimestamp(),
         ]
         return base.merging(familyFields()) { a, _ in a }
@@ -163,7 +169,9 @@ struct UserProfile: Equatable, Identifiable {
             invitedByName: d.str("invitedByName"), approvedBy: d.str("approvedBy"),
             approvedAt: d.ms("approvedAt"), createdAt: d.ms("createdAt"),
             rulesAgreedAt: d.ms("rulesAgreedAt"), rulesVersion: Int(d.num("rulesVersion") ?? 0),
-            family: FamilyInfo.from(d["family"]), spouseEmail: d.str("spouseEmail"), linkedSpouseUid: d.str("linkedSpouseUid")
+            family: FamilyInfo.from(d["family"]), spouseEmail: d.str("spouseEmail"), linkedSpouseUid: d.str("linkedSpouseUid"),
+            companyLocation: d.str("companyLocation"), alerts: d.sub("alerts").compactMapValues { $0 as? Bool },
+            roomEmirate: d.str("roomEmirate"), houseKey: d.str("houseKey")
         )
     }
 }
@@ -214,6 +222,11 @@ struct Post: Identifiable {
     var flagCount: Int = 0
     var flaggedAt: Int64 = 0
     var removedAt: Int64 = 0
+    // 2.2.1 emoji reactions, still-available reminder, spam guard
+    var reactions: [String: Int] = [:]
+    var stillPingAt: Int64 = 0
+    var stillOpenAt: Int64 = 0
+    var spamReasons: [String] = []
 
     var cat: Cat { Cat.of(category) }
     var isUrgent: Bool { priority == "urgent" || cat == .demise }
@@ -261,7 +274,10 @@ struct Post: Identifiable {
             x: d.filter { categoryKeys.contains($0.key) }, audience: d.sub("audience"),
             views: Int(d.num("views") ?? 0), ameen: Int(d.num("ameen") ?? 0), pinned: d.bool("pinned"),
             resolved: d.bool("resolved"), extendCount: Int(d.num("extendCount") ?? 0), adminExpiry: d.bool("adminExpiry"),
-            flagCount: Int(d.num("flagCount") ?? 0), flaggedAt: d.ms("flaggedAt"), removedAt: d.ms("removedAt")
+            flagCount: Int(d.num("flagCount") ?? 0), flaggedAt: d.ms("flaggedAt"), removedAt: d.ms("removedAt"),
+            reactions: d.sub("reactions").compactMapValues { ($0 as? NSNumber)?.intValue },
+            stillPingAt: d.ms("stillPingAt"), stillOpenAt: d.ms("stillOpenAt"),
+            spamReasons: (d.sub("spamGuard")["reasons"] as? [String]) ?? []
         )
     }
 }

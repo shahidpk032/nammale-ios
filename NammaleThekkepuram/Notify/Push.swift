@@ -41,6 +41,9 @@ final class Push: NSObject, MessagingDelegate {
             let on = (t.notifKey == nil || l.notif(t.notifKey!)) && (t != Tabs.ladies || u.isFemale)
             set(t.topic, on)
         }
+        // 2.2.1 smart teaser topics follow the profile switches (Worker sends the visible alert)
+        set("alert_gold", u.alert("rates")); set("alert_inr", u.alert("rates")); set("alert_fuel", u.alert("fuel"))
+        set("alert_flights", u.alert("flights")); set("alert_news", u.alert("news")); set("alert_occasions", u.alert("occasions"))
         if !u.uid.isBlank { set("u_\(u.uid)", true) }
     }
 
@@ -79,6 +82,8 @@ final class Push: NSObject, MessagingDelegate {
                 Notifier.show(.category, title: "Your post disappears tomorrow", body: "Extend 10 more days? \"\(d["title"] ?? "")\"",
                               postId: id, tag: "exp_\(id)")
             }
+            return
+        case "smart":   // 2.2.1: the APNs alert is already shown by iOS; nothing to post locally
             return
         case "volunteer", "govt":
             guard let tab = Tabs.of(d["type"]) else { return }
