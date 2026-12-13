@@ -33,6 +33,17 @@ private struct Tile: Identifiable {
 }
 
 /// Home grid, 4 per row, in the exact Android 2.0.4 order. Ladies Only is open to women members and admins.
+/// 2.3.0 #59: Home grid order follows use and posts: score = taps on this phone x 3 + live posts; ties keep the default order.
+private enum TileUse {
+    static func tap(_ route: String) { let k = "v230_tile_" + route; UserDefaults.standard.set(UserDefaults.standard.integer(forKey: k) + 1, forKey: k) }
+    static func arrange(_ tiles: [Tile], posts: [Post]) -> [Tile] {
+        var active: [String: Int] = [:]
+        for p in posts { active["cat/" + p.category, default: 0] += 1 }
+        let scored = tiles.enumerated().map { (i, t) in (t, UserDefaults.standard.integer(forKey: "v230_tile_" + t.route) * 3 + (active[t.route] ?? 0), i) }
+        return scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }.map { $0.0 }
+    }
+}
+
 private func homeTiles(canSeeLadies: Bool) -> [Tile] {
     func c(_ cat: Cat) -> Tile { Tile(label: cat.label, emoji: cat.emoji, tint: cat.tint, route: "cat/\(cat.rawValue)") }
     return [
@@ -155,7 +166,7 @@ struct HomeScreen: View {
     }
 
     private func tiles(canSeeLadies: Bool) -> some View {
-        let all = homeTiles(canSeeLadies: canSeeLadies)
+        let all = TileUse.arrange(homeTiles(canSeeLadies: canSeeLadies), posts: vm.posts ?? [])   // 2.3.0 #59
         let counts = unread
         let rows = stride(from: 0, to: all.count, by: 4).map { Array(all[$0..<min($0 + 4, all.count)]) }
         return VStack(spacing: 10) {
@@ -168,6 +179,7 @@ struct HomeScreen: View {
                             switch t.route { case "carpool": Graph.local205.markOpened("carpool"); case "school": Graph.local205.markOpened("school")
                             case "ladies": Graph.local205.markOpened("ladies"); case "biz": Graph.local205.markOpened("businesses"); default: break }
                             opened += 1
+                            TileUse.tap(t.route)
                             nav.go(t.route) }.frame(maxWidth: .infinity)
                     }
                     ForEach(0..<(4 - rows[i].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
