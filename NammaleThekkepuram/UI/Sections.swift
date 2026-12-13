@@ -152,6 +152,7 @@ struct SchoolScreen: View {
         let posts = tab == 0 ? books.posts : uniforms.posts
         NtCard {
             Field("Filter by school", $school)
+            SchoolSuggestions(typed: school) { school = $0 }   // 2.3.0 #54
             if tab == 0 {
                 HStack(alignment: .top, spacing: 8) {
                     Field("Grade", $grade)
@@ -342,6 +343,7 @@ struct PrayerScreen: View {
                     if on { Task { _ = await Notifier.requestPermission() } }
                     reschedule()
                 }
+                V230SoundToggles(alertsOn: alertsOn) { reschedule() }   // 2.3.0 #44 #48
                 ForEach(PrayerAlerts.PRAYERS, id: \.self) { name in
                     SwitchRow(label: name, checked: perPrayer[name] ?? true, enabled: alertsOn) { on in
                         perPrayer[name] = on; Graph.local.setPrayerAlert(name, on)

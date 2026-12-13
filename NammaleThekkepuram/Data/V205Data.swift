@@ -409,11 +409,17 @@ struct WalkGroup: Identifiable, Equatable {
     var ladiesOnly = false
     var note = "", createdBy = "", createdByName = ""
     var members: [String] = []
+    // 2.3.0 #52 challenge group
+    var name = ""
+    var daily = 0, milestone = 0
+    var createdAt: Int64 = 0
 
     static func from(id: String, data d: Doc?) -> WalkGroup? {
         guard let d = d else { return nil }
         return WalkGroup(id: id, park: d.str("park"), time: d.ms("time"), ladiesOnly: d.bool("ladiesOnly"), note: d.str("note"),
-                         createdBy: d.str("createdBy"), createdByName: d.str("createdByName"), members: d.strList("members"))
+                         createdBy: d.str("createdBy"), createdByName: d.str("createdByName"), members: d.strList("members"),
+                         name: d.str("name"), daily: Int((d["daily"] as? NSNumber)?.intValue ?? 0), milestone: Int((d["milestone"] as? NSNumber)?.intValue ?? 0),
+                         createdAt: d.ms("createdAt"))
     }
 }
 
@@ -471,11 +477,17 @@ final class WalkersRepo {
     @MainActor
     func createGroup(_ g: WalkGroup) async throws {
         guard let uid = Graph.uid else { return }
-        _ = try await db.collection("walkGroups").addDocument(data: [
+        var m: [String: Any] = [
             "park": String(g.park.trimmed.prefix(80)), "time": tsOf(g.time), "ladiesOnly": g.ladiesOnly,
             "note": String(g.note.trimmed.prefix(300)), "createdBy": uid, "createdByName": Graph.me.fullName,
             "members": [uid], "createdAt": FieldValue.serverTimestamp(),
-        ])
+        ]
+        if !g.name.trimmed.isEmpty { m["name"] = String(g.name.trimmed.prefix(60)) }
+        if g.daily > 0 { m["daily"] = g.daily }
+        if g.milestone > 0 { m["milestone"] = g.milestone }
+        if g.park.trimmed.isEmpty { m.removeValue(forKey: "park"); m["anytime"] = true }
+        let ref = try await db.collection("walkGroups").addDocument(data: m)
+        V230Api.walkNotify(ref.documentID)   // 2.3.0 #52: Interested walkers only
     }
 
     func join(_ g: WalkGroup, _ on: Bool) async throws {

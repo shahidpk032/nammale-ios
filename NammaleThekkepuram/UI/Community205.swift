@@ -370,10 +370,12 @@ private struct WalkGroups: View {
                     Spacer()
                     Text("\(g.members.count) joining").font(.system(size: 12)).foregroundColor(.muted)
                 }
-                Text("🚶 \(g.park)").font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                if !g.name.isEmpty { Text("🚶 " + g.name).font(.system(size: 16, weight: .bold)).foregroundColor(.ink) }
+                if !g.park.isEmpty { Text((g.name.isEmpty ? "🚶 " : "📍 ") + g.park).font(.system(size: g.name.isEmpty ? 16 : 13, weight: g.name.isEmpty ? .bold : .regular)).foregroundColor(.ink) }
                 Text("🗓 \(whenText(g.time))").font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
                 if !g.note.isBlank { Text(g.note).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
                 if !g.createdByName.isBlank { NameWithBadge(prefix: "Started by ", name: g.createdByName, uid: g.createdBy) }
+                ChallengeGroupExtras(g: g, joined: joined)   // 2.3.0 #50 #52
                 HStack(spacing: 10) {
                     Pill(text: joined ? "Joined ✓" : "Join", filled: !joined, expand: true) { launch { try? await Graph.walkers.join(g, !joined) } }
                     if g.createdBy == me || admin {
@@ -391,6 +393,9 @@ private struct WalkGroupSheet: View {
     init(canLadies: Bool) { self.canLadies = canLadies }
     @Environment(\.dismiss) private var dismiss
     @State private var park = ""
+    @State private var gname = ""
+    @State private var daily = "10000"
+    @State private var milestone = ""
     @State private var note = ""
     @State private var ladies = false
     @State private var at: Int64 = 0 // set in onAppear (2.3.0 #51)
@@ -398,13 +403,20 @@ private struct WalkGroupSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Heading("Walking group")
-                Field("Park or place", Binding(get: { park }, set: { park = String($0.prefix(80)) }))
+                Field("Group name (e.g. Thekkepuram 10K Club)", Binding(get: { gname }, set: { gname = String($0.prefix(60)) }))
+                HStack(spacing: 8) {
+                    Field("Daily steps", Binding(get: { daily }, set: { daily = String($0.filter { $0.isNumber }.prefix(6)) }), keyboard: .numberPad)
+                    Field("Group milestone", Binding(get: { milestone }, set: { milestone = String($0.filter { $0.isNumber }.prefix(9)) }), keyboard: .numberPad)
+                }
+                Field("Park or place (optional, walk anytime anywhere)", Binding(get: { park }, set: { park = String($0.prefix(80)) }))
                 DateTimeRow(at: $at, defaultHour: 18)
                 if canLadies { SwitchRow(label: "Ladies only", checked: ladies) { ladies = $0 } }
                 Field("Note (optional)", Binding(get: { note }, set: { note = String($0.prefix(300)) }), singleLine: false, minLines: 2)
-                PrimaryButton("Create", enabled: park.trimmed.count >= 2 && at > nowMs() - 3_600_000) {
+                PrimaryButton("Create", enabled: gname.trimmed.count >= 2 || park.trimmed.count >= 2) {
                     launch {
-                        do { try await Graph.walkers.createGroup(WalkGroup(park: park, time: at, ladiesOnly: ladies, note: note)); dismiss() }
+                        var g = WalkGroup(park: park.trimmed, time: park.trimmed.isEmpty ? nowMs() + 30 * 86_400_000 : max(at, nowMs()), ladiesOnly: ladies, note: note)
+                        g.name = gname.trimmed; g.daily = Int(daily) ?? 0; g.milestone = Int(milestone) ?? 0
+                        do { try await Graph.walkers.createGroup(g); dismiss() }
                         catch { Toast.show("Could not create: \(error.localizedDescription)") }
                     }
                 }

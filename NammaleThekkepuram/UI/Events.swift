@@ -140,6 +140,7 @@ struct EventAttendeesScreen: View {
     @StateObject private var post: LiveDoc<Post>
     @StateObject private var regs: LiveList<Registration>
     @StateObject private var log: LiveList<RegistrationLog>
+    @StateObject private var att: AttendanceStore
     @State private var tab = 0
 
     init(postId: String) {
@@ -148,6 +149,7 @@ struct EventAttendeesScreen: View {
         // Listeners on admin-only collections: a non-admin gets a permission error and an empty list (the screen is blocked anyway).
         _regs = StateObject(wrappedValue: LiveList(Graph.events.allQuery(postId), map: EventsRepo.mapAll))
         _log = StateObject(wrappedValue: LiveList(Graph.events.logQuery(postId), map: EventsRepo.mapLog))
+        _att = StateObject(wrappedValue: AttendanceStore(postId: postId))   // 2.3.0 #45
     }
 
     var body: some View {
@@ -185,6 +187,7 @@ struct EventAttendeesScreen: View {
                             ForEach(withNotes) { r in Text("\(r.name): \(r.foodNotes)").font(.system(size: 14)).foregroundColor(.ink) }
                         }
                     }
+                    AttendancePanel(store: att, uids: yes.map { $0.uid }, people: hc.total)   // 2.3.0 #45
                     PillTabs(labels: ["Attending", "Not attending", "Log"], index: tab) { tab = $0 }
                     switch tab {
                     case 0:
@@ -198,6 +201,7 @@ struct EventAttendeesScreen: View {
                                 }
                                 if !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 Note("Updated \(fmtDateTime(r.updatedAt))")
+                                AttendanceToggles(store: att, uid: r.uid)
                             }
                         }
                     case 1:

@@ -25,13 +25,14 @@ enum Notifier {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    static func show(_ channel: Channel, title: String, body: String, postId: String? = nil, route: String? = nil, tag: String? = nil) {
+    static func show(_ channel: Channel, title: String, body: String, postId: String? = nil, route: String? = nil, tag: String? = nil, customSound: String? = nil) {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
         // 2.0.5 quiet hours: member-set night window, delivered silently (no sound, no banner)
         let quiet = Graph.local205.inQuietHours()
-        c.sound = quiet ? nil : .default
+        // 2.3.0 #48: custom sound ("" = the member chose Silent)
+        c.sound = quiet ? nil : (customSound == nil ? .default : (customSound!.isEmpty ? nil : UNNotificationSound(named: UNNotificationSoundName(customSound!))))
         c.threadIdentifier = channel.rawValue
         if #available(iOS 15.0, *) { c.interruptionLevel = quiet ? .passive : channel == .important ? .timeSensitive : .active }
         var info: [String: String] = [:]
@@ -53,7 +54,8 @@ enum Notifier {
         let body = p.cat == .demise
             ? [p.xs("masjid"), p.xs("prayerTime")].filter { !$0.isBlank }.joined(separator: " · ").ifBlank(p.title)
             : p.title
-        show(channel, title: title, body: body, postId: p.id, tag: p.id)
+        show(channel, title: title, body: body, postId: p.id, tag: p.id,
+             customSound: p.cat == .demise ? (V230Prefs.demiseAudio ? "inna_lillahi.caf" : "") : nil)   // 2.3.0 #48
     }
 
     /// Notification tap -> route.
@@ -275,7 +277,7 @@ enum PrayerAlerts {
                 guard let at = cal.date(byAdding: .minute, value: mins, to: day), at > now.addingTimeInterval(5) else { continue }
                 let c = UNMutableNotificationContent()
                 c.title = "It's time for \(name) (\(Prayer.hm(h)))"
-                c.sound = .default
+                c.sound = V230Prefs.adhanAudio ? UNNotificationSound(named: UNNotificationSoundName("adhan_short.caf")) : nil   // 2.3.0 #44
                 c.threadIdentifier = "prayer"
                 c.userInfo = ["route": "prayer"]
                 var comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: at)

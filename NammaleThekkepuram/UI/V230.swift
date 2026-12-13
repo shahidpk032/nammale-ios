@@ -271,3 +271,176 @@ struct WalkersInterestedPill: View {
         }
     }
 }
+
+
+// MARK: - #46 duplicate warning info
+struct DupInfo: Identifiable { let id: String; let title: String; let reason: String }
+
+// MARK: - #54 known schools (auto-growing list)
+struct SchoolSuggestions: View {
+    let typed: String
+    let onPick: (String) -> Void
+    @State private var all: [String] = []
+    var body: some View {
+        let t = typed.trimmed.lowercased()
+        let hits = Array((t.isEmpty ? all : all.filter { $0.lowercased().contains(t) && $0.lowercased() != t }).prefix(8))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(hits, id: \.self) { s in
+                    Text(s).font(.system(size: 12)).foregroundColor(.indigo).padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Color.lavenderChip).clipShape(Capsule()).onTapGesture { onPick(s) }
+                }
+            }
+        }
+        .task {
+            let docs = (try? await Graph.db.collection("schools").limit(to: 300).getDocuments())?.documents ?? []
+            all = docs.compactMap { $0.data()["name"] as? String }.sorted()
+        }
+    }
+}
+
+// MARK: - #45 admin Attended (check-in) and Paid / Unpaid, no payment gateway
+final class AttendanceStore: ObservableObject {
+    @Published var map: [String: (Bool, Bool)] = [:]
+    private var reg: ListenerRegistration? = nil
+    let postId: String
+    init(postId: String) {
+        self.postId = postId
+        reg = Graph.db.collection("posts").document(postId).collection("attendance").addSnapshotListener { [weak self] s, _ in
+            var m: [String: (Bool, Bool)] = [:]
+            for d in s?.documents ?? [] { let x = d.data(); m[d.documentID] = ((x["attended"] as? Bool) == true, (x["paid"] as? Bool) == true) }
+            DispatchQueue.main.async { self?.map = m }
+        }
+    }
+    deinit { reg?.remove() }
+    func set(_ uid: String, attended: Bool, paid: Bool) {
+        Graph.db.collection("posts").document(postId).collection("attendance").document(uid)
+            .setData(["attended": attended, "paid": paid, "updatedAt": FieldValue.serverTimestamp(), "by": Graph.uid ?? ""])
+    }
+}
+
+struct AttendancePanel: View {
+    @ObservedObject var store: AttendanceStore
+    let uids: [String]
+    let people: Int
+    var body: some View {
+        let checked = uids.filter { store.map[$0]?.0 == true }.count
+        let paid = uids.filter { store.map[$0]?.1 == true }.count
+        NtCard {
+            Heading("Attendance & payments")
+            KeyValue("Families registered", String(uids.count))
+            KeyValue("Attendees", String(people))
+            KeyValue("Checked in", String(checked))
+            KeyValue("Paid", String(paid))
+            KeyValue("Unpaid", String(uids.count - paid))
+            Note("Marked by FCB Dubai admins. No online payment.")
+        }
+    }
+}
+
+struct AttendanceToggles: View {
+    @ObservedObject var store: AttendanceStore
+    let uid: String
+    var body: some View {
+        let a = store.map[uid] ?? (false, false)
+        HStack(spacing: 10) {
+            Pill(text: a.0 ? "✓ Attended" : "Check in", filled: a.0, expand: true) { store.set(uid, attended: !a.0, paid: a.1) }
+            Pill(text: a.1 ? "✓ Paid" : "Unpaid", filled: a.1, expand: true) { store.set(uid, attended: a.0, paid: !a.1) }
+        }
+    }
+}
+
+// MARK: - #50 / #52 walking-group challenge: collective progress, leaderboard, one nudge a day
+struct ChallengeGroupExtras: View {
+    let g: WalkGroup
+    let joined: Bool
+    @State private var rows: [(String, Int, Int)] = []   // name, today, total
+    @State private var nudged = false
+    @State private var nudgeNote = ""
+    var body: some View {
+        let total = rows.reduce(0) { $0 + $1.2 }
+        VStack(alignment: .leading, spacing: 6) {
+            if g.milestone > 0 {
+                Text("Group progress \(total) / \(g.milestone) steps").font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
+                ProgressView(value: min(1.0, Double(total) / Double(max(1, g.milestone)))).tint(.indigo)
+            }
+            if g.daily > 0 { Text("Daily target \(g.daily) steps").font(.system(size: 12)).foregroundColor(.muted) }
+            if !rows.isEmpty {
+                Text("Leaderboard").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                ForEach(Array(rows.prefix(10).enumerated()), id: \.offset) { i, r in
+                    let hit = g.daily > 0 && r.1 >= g.daily
+                    HStack {
+                        Text("\(i + 1). \(r.0)").font(.system(size: 13)).foregroundColor(.ink)
+                        Spacer()
+                        Text("\(r.1) today" + (hit ? " ✓" : "")).font(.system(size: 12)).foregroundColor(hit ? .indigo : .muted)
+                    }
+                }
+            }
+            if !nudgeNote.isEmpty { Text("🔔 " + nudgeNote + " nudged the group today. Let's walk!").font(.system(size: 12)).foregroundColor(.violet) }
+            if joined {
+                Pill(text: nudged ? "Nudged today ✓" : "Nudge the group", filled: false, enabled: !nudged, expand: true) {
+                    guard let me = Graph.uid else { return }
+                    nudged = true
+                    let day = WalkersRepo.dayKey()
+                    Task {
+                        try? await Graph.db.collection("walkNudges").document(g.id + "_" + me + "_" + day.replacingOccurrences(of: "-", with: ""))
+                            .setData(["groupId": g.id, "uid": me, "name": String(Graph.me.fullName.prefix(60)), "day": day, "at": FieldValue.serverTimestamp()])
+                        V230Api.nudge(g.id)
+                    }
+                }
+            }
+        }
+        .task(id: g.id) { await load() }
+    }
+    @MainActor func load() async {
+        guard !(g.name.isEmpty && g.daily <= 0 && g.milestone <= 0) else { return }
+        let me = Graph.uid ?? ""
+        let today = WalkersRepo.dayKey()
+        let start = WalkersRepo.dayKey(g.createdAt > 0 ? g.createdAt : nowMs())
+        let col = Graph.db.collection("walkGroups").document(g.id).collection("steps")
+        if joined && !me.isEmpty {
+            let days = Graph.local205.stepDays().filter { $0.key >= start }.mapValues { min(max($0, 0), 100_000) }
+            try? await col.document(me).setData(["name": String(Graph.me.fullName.prefix(60)), "days": days, "updatedAt": FieldValue.serverTimestamp()])
+        }
+        let docs = (try? await col.limit(to: 200).getDocuments())?.documents ?? []
+        rows = docs.map { d in
+            let x = d.data()
+            let m = (x["days"] as? [String: Any]) ?? [:]
+            var t = 0, sum = 0
+            for (k, v) in m { let n = (v as? NSNumber)?.intValue ?? 0; if k == today { t = n }; if k >= start { sum += n } }
+            return ((x["name"] as? String) ?? "", t, sum)
+        }.sorted { $0.2 > $1.2 }
+        let myId = g.id + "_" + me + "_" + today.replacingOccurrences(of: "-", with: "")
+        nudged = (try? await Graph.db.collection("walkNudges").document(myId).getDocument())?.exists ?? false
+        let ns = (try? await Graph.db.collection("walkNudges").whereField("groupId", isEqualTo: g.id).whereField("day", isEqualTo: today).limit(to: 5).getDocuments())?.documents ?? []
+        nudgeNote = ns.filter { ($0.data()["uid"] as? String) != me }.compactMap { $0.data()["name"] as? String }.joined(separator: ", ")
+    }
+}
+
+
+// MARK: - #44 / #48 Audio or Silent for prayer alerts (short Adhan) and Demise News (Inna Lillahi). Default: Audio.
+enum V230Prefs {
+    static var adhanAudio: Bool {
+        get { UserDefaults.standard.object(forKey: "v230_adhanAudio") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "v230_adhanAudio") }
+    }
+    static var demiseAudio: Bool {
+        get { UserDefaults.standard.object(forKey: "v230_demiseAudio") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "v230_demiseAudio") }
+    }
+}
+
+struct V230SoundToggles: View {
+    let alertsOn: Bool
+    let onChange: () -> Void
+    @State private var adhan = V230Prefs.adhanAudio
+    @State private var demise = V230Prefs.demiseAudio
+    var body: some View {
+        SwitchRow(label: "Adhan sound", checked: adhan, enabled: alertsOn, sub: adhan ? "Audio: short Adhan (Allahu Akbar)" : "Silent notification") { on in
+            adhan = on; V230Prefs.adhanAudio = on; onChange()
+        }
+        SwitchRow(label: "Demise News sound", checked: demise, sub: demise ? "Audio: Inna Lillahi wa Inna Ilayhi Raji'un" : "Silent notification") { on in
+            demise = on; V230Prefs.demiseAudio = on
+        }
+    }
+}

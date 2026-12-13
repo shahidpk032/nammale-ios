@@ -35,6 +35,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var aiMessage: String? = nil
     @Published var aiDraft = false
     @Published var spamScore: Double = 0
+    @Published var dupAck = false                 // 2.3.0 #46
+    @Published var dupAlert: DupInfo? = nil
     @Published var recording = false
     @Published var busy = false
     @Published var error: String? = nil
@@ -283,11 +285,24 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
 
     func submit() {
         if let msg = validate() { error = msg; return }
+        // 2.3.0 #46: AI duplicate check (Demise News, News, Blood) before a new post goes out
+        if editId == nil && !dupAck && [Cat.demise, Cat.news, Cat.blood].contains(cat) {
+            busy = true; error = nil
+            launch {
+                let d = await V230Api.duplicate(cat: self.cat.rawValue, title: self.autoTitle(), description: self.details)
+                self.busy = false; self.dupAck = true
+                if let d = d, d.0 { self.dupAlert = DupInfo(id: d.1, title: d.2, reason: d.3) } else { self.submit() }
+            }
+            return
+        }
         busy = true; error = nil
         launch {
             do {
                 let title = self.autoTitle().trimmed
                 var x = self.categoryFields()
+                // 2.3.0 #47 optional alternate WhatsApp mobile; #54 school name normalised and remembered
+                if !self.f("altPhone").isBlank { x["altPhone"] = self.f("altPhone").trimmed }
+                if let sc = x["school"] as? String, !sc.isBlank, let n = await V230Api.school(sc, save: true), !n.isBlank { x["school"] = n }
 
                 // Smart alerts: AI only fills a missing field (job skills). The matching rules themselves are local.
                 if self.cat == .jobs && ((x["skills"] as? [String]) ?? []).isEmpty {
@@ -415,7 +430,8 @@ struct CreatePostScreen: View {
                     }
                     Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
                     Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(16)) }), keyboard: .phonePad)
-                    Note("Members contact you only through the Call and WhatsApp buttons.")
+                    Field("Alternate WhatsApp mobile (optional)", Binding(get: { vm.x["altPhone"] ?? "" }, set: { vm.x["altPhone"] = String($0.prefix(16)) }), keyboard: .phonePad)
+                    Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")
                 }
 
                 // 2.0.4: emergency (urgent) alerts can be sent by FCB Dubai admins only (also enforced by firestore.rules)
@@ -479,6 +495,12 @@ struct CreatePostScreen: View {
         .onChange(of: photoItem) { item in
             guard let item = item else { return }
             launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }
+        }
+        .alert(item: $vm.dupAlert) { d in
+            Alert(title: Text("This may already be posted"),
+                  message: Text("A similar post is already live: \"" + d.title + "\"" + (d.reason.isEmpty ? "" : " (" + d.reason + ")") + ". You can open it instead of posting again."),
+                  primaryButton: .default(Text("View existing post")) { vm.dupAck = false; nav.go("post/" + d.id) },
+                  secondaryButton: .default(Text("Post anyway")) { vm.submit() })
         }
         .sheet(item: $vm.improved) { r in
             ImproveSheet(r: r, onApply: { vm.applyImproved() }, onClose: { vm.improved = nil })
