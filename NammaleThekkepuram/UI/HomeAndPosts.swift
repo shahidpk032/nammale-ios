@@ -400,7 +400,7 @@ struct PostDetailScreen: View {
             if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo) }
             Text(p.title).font(.system(size: 21, weight: .bold)).foregroundColor(.ink)
             PostPhoto(p: p)
-            if !p.description.isBlank { Text(p.description).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            if !p.description.isBlank { LinkText(text: p.description) }   // 2.3.1 #66
             if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
             DetailFacts(p: p)
             // 2.0.7: auto news links to the full story (same style as the Govt page's "Official link")

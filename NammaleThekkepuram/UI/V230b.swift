@@ -11,13 +11,12 @@ import FirebaseFirestore
 enum AdPages {
     /// Google's official iOS test banner unit (no NAMMALE iOS AdMob unit exists yet).
     static let bannerUnit = "ca-app-pub-3940256099942544/2934735716"
+    /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
     static func shows(_ r: Route) -> Bool {
         switch r {
-        case .rate(let t): return ["gold", "petrol", "inr"].contains(t)
-        case .flights: return true
-        case .govt: return true
-        case .cat(let id): return id == Cat.jobs.rawValue
-        default: return false
+        case .home, .emergency, .create, .profile, .blocked, .rules: return false
+        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam: return false
+        default: return true
         }
     }
     private static var started = false

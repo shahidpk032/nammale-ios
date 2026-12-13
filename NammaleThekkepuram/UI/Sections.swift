@@ -313,6 +313,7 @@ struct PrayerScreen: View {
         let next = Prayer.next(lat: place.lat, lng: place.lng)
         let df: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEEE, d MMM yyyy"; return f }()
         Screen("Prayer Times", onBack: nil) {
+            RamadanCard(fajr: day.fajr, maghrib: day.maghrib)   // 2.3.1 #74
             Dropdown(label: "Emirate", value: Loc.isAuto && Loc.autoPlace() != nil ? "📍 \(place.name) (current location)" : place.name,
                      options: [AUTO_LABEL] + PRAYER_PLACES.map { $0.name }) { n in
                 if n == AUTO_LABEL { loc.useAuto() }

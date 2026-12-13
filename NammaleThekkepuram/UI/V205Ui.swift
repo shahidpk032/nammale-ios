@@ -183,6 +183,7 @@ struct PostFooterLine: View {
                     .padding(.horizontal, 8).padding(.vertical, 2)
             }.buttonStyle(.plain)
         }
+        .modifier(SeenOnPause(p: p))   // 2.3.1 #67
     }
 }
 

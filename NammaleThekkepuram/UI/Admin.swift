@@ -433,6 +433,7 @@ struct AdminMembersScreen: View {
                             }
                             if openUid == u.uid {
                                 ProfileBlock(u: u)
+                                MakeAdminRow(email: u.email)   // 2.3.1 #65
                                 SwitchRow(label: "Verified parent (school pick-up & drop)", checked: u.verifiedParent) { v in
                                     launch { try? await Graph.admin.setVerifiedParent(u.uid, v); await reload() }
                                 }
