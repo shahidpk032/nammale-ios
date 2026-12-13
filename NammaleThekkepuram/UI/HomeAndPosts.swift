@@ -36,11 +36,25 @@ private struct Tile: Identifiable {
 /// 2.3.0 #59: Home grid order follows use and posts: score = taps on this phone x 3 + live posts; ties keep the default order.
 private enum TileUse {
     static func tap(_ route: String) { let k = "v230_tile_" + route; UserDefaults.standard.set(UserDefaults.standard.integer(forKey: k) + 1, forKey: k) }
+    /// ISO week key, e.g. 2026-W50: the order is worked out once a week and stays steady all week (Mohamed, 13 Dec 2026)
+    static func weekKey() -> String {
+        let c = Calendar(identifier: .iso8601).dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date())
+        return String(c.yearForWeekOfYear ?? 0) + "-W" + String(format: "%02d", c.weekOfYear ?? 0)
+    }
     static func arrange(_ tiles: [Tile], posts: [Post]) -> [Tile] {
+        let key = "v230_tile_order_" + weekKey()
+        if let saved = UserDefaults.standard.string(forKey: key) {
+            var idx: [String: Int] = [:]
+            for (i, r) in saved.components(separatedBy: "|").enumerated() { idx[r] = i }
+            let ranked: [(Tile, Int)] = tiles.enumerated().map { (i, t) in (t, idx[t.route] ?? (1000 + i)) }
+            return ranked.sorted { $0.1 < $1.1 }.map { $0.0 }
+        }
         var active: [String: Int] = [:]
         for p in posts { active["cat/" + p.category, default: 0] += 1 }
         let scored = tiles.enumerated().map { (i, t) in (t, UserDefaults.standard.integer(forKey: "v230_tile_" + t.route) * 3 + (active[t.route] ?? 0), i) }
-        return scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }.map { $0.0 }
+        let out: [Tile] = scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }.map { $0.0 }
+        if !posts.isEmpty { UserDefaults.standard.set(out.map { $0.route }.joined(separator: "|"), forKey: key) }
+        return out
     }
 }
 

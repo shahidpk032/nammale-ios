@@ -359,32 +359,14 @@ private struct WalkGroups: View {
                 ladies = v == "Ladies only"; groups.attach(Graph.walkers.groupsQuery(ladies: ladies))
             }
         }
+        (Text("🔔 Walkers group alerts go only to members who tapped ") + Text("Interested").bold())
+            .font(.system(size: 12)).foregroundColor(.muted)
         PrimaryButton("Start a walking group") { creating = true }
-        if groups.items.isEmpty { Empty("No walks planned yet. Start one!") }
+        if groups.items.isEmpty { Empty("No walking groups yet. Start one!") }
         ForEach(groups.items) { g in
-            let me = Graph.uid ?? ""
-            let joined = g.members.contains(me)
-            NtCard {
-                HStack(spacing: 6) {
-                    if g.ladiesOnly { TagChip("Ladies only", bg: Color(argb: 0xFFF7C6DA).opacity(0.5)) }
-                    Spacer()
-                    Text("\(g.members.count) joining").font(.system(size: 12)).foregroundColor(.muted)
-                }
-                if !g.name.isEmpty { Text("🚶 " + g.name).font(.system(size: 16, weight: .bold)).foregroundColor(.ink) }
-                if !g.park.isEmpty { Text((g.name.isEmpty ? "🚶 " : "📍 ") + g.park).font(.system(size: g.name.isEmpty ? 16 : 13, weight: g.name.isEmpty ? .bold : .regular)).foregroundColor(.ink) }
-                Text("🗓 \(whenText(g.time))").font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
-                if !g.note.isBlank { Text(g.note).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
-                if !g.createdByName.isBlank { NameWithBadge(prefix: "Started by ", name: g.createdByName, uid: g.createdBy) }
-                ChallengeGroupExtras(g: g, joined: joined)   // 2.3.0 #50 #52
-                HStack(spacing: 10) {
-                    Pill(text: joined ? "Joined ✓" : "Join", filled: !joined, expand: true) { launch { try? await Graph.walkers.join(g, !joined) } }
-                    if g.createdBy == me || admin {
-                        Pill(text: "Delete", filled: false, expand: true) { launch { try? await Graph.walkers.deleteGroup(g) } }
-                    }
-                }
-            }
+            WalkGroupCardV230(g: g, joined: g.members.contains(Graph.uid ?? ""), canDelete: g.createdBy == (Graph.uid ?? "") || admin)   // 2.3.0 #50 #52
         }
-        Color.clear.frame(height: 0).sheet(isPresented: $creating) { WalkGroupSheet(canLadies: canLadies) }
+        Color.clear.frame(height: 0).sheet(isPresented: $creating) { WalkGroupSheetV230(canLadies: canLadies) }   // 2.3.0 #51 #52
     }
 }
 

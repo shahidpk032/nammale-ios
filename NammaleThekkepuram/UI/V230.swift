@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import FirebaseFirestore
+import UserNotifications
 
 // 2.3.0 (13 Dec 2026): Thekkepuram Diaries (#42 #43), History reader (#55), rules-flagged Clear/Remove (#57),
 // Walkers "Interested" (#52), soft moderation + Worker calls (#46 #49 #50 #52 #54 #57).
@@ -251,8 +252,6 @@ struct WalkersInterestedPill: View {
     @State private var on: Bool? = nil
     var body: some View {
         HStack {
-            Text(on == true ? "You'll hear about new walking groups" : "Tap Interested to hear about new walking groups")
-                .font(.system(size: 12)).foregroundColor(.muted)
             Spacer()
             Pill(text: on == true ? "✓ Interested" : "Interested", filled: on == true) {
                 guard let me = Graph.uid else { return }
@@ -436,6 +435,20 @@ enum V230Prefs {
         get { UserDefaults.standard.object(forKey: "v230_demiseAudio") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "v230_demiseAudio") }
     }
+    /// "Test Adhan" button: a local notification with the bundled short Adhan, 5 seconds from now
+    static func testAdhan() {
+        Task {
+            _ = await Notifier.requestPermission()
+            let c = UNMutableNotificationContent()
+            c.title = "Test: Adhan sound"
+            c.body = "This is how prayer alerts will sound."
+            c.sound = UNNotificationSound(named: UNNotificationSoundName("adhan_short.caf"))
+            c.userInfo = ["route": "prayer"]
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+            let req = UNNotificationRequest(identifier: "adhan_test", content: c, trigger: trigger)
+            try? await UNUserNotificationCenter.current().add(req)
+        }
+    }
 }
 
 struct V230SoundToggles: View {
@@ -449,6 +462,260 @@ struct V230SoundToggles: View {
         }
         SwitchRow(label: "Demise News sound", checked: demise, sub: demise ? "Audio: Inna Lillahi wa Inna Ilayhi Raji'un" : "Silent notification") { on in
             demise = on; V230Prefs.demiseAudio = on
+        }
+        Pill(text: "▶ Test Adhan (plays in 5 sec)", filled: false, expand: true) { V230Prefs.testAdhan() }
+    }
+}
+
+
+// MARK: - 2.3.0 #50 #51 #52 walking group card, leaderboard and create sheet (approved preview, 13 Dec 2026)
+private let walkGreen = Color(argb: 0xFF1E8E4E)
+private func stepsFmt(_ v: Int) -> String {
+    let f = NumberFormatter(); f.numberStyle = .decimal; f.locale = Locale(identifier: "en_US")
+    return f.string(from: NSNumber(value: v)) ?? String(v)
+}
+
+struct WalkGroupCardV230: View {
+    let g: WalkGroup
+    let joined: Bool
+    let canDelete: Bool
+    @State private var rows: [(String, Int, Int)] = []   // name, today, total
+    @State private var nudged = false
+    @State private var nudgeNote = ""
+
+    private var total: Int { rows.reduce(0) { $0 + $1.2 } }
+    private var pct: Int { g.milestone > 0 ? min(100, Int(Double(total) * 100.0 / Double(g.milestone))) : 0 }
+    private var frac: CGFloat { g.milestone > 0 ? CGFloat(min(1.0, Double(total) / Double(g.milestone))) : 0 }
+    private var title: String { !g.name.isEmpty ? g.name : (!g.park.isEmpty ? g.park : "Walking group") }
+    private var placeLine: String {
+        let m: String = g.members.count == 1 ? "1 member" : String(g.members.count) + " members"
+        return m + " · " + (g.park.isEmpty ? "Anytime, anywhere" : g.park)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            NtCard {
+                header
+                progress
+                actions
+            }
+            if !rows.isEmpty { NtCard { leaderboard } }
+        }
+        .task(id: g.id + (joined ? "_1" : "_0")) { await load() }
+    }
+
+    @ViewBuilder private var header: some View {
+        HStack(spacing: 6) {
+            Text("🚶 " + title).font(.system(size: 17, weight: .bold)).foregroundColor(.indigo).lineLimit(2)
+            Spacer()
+            if g.ladiesOnly { TagChip("Ladies only", bg: Color(argb: 0xFFF7C6DA).opacity(0.5)) }
+            if joined { TagChip("Joined ✓", bg: Color(argb: 0xFFDDF3E4), fg: walkGreen) }
+        }
+        Text(placeLine).font(.system(size: 13)).foregroundColor(.muted)
+        if !g.note.isBlank { Text(g.note).font(.system(size: 13)).foregroundColor(Color(argb: 0xFF3A3350)) }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if g.milestone > 0 {
+            HStack {
+                Text("Group milestone").font(.system(size: 13, weight: .semibold)).foregroundColor(.ink)
+                Spacer()
+                Text(stepsFmt(total) + " / " + stepsFmt(g.milestone) + " steps (" + String(pct) + "%)")
+                    .font(.system(size: 13)).foregroundColor(.ink)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.lavenderChip)
+                    Capsule().fill(LinearGradient(colors: [Color.indigo, Color.violet, walkGreen], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: geo.size.width * frac)
+                }
+            }.frame(height: 10)
+        }
+        if g.daily > 0 { TagChip("Daily target: " + stepsFmt(g.daily) + " steps") }
+        if !nudgeNote.isEmpty {
+            Text("🔔 " + nudgeNote + " nudged the group today. Let's walk!").font(.system(size: 12)).foregroundColor(.violet)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        HStack(spacing: 10) {
+            if joined {
+                Pill(text: nudged ? "👋 Nudged today ✓" : "👋 Nudge group (1/day)", filled: true, enabled: !nudged, expand: true) { nudge() }
+            } else {
+                Pill(text: "Join", filled: true, expand: true) { joinGroup(true) }
+            }
+            Pill(text: "+ Invite", filled: false, expand: true) { invite() }
+        }
+        if joined || canDelete {
+            HStack(spacing: 18) {
+                if joined {
+                    Button(action: { joinGroup(false) }) { Text("Leave group").font(.system(size: 13)).foregroundColor(.muted) }.buttonStyle(.plain)
+                }
+                if canDelete {
+                    Button(action: { deleteGroup() }) { Text("Delete group").font(.system(size: 13)).foregroundColor(.muted) }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var leaderboard: some View {
+        HStack {
+            Text("Group Leaderboard").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Spacer()
+            Text("Total steps").font(.system(size: 12)).foregroundColor(.muted)
+        }
+        ForEach(Array(rows.prefix(10).enumerated()), id: \.offset) { i, r in
+            LeaderRowV230(rank: i + 1, name: r.0, today: r.1, total: r.2, daily: g.daily)
+        }
+    }
+
+    private func joinGroup(_ on: Bool) {
+        let grp = g
+        launch { try? await Graph.walkers.join(grp, on) }
+    }
+    private func deleteGroup() {
+        let grp = g
+        launch { try? await Graph.walkers.deleteGroup(grp) }
+    }
+    private func nudge() {
+        guard let me = Graph.uid else { return }
+        nudged = true
+        let day = WalkersRepo.dayKey()
+        let gid = g.id
+        let docId = gid + "_" + me + "_" + day.replacingOccurrences(of: "-", with: "")
+        let data: [String: Any] = ["groupId": gid, "uid": me, "name": String(Graph.me.fullName.prefix(60)), "day": day, "at": FieldValue.serverTimestamp()]
+        Task {
+            try? await Graph.db.collection("walkNudges").document(docId).setData(data)
+            V230Api.nudge(gid)
+        }
+    }
+    private func invite() {
+        var t: String = "Join my walking group \"" + title + "\" on NAMMALE THEKKEPURAM (Walkers > Walking groups)."
+        if g.daily > 0 { t += " Daily target: " + stepsFmt(g.daily) + " steps." }
+        let enc: String = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        if let u = URL(string: "https://wa.me/?text=" + enc) { UIApplication.shared.open(u) }
+    }
+
+    @MainActor func load() async {
+        let me = Graph.uid ?? ""
+        let today = WalkersRepo.dayKey()
+        let start = WalkersRepo.dayKey(g.createdAt > 0 ? g.createdAt : nowMs())
+        let col = Graph.db.collection("walkGroups").document(g.id).collection("steps")
+        if joined && !me.isEmpty {
+            let days = Graph.local205.stepDays().filter { $0.key >= start }.mapValues { min(max($0, 0), 100_000) }
+            try? await col.document(me).setData(["name": String(Graph.me.fullName.prefix(60)), "days": days, "updatedAt": FieldValue.serverTimestamp()])
+        }
+        let docs = (try? await col.limit(to: 200).getDocuments())?.documents ?? []
+        var out: [(String, Int, Int)] = []
+        for d in docs {
+            let x = d.data()
+            let m = (x["days"] as? [String: Any]) ?? [:]
+            var t = 0
+            var sum = 0
+            for (k, v) in m {
+                let n = (v as? NSNumber)?.intValue ?? 0
+                if k == today { t = n }
+                if k >= start { sum += n }
+            }
+            out.append(((x["name"] as? String) ?? "", t, sum))
+        }
+        rows = out.sorted { $0.2 > $1.2 }
+        let myId = g.id + "_" + me + "_" + today.replacingOccurrences(of: "-", with: "")
+        nudged = (try? await Graph.db.collection("walkNudges").document(myId).getDocument())?.exists ?? false
+        let ns = (try? await Graph.db.collection("walkNudges").whereField("groupId", isEqualTo: g.id).whereField("day", isEqualTo: today).limit(to: 5).getDocuments())?.documents ?? []
+        nudgeNote = ns.filter { ($0.data()["uid"] as? String) != me }.compactMap { $0.data()["name"] as? String }.joined(separator: ", ")
+    }
+}
+
+private struct LeaderRowV230: View {
+    let rank: Int
+    let name: String
+    let today: Int
+    let total: Int
+    let daily: Int
+    private var hit: Bool { daily > 0 && today >= daily }
+    private var medal: String { rank == 1 ? "🥇 " : rank == 2 ? "🥈 " : rank == 3 ? "🥉 " : "" }
+    private var top: Bool { rank <= 3 }
+    var body: some View {
+        VStack(spacing: 8) {
+            if rank > 1 { Rectangle().fill(Color.line).frame(height: 1) }
+            HStack(spacing: 10) {
+                Text(String(rank)).font(.system(size: 13, weight: .bold)).foregroundColor(top ? Color.white : Color.indigo)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(top ? Color.indigo : Color.lavenderChip))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(medal + name).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink).lineLimit(1)
+                    Text(stepsFmt(today) + " today" + (hit ? " ✓" : ""))
+                        .font(.system(size: 12, weight: hit ? .semibold : .regular)).foregroundColor(hit ? walkGreen : Color.muted)
+                }
+                Spacer()
+                Text(stepsFmt(total) + " steps").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+            }
+        }
+    }
+}
+
+struct WalkGroupSheetV230: View {
+    let canLadies: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var gname = ""
+    @State private var daily = "10000"
+    @State private var milestone = ""
+    @State private var note = ""
+    @State private var ladies = false
+    @State private var busy = false
+    private let picks: [String] = ["5000", "8000", "10000"]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Walking group").font(.system(size: 22, weight: .bold)).foregroundColor(.indigo)
+                Text("Group effort · Walk anytime, anywhere\n(no fixed place needed)").font(.system(size: 13)).foregroundColor(.muted)
+                Field("Group name", Binding(get: { gname }, set: { gname = String($0.prefix(60)) }), placeholder: "e.g. Thekkepuram 10K Club")
+                Field("Daily target (steps/day)", Binding(get: { daily }, set: { daily = String($0.filter { $0.isNumber }.prefix(6)) }), keyboard: .numberPad)
+                quickPick
+                Field("Group milestone (total steps)", Binding(get: { milestone }, set: { milestone = String($0.filter { $0.isNumber }.prefix(9)) }),
+                      keyboard: .numberPad, placeholder: "e.g. 500000")
+                if canLadies {
+                    SwitchRow(label: "Ladies only", checked: ladies, sub: "Only ladies can see and join this group") { ladies = $0 }
+                }
+                Field("Place or note (optional)", Binding(get: { note }, set: { note = String($0.prefix(300)) }), singleLine: false, minLines: 2,
+                      placeholder: "e.g. Walk anywhere, sync daily steps!")
+                notice
+                Spacer(minLength: 24)
+                PrimaryButton("Create Group", enabled: !busy && gname.trimmed.count >= 2) { create() }
+                SecondaryButton("Cancel") { dismiss() }
+            }.padding(20)
+        }.background(Color.lavender.ignoresSafeArea())
+    }
+
+    private var quickPick: some View {
+        HStack(spacing: 8) {
+            Text("Quick pick").font(.system(size: 12)).foregroundColor(.muted)
+            ForEach(picks, id: \.self) { v in
+                Pill(text: stepsFmt(Int(v) ?? 0), filled: daily == v) { daily = v }
+            }
+        }
+    }
+
+    private var notice: some View {
+        (Text("🔔 Notifies only ") + Text("Interested").bold() + Text(" Walkers members on create"))
+            .font(.system(size: 12)).foregroundColor(.indigo)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Capsule().fill(Color.white))
+            .overlay(Capsule().stroke(Color.line, lineWidth: 1))
+    }
+
+    private func create() {
+        busy = true
+        var g = WalkGroup(park: "", time: nowMs() + 30 * 86_400_000, ladiesOnly: ladies, note: note.trimmed)
+        g.name = gname.trimmed
+        g.daily = Int(daily) ?? 0
+        g.milestone = Int(milestone) ?? 0
+        let grp = g
+        launch {
+            do { try await Graph.walkers.createGroup(grp); dismiss() }
+            catch { busy = false; Toast.show("Could not create: " + error.localizedDescription) }
         }
     }
 }
