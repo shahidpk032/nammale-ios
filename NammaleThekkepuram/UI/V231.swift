@@ -104,8 +104,8 @@ struct MemberMatchScreen: View {
                 Heading("My match details")
                 Note("Only members who turn this on can find each other. They see your first name, emirate and what you have in common.")
                 SwitchRow(label: "Show me in Member Match", checked: optIn) { optIn = $0 }
-                Field(label: "School I studied in", value: $school)
-                Field(label: "Grade / batch year (e.g. Class 10, 2008)", value: $grade)
+                Field("School I studied in", $school)
+                Field("Grade / batch year (e.g. Class 10, 2008)", $grade)
                 Text("Interests").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], alignment: .leading, spacing: 6) {
                     ForEach(MATCH_INTERESTS, id: \.self) { t in
