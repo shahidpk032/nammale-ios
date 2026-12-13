@@ -8,14 +8,17 @@ enum Links {
     static let linkDomain = "my-thekkepuram.firebaseapp.com"
     static let play = "https://play.google.com/store/apps/details?id=com.mythekkepuram.app"
     /// Fill in when the iPhone app is live on the App Store (then use it next to the Play link).
-    static let appStore = ""
+    static let appStore = "https://apps.apple.com/app/id6845664119"
+    /// 2.3.0 #56: smart link host (opens the app if installed, else Google Play + App Store buttons)
+    static let smart = "https://nammale-live-rates.mshahid.workers.dev"
+    static var download: String { "\(smart)/open" }
     /// Store links for share texts: Play always, App Store once the iOS app is live (fill appStore then).
     static var storeLinks: String { appStore.isEmpty ? play : "\(play)\niPhone: \(appStore)" }
     static let privacy = "\(host)/privacy.html"
     /// 2.0.5: the nammale-live-rates worker (flight search by date range; the app holds no API token)
     static let worker = "https://nammale-live-rates.mshahid.workers.dev"
 
-    static func post(_ id: String) -> String { "\(host)/p/\(id)" }
+    static func post(_ id: String) -> String { "\(smart)/p/\(id)" }
     static func invite(email: String, byUid: String) -> String {
         "\(host)/invite?e=\(enc(email))&by=\(enc(byUid))"
     }

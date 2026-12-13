@@ -115,6 +115,11 @@ struct NammaleApp: App {
                 }
         }
         .onChange(of: phase) { p in
+            // 2.3.0 #38: never leave a stuck app icon badge
+            if p == .active {
+                UNUserNotificationCenter.current().setBadgeCount(0)
+                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+            }
             guard p == .active, Session.shared.state.gate == .approved else { return }
             Task {
                 await Poller.pollNow()

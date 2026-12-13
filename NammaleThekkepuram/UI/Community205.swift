@@ -10,6 +10,8 @@ private struct DateTimeRow: View {
         DatePicker("Date and time", selection: Binding(
             get: { at > 0 ? dateOf(at) : (Calendar.current.date(bySettingHour: defaultHour, minute: 0, second: 0, of: Date()) ?? Date()) },
             set: { at = Int64($0.timeIntervalSince1970 * 1000) }), displayedComponents: [.date, .hourAndMinute])
+            // 2.3.0 #51: start with the shown default (today at defaultHour) so Create is enabled at once
+            .onAppear { if at == 0 { at = Int64((Calendar.current.date(bySettingHour: defaultHour, minute: 0, second: 0, of: Date()) ?? Date()).timeIntervalSince1970 * 1000) } }
             .font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
     }
 }
@@ -130,7 +132,7 @@ private struct VolunteerCreateSheet: View {
     @State private var place = ""
     @State private var slots = ""
     @State private var notes = ""
-    @State private var at: Int64 = 0
+    @State private var at: Int64 = 0 // set in onAppear (2.3.0 #51)
     @State private var busy = false
     var body: some View {
         ScrollView {
@@ -390,7 +392,7 @@ private struct WalkGroupSheet: View {
     @State private var park = ""
     @State private var note = ""
     @State private var ladies = false
-    @State private var at: Int64 = 0
+    @State private var at: Int64 = 0 // set in onAppear (2.3.0 #51)
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
