@@ -424,15 +424,7 @@ struct CreatePostScreen: View {
                     }
                 }
 
-                NtCard {
-                    Dropdown(label: "Emirate", value: EMIRATES.first { $0.code == vm.emirate }?.name ?? "", options: EMIRATES.map { $0.name }) { n in
-                        vm.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.emirate
-                    }
-                    Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
-                    Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(16)) }), keyboard: .phonePad)
-                    Field("Alternate WhatsApp mobile (optional)", Binding(get: { vm.x["altPhone"] ?? "" }, set: { vm.x["altPhone"] = String($0.prefix(16)) }), keyboard: .phonePad)
-                    Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")
-                }
+                CreatePostContactCard(vm: vm)   // 2.3.0: split out (type-check time)
 
                 // 2.0.4: emergency (urgent) alerts can be sent by FCB Dubai admins only (also enforced by firestore.rules)
                 if cat != .demise && session.state.isAdmin {
@@ -674,3 +666,20 @@ struct LocationPicker: View {
 
 private func countryLabel(_ c: Country) -> String { c.dial.isEmpty ? c.name : "\(c.name) (+\(c.dial))" }
 
+
+
+/// 2.3.0: contact card (with #55 alternate WhatsApp mobile), split out of CreatePostScreen.body
+struct CreatePostContactCard: View {
+    @ObservedObject var vm: CreatePostModel
+    var body: some View {
+        NtCard {
+            Dropdown(label: "Emirate", value: EMIRATES.first { $0.code == vm.emirate }?.name ?? "", options: EMIRATES.map { $0.name }) { n in
+                vm.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.emirate
+            }
+            Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
+            Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(16)) }), keyboard: .phonePad)
+            Field("Alternate WhatsApp mobile (optional)", vm.bindX("altPhone", 16), keyboard: .phonePad)
+            Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")
+        }
+    }
+}
