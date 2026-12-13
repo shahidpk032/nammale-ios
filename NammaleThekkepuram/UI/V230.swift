@@ -274,7 +274,15 @@ struct WalkersInterestedPill: View {
 
 
 // MARK: - #46 duplicate warning info
-struct DupInfo: Identifiable { let id: String; let title: String; let reason: String }
+struct DupInfo: Identifiable {
+    let id: String; let title: String; let reason: String
+    var route: String { "post/" + id }
+    var message: String {
+        var m: String = "A similar post is already live: \"" + title + "\""
+        if !reason.isEmpty { m += " (" + reason + ")" }
+        return m + ". You can open it instead of posting again."
+    }
+}
 
 // MARK: - #54 known schools (auto-growing list)
 struct SchoolSuggestions: View {

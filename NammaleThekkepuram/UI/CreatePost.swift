@@ -376,6 +376,15 @@ struct CreatePostScreen: View {
     @StateObject private var vm = CreatePostModel()
     @State private var photoItem: PhotosPickerItem? = nil
 
+    /// 2.3.0 #46 duplicate warning
+    private func dupAlertView(_ d: DupInfo) -> Alert {
+        let path: String = d.route
+        return Alert(title: Text("This may already be posted"),
+                     message: Text(d.message),
+                     primaryButton: .default(Text("View existing post"), action: { vm.dupAck = false; nav.go(path) }),
+                     secondaryButton: .default(Text("Post anyway"), action: { vm.submit() }))
+    }
+
     var body: some View {
         let cat = vm.cat
         Screen(vm.editId != nil ? "Edit post" : share ? "Review AI draft" : "Create post", onBack: { nav.back() }) {
@@ -488,12 +497,7 @@ struct CreatePostScreen: View {
             guard let item = item else { return }
             launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }
         }
-        .alert(item: $vm.dupAlert) { d in
-            Alert(title: Text("This may already be posted"),
-                  message: Text("A similar post is already live: \"" + d.title + "\"" + (d.reason.isEmpty ? "" : " (" + d.reason + ")") + ". You can open it instead of posting again."),
-                  primaryButton: .default(Text("View existing post")) { vm.dupAck = false; nav.go("post/" + d.id) },
-                  secondaryButton: .default(Text("Post anyway")) { vm.submit() })
-        }
+        .alert(item: $vm.dupAlert) { (d: DupInfo) -> Alert in dupAlertView(d) }
         .sheet(item: $vm.improved) { r in
             ImproveSheet(r: r, onApply: { vm.applyImproved() }, onClose: { vm.improved = nil })
         }
