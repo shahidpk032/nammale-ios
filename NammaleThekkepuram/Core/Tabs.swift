@@ -86,8 +86,8 @@ enum Approval {
 /// 2.0.5 post lifetime: every post lasts 10 days; the poster may extend twice by 10 days (30 days in all).
 enum Expiry {
     static let DAY: Int64 = 86_400_000
-    static let DAYS: Int64 = 10
-    static let MAX_EXTENDS = 2
+    static let DAYS: Int64 = 5        // 2.3.0 #40: member posts live 5 days (admins exempt)
+    static let MAX_EXTENDS = 1        // 2.3.0 #41: one +5 day extension (10 days in all)
     /// "No expiry" chosen by an admin (far future so the expiresAt > now feed query keeps it).
     static let NEVER_MS: Int64 = 4_102_444_800_000   // 2100-01-01
     static func isNever(_ ms: Int64) -> Bool { ms >= NEVER_MS - DAY }

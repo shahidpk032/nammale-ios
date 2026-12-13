@@ -156,6 +156,7 @@ struct AdminReportsScreen: View {
     var body: some View {
         AdminScreen(title: "Reported and flagged") {
             // 2.0.5: hidden after 3 reports from different members
+            RulesFlaggedSection()   // 2.3.0 #57
             Heading("Hidden by 3 reports")
             if hidden.items.isEmpty { Empty("No hidden posts.") }
             ForEach(hidden.items) { p in

@@ -6,6 +6,10 @@ extension Outbound {
     /// Demise News is the exception: its WhatsApp button is the condolence message (see `condolence()`).
     static func introFor(_ p: Post) -> String {
         if p.cat == .demise { return condolence() }
+        // 2.3.0 #53: Job Portal jobs get a clean application message (no app name, no link)
+        if (p.x["jobPortal"] as? Bool) == true || (p.x["externalJob"] as? Bool) == true {
+            return "Hi,\n\nI am writing to apply for the \(p.title.trimmed) position. Please find attached my CV for your consideration. I would welcome the opportunity to discuss my application.\n\nThank you."
+        }
         let me = Graph.me.fullName.ifBlank("a member")
         let t = "'\(p.title.trimmed)'"
         let app = "on the Nammale Thekkepuram app"
@@ -53,5 +57,5 @@ extension Outbound {
     }
 
     /// WhatsApp number for a post's contact buttons: the relative's number on Demise News, else the poster's.
-    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").ifBlank(p.contactPhone) : p.contactPhone }
+    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").ifBlank(p.contactPhone) : p.xs("altPhone").ifBlank(p.contactPhone) }   // 2.3.0 #47
 }

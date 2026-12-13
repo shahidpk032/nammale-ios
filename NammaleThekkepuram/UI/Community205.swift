@@ -273,6 +273,7 @@ struct WalkersScreen: View {
 
     var body: some View {
         Screen("Walkers", onBack: { nav.back() }) {
+            WalkersInterestedPill()   // 2.3.0 #52
             ChipRow(options: ["My steps", "Leaderboard", "Walking groups"], selected: tab) { tab = $0 }
             switch tab {
             case "My steps":

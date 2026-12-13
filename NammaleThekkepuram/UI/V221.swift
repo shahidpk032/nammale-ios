@@ -361,6 +361,7 @@ struct HistoryScreen: View {
     @EnvironmentObject var session: Session
     @State private var memories: [Memory]? = nil
     @State private var write = false
+    @State private var reading: Memory? = nil
     @State private var title = ""
     @State private var story = ""
     @State private var year = ""
@@ -402,12 +403,13 @@ struct HistoryScreen: View {
             }
             NtCard {
                 HStack { Heading("Memories & stories"); Spacer(); Pill(text: "Share yours", filled: true) { write = true } }
+                    .fullScreenCover(item: $reading) { m in HistoryReader(m: m, isAdmin: session.state.isAdmin) { ch in reading = nil; if ch { launch { await load() } } } }
                 if let l = memories {
                     if l.isEmpty { Note("No memories yet. Be the first to share a story from Thekkepuram.") }
                     ForEach(l) { m in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(m.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink)
-                            Text(m.story).font(.system(size: 13)).foregroundColor(.ink)
+                            Text(m.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                                .onTapGesture { reading = m }   // 2.3.0 #55 full-screen reader
                             HStack {
                                 NameWithBadge(prefix: "— ", name: m.name + (m.year.isEmpty ? "" : " · " + m.year), uid: m.uid)
                                 Spacer()

@@ -256,6 +256,8 @@ struct Post: Identifiable {
         "carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded", "familyCountry",
         // 2.0.7 auto news posts (category "news", auto == true): source link + source name
         "auto", "link", "sourceName",
+        // 2.3.0
+        "hideFromHome", "jobPortal", "externalJob", "altPhone", "contactEmail", "flagStatus", "autoHideAt",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {

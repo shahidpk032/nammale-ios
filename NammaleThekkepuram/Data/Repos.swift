@@ -274,6 +274,7 @@ final class PostRepo {
         await attachPhoto(ref.documentID, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch)
         batch.setData(data, forDocument: ref)
         try await batch.commit()
+        V230Api.moderateLater(ref.documentID)   // 2.3.0 #57 soft moderation
         return ref.documentID
     }
 

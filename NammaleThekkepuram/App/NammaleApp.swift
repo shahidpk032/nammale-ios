@@ -105,6 +105,7 @@ struct NammaleApp: App {
     var body: some Scene {
         WindowGroup {
             AppRoot()
+                .dynamicTypeSize(...DynamicTypeSize.large)   // 2.3.0 #37
                 .onAppear { Session.shared.start() }
                 .onOpenURL { url in
                     if GIDSignIn.sharedInstance.handle(url) { return }

@@ -52,6 +52,8 @@ private func homeTiles(canSeeLadies: Bool) -> [Tile] {
         Tile(label: "Walkers", emoji: "🚶", tint: .yellow, route: "walkers"),
         // 2.2.1: History of Thekkepuram
         Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
+        // 2.3.0 #43: Thekkepuram Diaries (community photo gallery)
+        Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
         // There is no Ladies Discounts tile: it is a tab inside Ladies Only.
     ]
 }
@@ -130,7 +132,8 @@ struct HomeScreen: View {
                     Button("View all") { nav.go(.cat("all")) }.font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(6)
                 }.padding(.horizontal, 16)
                 // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
-                if let list = vm.posts?.filter({ $0.category != Cat.news.rawValue }) {
+                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) })
+                    .enumerated().sorted(by: { ($0.element.pinned ? 0 : 1, $0.offset) < ($1.element.pinned ? 0 : 1, $1.offset) }).map({ $0.element }) {   // 2.3.0 #39 #53 #57 #58
                     if list.isEmpty {
                         Empty("No posts yet. Tap + Post to share something with the community.").padding(.horizontal, 16)
                     } else {
