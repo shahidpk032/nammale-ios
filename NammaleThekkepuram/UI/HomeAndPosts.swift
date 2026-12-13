@@ -112,15 +112,15 @@ struct HomeScreen: View {
                 HStack {
                     Button { nav.go(.askai) } label: {
                         HStack(spacing: 0) {
-                            Text("✦").font(.system(size: 13)).foregroundColor(.white).frame(width: 26, height: 26).background(Circle().fill(Color.indigo))
-                            Text("  Ask AI").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                            Text("✦").font(.system(size: 12)).foregroundColor(.white).frame(width: 22, height: 22).background(Circle().fill(Color.indigo))
+                            Text(" Ask AI").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.8)
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+                        .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.white))
                     }.buttonStyle(.plain)
                     // 2.0.8: small weather pill to the right of Ask AI (same pill style); tap opens the 7-day forecast
-                    Spacer(minLength: 0)
-                    HomeWeatherPill { nav.go(.weather) }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 4)
+                    HomeWeatherPill { nav.go(.weather) }.layoutPriority(1)   // 2.2.2: "14°C · Dubai" never truncates
+                    Spacer(minLength: 4)
                     HomeBadgesPill(uid: me?.uid ?? "")
                 }.padding(.horizontal, 12)
                 tiles(canSeeLadies: Access.canSeeLadies())
@@ -364,7 +364,7 @@ struct PostDetailScreen: View {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
                 if p.isUrgent { UrgentBadge() }
                 Spacer()
-                Text("Posted \(timeAgo(p.createdAt))").font(.system(size: 12)).foregroundColor(.muted)
+                Text("Posted \(timeAgo(p.createdAt))" + (p.editedAt > 0 ? " · Edited" : "")).font(.system(size: 12)).foregroundColor(.muted)
             }
             if let s = statusLabel(p), mine || session.state.isAdmin { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             if p.pinned || p.resolved { HStack(spacing: 6) { PostTopChips(p: p) } }
@@ -427,9 +427,9 @@ struct PostDetailScreen: View {
             .background(RoundedRectangle(cornerRadius: 20).fill(Color.lavenderChip))
         }
 
-        if mine {
+        if mine || session.state.isAdmin {   // 2.2.2: admins can edit / delete any post
             NtCard {
-                Heading("Your post")
+                Heading(mine ? "Your post" : "Manage post (admin)")
                 HStack(spacing: 10) {
                     Pill(text: "Edit", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
                     Pill(text: "Delete", filled: false, expand: true) {
@@ -438,11 +438,12 @@ struct PostDetailScreen: View {
                         }
                     }
                 }
-                if p.cat.canClose && !p.closed && !p.cat.canResolve {
+                if mine && p.cat.canClose && !p.closed && !p.cat.canResolve {
                     let label = p.cat == .rooms ? "Mark as filled" : (p.cat == .blood || p.cat == .help) ? "Mark as resolved" : "Mark as closed"
                     SecondaryButton(label) { launch { try? await Graph.posts.close(p); nav.back() } }
                 }
-                Note(Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
+                Note(session.state.isAdmin ? "Admin edits keep the post's status and end date."
+                     : Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
                      : "Editing sends the post back to FCB Dubai for approval.")
             }
         } else if p.status == "approved" && !p.isAuto {
@@ -553,11 +554,11 @@ struct HomeBadgesPill: View {
         Button { open = true } label: {
             HStack(spacing: 0) {
                 Text("\u{1F3C5}").font(.system(size: 14))
-                Text(" \(count) Badges").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                Text(" \(count) Badges").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.white))
         }.buttonStyle(.plain)
-        .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (Creator.isCreator(uid) ? 1 : 0) } }
+        .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (FirstMember.isFirst(uid) ? 1 : 0) } }
         .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }
     }
 }

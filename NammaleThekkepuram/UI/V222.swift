@@ -1,0 +1,242 @@
+import SwiftUI
+import FirebaseAuth
+import FirebaseFirestore
+
+// =====================================================================================
+// 2.2.2: post photos (fixed loader + tap-to-zoom), edit/delete for poster or admin, "Improve with AI",
+// quick reaction bar + full emoji picker, 1st badge. Locked UI: existing components, colours and fonts only.
+// =====================================================================================
+
+// ---------------- #32 post photos ----------------
+@MainActor
+enum PhotoStore {
+    static var cache: [String: UIImage] = [:]
+    static func key(_ p: Post) -> String { p.id + "|" + p.photoUrl + "|" + String(p.editedAt) }
+    static func load(_ p: Post) async -> UIImage? {
+        let k = key(p)
+        if let i = cache[k] { return i }
+        var img: UIImage? = nil
+        if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let (d, _) = try? await URLSession.shared.data(from: u) { img = UIImage(data: d) }
+        if img == nil && p.inlinePhoto {
+            for _ in 0..<2 {
+                if let d = await Graph.posts.photoBytes(p.id), let i = UIImage(data: d) { img = i; break }
+            }
+        }
+        if let i = img { if cache.count > 40 { cache.removeAll() }; cache[k] = i }
+        return img
+    }
+}
+
+/// Photo of a post: a Storage URL, or the inline (Spark) copy from postPhotos/{id}.
+/// 2.2.2 fix: the old view hung .task on an empty Group, so SwiftUI never ran it and the photo never loaded.
+/// This view always has a real placeholder while loading, so the loader runs.
+struct PostPhoto: View {
+    let p: Post
+    var height: CGFloat = 230
+    @State private var img: UIImage? = nil
+    @State private var failed = false
+    @State private var zoom = false
+    var body: some View {
+        if p.photoUrl.isBlank && !p.inlinePhoto {
+            EmptyView()
+        } else {
+            ZStack {
+                if let img = img {
+                    Color.clear.frame(maxWidth: .infinity).frame(height: height)
+                        .overlay(Image(uiImage: img).resizable().scaledToFill())
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .contentShape(RoundedRectangle(cornerRadius: 16))
+                        .onTapGesture { zoom = true }
+                } else if !failed {
+                    RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip).frame(maxWidth: .infinity).frame(height: 180)
+                        .overlay(ProgressView().tint(.violet))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .task(id: PhotoStore.key(p)) {
+                failed = false
+                if let i = await PhotoStore.load(p) { img = i } else { failed = true }
+            }
+            .fullScreenCover(isPresented: $zoom) {
+                if let img = img { PhotoViewer(img: img) { zoom = false } }
+            }
+        }
+    }
+}
+
+/// Full-screen photo with pinch to zoom, drag to pan and double-tap.
+struct PhotoViewer: View {
+    let img: UIImage
+    let onClose: () -> Void
+    @State private var scale: CGFloat = 1
+    @State private var last: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var lastOffset: CGSize = .zero
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+            Image(uiImage: img).resizable().scaledToFit()
+                .scaleEffect(scale).offset(offset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .gesture(MagnificationGesture()
+                    .onChanged { v in scale = max(1, min(5, last * v)) }
+                    .onEnded { _ in last = scale; if scale <= 1 { offset = .zero; lastOffset = .zero } })
+                .simultaneousGesture(DragGesture()
+                    .onChanged { v in if scale > 1 { offset = CGSize(width: lastOffset.width + v.translation.width, height: lastOffset.height + v.translation.height) } }
+                    .onEnded { _ in lastOffset = offset })
+                .onTapGesture(count: 2) {
+                    withAnimation {
+                        if scale > 1 { scale = 1; last = 1; offset = .zero; lastOffset = .zero } else { scale = 2.5; last = 2.5 }
+                    }
+                }
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundColor(.white)
+                    .frame(width: 40, height: 40).background(Circle().fill(Color.white.opacity(0.22)))
+            }
+            .padding(16)
+        }
+    }
+}
+
+// ---------------- #31 edit / delete (poster or any admin) ----------------
+struct PostManageMenu: View {
+    let p: Post
+    @EnvironmentObject var nav: Nav
+    @State private var spec: ConfirmSpec? = nil
+    var body: some View {
+        if !p.isAuto && (p.posterUid == Graph.uid || Graph.isAdmin) {
+            Menu {
+                Button { nav.go(.create(cat: nil, share: false, edit: p.id)) } label: { Label("Edit post", systemImage: "pencil") }
+                Button(role: .destructive) {
+                    spec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
+                        let post = p
+                        launch {
+                            do { try await Graph.posts.delete(post); Toast.show("Post deleted") }
+                            catch { Toast.show("Could not delete the post") }
+                        }
+                    }
+                } label: { Label("Delete post", systemImage: "trash") }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundColor(.muted)
+                    .frame(width: 30, height: 24).contentShape(Rectangle())
+            }
+            .confirm($spec)
+        }
+    }
+}
+
+// ---------------- #35 Improve with AI (free Cloudflare Worker) ----------------
+struct ImproveResult: Identifiable {
+    let id = UUID()
+    let title: String
+    let description: String
+    let missing: [String]
+}
+
+enum V222Api {
+    static func improve(cat: String, title: String, description: String, fields: [String: String]) async -> ImproveResult? {
+        guard let user = Auth.auth().currentUser, let token = try? await user.getIDToken(),
+              let url = URL(string: V221Api.base + "/v222/improve-post") else { return nil }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"; req.timeoutInterval = 15
+        req.setValue("Bearer " + token, forHTTPHeaderField: "authorization")
+        req.setValue("application/json", forHTTPHeaderField: "content-type")
+        let body: [String: Any] = ["category": cat, "title": title, "description": description, "fields": fields]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], (o["ok"] as? Bool) == true else { return nil }
+        return ImproveResult(title: (o["title"] as? String) ?? title, description: (o["description"] as? String) ?? description,
+                             missing: (o["missing"] as? [String]) ?? [])
+    }
+}
+
+struct ImproveSheet: View {
+    let r: ImproveResult
+    let onApply: () -> Void
+    let onClose: () -> Void
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("✨ Improved with AI").font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
+                NtCard {
+                    if !r.title.isBlank {
+                        Text("Title").font(.system(size: 12)).foregroundColor(.muted)
+                        Text(r.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                    }
+                    Text("Details").font(.system(size: 12)).foregroundColor(.muted)
+                    Text(r.description.isBlank ? "—" : r.description).font(.system(size: 15)).foregroundColor(.ink)
+                }
+                if !r.missing.isEmpty {
+                    NtCard {
+                        Text("Add these for faster replies").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        ForEach(r.missing, id: \.self) { m in Text("• " + m).font(.system(size: 14)).foregroundColor(.ink) }
+                    }
+                }
+                PrimaryButton("Apply") { onApply() }
+                SecondaryButton("Dismiss") { onClose() }
+            }
+            .padding(16)
+        }
+        .background(Color(argb: 0xFFF4F5F8).ignoresSafeArea())
+    }
+}
+
+// ---------------- #36 reactions: quick bar + full emoji picker ----------------
+let LEGACY_RX: [String: String] = ["like": "👍", "heart": "❤️", "dua": "🤲", "fire": "🔥"]
+let QUICK_RX: [String] = ["👍", "❤️", "😂", "😮", "😢", "🤲", "🔥", "👏", "🎉"]
+func rxKey(_ emoji: String) -> String { LEGACY_RX.first { $0.value == emoji }?.key ?? emoji }
+func rxEmoji(_ key: String) -> String { LEGACY_RX[key] ?? key }
+
+let EMOJI_CATS: [(String, [String])] = [
+    ("Smileys", ["😀","😃","😄","😁","😆","😅","🤣","😂","🙂","😉","😊","😇","🥰","😍","🤩","😘","😋","😜","🤪","🤗","🤭","🤔","🤨","😐","😏","😌","😔","😴","😷","🤒","🥳","😎","🤓","😕","😟","😮","😲","😳","🥺","😢","😭","😤","😡","🤯","😱","🙄","😬","🤐"]),
+    ("Gestures & People", ["👍","👎","👌","✌️","🤞","🤟","🤙","👋","🙌","👏","🤝","🙏","🤲","💪","👀","🫶","✍️","👆","👇","👉","👈","☝️","✊","👊","🧕","👳‍♂️","🧔","👨‍👩‍👧‍👦","👶","👷"]),
+    ("Hearts & Symbols", ["❤️","🧡","💛","💚","💙","💜","🤍","🖤","🤎","💔","❣️","💕","💞","💖","💯","✅","☑️","✔️","❌","⭐","🌟","✨","⚡","🔥","💥","☪️","📿","🆗","🆕"]),
+    ("Celebration & Objects", ["🎉","🎊","🎈","🎁","🎂","🏆","🥇","🎖️","🏅","🎯","📣","📢","💡","📌","📍","📞","📱","💻","📷","🕯️","💰","💵","🛒","🔑","🎓","📚"]),
+    ("Nature & Food", ["🌙","🌞","🌧️","🌈","🌴","🌵","🌹","🌸","🌺","🍀","🐪","🦁","🐟","☕","🍵","🍽️","🍛","🍚","🍗","🥘","🍰","🍫","🍉","🥭","🍌","🍯","🥛"]),
+    ("Travel & Places", ["✈️","🚗","🚕","🚌","🚇","🚢","🏠","🏢","🏥","🏫","🕌","🕋","🏝️","🏜️","🌆","🗺️","🧳","⛽","🚦","🇦🇪","🇮🇳"]),
+]
+
+struct EmojiPickerSheet: View {
+    let onPick: (String) -> Void
+    @State private var tab = 0
+    @State private var typed = ""
+    private var typedEmoji: String? {
+        guard let c = typed.trimmingCharacters(in: .whitespaces).first else { return nil }
+        let s = String(c)
+        return s.unicodeScalars.contains { $0.properties.isEmojiPresentation || ($0.properties.isEmoji && $0.value > 0x2000) } ? s : nil
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("React with any emoji").font(.system(size: 18, weight: .bold)).foregroundColor(.indigo).padding(.top, 16)
+            HStack(spacing: 8) {
+                TextField("Type or paste any emoji", text: $typed)
+                    .font(.system(size: 16)).padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
+                if let e = typedEmoji { Pill(text: "React " + e, filled: true) { onPick(e) } }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(EMOJI_CATS.indices, id: \.self) { i in
+                        Text(EMOJI_CATS[i].0).font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(tab == i ? .white : .indigo)
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(Capsule().fill(tab == i ? Color.indigo : Color.lavenderChip))
+                            .onTapGesture { tab = i }
+                    }
+                }
+            }
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
+                    ForEach(EMOJI_CATS[tab].1, id: \.self) { e in
+                        Text(e).font(.system(size: 30)).frame(width: 44, height: 44).contentShape(Rectangle())
+                            .onTapGesture { onPick(e) }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .background(Color(argb: 0xFFF4F5F8).ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+    }
+}

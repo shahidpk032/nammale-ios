@@ -26,6 +26,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var homePin: Pin? = nil
     @Published var photo: Data? = nil
     @Published var existing: Post? = nil
+    @Published var removePhoto = false            // 2.2.2: edit can drop the current photo
+    @Published var improving = false              // 2.2.2: Improve with AI
+    @Published var improved: ImproveResult? = nil
     /// category fields as plain text (bloodGroup, hospital, rent, role, masjid, school, time ...)
     @Published var x: [String: String] = [:]
     @Published var aiBusy = false
@@ -63,7 +66,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     }
 
     private func loadForEdit(_ id: String) async {
-        guard let p = await Graph.posts.get(id), p.posterUid == Graph.uid else {
+        guard let p = await Graph.posts.get(id), p.posterUid == Graph.uid || Graph.isAdmin else {
             loading = false; error = "This post cannot be edited."; return
         }
         var strings: [String: String] = [:]
@@ -160,7 +163,29 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
     }
 
+    /// 2.2.2: Improve with AI (free Worker): cleaner title + details, plus hints for missing details.
+    func improve() {
+        if improving { return }
+        improving = true
+        var f = x
+        f["area"] = area; f["emirate"] = emirateName(emirate); f["contactPhone"] = phone
+        let c = cat.rawValue, t = title, d = details
+        launch {
+            let r = await V222Api.improve(cat: c, title: t, description: d, fields: f)
+            self.improving = false
+            if let r = r { self.improved = r } else { Toast.show("Could not improve right now. Please try again.") }
+        }
+    }
+    func applyImproved() {
+        if let r = improved {
+            if !r.title.isBlank { title = String(r.title.prefix(140)) }
+            if !r.description.isBlank { details = String(r.description.prefix(4000)) }
+        }
+        improved = nil
+    }
+
     func setPhoto(_ data: Data?) {
+        removePhoto = false
         let bytes = data.flatMap { Images.compress($0) }
         photo = bytes
         error = bytes == nil ? "That photo could not be read." : nil
@@ -295,7 +320,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 let live = self.editId == nil ? Graph.posts.publishesInstantly(post)
                     : self.existing?.status == "approved" && Graph.posts.publishesInstantly(post)
                 if self.editId == nil { _ = try await Graph.posts.create(post, photo: self.photo) }
-                else { try await Graph.posts.update(post, photo: self.photo, before: self.existing) }
+                else { try await Graph.posts.update(post, photo: self.photo, before: self.existing, removePhoto: self.removePhoto) }
                 self.busy = false; self.published = live; self.done = true
             } catch {
                 self.busy = false; self.error = "Could not send the post: \(error.localizedDescription)"
@@ -371,6 +396,8 @@ struct CreatePostScreen: View {
                     }
                     Field("Details (English or Malayalam)", Binding(get: { vm.details }, set: { vm.details = String($0.prefix(4000)) }),
                           singleLine: false, minLines: 3)
+                    // 2.2.2 #35: Improve with AI (New Post + Edit Post)
+                    Pill(text: vm.improving ? "Improving…" : "✨ Improve with AI", filled: false, enabled: !vm.improving, expand: true) { vm.improve() }
                     if cat == .help {
                         Text("Does this involve money or charity?").font(.system(size: 13)).foregroundColor(.muted)
                         ChipRow(options: ["No", "Yes"], selected: vm.f("moneyHelp") == "yes" ? "Yes" : "No") { v in
@@ -416,8 +443,12 @@ struct CreatePostScreen: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                         Note("\(photo.count / 1024) KB after compression")
-                    } else if let e = vm.existing, e.inlinePhoto || !e.photoUrl.isBlank {
-                        Note("This post already has a photo. Choose a new one to replace it.")
+                    } else if let e = vm.existing, e.inlinePhoto || !e.photoUrl.isBlank, !vm.removePhoto {
+                        PostPhoto(p: e, height: 200)
+                        Note("Current photo. Keep it, choose a new one to replace it, or remove it.")
+                        Pill(text: "Remove photo", filled: false, expand: true) { vm.removePhoto = true }
+                    } else if vm.removePhoto {
+                        Note("The current photo will be removed when you save.")
                     }
                     HStack(spacing: 10) {
                         PhotosPicker(selection: $photoItem, matching: .images) {
@@ -448,6 +479,9 @@ struct CreatePostScreen: View {
         .onChange(of: photoItem) { item in
             guard let item = item else { return }
             launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }
+        }
+        .sheet(item: $vm.improved) { r in
+            ImproveSheet(r: r, onApply: { vm.applyImproved() }, onClose: { vm.improved = nil })
         }
         .onChange(of: vm.done) { d in
             if d { Toast.show(vm.published ? "Posted. It is live now." : "Sent to FCB Dubai for approval"); nav.back() }

@@ -85,13 +85,13 @@ struct HomeWeatherPill: View {
         }()
         Button(action: onOpen) {
             HStack(spacing: 0) {
-                Text(emoji).font(.system(size: 15))
-                Text(label).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                Text(emoji).font(.system(size: 14))
+                Text(label).font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)   // 2.2.2: full place name ("Dubai", "Abu Dhabi")
             }
-            .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.white))
         }
         .buttonStyle(.plain)
-        .padding(.leading, 10)
         .task(id: loc.place.code + String(loc.place.lat)) {
             if let c = Weather.cached() { report = c }      // show the cached copy at once
             if let r = await Weather.load() { report = r }  // on failure keep the cached copy or the placeholder

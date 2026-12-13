@@ -3,29 +3,29 @@ import FirebaseAuth
 import FirebaseFirestore
 
 // =====================================================================================
-// 2.2.1: Creator badge, emoji reactions, History of Thekkepuram, smart alerts inbox, still-available,
+// 2.2.1 (2.2.2: 1st badge), emoji reactions, History of Thekkepuram, smart alerts inbox, still-available,
 // occasion + fuel popups, spam guard (admins), house matcher, Indigo vector tile icons. Locked UI: existing components only.
 // =====================================================================================
-enum Creator {
+enum FirstMember {
     static let uid = "X4GCL7wU3pWBYIBwkL0M5qCimNf1"   // Mohamed Shahid's member account (ironaxis2026@gmail.com)
-    static func isCreator(_ u: String?) -> Bool { u == uid }
+    static func isFirst(_ u: String?) -> Bool { u == uid }
 }
 
-struct CreatorPill: View {
+struct FirstPill: View {
     var size: CGFloat = 11
     var body: some View {
-        Text("👑 Creator").font(.system(size: size, weight: .bold)).foregroundColor(.white)
+        Text("🥇 1st").font(.system(size: size, weight: .bold)).foregroundColor(.white)
             .padding(.horizontal, 8).padding(.vertical, 1).background(Capsule().fill(Color.indigo)).padding(.leading, 6)
     }
 }
 
-struct CreatorAchievementRow: View {
+struct FirstAchievementRow: View {
     var body: some View {
         HStack(spacing: 10) {
-            Text("👑").font(.system(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color(argb: 0xFFFDD95E)))
+            Text("🥇").font(.system(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color(argb: 0xFFFDD95E)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Creator").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
-                Text("Created NAMMALE THEKKEPURAM").font(.system(size: 12)).foregroundColor(.muted)
+                Text("1st").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                Text("First member of NAMMALE THEKKEPURAM").font(.system(size: 12)).foregroundColor(.muted)
             }
         }
     }
@@ -59,9 +59,7 @@ func tileSymbol(_ route: String) -> String {
     }
 }
 
-// ---------------- #7 emoji reactions ----------------
-let REACTIONS: [(String, String)] = [("like", "👍"), ("heart", "❤️"), ("dua", "🤲"), ("fire", "🔥")]
-
+// ---------------- #7 / 2.2.2 #36 emoji reactions ----------------
 @MainActor
 enum Reactions {
     static func mine(_ postId: String) -> String { UserDefaults.standard.string(forKey: "rx_" + postId) ?? "" }
@@ -71,9 +69,9 @@ enum Reactions {
         if old == key { return }
         let post = Graph.db.collection("posts").document(p.id)
         let b = Graph.db.batch()
-        var inc: [String: Any] = [:]
-        if let o = old { inc["reactions." + o] = FieldValue.increment(Int64(-1)) }
-        if let k = key { inc["reactions." + k] = FieldValue.increment(Int64(1)) }
+        var inc: [AnyHashable: Any] = [:]
+        if let o = old { inc[FieldPath(["reactions", o])] = FieldValue.increment(Int64(-1)) }
+        if let k = key { inc[FieldPath(["reactions", k])] = FieldValue.increment(Int64(1)) }
         if let k = key { b.setData(["e": k, "at": FieldValue.serverTimestamp()], forDocument: post.collection("reactions").document(uid)) }
         else { b.deleteDocument(post.collection("reactions").document(uid)) }
         b.updateData(inc, forDocument: post)
@@ -82,12 +80,14 @@ enum Reactions {
     }
 }
 
-/// WhatsApp-style counts. Tap = 👍 (or remove yours), long-press = pick or change the emoji.
+/// WhatsApp-style counts. Tap = 👍 (or remove yours); long-press or ☺︎+ = horizontal quick bar; + = full emoji picker.
 struct ReactionBar: View {
     let p: Post
     @State private var mine = ""
     @State private var local: [String: Int] = [:]
     @State private var loaded = false
+    @State private var bar = false
+    @State private var picker = false
     private func apply(_ k: String?) {
         var m = local
         if !mine.isEmpty { m[mine] = max(0, (m[mine] ?? 1) - 1) }
@@ -97,24 +97,47 @@ struct ReactionBar: View {
         launch { try? await Reactions.set(post, k) }
     }
     var body: some View {
-        HStack(spacing: 6) {
-            let myEmoji = REACTIONS.first { $0.0 == mine }?.1
-            Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.system(size: 12, weight: .semibold))
-                .foregroundColor(myEmoji != nil ? .indigo : .muted)
-                .padding(.horizontal, 8).padding(.vertical, 2)
-                .background(Capsule().fill(myEmoji != nil ? Color.lavenderChip : Color.clear))
-                .onTapGesture { apply(mine.isEmpty ? "like" : nil) }
-                .contextMenu { ForEach(REACTIONS, id: \.0) { r in Button(r.1) { apply(mine == r.0 ? nil : r.0) } } }
-            ForEach(REACTIONS, id: \.0) { r in
-                let n = local[r.0] ?? 0
-                if n > 0 {
-                    Text("\(r.1) \(n)").font(.system(size: 12)).foregroundColor(.indigo)
-                        .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
-                        .onTapGesture { apply(mine == r.0 ? nil : r.0) }
+        VStack(alignment: .leading, spacing: 6) {
+            if bar {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2) {
+                        ForEach(QUICK_RX, id: \.self) { e in
+                            let k = rxKey(e)
+                            Text(e).font(.system(size: 24)).frame(width: 38, height: 38)
+                                .background(Circle().fill(mine == k ? Color.lavenderChip : Color.clear))
+                                .onTapGesture { bar = false; apply(mine == k ? nil : k) }
+                        }
+                        Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                            .frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
+                            .onTapGesture { bar = false; picker = true }
+                    }
+                    .padding(.horizontal, 6).padding(.vertical, 3)
                 }
+                .background(Capsule().fill(Color.white).shadow(color: Color.black.opacity(0.12), radius: 6, y: 2))
             }
-            Spacer()
+            HStack(spacing: 6) {
+                let myEmoji: String? = mine.isEmpty ? nil : rxEmoji(mine)
+                Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(myEmoji != nil ? .indigo : .muted)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(Capsule().fill(myEmoji != nil ? Color.lavenderChip : Color.clear))
+                    .onTapGesture { apply(mine.isEmpty ? "like" : nil) }
+                    .onLongPressGesture { bar.toggle() }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(local.filter { $0.value > 0 }.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map { $0.key }, id: \.self) { k in
+                            Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.system(size: 12)).foregroundColor(.indigo)
+                                .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
+                                .onTapGesture { apply(mine == k ? nil : k) }
+                        }
+                    }
+                }
+                Text("☺︎+").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                    .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
+                    .onTapGesture { bar.toggle() }
+            }
         }
+        .sheet(isPresented: $picker) { EmojiPickerSheet { e in picker = false; apply(rxKey(e)) } }
         .onAppear { if !loaded { loaded = true; mine = Reactions.mine(p.id); local = p.reactions } }
     }
 }

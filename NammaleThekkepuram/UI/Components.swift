@@ -283,7 +283,8 @@ struct PostCard: View {
                 if p.isUrgent { UrgentBadge() }
                 PostTopChips(p: p)
                 Spacer()
-                Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt) + (p.editedAt > 0 ? " · Edited" : "")).font(.system(size: 12)).foregroundColor(.muted)
+                PostManageMenu(p: p)   // 2.2.2: edit / delete for the poster or any admin
             }
             Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
             // 2.2.0: the uploaded photo shows right inside the feed card
@@ -307,28 +308,6 @@ struct PostCard: View {
                 Divider().background(Color.line)
                 // 2.0.4: on Demise News the WhatsApp button sends the condolence message to the relative
                 CallWhatsAppRow(onCall: onCall, onWhatsApp: onWhatsApp, waLabel: p.cat == .demise ? "Condolence" : nil)
-            }
-        }
-    }
-}
-
-/// Photo of a post: a Storage URL, or the inline (Spark fallback) copy from postPhotos/{id}.
-struct PostPhoto: View {
-    let p: Post
-    @State private var img: UIImage? = nil
-    var body: some View {
-        Group {
-            if let img = img {
-                Image(uiImage: img).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity).frame(maxHeight: 260).clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-            }
-        }
-        .task(id: p.id + p.photoUrl) {
-            if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let (d, _) = try? await URLSession.shared.data(from: u) {
-                img = UIImage(data: d)
-            } else if p.inlinePhoto, let d = await Graph.posts.photoBytes(p.id) {
-                img = UIImage(data: d)
             }
         }
     }

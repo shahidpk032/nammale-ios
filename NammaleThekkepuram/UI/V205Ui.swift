@@ -100,7 +100,7 @@ struct NameWithBadge: View {
     var body: some View {
         HStack(spacing: 0) {
             Text("\(prefix)\(name)").font(.system(size: size)).foregroundColor(.muted)
-            if Creator.isCreator(uid) { CreatorPill() }
+            if FirstMember.isFirst(uid) { FirstPill() }
             if let b = Badge.of(st.badgeTops[uid]), b != .creator {
                 Button { open = true } label: { Text(" \(b.emoji)").font(.system(size: size)) }.buttonStyle(.plain)
             }
@@ -117,10 +117,10 @@ struct AchievementsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Heading(name.isBlank ? "Achievements" : "\(name)'s achievements")
-            if Creator.isCreator(uid) { CreatorAchievementRow() }
+            if FirstMember.isFirst(uid) { FirstAchievementRow() }
             if let l0 = list {
                 let l = l0.filter { $0 != .creator }
-                if l.isEmpty && !Creator.isCreator(uid) { Text("No achievements yet.").foregroundColor(.muted) }
+                if l.isEmpty && !FirstMember.isFirst(uid) { Text("No achievements yet.").foregroundColor(.muted) }
                 ForEach(l, id: \.self) { AchievementRow(b: $0) }
             } else { ProgressView().tint(.violet) }
             Spacer()

@@ -226,6 +226,7 @@ struct Post: Identifiable {
     var reactions: [String: Int] = [:]
     var stillPingAt: Int64 = 0
     var stillOpenAt: Int64 = 0
+    var editedAt: Int64 = 0     // 2.2.2
     var spamReasons: [String] = []
 
     var cat: Cat { Cat.of(category) }
@@ -276,7 +277,7 @@ struct Post: Identifiable {
             resolved: d.bool("resolved"), extendCount: Int(d.num("extendCount") ?? 0), adminExpiry: d.bool("adminExpiry"),
             flagCount: Int(d.num("flagCount") ?? 0), flaggedAt: d.ms("flaggedAt"), removedAt: d.ms("removedAt"),
             reactions: d.sub("reactions").compactMapValues { ($0 as? NSNumber)?.intValue },
-            stillPingAt: d.ms("stillPingAt"), stillOpenAt: d.ms("stillOpenAt"),
+            stillPingAt: d.ms("stillPingAt"), stillOpenAt: d.ms("stillOpenAt"), editedAt: d.ms("editedAt"),
             spamReasons: (d.sub("spamGuard")["reasons"] as? [String]) ?? []
         )
     }

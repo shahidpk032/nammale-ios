@@ -279,20 +279,32 @@ final class PostRepo {
 
     /// Editing: a live general post stays live (keeping its end date); otherwise it goes back to admin approval.
     @MainActor
-    func update(_ p: Post, photo: Data?, before: Post? = nil) async throws {
+    func update(_ p: Post, photo: Data?, before: Post? = nil, removePhoto: Bool = false) async throws {
         var data = contentMap(p)
-        let stayLive = before?.status == "approved" && publishesInstantly(p)
-        data["status"] = stayLive ? "approved" : "pending"
-        if stayLive, p.cat != .events, let b = before { data["expiresAt"] = tsOf(b.expiresAt) }
+        if Graph.isAdmin, let b = before {
+            // 2.2.2: admin edits (any post) keep the post's status and end date
+            data["status"] = b.status
+            if p.cat != .events { data["expiresAt"] = tsOf(b.expiresAt) }
+            if b.posterUid != Graph.uid { data["editedBy"] = Graph.uid ?? "" }
+        } else {
+            let stayLive = before?.status == "approved" && publishesInstantly(p)
+            data["status"] = stayLive ? "approved" : "pending"
+            if stayLive, p.cat != .events, let b = before { data["expiresAt"] = tsOf(b.expiresAt) }
+        }
         data["updatedAt"] = FieldValue.serverTimestamp()
+        data["editedAt"] = FieldValue.serverTimestamp()
         let batch = db.batch()
-        if photo != nil { await attachPhoto(p.id, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch) }
+        if photo != nil { await attachPhoto(p.id, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch, owner: before?.posterUid) }
+        else if removePhoto {
+            batch.deleteDocument(db.collection("postPhotos").document(p.id))
+            data["inlinePhoto"] = false; data["photoUrl"] = ""
+        }
         batch.updateData(data, forDocument: col.document(p.id))
         try await batch.commit()
     }
 
     @MainActor
-    private func attachPhoto(_ postId: String, ladies: Bool, photo: Data?, data: inout Doc, batch: WriteBatch) async {
+    private func attachPhoto(_ postId: String, ladies: Bool, photo: Data?, data: inout Doc, batch: WriteBatch, owner: String? = nil) async {
         guard let photo = photo, let uid = Graph.uid else { return }
         if Graph.config.useStorage {
             let ref = Storage.storage().reference().child("posts/\(uid)/\(postId).jpg")
@@ -304,7 +316,7 @@ final class PostRepo {
         }
         // Spark fallback: compressed photo stored inline, in its own document
         batch.setData([
-            "posterUid": uid, "ladiesOnly": ladies, "b64": photo.base64EncodedString(),
+            "posterUid": (owner ?? "").isEmpty ? uid : owner!, "ladiesOnly": ladies, "b64": photo.base64EncodedString(),
         ], forDocument: db.collection("postPhotos").document(postId))
         data["inlinePhoto"] = true
         data["photoUrl"] = ""
