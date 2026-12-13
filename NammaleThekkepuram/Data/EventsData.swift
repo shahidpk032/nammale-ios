@@ -63,16 +63,25 @@ final class EventsRepo {
     /// familyComing = the family from the member's profile comes too; it is added to the count at this moment.
     @MainActor
     func save(_ postId: String, attending: Bool, people: Int, food: String, foodNotes: String, isNew: Bool,
-              familyComing: Bool = false) async throws {
+              familyComing: Bool = false, adultsOverride: Int? = nil, kidsOverride: Int? = nil) async throws {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
         let me = Graph.me
         let name = me.fullName
         let fam: FamilyInfo? = (attending && familyComing && (me.family?.hasMembers ?? false)) ? me.family : nil
         let coupleKey = attending ? await Graph.family.coupleKey(me) : ""
-        let p = !attending ? 0 : (fam != nil ? min(max(fam!.size, 1), 50) : min(max(people, 1), 50))
+        var p = !attending ? 0 : (fam != nil ? min(max(fam!.size, 1), 50) : min(max(people, 1), 50))
         let guests = attending && fam == nil ? p - 1 : 0
-        let adults = !attending ? 0 : (fam.map { 1 + ($0.hasSpouse ? 1 : 0) + $0.adultKids } ?? p)
-        let kids = fam?.childKids ?? 0
+        var adults = !attending ? 0 : (fam.map { 1 + ($0.hasSpouse ? 1 : 0) + $0.adultKids } ?? p)
+        var kids = fam?.childKids ?? 0
+        // 2.3.0 (5) #63: the member can edit the adults / kids actually coming (defaults come from the profile)
+        var spouseFlag = fam?.hasSpouse == true
+        var adultKidsN = fam?.adultKids ?? 0
+        if fam != nil, let a = adultsOverride, let k = kidsOverride {
+            adults = min(max(a, 1), 30); kids = min(max(k, 0), 30)
+            if adults < 2 { spouseFlag = false }
+            adultKidsN = max(0, adults - 1 - (spouseFlag ? 1 : 0))
+            p = min(adults + kids, 50)
+        }
         let f = attending ? food : Food.none
         let notes = attending ? String(foodNotes.trimmed.prefix(200)) : ""
         func n(_ v: Int) -> NSNumber { NSNumber(value: Int64(v)) }
@@ -80,7 +89,7 @@ final class EventsRepo {
             "uid": uid, "name": name, "attending": attending, "people": n(p),
             "food": f, "foodNotes": notes, "updatedAt": FieldValue.serverTimestamp(),
             "familyComing": fam != nil, "adults": n(adults), "kids": n(kids), "coupleKey": coupleKey,
-            "spouse": fam?.hasSpouse == true, "adultKids": n(fam?.adultKids ?? 0), "childKids": n(kids),
+            "spouse": spouseFlag, "adultKids": n(adultKidsN), "childKids": n(kids),
         ]
         if isNew { data["createdAt"] = FieldValue.serverTimestamp() }
         let ref = regs(postId).document(uid)
@@ -92,8 +101,8 @@ final class EventsRepo {
         let b = db.batch()
         if isNew { b.setData(data, forDocument: ref) } else { b.updateData(data, forDocument: ref) }
         b.setData([
-            "uid": uid, "attending": attending, "familyComing": fam != nil, "spouse": fam?.hasSpouse == true,
-            "adultKids": n(fam?.adultKids ?? 0), "childKids": n(kids), "guests": n(guests),
+            "uid": uid, "attending": attending, "familyComing": fam != nil, "spouse": spouseFlag,
+            "adultKids": n(adultKidsN), "childKids": n(kids), "guests": n(guests),
             "coupleKey": coupleKey, "updatedAt": FieldValue.serverTimestamp(),
         ], forDocument: Graph.family.counts(postId).document(uid))
         b.setData(logEntry, forDocument: log(postId).document())

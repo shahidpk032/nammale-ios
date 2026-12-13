@@ -87,7 +87,9 @@ enum AI {
         "title and description in English, descriptionMl in Malayalam. Reply in JSON only, keep it brief."
     private static let SYS_ASK =
         "Answer the member's question using ONLY the numbered community items given. Be brief (under 80 words). " +
-        "Put the ids of the items you used in citedIds. If none of the items answer the question, say so and return no ids."
+        "Put the ids of the items you used in citedIds. If none of the items answer the question, say so and return no ids. " +
+        "Items may include older or expired posts with a 'Posted N days ago by Name' note: when you use one, say clearly how long ago it was posted " +
+        "and by whom, e.g. 'That message was posted 4 days ago by Name', and mention when it has expired."
 
     // ---------- public features ----------
     /// Share-in content (text, a poster image, or a voice note) -> structured draft. Phase 1 iOS has no share
@@ -116,10 +118,10 @@ enum AI {
     /// Ask the community. Never called with zero candidates.
     static func ask(_ question: String, candidates: [Candidate]) async -> AiOutcome<AskAnswer> {
         if candidates.isEmpty { return .ok(AskAnswer(answer: "I could not find anything in the app about that yet.", citedIds: []), cached: false) }
-        let items = candidates.map { "[\($0.id)] \($0.title) - \($0.snippet.take(200))" }.joined(separator: "\n")
+        let items = candidates.map { "[\($0.id)] \($0.title) - \($0.snippet.take(260))" }.joined(separator: "\n")
         let key = sha256(Data("ask|\(question.trimmed.lowercased())|\(items)".utf8))
         let valid = Set(candidates.map { $0.id })
-        return await call(key, askSchema, SYS_ASK, [TextPart("Question: \(question.take(300))\n\nItems:\n\(items)")]).map { o in
+        return await call(key, askSchema, SYS_ASK, [TextPart("Question: \(question.take(300))\n\nItems:\n\(items.take(9000))")]).map { o in
             AskAnswer(answer: o.str("answer"), citedIds: o.strList("citedIds").filter { valid.contains($0) })
         }
     }
@@ -271,7 +273,7 @@ enum Retrieval {
         for p in posts {
             let hay = [p.description, p.area, p.cat.label, p.x.values.map { anyText($0) }.joined(separator: " ")].joined(separator: " ")
             let s = score(hay, p.title + " " + p.cat.label)
-            if s > 0 { scored.append((s, Candidate(id: p.id, isBusiness: false, title: "\(p.cat.label): \(p.title)", snippet: "\(p.description) \(p.area)".trimmed))) }
+            if s > 0 { scored.append((s, Candidate(id: p.id, isBusiness: false, title: "\(p.cat.label): \(p.title)", snippet: postAgeSnippet(p)))) }
         }
         for b in biz {
             let s = score("\(b.area) \(b.emirate)", "\(b.businessName) \(b.businessType)")

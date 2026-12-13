@@ -37,6 +37,7 @@ struct MoreScreen: View {
         Screen("More", onBack: nil) {
             // 2.0.5: "Your profile is N% done" until complete
             ProfileProgressRow(me: session.state.user) { nav.go(.profile) }
+            FrequentVisitorCard()   // 2.3.0 (5) #60
             MoreRow("👥", "Committee") { nav.go(.cat(Cat.committee.rawValue)) }
             MoreRow("💜", "Support Thekkepuram") { nav.go(.support) }
             MoreRow("💡", "Innovation") { nav.go(.cat(Cat.innovation.rawValue)) }
@@ -196,7 +197,11 @@ struct AskAiScreen: View {
         launch {
             // candidates come from Firestore first; with zero candidates there is no AI call at all
             var seenIds = Set<String>()
-            let candidates = (await Retrieval.candidates(q) + (await communityCandidates(q))).filter { seenIds.insert($0.id).inserted }
+            // 2.3.0 (5) #61: live posts first, then older / expired posts from the Worker memory (with their age)
+            let live = await Retrieval.candidates(q)
+            let community = await communityCandidates(q)
+            let memory = await memoryCandidates(q)
+            let candidates = Array((live + community + memory).filter { seenIds.insert($0.id).inserted }.prefix(30))
             if candidates.isEmpty {
                 busy = false; answer = "I could not find anything in the app about that yet. Try other words, or post a Help request."
                 return
@@ -307,7 +312,7 @@ struct SettingsScreen: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         Screen("Settings", onBack: { nav.back() }) {
             NtCard {
-                Text(me?.fullName ?? "").font(.system(size: 17, weight: .bold)).foregroundColor(.ink)
+                HStack(spacing: 8) { Text(me?.fullName ?? "").font(.system(size: 17, weight: .bold)).foregroundColor(.ink); VisitorChip() }
                 Text([me?.houseName ?? "", me?.email ?? ""].filter { !$0.isBlank }.joined(separator: " · ")).font(.system(size: 13)).foregroundColor(.muted)
                 SecondaryButton("Edit my profile") { nav.go(.profile) }
                 Note("Your profile is visible only to you and the FCB Dubai admins.")

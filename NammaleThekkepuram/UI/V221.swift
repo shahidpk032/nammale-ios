@@ -378,26 +378,14 @@ struct HistoryScreen: View {
                 Text("The old Muslim quarter in the south of Kozhikode, around Kuttichira: centuries of trade with Arabia, grand tharavads, mosques and a culture we carry with us across the Emirates.")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
             }
-            NtCard {
-                Heading("Timeline")
-                ForEach(HISTORY_TIMELINE, id: \.0) { e in
-                    HStack(alignment: .top) {
-                        Text(e.0).font(.system(size: 13, weight: .bold)).foregroundColor(.indigo).frame(width: 92, alignment: .leading)
-                        Text(e.1).font(.system(size: 13)).foregroundColor(.ink)
-                    }
-                }
+            // 2.3.0 (5) #62: headings only by default; tap a heading to expand its details
+            CollapsibleCard("Timeline") {
+                ForEach(HISTORY_TIMELINE, id: \.0) { e in CollapsibleItem(title: e.0, detail: e.1) }
             }
-            NtCard {
-                Heading("Landmarks")
-                ForEach(HISTORY_LANDMARKS, id: \.0) { e in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(e.0).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                        Text(e.1).font(.system(size: 13)).foregroundColor(.muted)
-                    }
-                }
+            CollapsibleCard("Landmarks") {
+                ForEach(HISTORY_LANDMARKS, id: \.0) { e in CollapsibleItem(title: e.0, detail: e.1) }
             }
-            NtCard {
-                Heading("Culture & traditions")
+            CollapsibleCard("Culture & traditions") {
                 ForEach(HISTORY_CULTURE, id: \.self) { Text("• " + $0).font(.system(size: 13)).foregroundColor(.ink) }
                 Note("Dates are approximate, from local tradition and published history. Elders, please add your memories below.")
             }

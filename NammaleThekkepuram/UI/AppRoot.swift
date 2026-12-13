@@ -200,7 +200,8 @@ struct MainShell: View {
                 }
             }
             // Reserved empty banner slot on every screen except Home (the app is ad-free)
-            if nav.current != .home { BannerSlot() }
+            // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
+            if AdPages.shows(nav.current) { AdBannerRow() } else if nav.current != .home { BannerSlot() }
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         .background(Color.lavender.ignoresSafeArea())
@@ -219,6 +220,7 @@ struct MainShell: View {
             Push.start()
             V205State.shared.start()
             await Graph.community.ping(force: true)
+            await Visits.shared.record()      // 2.3.0 (5) #60
             await Steps.shared.refresh()
             // 2.0.4: current location, asked once after notifications; the fix stays on this device (Data/Loc.swift)
             await Loc.shared.maybeAsk()
@@ -229,7 +231,7 @@ struct MainShell: View {
             }
         }
         .onChange(of: phase) { p in
-            if p == .active { launch { await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
+            if p == .active { launch { await Visits.shared.record(); await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
         }
         .onReceive(bus.$request) { r in
             guard let r = r else { return }

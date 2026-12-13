@@ -34,6 +34,9 @@ struct EventRegistrationCard: View {
     // 2.1.1 family attendance: asked for members with family details or an earning profile
     @EnvironmentObject var session: Session
     @State private var familyChoice: String? = nil
+    // 2.3.0 (5) #63 edited adults / kids (nil = the profile's numbers)
+    @State private var editAdults: Int? = nil
+    @State private var editKids: Int? = nil
     @StateObject private var counts: LiveList<RsvpRow>
     @StateObject private var spouseRow: LiveDoc<RsvpRow>
 
@@ -60,6 +63,7 @@ struct EventRegistrationCard: View {
         choice = r.attending ? ATTENDING : NOT_ATTENDING
         people = String(max(r.people, 1)); food = r.food.ifBlank(Food.nonveg); notes = r.foodNotes
         familyChoice = family == nil ? nil : (r.familyComing ? FAMILY_YES : FAMILY_NO)
+        if r.familyComing && r.adults >= 1 { editAdults = r.adults; editKids = r.kids } else { editAdults = nil; editKids = nil }
     }
 
     var body: some View {
@@ -86,6 +90,7 @@ struct EventRegistrationCard: View {
                     if familyYes {
                         Note("Added from your profile: \(familyWords(fam, female: female)) = \(fam.size) people " +
                              "(\(adultsKids(1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids, fam.childKids))).")
+                        FamilyCountsEditor(fam: fam, adults: $editAdults, kids: $editKids)
                     }
                     if let sr = spouseRow.value, sr.attending, sr.familyComing, !sr.coupleKey.isEmpty {
                         Note("Your \(female ? "husband" : "wife") has already added your family. Your family is counted only once.")
@@ -115,7 +120,8 @@ struct EventRegistrationCard: View {
                     launch {
                         do {
                             try await Graph.events.save(p.id, attending: choice == ATTENDING, people: n, food: food, foodNotes: notes, isNew: isNew,
-                                                        familyComing: familyYes)
+                                                        familyComing: familyYes,
+                                                        adultsOverride: familyYes ? editAdults : nil, kidsOverride: familyYes ? editKids : nil)
                             editing = false; Toast.show("Thank you. Your reply is saved.")
                         } catch { self.error = "Could not save your reply: \(error.localizedDescription)" }
                         busy = false

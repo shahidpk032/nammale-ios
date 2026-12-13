@@ -64,6 +64,15 @@
 	<string>The microphone is used only when you tap "Speak in Malayalam" to turn a voice note into a post.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photos are used only when you choose a photo for a post.</string>
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<key>SKAdNetworkItems</key>
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>cstr6suwn9.skadnetwork</string>
+		</dict>
+	</array>
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<true/>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
