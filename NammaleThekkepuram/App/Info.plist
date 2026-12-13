@@ -65,7 +65,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photos are used only when you choose a photo for a post.</string>
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-7031239607366443~1762403028</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

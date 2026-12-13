@@ -10,7 +10,7 @@ import FirebaseFirestore
 // =====================================================================================
 enum AdPages {
     /// Google's official iOS test banner unit (no NAMMALE iOS AdMob unit exists yet).
-    static let bannerUnit = "ca-app-pub-3940256099942544/2934735716"
+    static let bannerUnit = "ca-app-pub-7031239607366443/2554795851"
     /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
     static func shows(_ r: Route) -> Bool {
         switch r {
