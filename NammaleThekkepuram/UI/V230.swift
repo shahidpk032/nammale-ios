@@ -77,6 +77,7 @@ struct DiariesScreen: View {
     @State private var pick: PhotosPickerItem? = nil
     @State private var open: DiaryPhoto? = nil
     @State private var full: UIImage? = nil
+    @State private var seenBy: [String: Int] = [:]   // diaries/{photoId}/views/{uid}: one marker doc per member
 
     func load() async {
         let snap = try? await Graph.db.collection("diaries").order(by: "createdAt", descending: true).limit(to: 60).getDocuments()
@@ -116,11 +117,14 @@ struct DiariesScreen: View {
                 if l.isEmpty { Note("No photos yet. Be the first to add a Thekkepuram memory.") }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                     ForEach(l) { d in
-                        ZStack {
-                            Color.lavenderChip
-                            if let img = DiaryImg.decode(d.thumb) { Image(uiImage: img).resizable().scaledToFill() }
-                        }
-                        .frame(height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
+                        // Diaries grid fix: the scaledToFill image used to size the cell by the photo's own aspect ratio,
+                        // so a wide photo drew past its column (over the side margin, up to the screen edge).
+                        // The cell is now fixed by the grid column; the photo only fills it (overlay) and is clipped to it.
+                        Color.lavenderChip
+                            .overlay {
+                                if let img = DiaryImg.decode(d.thumb) { Image(uiImage: img).resizable().scaledToFill() }
+                            }
+                            .frame(maxWidth: .infinity).frame(height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                         .onTapGesture { full = nil; open = d }
                     }
                 }
@@ -134,7 +138,10 @@ struct DiariesScreen: View {
                 if let img = full ?? DiaryImg.decode(d.thumb) { Image(uiImage: img).resizable().scaledToFit() }
                 Spacer()
                 if !d.caption.isEmpty { Text(d.caption).foregroundColor(.white).font(.system(size: 15)) }
-                Text("By " + d.name.ifBlank("a member")).foregroundColor(.white.opacity(0.7)).font(.system(size: 12))
+                HStack(spacing: 6) {   // "Seen by N": unique members who opened this photo (number only)
+                    Text("By " + d.name.ifBlank("a member")).foregroundColor(.white.opacity(0.7)).font(.system(size: 12))
+                    if let n = seenBy[d.id] { Text("· Seen by \(n)").foregroundColor(.white.opacity(0.7)).font(.system(size: 12)) }
+                }
                 HStack(spacing: 10) {
                     Pill(text: "Close", filled: true, expand: true) { open = nil }
                     if d.uid == Graph.uid || session.state.isAdmin {
@@ -151,6 +158,14 @@ struct DiariesScreen: View {
             .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.ignoresSafeArea())
             .task {
                 if let s = try? await Graph.db.collection("diaryPhotos").document(d.id).getDocument(), let b = s.data()?["b64"] as? String { full = DiaryImg.decode(b) }
+            }
+            .task {
+                // record this member's view once (doc id = uid, so re-opening never double-counts; the poster counts too)
+                let views = Graph.db.collection("diaries").document(d.id).collection("views")
+                if let uid = Graph.uid, (try? await views.document(uid).getDocument())?.exists != true {
+                    try? await views.document(uid).setData(["at": FieldValue.serverTimestamp()])
+                }
+                if let c = try? await views.count.getAggregation(source: .server) { seenBy[d.id] = Int(truncating: c.count) }
             }
         }
     }
