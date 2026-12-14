@@ -7,6 +7,7 @@ import UIKit
 enum Route: Hashable {
     case home, prayer, emergency, more
     case cat(String)
+    case catFocus(String, String)   // 2.4.0 (5) #86: category page scrolled to one post (opened from a compact Home card)
     case post(String)
     case create(cat: String?, share: Bool, edit: String?, urgent: Bool = false)
     case myposts
@@ -46,7 +47,7 @@ enum Route: Hashable {
         case "prayer": return .prayer
         case "emergency": return .emergency
         case "more": return .more
-        case "cat": return seg.count > 1 ? .cat(seg[1]) : nil
+        case "cat": if seg.count > 1, let f = q["focus"], !f.isEmpty { return .catFocus(seg[1], f) }; return seg.count > 1 ? .cat(seg[1]) : nil
         case "post": return seg.count > 1 ? .post(seg[1]) : nil
         case "create": return .create(cat: q["cat"], share: q["share"] == "1", edit: q["edit"], urgent: q["urgent"] == "1")
         case "myposts": return .myposts
@@ -299,6 +300,7 @@ struct RouteView: View {
         case .emergency: EmergencyScreen()
         case .more: MoreScreen()
         case .cat(let id): CategoryScreen(id: id)
+        case .catFocus(let id, let f): CategoryScreen(id: id, focus: f)
         case .post(let id): PostDetailScreen(id: id)
         case let .create(cat, share, edit, urgent): CreatePostScreen(catId: cat, share: share, editId: edit, urgent: urgent)
         case .myposts: MyPostsScreen()

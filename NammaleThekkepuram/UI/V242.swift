@@ -1,0 +1,33 @@
+import SwiftUI
+import UIKit
+
+// 2.4.0 (5) #86 Compact Home feed: Home shows each post as a short summary card (same NtCard, TagChip, UrgentBadge, colours and fonts as PostCard).
+// Category chip, title (2 lines), time ago and a small thumbnail when the post has a photo. Tap opens the full post inside its category page.
+struct CompactHomeCard: View {
+    let p: Post
+    let onOpen: () -> Void
+    @State private var thumb: UIImage? = nil
+    var body: some View {
+        NtCard(onClick: onOpen) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
+                        if p.isUrgent { UrgentBadge(p: p) }
+                        Spacer()
+                        Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                    }
+                    Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                }
+                if let t = thumb {
+                    Image(uiImage: t).resizable().scaledToFill().frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 12)).background(RoundedRectangle(cornerRadius: 12).fill(Color.lavenderChip))
+                }
+            }
+        }
+        .task(id: PhotoStore.key(p)) {
+            if p.photoUrl.isBlank && !p.inlinePhoto { return }
+            if let i = await PhotoStore.load(p) { thumb = i }
+        }
+    }
+}

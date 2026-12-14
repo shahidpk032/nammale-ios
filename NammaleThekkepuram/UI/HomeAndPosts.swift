@@ -163,9 +163,8 @@ struct HomeScreen: View {
                         Empty("No posts yet. Tap + Post to share something with the community.").padding(.horizontal, 16)
                     } else {
                         ForEach(Array(list.sorted { $0.approvedAt > $1.approvedAt }.prefix(20))) { p in
-                            PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
-                                     onCall: { Outbound.call(Outbound.contactFor(p)) },
-                                     onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+                            // 2.4.0 (5) #86: compact summary card on Home; tap opens the full post in its category page
+                            CompactHomeCard(p: p, onOpen: { nav.go(.catFocus(p.cat.rawValue, p.id)) })
                                 .padding(.horizontal, 16)
                         }
                     }
@@ -278,9 +277,10 @@ private struct RateChip: View {
 // =====================================================================================
 struct CategoryScreen: View {
     let id: String
+    var focus: String? = nil
     var body: some View {
         let cat: Cat? = id == "all" ? nil : Cat.of(id)
-        if let c = cat, c.ladiesOnly { LadiesScreen() } else { CategoryList(id: id, cat: cat) }
+        if let c = cat, c.ladiesOnly { LadiesScreen() } else { CategoryList(id: id, cat: cat, focus: focus) }
     }
 }
 
@@ -296,8 +296,11 @@ private struct CategoryList: View {
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
 
-    init(id: String, cat: Cat?) {
-        self.id = id; self.cat = cat
+    let focus: String?
+    @State private var focusDone = false
+
+    init(id: String, cat: Cat?, focus: String? = nil) {
+        self.id = id; self.cat = cat; self.focus = focus
         _vm = StateObject(wrappedValue: FeedModel(cats: cat == nil ? [] : [cat!.rawValue]))
         if let c = cat { _since = State(initialValue: Graph.local205.lastOpened(Tabs.forCat(c).key)) }
     }
@@ -313,8 +316,15 @@ private struct CategoryList: View {
         }
     }
 
+    private func scrollToFocus(_ proxy: ScrollViewProxy) {
+        guard let f = focus, !focusDone, let list = shown, list.contains(where: { $0.id == f }) else { return }
+        focusDone = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(f, anchor: .top) }
+    }
+
     var body: some View {
         Screen(cat?.label ?? "All posts", onBack: { nav.back() }, scroll: false) {
+            ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -340,11 +350,16 @@ private struct CategoryList: View {
                             PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
                                      onCall: { Outbound.call(Outbound.contactFor(p)) },
                                      onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+                                .id(p.id)
                         }
                     } else {
                         ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
                     }
                 }.padding(.bottom, 96)
+            }
+            // 2.4.0 (5) #86: coming from a compact Home card, scroll once to that post so the full card is in view
+            .onChange(of: shown?.count ?? 0) { _ in scrollToFocus(proxy) }
+            .onAppear { scrollToFocus(proxy) }
             }
         }
         .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) } }
