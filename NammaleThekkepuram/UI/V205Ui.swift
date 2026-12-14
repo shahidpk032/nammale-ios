@@ -52,6 +52,8 @@ final class V205State: ObservableObject {
 struct MembersPill: View {
     @State private var members: Int? = nil
     @State private var online: Int? = nil
+    /// false while Home is covered by another screen (NavigationStack keeps Home alive underneath)
+    @State private var homeShown = true
     private func f(_ n: Int?) -> String {
         guard let n = n else { return "–" }
         let nf = NumberFormatter(); nf.numberStyle = .decimal; nf.locale = Locale(identifier: "en_US")
@@ -65,12 +67,16 @@ struct MembersPill: View {
             Text(" \(f(online.map { max($0, 1) })) online").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
         }
         .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+        .onAppear { homeShown = true }
+        .onDisappear { homeShown = false }
         .task {
             while !Task.isCancelled {
+                if homeShown {
                 await Graph.community.ping()
                 members = await Graph.community.membersCount() ?? members
                 online = await Graph.community.onlineCount() ?? online
-                try? await Task.sleep(nanoseconds: 120_000_000_000)
+                }
+                try? await Task.sleep(nanoseconds: 60_000_000_000)   // refresh the online count every minute while Home is shown
             }
         }
     }

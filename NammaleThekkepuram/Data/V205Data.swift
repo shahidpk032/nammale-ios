@@ -251,18 +251,30 @@ enum Badge: String, CaseIterable {
 final class CommunityRepo {
     private var db: Firestore { Graph.db }
 
+    /// server clock minus this phone's clock, in ms (0 until measured), so Android and iPhone use the same 5-minute window
+    private(set) var serverOffsetMs: Int64 = 0
+    private var serverOffsetKnown = false
+
     /// lastActive, written at most every 3 minutes while the app is open. presence/{uid} holds nothing else.
     func ping(force: Bool = false) async {
         guard let uid = Graph.uid else { return }
         let now = nowMs()
-        if !force && now - Graph.local205.lastPresenceMs < 3 * 60_000 { return }
+        // until the server-time offset is known, write even inside the 3-minute throttle (once per app start)
+        if !force && serverOffsetKnown && now - Graph.local205.lastPresenceMs < 3 * 60_000 { return }
         Graph.local205.lastPresenceMs = now
-        try? await db.collection("presence").document(uid).setData(["lastActive": FieldValue.serverTimestamp()])
+        let ref = db.collection("presence").document(uid)
+        do { try await ref.setData(["lastActive": FieldValue.serverTimestamp()]) } catch { return }
+        // read our own lastActive back from the server: it is the server's clock at the write
+        if let snap = try? await ref.getDocument(source: .server),
+           let ts = snap.get("lastActive") as? Timestamp {
+            serverOffsetMs = Int64(ts.dateValue().timeIntervalSince1970 * 1000) - nowMs()
+            serverOffsetKnown = true
+        }
     }
 
     /// members active in the last 5 minutes (aggregate count query)
     func onlineCount() async -> Int? {
-        let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() - 5 * 60_000))
+        let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() + serverOffsetMs - 5 * 60_000))
         guard let s = try? await q.count.getAggregation(source: .server) else { return nil }
         return s.count.intValue
     }
