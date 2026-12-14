@@ -62,6 +62,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if notification.request.trigger is UNPushNotificationTrigger, let pid = notification.request.content.userInfo["postId"] as? String, !pid.isEmpty {
             Task { @MainActor in _ = Graph.local.markNotified(pid) }
         }
+        // 2.4.0 (4): a prayer alert (or Test Adhan) that arrives while the app is open plays the Adhan in the app (works on silent)
+        let id = notification.request.identifier
+        if id.hasPrefix("prayer_") || id == "adhan_test" {
+            if notification.request.content.sound != nil { Task { @MainActor in AdhanPlayer.shared.play() } }
+            completionHandler([.banner, .list])
+            return
+        }
         completionHandler([.banner, .list, .sound])
     }
 

@@ -474,6 +474,7 @@ struct V230SoundToggles: View {
     var body: some View {
         SwitchRow(label: "Adhan sound", checked: adhan, enabled: alertsOn, sub: adhan ? "Audio: short Adhan (Allahu Akbar)" : "Silent notification") { on in
             adhan = on; V230Prefs.adhanAudio = on; onChange()
+            if on { Task { _ = await Notifier.requestPermission() } }   // 2.4.0 (4): includes .sound
         }
         SwitchRow(label: "Demise News sound", checked: demise, sub: demise ? "Audio: Inna Lillahi wa Inna Ilayhi Raji'un" : "Silent notification") { on in
             demise = on; V230Prefs.demiseAudio = on
