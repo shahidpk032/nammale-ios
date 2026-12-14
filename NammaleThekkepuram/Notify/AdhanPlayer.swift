@@ -11,7 +11,8 @@ final class AdhanPlayer: NSObject, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
 
     func play() {
-        guard let url = Bundle.main.url(forResource: Self.fileName, withExtension: "caf") else { return }
+        // the mp3 (same clip as Android) decodes everywhere; the caf is the notification sound and the fallback
+        guard let url = Bundle.main.url(forResource: Self.fileName, withExtension: "mp3") ?? Bundle.main.url(forResource: Self.fileName, withExtension: "caf") else { return }
         do {
             let s = AVAudioSession.sharedInstance()
             try s.setCategory(.playback, mode: .default, options: [.duckOthers])
