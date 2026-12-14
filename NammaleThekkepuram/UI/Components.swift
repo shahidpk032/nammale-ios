@@ -74,11 +74,21 @@ struct LogoHeader: View {
     /// 2.1.1: profile completion ring, left of the bell (Home only)
     var profilePercent: Int? = nil
     var onRing: (() -> Void)? = nil
+    /// #91 hidden logo easter egg (Home only): tap the logo to lift it to the centre of the screen
+    var easterEgg: Bool = false
+    @ObservedObject private var egg = LogoEgg.shared
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Image("LogoFull").resizable().scaledToFit().frame(height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(S.appName)
+                    .background(GeometryReader { g in
+                        Color.clear
+                            .onAppear { if easterEgg { egg.origin = g.frame(in: .global) } }
+                            .onChange(of: g.frame(in: .global)) { f in if easterEgg { egg.origin = f } }
+                    })
+                    .opacity(easterEgg && egg.active ? 0 : 1)
+                    .onTapGesture { if easterEgg { egg.open() } }
                 Text(S.initiatedBy).font(.system(size: 11)).foregroundColor(.muted)
             }
             Spacer()
@@ -581,3 +591,86 @@ struct SecureScreen: ViewModifier {
 
 /// Small helper so async button actions read like Android's scope.launch { }.
 func launch(_ f: @escaping @MainActor () async -> Void) { Task { @MainActor in await f() } }
+
+
+// ---------------------------------------------------------------------------------------------
+// #91 Logo easter egg (Home only). Tap the header logo: it lifts to the centre of the screen
+// (scale-up with a gentle bounce, about 600 ms) over a dimmed backdrop, then "An initiative by FCB"
+// fades in below it. A tap anywhere, or about 3 s, animates it back to the header. No ad on the overlay.
+// ---------------------------------------------------------------------------------------------
+@MainActor
+final class LogoEgg: ObservableObject {
+    static let shared = LogoEgg()
+    @Published var active = false      // overlay is on screen (the header logo is hidden meanwhile)
+    @Published var shown = false       // logo is at the centre
+    @Published var textShown = false
+    var origin: CGRect = .zero         // header logo frame in global coordinates
+    private var run = 0
+
+    func open() {
+        guard !active else { return }
+        run += 1
+        let id = run
+        active = true
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) { shown = true }
+        Task {
+            try? await Task.sleep(nanoseconds: 650_000_000)
+            guard id == run, active else { return }
+            withAnimation(.easeIn(duration: 0.35)) { textShown = true }
+            try? await Task.sleep(nanoseconds: 3_350_000_000)
+            guard id == run, active else { return }
+            close()
+        }
+    }
+
+    func close() {
+        guard active, shown else { return }
+        run += 1
+        let id = run
+        withAnimation(.easeOut(duration: 0.15)) { textShown = false }
+        withAnimation(.easeInOut(duration: 0.45)) { shown = false }
+        Task {
+            try? await Task.sleep(nanoseconds: 470_000_000)
+            guard id == run else { return }
+            active = false
+        }
+    }
+}
+
+struct LogoEasterEggOverlay: View {
+    @ObservedObject private var egg = LogoEgg.shared
+    var body: some View {
+        GeometryReader { g in
+            if egg.active {
+                let full = g.frame(in: .global)
+                let o = egg.origin
+                let w0 = o.width > 0 ? o.width : 120
+                let h0 = o.height > 0 ? o.height : 44
+                let target = max(1, min(2.4, full.width * 0.78 / w0))
+                let startC = o.width > 0 ? CGPoint(x: o.midX - full.minX, y: o.midY - full.minY)
+                                        : CGPoint(x: g.size.width / 2, y: g.size.height / 2)
+                let endC = CGPoint(x: g.size.width / 2, y: g.size.height / 2 - 20)
+                let shown = egg.shown
+                ZStack(alignment: .topLeading) {
+                    Color.black.opacity(shown ? 0.6 : 0)
+                    Image("LogoFull").resizable().scaledToFit()
+                        .frame(width: w0, height: h0)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .scaleEffect(shown ? target : 1)
+                        .position(shown ? endC : startC)
+                        .accessibilityLabel(S.appName)
+                    Text("An initiative by FCB")
+                        .font(.system(size: 18, weight: .semibold)).foregroundColor(.white)
+                        .frame(width: g.size.width)
+                        .position(x: g.size.width / 2, y: endC.y + h0 * target / 2 + 18 + 11)
+                        .opacity(egg.textShown ? 1 : 0)
+                }
+                .frame(width: g.size.width, height: g.size.height)
+                .contentShape(Rectangle())
+                .onTapGesture { egg.close() }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(egg.active)
+    }
+}

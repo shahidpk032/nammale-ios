@@ -218,6 +218,7 @@ struct MainShell: View {
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         .background(Color.lavender.ignoresSafeArea())
+        .overlay { LogoEasterEggOverlay() }   // #91 hidden logo easter egg (covers the whole screen, no ad)
         // 2.1.1: profile reminders (10th open, then every 5) and the one-time "Your profile finished."
         .modifier(ProfileNudges { nav.go(.profile) })
         .environmentObject(nav)
