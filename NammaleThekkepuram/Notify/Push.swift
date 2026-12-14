@@ -10,6 +10,8 @@ import FirebaseMessaging
 @MainActor
 final class Push: NSObject, MessagingDelegate {
     static let shared = Push()
+    /// 2.4.0 #81: this phone has an FCM token, so server alerts reach it (the poller then only marks posts as shown).
+    nonisolated static var hasToken: Bool { Messaging.messaging().fcmToken != nil }
 
     nonisolated static func configure() {
         Task { @MainActor in Messaging.messaging().delegate = shared }

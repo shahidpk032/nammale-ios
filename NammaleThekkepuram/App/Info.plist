@@ -63,6 +63,8 @@
 	<string>If Apple Health is not available, Walkers counts your daily steps with the iPhone motion sensor. Steps stay on this iPhone unless you join the leaderboard.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used only when you tap "Speak in Malayalam" to turn a voice note into a post.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Admins use the camera only to scan a member's NAMMALE Member Card QR code when recording a payment.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photos are used only when you choose a photo for a post.</string>
 	<key>GADApplicationIdentifier</key>

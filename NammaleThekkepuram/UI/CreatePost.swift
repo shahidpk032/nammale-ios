@@ -37,6 +37,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var spamScore: Double = 0
     @Published var dupAck = false                 // 2.3.0 #46
     @Published var dupAlert: DupInfo? = nil
+    var dupOf = ""                                 // 2.4.0 #82: "Post anyway" on a likely duplicate -> admin review
     @Published var recording = false
     @Published var busy = false
     @Published var error: String? = nil
@@ -287,11 +288,14 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
 
     func submit() {
         if let msg = validate() { error = msg; return }
-        // 2.3.0 #46: AI duplicate check (Demise News, News, Blood) before a new post goes out
-        if editId == nil && !dupAck && [Cat.demise, Cat.news, Cat.blood].contains(cat) {
+        // 2.4.0 #82 (was 2.3.0 #46 for Demise/News/Blood only): AI duplicate check on every new post, last 30 days, same category
+        if editId == nil && !dupAck {
             busy = true; error = nil
             launch {
-                let d = await V230Api.duplicate(cat: self.cat.rawValue, title: self.autoTitle(), description: self.details)
+                var fields: [String: String] = [:]
+                for (k, v) in self.categoryFields() { if let s = v as? String { fields[k] = s } }
+                var d = await V240Api.duplicate(cat: self.cat.rawValue, title: self.autoTitle(), description: self.details, area: self.area, fields: fields)
+                if d == nil && [Cat.demise, Cat.news, Cat.blood].contains(self.cat) { d = await V230Api.duplicate(cat: self.cat.rawValue, title: self.autoTitle(), description: self.details) }
                 self.busy = false; self.dupAck = true
                 if let d = d, d.0 { self.dupAlert = DupInfo(id: d.1, title: d.2, reason: d.3) } else { self.submit() }
             }
@@ -313,8 +317,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 }
 
                 // Duplicate check. Local trigram similarity first, Gemini only for borderline cases.
-                var duplicateOf = ""
-                if self.editId == nil {
+                var duplicateOf = self.dupOf
+                if self.editId == nil && duplicateOf.isBlank {
                     let recent = await Graph.posts.recentMine().filter { $0.category == self.cat.rawValue && !$0.closed }
                     if let best = recent.map({ ($0, trigramSimilarity($0.title, title)) }).max(by: { $0.1 < $1.1 }) {
                         if best.1 >= 0.80 { duplicateOf = best.0.id }
@@ -381,10 +385,11 @@ struct CreatePostScreen: View {
     /// 2.3.0 #46 duplicate warning
     private func dupAlertView(_ d: DupInfo) -> Alert {
         let path: String = d.route
-        return Alert(title: Text("This may already be posted"),
-                     message: Text(d.message),
-                     primaryButton: .default(Text("View existing post"), action: { vm.dupAck = false; nav.go(path) }),
-                     secondaryButton: .default(Text("Post anyway"), action: { vm.submit() }))
+        let did = d.id
+        return Alert(title: Text("Looks like this is already posted"),
+                     message: Text(d.message + " Add your details or poster to that post instead? If you post anyway, FCB Dubai admins check it first."),
+                     primaryButton: .default(Text("Open existing post"), action: { vm.dupAck = false; nav.go(path) }),
+                     secondaryButton: .default(Text("Post anyway"), action: { vm.dupOf = did; vm.submit() }))
     }
 
     var body: some View {

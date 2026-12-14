@@ -58,6 +58,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // Show notifications while the app is open, like Android heads-up notifications.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        // 2.4.0 #81: a server alert for a post marks it as shown, so the poller never posts a second one
+        if notification.request.trigger is UNPushNotificationTrigger, let pid = notification.request.content.userInfo["postId"] as? String, !pid.isEmpty {
+            Task { @MainActor in _ = Graph.local.markNotified(pid) }
+        }
         completionHandler([.banner, .list, .sound])
     }
 
@@ -66,6 +70,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         Task { @MainActor in
+            if let pid = info["postId"] as? String, !pid.isEmpty { _ = Graph.local.markNotified(pid) }   // 2.4.0 #81
             if var r = Notifier.route(from: info) {
                 if r == "welcome" { r = "rules" }
                 if r.hasPrefix("post/") { Graph.local.pendingPostId = String(r.dropFirst(5)) }

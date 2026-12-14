@@ -38,6 +38,8 @@ struct MoreScreen: View {
             // 2.0.5: "Your profile is N% done" until complete
             ProfileProgressRow(me: session.state.user) { nav.go(.profile) }
             FrequentVisitorCard()   // 2.3.0 (5) #60
+            MoreRow("🪪", "Member Card", "Your digital NAMMALE card with QR code") { nav.go(.memberCard) }   // 2.4.0 #29
+            MoreRow("💰", "My payments", "Payment history and receipts") { nav.go(.payments) }   // 2.4.0 #80
             MoreRow("👥", "Committee") { nav.go(.cat(Cat.committee.rawValue)) }
             MoreRow("💜", "Support Thekkepuram") { nav.go(.support) }
             MoreRow("💡", "Innovation") { nav.go(.cat(Cat.innovation.rawValue)) }

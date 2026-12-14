@@ -43,6 +43,17 @@ enum Notifier {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
     }
 
+    /// 2.4.0 #81: post ids of alerts still in Notification Center (server pushes carry postId; their id is the post id via apns-collapse-id).
+    static func deliveredPostIds() async -> Set<String> {
+        let list = await UNUserNotificationCenter.current().deliveredNotifications()
+        var out = Set<String>()
+        for n in list {
+            out.insert(n.request.identifier)
+            if let pid = n.request.content.userInfo["postId"] as? String, !pid.isEmpty { out.insert(pid) }
+        }
+        return out
+    }
+
     static func showPost(_ channel: Channel, _ p: Post, prefix: String = "") {
         if !p.posterUid.isBlank && Graph.local205.blockedUids().contains(p.posterUid) { return }     // 2.0.6: blocked member
         // 2.0.5: the title names the tab; tapping opens the post
@@ -163,6 +174,10 @@ enum Poller {
             if l.gender == "female" { fresh += (try? await Graph.posts.approvedSince(since, ladies: true)) ?? [] }
             var newest = since
             var myRides: [Post]? = nil
+            // 2.4.0 #81: the server already sends iPhones a visible alert for every post (topics follow the same switches).
+            // Posts still in Notification Center, and every post while this phone has a push token, are only marked as shown.
+            let delivered = await Notifier.deliveredPostIds()
+            let pushActive = Push.hasToken
             for p in fresh.sorted(by: { $0.approvedAt < $1.approvedAt }) {
                 if p.approvedAt > newest { newest = p.approvedAt }
                 if !p.isLive || p.posterUid == l.uid { continue }
@@ -178,6 +193,7 @@ enum Poller {
                     continue
                 }
                 guard let ch = NotifyRules.channelFor(p, l) else { continue }
+                if delivered.contains(p.id) || pushActive { _ = l.markNotified(p.id); continue }
                 if l.markNotified(p.id) { Notifier.showPost(ch, p) }
             }
             l.lastSeenPostMs = newest
