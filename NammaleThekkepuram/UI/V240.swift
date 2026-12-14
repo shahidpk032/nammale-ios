@@ -486,10 +486,16 @@ struct EventFeeCard: View {
         self.p = p; self.canCollect = canCollect; self.onCollect = onCollect; self.previewMe = previewMe
         _store = StateObject(wrappedValue: EventFeeStore(postId: p.id))
     }
+    private var feeLine: String {   // 2.4.1: split for the Swift type checker
+        let fu = V241.freeUnder(p)
+        let kids: String = fu > 0 ? " (kids under \(fu) free)" : ""
+        let head: String = "Fee: " + Pay.aed(p.feeAmount) + " per person" + kids
+        return head + " · Paid: \(store.paid) · " + Pay.aed(store.total) + " total"
+    }
     var body: some View {
         NtCard {
             Heading("Event fee")
-            Text("Fee: " + Pay.aed(p.feeAmount) + " per person" + (V241.freeUnder(p) > 0 ? " (kids under \(V241.freeUnder(p)) free)" : "") + " · Paid: \(store.paid) · " + Pay.aed(store.total) + " total")
+            Text(feeLine)
                 .font(.system(size: 14, weight: .semibold)).foregroundColor(.violet)
             if showQr { EventQrBox(postId: p.id) }
             HStack(spacing: 10) {
