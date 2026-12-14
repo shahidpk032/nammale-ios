@@ -72,7 +72,7 @@ private struct VolunteerCard: View {
             }
             Text(n.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
             if n.startAt > 0 { Text("🗓 \(whenText(n.startAt))").font(.system(size: 13, weight: .medium)).foregroundColor(.violet) }
-            if !n.place.isBlank { Text("📍 \(n.place)").font(.system(size: 13)).foregroundColor(.muted) }
+            if !n.place.isBlank { Text("📍 \(n.place)").font(.system(size: 13)).foregroundColor(.muted).onTapGesture { Outbound.openAddress(n.place) } }   // 2.3.2 #78
             if !n.notes.isBlank { Text(n.notes).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
             Divider().background(Color.line)
             if mine.value == true {

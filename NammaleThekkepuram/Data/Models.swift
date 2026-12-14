@@ -236,6 +236,8 @@ struct Post: Identifiable {
     func xs(_ k: String) -> String { x.str(k) }
     /// 2.0.7: news posted automatically by the server (no member contact)
     var isAuto: Bool { (x["auto"] as? Bool) == true }
+    /// 2.3.2 #77: events ask about food unless the poster turned it off (old events: on)
+    var asksFood: Bool { (x["askFood"] as? Bool) != false }
     var noExpiry: Bool { Expiry.isNever(expiresAt) }
     /// whole days left before the post disappears (0 = less than a day), nil when it never expires
     func daysLeft(_ now: Int64 = nowMs()) -> Int? {
@@ -258,6 +260,8 @@ struct Post: Identifiable {
         "auto", "link", "sourceName",
         // 2.3.0
         "hideFromHome", "jobPortal", "externalJob", "altPhone", "contactEmail", "flagStatus", "autoHideAt",
+        // 2.3.2 #77: event poster can turn off the food question (false = no food at this event)
+        "askFood",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {

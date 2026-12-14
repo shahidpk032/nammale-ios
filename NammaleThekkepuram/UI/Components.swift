@@ -504,13 +504,17 @@ struct Heading: View {
 struct KeyValue: View {
     let k: String
     let v: String
-    init(_ k: String, _ v: String) { self.k = k; self.v = v }
+    var onTap: (() -> Void)? = nil   // 2.3.2 #78: optional tap (Venue / Masjid open the maps chooser); no visual change
+    init(_ k: String, _ v: String, onTap: (() -> Void)? = nil) { self.k = k; self.v = v; self.onTap = onTap }
     var body: some View {
         if !v.isBlank {
             HStack(alignment: .top, spacing: 0) {
                 Text(k).font(.system(size: 13)).foregroundColor(.muted).frame(width: 120, alignment: .leading)
                 Text(v).font(.system(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .contentShape(Rectangle())
+            .onTapGesture { onTap?() }
+            .allowsHitTesting(onTap != nil)
         }
     }
 }

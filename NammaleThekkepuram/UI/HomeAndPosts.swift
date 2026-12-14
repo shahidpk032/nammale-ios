@@ -410,13 +410,20 @@ struct PostDetailScreen: View {
                 }
             }
             let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
-            if !place.isBlank { Text("📍 \(place)").font(.system(size: 14)).foregroundColor(.muted) }
+            if !place.isBlank {
+                // 2.3.2 #78: tap the location to pick a maps app (same text, no visual change)
+                Text("📍 \(place)").font(.system(size: 14)).foregroundColor(.muted).onTapGesture {
+                    let pinM = p.x.sub("mapPin")
+                    if let la = pinM.num("lat") ?? p.lat, let lo = pinM.num("lng") ?? p.lng { Outbound.openMaps(la, lo, label: place) }
+                    else { Outbound.openAddress(place) }
+                }
+            }
             if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid, size: 14) }
             // map pin: janaza masjid, or the post's own location
             let pin = p.x.sub("mapPin")
             if let lat = pin.num("lat") ?? p.lat, let lng = pin.num("lng") ?? p.lng {
                 Pill(text: p.cat == .demise ? "Directions to the masjid" : "Directions", icon: "mappin.and.ellipse", filled: false, expand: true) {
-                    Outbound.openMaps(lat, lng)
+                    Outbound.openMaps(lat, lng, label: p.cat == .demise ? p.xs("masjid") : p.xs("venue"))
                 }
             }
             if !p.isAuto {
@@ -523,8 +530,19 @@ struct DetailFacts: View {
     let p: Post
     var body: some View {
         let r = rows()
-        ForEach(r.indices, id: \.self) { i in KeyValue(r[i].0, r[i].1) }
+        ForEach(r.indices, id: \.self) { i in
+            let k = r[i].0, v = r[i].1
+            if k == "Venue" || k == "Masjid" { KeyValue(k, v) { openPlace(v) } } else { KeyValue(k, v) }   // 2.3.2 #78
+        }
         if p.expiresAt > 0 && !p.noExpiry && p.status == "approved" { Note("Stays in the app until \(fmtDateTime(p.expiresAt))") }
+    }
+
+    /// 2.3.2 #78: Venue / Masjid open the maps chooser (exact pin when the post has one)
+    private func openPlace(_ v: String) {
+        let pinM = p.x.sub("mapPin")
+        if let la = pinM.num("lat") ?? p.lat, let lo = pinM.num("lng") ?? p.lng { Outbound.openMaps(la, lo, label: v); return }
+        let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
+        Outbound.openAddress(place.isBlank || (!p.area.isBlank && v.localizedCaseInsensitiveContains(p.area)) ? v : "\(v), \(place)")
     }
 
     private func rows() -> [(String, String)] {

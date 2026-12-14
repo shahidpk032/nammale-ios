@@ -76,6 +76,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             if v is String || v is NSNumber || v is [Any] { strings[k] = anyText(v) }
         }
         if let m = p.x["moneyHelp"] as? Bool { strings["moneyHelp"] = m ? "yes" : "no" }
+        if p.cat == .events { strings["askFood"] = (p.x["askFood"] as? Bool) == false ? "no" : "yes" }   // 2.3.2 #77
         let timing = p.x.sub("timing")
         strings["kind"] = timing.str("kind"); strings["time"] = timing.str("time"); strings["days"] = timing.str("days")
         // 2.0.4: split the relative's E.164 number back into country code + local number for the country picker
@@ -276,6 +277,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         if !f("descriptionMl").isBlank { m["descriptionMl"] = f("descriptionMl").take(2000) }
         // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
         if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(details) \(f("descriptionMl"))") }
+        if cat == .events { m["askFood"] = f("askFood") != "no" }   // 2.3.2 #77
         return m
     }
 
@@ -528,6 +530,11 @@ private struct CategoryFields: View {
             F("role", "Role"); F("company", "Company"); F("skills", "Skills, separated by commas")
         case .events:
             F("eventDate", "Event date (YYYY-MM-DD)"); F("venue", "Venue")
+            // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
+            Text("Ask attendees about food?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: ["Yes", "No"], selected: vm.f("askFood") == "no" ? "No" : "Yes") { v in
+                vm.setX("askFood", v == "No" ? "no" : "yes")
+            }
         case .demise:
             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo)
             F("deceasedName", "Name of the deceased")

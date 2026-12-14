@@ -51,6 +51,48 @@ enum Outbound {
         return l
     }
 
-    static func openMaps(_ lat: Double, _ lng: Double) { open(Geo.mapsUrl(lat, lng), fail: "No maps app found") }
+    /// 2.3.2 #78: the member chooses the maps app (Apple Maps, Google Maps, Waze) for exact coordinates
+    static func openMaps(_ lat: Double, _ lng: Double, label: String = "") {
+        let ll = "\(lat),\(lng)"
+        let q = Links.enc(label.trimmed.isBlank ? ll : label.trimmed)
+        chooseMap([
+            ("Apple Maps", "http://maps.apple.com/?ll=\(ll)&q=\(q)", nil),
+            ("Google Maps", "comgooglemaps://?q=\(ll)&center=\(ll)", Geo.mapsUrl(lat, lng)),
+            ("Waze", "waze://?ll=\(ll)&navigate=yes", "https://waze.com/ul?ll=\(ll)&navigate=yes"),
+        ])
+    }
+
+    /// 2.3.2 #78: search a written place (venue / area) in the maps app the member chooses
+    static func openAddress(_ address: String) {
+        let a = address.trimmed
+        if a.isBlank { return }
+        let q = Links.enc(a)
+        chooseMap([
+            ("Apple Maps", "http://maps.apple.com/?q=\(q)", nil),
+            ("Google Maps", "comgooglemaps://?q=\(q)", "https://www.google.com/maps/search/?api=1&query=\(q)"),
+            ("Waze", "waze://?q=\(q)", "https://waze.com/ul?q=\(q)"),
+        ])
+    }
+
+    /// System action sheet (no in-app UI change). Google Maps / Waze open their app when installed, otherwise the web page.
+    private static func chooseMap(_ options: [(String, String, String?)]) {
+        let sheet = UIAlertController(title: "Open with", message: nil, preferredStyle: .actionSheet)
+        for (name, app, web) in options {
+            sheet.addAction(UIAlertAction(title: name, style: .default) { _ in
+                if let u = URL(string: app), web == nil || UIApplication.shared.canOpenURL(u) { open(app, fail: "No maps app found") }
+                else if let w = web { open(w, fail: "No maps app found") }
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var top = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController else { open(options[0].1); return }
+        while let p = top.presentedViewController { top = p }
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = top.view
+            pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
+        top.present(sheet, animated: true)
+    }
     static func openUrl(_ url: String) { open(url) }
 }

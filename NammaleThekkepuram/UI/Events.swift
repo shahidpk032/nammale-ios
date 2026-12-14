@@ -79,7 +79,7 @@ struct EventRegistrationCard: View {
                 if r.attending && r.familyComing {
                     Note("Your family is counted: \(max(r.adults, 1)) \(r.adults == 1 ? "adult" : "adults"), \(r.kids) \(r.kids == 1 ? "kid" : "kids")")
                 }
-                if r.attending { Note("Food: \(Food.label(r.food))" + (r.foodNotes.isBlank ? "" : " · \(r.foodNotes)")) }
+                if r.attending && p.asksFood { Note("Food: \(Food.label(r.food))" + (r.foodNotes.isBlank ? "" : " · \(r.foodNotes)")) }
                 SecondaryButton("Change my reply") { loadFrom(r); editing = true }
             } else {
                 ChipRow(options: [ATTENDING, NOT_ATTENDING], selected: choice) { choice = $0 }
@@ -103,12 +103,14 @@ struct EventRegistrationCard: View {
                         Field("How many people (including you)", Binding(get: { people }, set: { people = String($0.filter { $0.isNumber }.prefix(2)) }),
                               keyboard: .numberPad)
                     }
-                    Text("Food").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
-                    ChipRow(options: Food.labels.map { $0.1 }, selected: Food.label(food)) { l in
-                        food = Food.labels.first { $0.1 == l }?.0 ?? food
+                    if p.asksFood {   // 2.3.2 #77
+                        Text("Food").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                        ChipRow(options: Food.labels.map { $0.1 }, selected: Food.label(food)) { l in
+                            food = Food.labels.first { $0.1 == l }?.0 ?? food
+                        }
+                        Field("Food needs or preferences (optional, e.g. 1 child, no spicy)",
+                              Binding(get: { notes }, set: { notes = String($0.prefix(200)) }))
                     }
-                    Field("Food needs or preferences (optional, e.g. 1 child, no spicy)",
-                          Binding(get: { notes }, set: { notes = String($0.prefix(200)) }))
                 }
                 if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
                 let n = Int(people) ?? 0
@@ -119,7 +121,7 @@ struct EventRegistrationCard: View {
                     let isNew = r == nil
                     launch {
                         do {
-                            try await Graph.events.save(p.id, attending: choice == ATTENDING, people: n, food: food, foodNotes: notes, isNew: isNew,
+                            try await Graph.events.save(p.id, attending: choice == ATTENDING, people: n, food: p.asksFood ? food : Food.none, foodNotes: p.asksFood ? notes : "", isNew: isNew,
                                                         familyComing: familyYes,
                                                         adultsOverride: familyYes ? editAdults : nil, kidsOverride: familyYes ? editKids : nil)
                             editing = false; Toast.show("Thank you. Your reply is saved.")
@@ -178,7 +180,8 @@ struct EventAttendeesScreen: View {
                         Text(adultsKids(hc.adults, hc.kids).replacingOccurrences(of: ", ", with: " · ")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                         Text("\(yes.count) attending replies · \(no.count) not attending").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
-                    NtCard {
+                    let askFood = post.value?.asksFood != false   // 2.3.2 #77
+                    if askFood { NtCard {
                         Heading("Food totals (people)")
                         ForEach(Food.labels.indices, id: \.self) { i in
                             let item = Food.labels[i]
@@ -192,7 +195,7 @@ struct EventAttendeesScreen: View {
                             Text("Food notes").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
                             ForEach(withNotes) { r in Text("\(r.name): \(r.foodNotes)").font(.system(size: 14)).foregroundColor(.ink) }
                         }
-                    }
+                    } }
                     AttendancePanel(store: att, uids: yes.map { $0.uid }, people: hc.total)   // 2.3.0 #45
                     PillTabs(labels: ["Attending", "Not attending", "Log"], index: tab) { tab = $0 }
                     switch tab {
@@ -201,11 +204,11 @@ struct EventAttendeesScreen: View {
                         ForEach(yes) { r in
                             NtCard {
                                 Text(r.name.ifBlank("Member")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-                                Text("\(r.people) \(r.people == 1 ? "person" : "people") · \(Food.label(r.food))").font(.system(size: 13)).foregroundColor(.violet)
+                                Text("\(r.people) \(r.people == 1 ? "person" : "people")" + (askFood ? " · \(Food.label(r.food))" : "")).font(.system(size: 13)).foregroundColor(.violet)
                                 if r.familyComing {
                                     Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
                                 }
-                                if !r.foodNotes.isBlank { Note(r.foodNotes) }
+                                if askFood && !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 Note("Updated \(fmtDateTime(r.updatedAt))")
                                 AttendanceToggles(store: att, uid: r.uid)
                             }
@@ -225,7 +228,7 @@ struct EventAttendeesScreen: View {
                             NtCard {
                                 ForEach(log.items) { e in
                                     Text("\(fmtDateTime(e.at)) · \(e.name.ifBlank("Member")) \(e.action == "registered" ? "registered" : "updated"): " +
-                                         (e.attending ? "attending, \(e.people) · \(Food.label(e.food))" : "not attending"))
+                                         (e.attending ? "attending, \(e.people)" + (askFood ? " · \(Food.label(e.food))" : "") : "not attending"))
                                         .font(.system(size: 13)).foregroundColor(.ink)
                                 }
                             }
