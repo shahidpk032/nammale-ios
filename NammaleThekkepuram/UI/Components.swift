@@ -166,12 +166,13 @@ extension Screen where Actions == EmptyView {
 
 struct NtCard<Content: View>: View {
     var onClick: (() -> Void)? = nil
+    var bg: Color = .white   // 2.3.3: card background (member-posted News uses a soft tint)
     @ViewBuilder var content: () -> Content
-    init(onClick: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.content = content }
+    init(onClick: (() -> Void)? = nil, bg: Color = .white, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.bg = bg; self.content = content }
     var body: some View {
         let inner = VStack(alignment: .leading, spacing: 8) { content() }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+            .background(RoundedRectangle(cornerRadius: 20).fill(bg))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 20))
         if let onClick = onClick { inner.onTapGesture(perform: onClick) } else { inner }
@@ -280,8 +281,10 @@ struct PostCard: View {
     let onCall: () -> Void
     let onWhatsApp: () -> Void
     var showStatus = false
+    /// 2.3.3: News posted by a member (not auto news from news sites) gets a soft lavender card background
+    private var memberNews: Bool { p.cat == .news && !p.isAuto && !p.posterUid.isBlank }
     var body: some View {
-        NtCard(onClick: onOpen) {
+        NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .white) {
             HStack(spacing: 6) {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
                 if p.isUrgent { UrgentBadge(p: p) }
