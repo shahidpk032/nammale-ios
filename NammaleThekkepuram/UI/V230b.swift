@@ -15,7 +15,7 @@ enum AdPages {
     static func shows(_ r: Route) -> Bool {
         switch r {
         case .home, .emergency, .create, .profile, .blocked, .rules: return false
-        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates: return false
+        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember: return false
         default: return true
         }
     }

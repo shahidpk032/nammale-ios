@@ -646,7 +646,7 @@ struct LogoEasterEggOverlay: View {
                 let o = egg.origin
                 let w0 = o.width > 0 ? o.width : 120
                 let h0 = o.height > 0 ? o.height : 44
-                let target = max(1, min(2.4, full.width * 0.78 / w0))
+                let target = min(3.5, max(1, full.width * 0.65 / w0))   // centred logo about 65% of the screen width
                 let startC = o.width > 0 ? CGPoint(x: o.midX - full.minX, y: o.midY - full.minY)
                                         : CGPoint(x: g.size.width / 2, y: g.size.height / 2)
                 let endC = CGPoint(x: g.size.width / 2, y: g.size.height / 2 - 20)

@@ -53,6 +53,7 @@ struct AdminPanelScreen: View {
             AdminRow(emoji: "⚠️", label: "Spam guard", count: nil) { nav.go(.adminSpam) }   // 2.2.1
             AdminRow(emoji: "🔁", label: "Possible duplicates", count: nil) { nav.go(.adminDuplicates) }   // 2.4.0 #82
             AdminRow(emoji: "💰", label: "Payments", count: nil) { nav.go(.adminPayments) }   // 2.4.0 #80
+            AdminRow(emoji: "🏆", label: "Weekly top member", count: nil) { nav.go(.adminTopMember) }   // 2.4.2 #90
             AdminRow(emoji: "🙋", label: "Join approvals", count: pendingUsers.items.count) { nav.go(.adminApprovals) }
             AdminRow(emoji: "📝", label: "Post approvals", count: pendingPosts.items.count) { nav.go(.adminPosts) }
             AdminRow(emoji: "🚩", label: "Flagged, reported and AI-flagged posts",

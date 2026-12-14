@@ -22,6 +22,7 @@ enum Route: Hashable {
     case history, adminSpam, diaries, match
     case memberCard, payments, receipt(String), adminPayments, adminRecordPayment, adminDuplicates   // 2.4.0 #29 #80 #82
     case eventCollect(String), eventRecord(String)   // 2.4.0 #83 event fee collection by QR
+    case tools, tool(String), adminTopMember   // 2.4.2 #89 phone tools, #90 weekly top member
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -61,6 +62,7 @@ enum Route: Hashable {
         case "feedback": return .feedback
         case "askai": return .askai
         case "history": return .history
+        case "tools": return seg.count > 1 ? .tool(seg[1]) : .tools   // 2.4.2 #89
         case "diaries": return .diaries   // 2.3.0 #43
         case "match": return .match   // 2.3.1 #70 #71 #72
         case "card": return .memberCard   // 2.4.0 #29
@@ -96,6 +98,7 @@ enum Route: Hashable {
             case "members": return .adminMembers
             case "payments": return seg.count > 2 && seg[2] == "record" ? .adminRecordPayment : .adminPayments
             case "duplicates": return .adminDuplicates
+            case "topmember": return .adminTopMember   // 2.4.2 #90
             default: return .admin
             }
         default: return nil
@@ -324,6 +327,9 @@ struct RouteView: View {
         case .eventCollect(let id): EventCollectScreen(postId: id)   // 2.4.0 #83
         case .eventRecord(let id): RecordPaymentScreen(eventId: id)
         case .adminDuplicates: AdminDuplicatesScreen()
+        case .tools: ToolsScreen()   // 2.4.2 #89
+        case .tool(let id): ToolScreen(id: id)
+        case .adminTopMember: AdminTopMemberScreen()   // 2.4.2 #90
         case .match: MemberMatchScreen()
         case .adminSpam: AdminSpamScreen()
         case .settings: SettingsScreen()

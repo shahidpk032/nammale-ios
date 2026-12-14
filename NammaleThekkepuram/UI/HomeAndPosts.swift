@@ -152,6 +152,7 @@ struct HomeScreen: View {
                     HomeBadgesPill(uid: me?.uid ?? "")
                 }.padding(.horizontal, 12)
                 tiles(canSeeLadies: Access.canSeeLadies())
+                TopMemberCard()   // 2.4.2 #90 weekly top member (hidden when there is none)
                 HStack {
                     Text("Latest posts").font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
                     Spacer()

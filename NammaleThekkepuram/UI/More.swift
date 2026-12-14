@@ -47,6 +47,7 @@ struct MoreScreen: View {
             MoreRow("✉️", "Invite", "Invite someone by email") { nav.go(.invite) }
             MoreRow("✦", "Ask AI", "Live community concierge: posts, businesses, offers and member skills") { nav.go(.askai) }
             MoreRow("📜", "History of Thekkepuram", "Heritage, landmarks and memories") { nav.go(.history) }
+            MoreRow("🧰", "Tools", "Spirit level, Qibla, compass, torch and more") { nav.go(.tools) }   // 2.4.2 #89
             MoreRow("🤝", "Member Match", "School, grade and interest matches (opt-in)") { nav.go(.match) }   // 2.3.1 #70 #71 #72
             MoreRow("💬", "Feedback", "Only FCB Dubai can read it") { nav.go(.feedback) }
             MoreRow("📝", "My posts") { nav.go(.myposts) }

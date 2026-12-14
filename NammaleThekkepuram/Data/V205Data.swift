@@ -216,12 +216,14 @@ enum Badge: String, CaseIterable {
     case creator, admin, founder, volunteer, helper, carpool, reporter, events, walker, business
     // 2.2.1 milestone badges (awarded by the Worker)
     case helpful, connector, one_year, verified, first_post
+    case top_member   // 2.4.2 #90 weekly top member
     var emoji: String {
         switch self {
         case .admin: return "🛡"; case .founder: return "🌟"; case .volunteer: return "🙌"; case .helper: return "🤝"
         case .carpool: return "🚘"; case .reporter: return "📰"; case .events: return "📅"; case .walker: return "🚶"
         case .business: return "🏪"
         case .creator: return "🥇"; case .helpful: return "💜"; case .connector: return "🔗"; case .one_year: return "🎖"; case .verified: return "✅"; case .first_post: return "✍️"
+        case .top_member: return "🏆"
         }
     }
     var label: String {
@@ -231,6 +233,7 @@ enum Badge: String, CaseIterable {
         case .events: return "Event Regular"; case .walker: return "Walker"; case .business: return "Business"
         case .creator: return "1st"; case .helpful: return "Helpful Member"; case .connector: return "Community Connector"
         case .one_year: return "1 Year Member"; case .verified: return "Verified Member"; case .first_post: return "First Post"
+        case .top_member: return "Top Member"
         }
     }
     var how: String {
@@ -243,6 +246,7 @@ enum Badge: String, CaseIterable {
         case .creator: return "First member of NAMMALE THEKKEPURAM"; case .helpful: return "Offered help on 3 posts"
         case .connector: return "Invited 3 members who joined"; case .one_year: return "One year in the community"
         case .verified: return "Approved and agreed to the house rules"; case .first_post: return "Shared a first post"
+        case .top_member: return "Picked as the weekly top member"
         }
     }
     static func of(_ k: String?) -> Badge? { Badge(rawValue: k ?? "") }
