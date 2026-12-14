@@ -165,7 +165,7 @@ struct DiariesScreen: View {
                 if let uid = Graph.uid, (try? await views.document(uid).getDocument())?.exists != true {
                     try? await views.document(uid).setData(["at": FieldValue.serverTimestamp()])
                 }
-                if let c = try? await views.count.getAggregation(source: .server) { seenBy[d.id] = Int(truncating: c.count) }
+                if let q = try? await views.getDocuments() { seenBy[d.id] = q.documents.count }   // one marker doc per member
             }
         }
     }

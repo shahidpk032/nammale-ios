@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Poller.register()                                       // must be registered before launch finishes
         UNUserNotificationCenter.current().delegate = self
         Push.configure()                                        // 2.0.5 server push (FCM via APNs)
+        Task { @MainActor in AdPages.startOnce() }              // 2.3.3 (3): start Google Mobile Ads at launch (banners load after it completes)
         return true
     }
 

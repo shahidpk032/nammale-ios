@@ -9,7 +9,7 @@ import FirebaseFirestore
 // #64 Google AdMob bottom banner: ONLY Gold, Fuel Price (petrol), Exchange (INR), Flights, Jobs, UAE Govt Announcements
 // =====================================================================================
 enum AdPages {
-    /// Google's official iOS test banner unit (no NAMMALE iOS AdMob unit exists yet).
+    /// NAMMALE THEKKEPURAM live iOS AdMob banner unit (set in 2.3.1 (2)).
     static let bannerUnit = "ca-app-pub-7031239607366443/2554795851"
     /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
     static func shows(_ r: Route) -> Bool {
@@ -20,10 +20,23 @@ enum AdPages {
         }
     }
     private static var started = false
+    private(set) static var ready = false
+    private static var waiting: [() -> Void] = []
+    /// Called once at app launch (AppDelegate.didFinishLaunching). Banners load only after start completes.
     @MainActor static func startOnce() {
         if started { return }
         started = true
-        MobileAds.shared.start(completionHandler: nil)
+        MobileAds.shared.start { _ in
+            Task { @MainActor in
+                ready = true
+                let w = waiting; waiting = []
+                w.forEach { $0() }
+            }
+        }
+    }
+    /// Runs the block on the main actor once the Mobile Ads SDK has finished starting.
+    @MainActor static func whenReady(_ block: @escaping () -> Void) {
+        if ready { block() } else { waiting.append(block) }
     }
 }
 
@@ -35,25 +48,63 @@ struct AdBannerRow: View {
             AdBannerContainer().frame(width: 320, height: 50)
         }
         .frame(height: 50).frame(maxWidth: .infinity)
-        .onAppear { AdPages.startOnce() }
     }
 }
 
 private struct AdBannerContainer: UIViewRepresentable {
+    func makeCoordinator() -> Loader { Loader() }
+
     func makeUIView(context: Context) -> BannerView {
         let banner = BannerView(adSize: AdSizeBanner)
         banner.adUnitID = AdPages.bannerUnit
         banner.rootViewController = AdBannerContainer.rootVC()
-        banner.load(Request())
+        banner.delegate = context.coordinator
+        context.coordinator.banner = banner
+        context.coordinator.loadWhenReady()
         return banner
     }
     func updateUIView(_ uiView: BannerView, context: Context) {
         if uiView.rootViewController == nil { uiView.rootViewController = AdBannerContainer.rootVC() }
+        context.coordinator.loadWhenReady()   // loads once the SDK is started and a root view controller is available
     }
     static func rootVC() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let win = scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? scenes.first?.windows.first
         return win?.rootViewController
+    }
+
+    /// Loads the banner once (after Mobile Ads start and with a root view controller); retries a failed load twice, ~5 s apart.
+    final class Loader: NSObject, BannerViewDelegate {
+        weak var banner: BannerView?
+        private var requested = false
+        private var retries = 0
+
+        func loadWhenReady() {
+            guard !requested, let banner = banner else { return }
+            Task { @MainActor in
+                AdPages.whenReady { [weak self] in self?.loadIfPossible() }
+            }
+        }
+        private func loadIfPossible() {
+            guard !requested, let banner = banner else { return }
+            if banner.rootViewController == nil { banner.rootViewController = AdBannerContainer.rootVC() }
+            guard banner.rootViewController != nil else { return }   // updateUIView tries again
+            requested = true
+            banner.load(Request())
+        }
+        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            print("NT AdMob banner loaded")
+        }
+        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            print("NT AdMob banner failed (retry \(retries)/2): \(error.localizedDescription)")
+            guard retries < 2 else { return }
+            retries += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak bannerView] in
+                guard let bannerView = bannerView else { return }
+                if bannerView.rootViewController == nil { bannerView.rootViewController = AdBannerContainer.rootVC() }
+                bannerView.load(Request())
+            }
+        }
     }
 }
 
