@@ -391,7 +391,7 @@ struct PostDetailScreen: View {
         NtCard {
             HStack(spacing: 6) {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
-                if p.isUrgent { UrgentBadge() }
+                if p.isUrgent { UrgentBadge(p: p) }
                 Spacer()
                 Text("Posted \(timeAgo(p.createdAt))" + (p.editedAt > 0 ? " · Edited" : "")).font(.system(size: 12)).foregroundColor(.muted)
             }

@@ -112,7 +112,7 @@ private struct AdminPostCard<Actions: View>: View {
         NtCard(onClick: { nav.go(.post(p.id)) }) {
             HStack(spacing: 6) {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
-                if p.isUrgent { UrgentBadge() }
+                if p.isUrgent { UrgentBadge(p: p) }
                 if p.aiFlagged { TagChip("AI flag", bg: Color(argb: 0xFFFDD95E)) }
             }
             Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)

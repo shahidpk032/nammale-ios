@@ -31,7 +31,7 @@ enum Outbound {
 
     /// Post summary for a WhatsApp group, with the app link.
     static func summaryFor(_ p: Post) -> String {
-        var lines = ["*\(p.cat.label)\(p.isUrgent ? " · URGENT" : "")*", p.title]
+        var lines = ["*\(p.cat.label)\(p.cat == .demise ? " · IMPORTANT" : (p.isUrgent ? " · URGENT" : ""))*", p.title]
         if !p.description.isBlank { lines.append(p.description.take(300)) }
         let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
         if !place.isBlank { lines.append(place) }

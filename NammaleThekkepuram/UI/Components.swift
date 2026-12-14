@@ -234,7 +234,11 @@ struct TagChip: View {
     }
 }
 
-struct UrgentBadge: View { var body: some View { TagChip("URGENT", bg: .urgentRed, fg: .white) } }
+/// 2.3.2: Demise News shows "IMPORTANT" instead of "URGENT" (same badge style); real urgent alerts keep "URGENT"
+struct UrgentBadge: View {
+    var p: Post? = nil
+    var body: some View { TagChip(p?.cat == .demise ? "IMPORTANT" : "URGENT", bg: .urgentRed, fg: .white) }
+}
 
 func statusLabel(_ p: Post) -> String? {
     if p.status == "pending" { return "Waiting for approval" }
@@ -280,7 +284,7 @@ struct PostCard: View {
         NtCard(onClick: onOpen) {
             HStack(spacing: 6) {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
-                if p.isUrgent { UrgentBadge() }
+                if p.isUrgent { UrgentBadge(p: p) }
                 PostTopChips(p: p)
                 Spacer()
                 Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt) + (p.editedAt > 0 ? " · Edited" : "")).font(.system(size: 12)).foregroundColor(.muted)
