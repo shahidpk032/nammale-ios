@@ -78,6 +78,11 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         if let m = p.x["moneyHelp"] as? Bool { strings["moneyHelp"] = m ? "yes" : "no" }
         if p.cat == .events { strings["askFood"] = (p.x["askFood"] as? Bool) == false ? "no" : "yes" }   // 2.3.2 #77
+        if p.cat == .events {   // 2.4.0 #83
+            strings["collectFee"] = (p.x["collectFee"] as? Bool) == true ? "yes" : "no"
+            let fee = (p.x["feeAmount"] as? NSNumber)?.doubleValue ?? 0
+            strings["feeAmount"] = fee > 0 ? Pay.num(fee) : ""
+        }
         let timing = p.x.sub("timing")
         strings["kind"] = timing.str("kind"); strings["time"] = timing.str("time"); strings["days"] = timing.str("days")
         // 2.0.4: split the relative's E.164 number back into country code + local number for the country picker
@@ -205,6 +210,10 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             return "Enter the name of the deceased"
         }
         if cat == .events && parseDate(f("eventDate")) == nil { return "Enter the event date as YYYY-MM-DD" }
+        if cat == .events && f("collectFee") == "yes" {   // 2.4.0 #83
+            let fee = Double(f("feeAmount").trimmed)
+            if fee == nil || fee! <= 0 || fee! > 100000 { return "Enter the amount per person in AED" }
+        }
         if cat == .ladiesDiscount && (f("shop").isBlank || f("offer").isBlank) { return "Enter the shop and the offer" }
         if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Enter the validity date as YYYY-MM-DD" }
         if cat == .schoolUniform && (f("school").isBlank || f("size").isBlank) { return "Enter the school and the size" }
@@ -279,6 +288,12 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
         if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(details) \(f("descriptionMl"))") }
         if cat == .events { m["askFood"] = f("askFood") != "no" }   // 2.3.2 #77
+        if cat == .events {   // 2.4.0 #83: collect money from attendees (cash, recorded in the app)
+            let fee = Double(f("feeAmount").trimmed).flatMap { $0 > 0 && $0 <= 100000 ? $0 : nil }
+            let on = f("collectFee") == "yes" && fee != nil
+            m["collectFee"] = on
+            m["feeAmount"] = on ? fee! : 0.0
+        }
         return m
     }
 
@@ -540,6 +555,12 @@ private struct CategoryFields: View {
             ChipRow(options: ["Yes", "No"], selected: vm.f("askFood") == "no" ? "No" : "Yes") { v in
                 vm.setX("askFood", v == "No" ? "no" : "yes")
             }
+            // 2.4.0 #83: same ChipRow as the food question; Yes asks for the amount per person (cash, recorded with the Member Card QR)
+            Text("Collect money from attendees?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: ["Yes", "No"], selected: vm.f("collectFee") == "yes" ? "Yes" : "No") { v in
+                vm.setX("collectFee", v == "Yes" ? "yes" : "no")
+            }
+            if vm.f("collectFee") == "yes" { F("feeAmount", "Amount per person (AED)", .decimalPad) }
         case .demise:
             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo)
             F("deceasedName", "Name of the deceased")

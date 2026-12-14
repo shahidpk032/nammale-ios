@@ -13,7 +13,13 @@ struct Payment: Identifiable {
     let id: String; let uid: String; let memberNo: String; let memberName: String; let house: String; let amount: Double
     let purpose: String; let note: String; let at: Date; let byName: String; let month: String; let receiptNo: String
     let correctionOf: String; let scanned: Bool
+    // 2.4.0 #83: event fee payments (linked to the event post; recorded by the organiser or an admin)
+    var eventId: String = ""; var eventTitle: String = ""; var byRole: String = ""
 }
+// 2.4.0 #83 event fee collection (list from the Worker: organisers cannot read other members' payments or cards)
+struct EventPaid: Identifiable { let uid: String; let name: String; let memberNo: String; let amount: Double; let at: Date; var id: String { uid } }
+struct EventAttendee: Identifiable { let uid: String; let name: String; let memberNo: String; let people: Int; var id: String { uid } }
+struct EventFees { let paidCount: Int; let total: Double; let paid: [EventPaid]; let attending: [EventAttendee] }
 
 enum V240Api {
     /// #82: every category, last 30 days, AI decides the borderline cases. (isDuplicate, existingPostId, existingTitle, reason)
@@ -26,6 +32,21 @@ enum V240Api {
         return MemberCardInfo(memberNo: o["memberNo"] as? String ?? "", code: o["code"] as? String ?? "", since: (o["since"] as? NSNumber)?.int64Value ?? 0)
     }
     static func paymentNotify(_ id: String) async { await V230Api.call("/v240/payment-notify", ["paymentId": id]) }
+    /// #83: the organiser (or an admin) checks a Member Card for an event: uid + code from the QR, or the typed Member ID.
+    static func eventMember(eventId: String, uid: String, code: String?, memberNo: String) async -> FoundMember? {
+        guard let o = await V230Api.call("/v240/event-member", ["eventId": eventId, "uid": uid, "code": code ?? "", "memberNo": memberNo]) else { return nil }
+        return FoundMember(uid: o["uid"] as? String ?? "", name: o["name"] as? String ?? "", house: o["house"] as? String ?? "",
+                           memberNo: o["memberNo"] as? String ?? "", scanned: code != nil)
+    }
+    /// #83: paid list + totals for an event, and the attending replies when there are any (organiser or admins).
+    static func eventFees(_ eventId: String) async -> EventFees? {
+        guard let o = await V230Api.call("/v240/event-fees", ["eventId": eventId]) else { return nil }
+        let paid = (o["paid"] as? [[String: Any]] ?? []).map { EventPaid(uid: $0["uid"] as? String ?? "", name: $0["name"] as? String ?? "", memberNo: $0["memberNo"] as? String ?? "",
+            amount: ($0["amount"] as? NSNumber)?.doubleValue ?? 0, at: Date(timeIntervalSince1970: (($0["at"] as? NSNumber)?.doubleValue ?? 0) / 1000)) }
+        let att = (o["attending"] as? [[String: Any]] ?? []).map { EventAttendee(uid: $0["uid"] as? String ?? "", name: $0["name"] as? String ?? "", memberNo: $0["memberNo"] as? String ?? "",
+            people: max(1, (($0["people"] as? NSNumber)?.intValue ?? 1))) }
+        return EventFees(paidCount: (o["paidCount"] as? NSNumber)?.intValue ?? 0, total: (o["total"] as? NSNumber)?.doubleValue ?? 0, paid: paid, attending: att)
+    }
 }
 
 enum Pay {
@@ -40,6 +61,9 @@ enum Pay {
         f.dateFormat = "MMMM yyyy"; return f.string(from: d)
     }
     static func aed(_ v: Double) -> String { v == v.rounded() ? "AED \(Int64(v))" : String(format: "AED %.2f", v) }
+    static func num(_ v: Double) -> String { v == v.rounded() ? "\(Int64(v))" : String(format: "%.2f", v) }   // 2.4.0 #83
+    /// 2.4.0 #83: the event QR opens the event post (smart link on the Worker host, already an app link on Android and iPhone)
+    static func eventLink(_ postId: String) -> String { "https://nammale-live-rates.mshahid.workers.dev/p/" + postId }
     static func qrPayload(_ uid: String, _ code: String) -> String { "NTMC1|\(uid)|\(code)" }
     static func initials(_ n: String) -> String { n.split(separator: " ").compactMap { $0.first }.prefix(2).map(String.init).joined().uppercased() }
     static func from(_ d: DocumentSnapshot) -> Payment {
@@ -48,7 +72,8 @@ enum Pay {
         return Payment(id: d.documentID, uid: s("uid"), memberNo: s("memberNo"), memberName: s("memberName"), house: s("house"),
                        amount: (x["amount"] as? NSNumber)?.doubleValue ?? 0, purpose: s("purpose"), note: s("note"),
                        at: (x["at"] as? Timestamp)?.dateValue() ?? Date(timeIntervalSince1970: 0), byName: s("byName"), month: s("month"),
-                       receiptNo: s("receiptNo"), correctionOf: s("correctionOf"), scanned: (x["scanned"] as? Bool) == true)
+                       receiptNo: s("receiptNo"), correctionOf: s("correctionOf"), scanned: (x["scanned"] as? Bool) == true,
+                       eventId: s("eventId"), eventTitle: s("eventTitle"), byRole: s("byRole"))
     }
     static func mine() async -> [Payment] {
         guard let uid = Graph.uid, let q = try? await Graph.db.collection("payments").whereField("uid", isEqualTo: uid).getDocuments() else { return [] }
@@ -171,7 +196,7 @@ struct PaymentCard: View {
         NtCard(onClick: onOpen) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.correctionOf.isBlank ? p.purpose : p.purpose + " (correction)").font(.system(size: 16, weight: .bold))
+                    Text((p.eventTitle.isBlank ? p.purpose : "Event: " + p.eventTitle) + (p.correctionOf.isBlank ? "" : " (correction)")).font(.system(size: 16, weight: .bold))
                     Text(Pay.fmt(p.at, "dd MMM yyyy") + " · Collected by " + p.byName).font(.system(size: 12)).foregroundColor(.muted)
                 }
                 Spacer()
@@ -231,14 +256,15 @@ struct ReceiptScreen: View {
                     KeyValue("House", r.house)
                     KeyValue("Amount", Pay.aed(r.amount))
                     KeyValue("Purpose", r.purpose)
+                    KeyValue("Event", r.eventTitle)   // 2.4.0 #83
                     KeyValue("Note", r.note)
                     KeyValue("Date", Pay.fmt(r.at) + " GST")
-                    KeyValue("Collected by", r.byName + " (Admin)")
+                    KeyValue("Collected by", r.byName + " (" + (r.byRole.isBlank ? "Admin" : r.byRole) + ")")
                     if !r.correctionOf.isBlank { KeyValue("Corrects receipt", r.correctionOf) }
                     Divider().overlay(Color.line)
                     Note("Recorded by the collector at the time of payment. Contact FCB Dubai admins for any correction.")
                 }
-                ShareLink(item: "NAMMALE THEKKEPURAM payment receipt \(r.receiptNo)\n\(r.memberName) (\(r.memberNo))\n\(Pay.aed(r.amount)) · \(r.purpose)\n\(Pay.fmt(r.at)) GST · Collected by \(r.byName)") {
+                ShareLink(item: "NAMMALE THEKKEPURAM payment receipt \(r.receiptNo)\n\(r.memberName) (\(r.memberNo))\n\(Pay.aed(r.amount)) · \(r.purpose)\(r.eventTitle.isBlank ? "" : ": " + r.eventTitle)\n\(Pay.fmt(r.at)) GST · Collected by \(r.byName)") {
                     Text("Share receipt").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).frame(maxWidth: .infinity).padding(.vertical, 14)
                         .background(Capsule().stroke(Color.indigo, lineWidth: 1))
                 }
@@ -284,6 +310,10 @@ struct FoundMember { let uid: String; let name: String; let house: String; let m
 
 struct RecordPaymentScreen: View {
     @EnvironmentObject var nav: Nav
+    // 2.4.0 #83: opened from an event's Collect: amount prefilled, linked to the event; the event's organiser may record too
+    let eventId: String
+    init(eventId: String = "") { self.eventId = eventId }
+    @State private var ev: Post? = nil
     @State private var found: FoundMember? = nil
     @State private var error: String? = nil
     @State private var scanning = false
@@ -295,7 +325,15 @@ struct RecordPaymentScreen: View {
     @State private var busy = false
     @State private var saved: String? = nil
 
+    private var isEvent: Bool { !eventId.isEmpty }
+    private var organiser: Bool { ev.map { $0.posterUid == Graph.uid && $0.collectsFee } ?? false }
     private func load(_ uid: String, scanned: Bool, code: String?) async {
+        if isEvent {   // 2.4.0 #83: the Worker checks the card (organisers cannot read other members' cards)
+            guard let m = await V240Api.eventMember(eventId: eventId, uid: uid, code: code, memberNo: "") else {
+                error = "This QR is not a valid NAMMALE Member Card, or the card is inactive."; return
+            }
+            found = FoundMember(uid: m.uid, name: m.name, house: m.house, memberNo: m.memberNo, scanned: scanned); error = nil; return
+        }
         guard let c = try? await Graph.db.collection("memberCards").document(uid).getDocument(), c.exists,
               code == nil || (c.data()?["code"] as? String) == code else { error = "This QR is not a valid NAMMALE Member Card."; return }
         guard let u = try? await Graph.db.collection("users").document(uid).getDocument(), let ud = u.data(),
@@ -312,11 +350,12 @@ struct RecordPaymentScreen: View {
     }
     var body: some View {
         Screen("Record payment", onBack: { nav.back() }) {
-            if !Graph.isAdmin { Empty("Admins only.") }
+            if isEvent && ev == nil { Empty("Loading…") }
+            else if !Graph.isAdmin && !organiser { Empty(isEvent ? "Only the organiser and FCB Dubai admins can collect for this event." : "Admins only.") }
             else if let sv = saved {
                 NtCard(bg: .lavenderChip) { Text("✓ Payment saved. The member gets a notification and a receipt in the app.").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo) }
                 HStack(spacing: 10) {
-                    PrimaryButton("Record another") { saved = nil; found = nil; amount = ""; note = "" }
+                    PrimaryButton("Record another") { saved = nil; found = nil; amount = isEvent ? Pay.num(ev?.feeAmount ?? 0) : ""; note = "" }
                     SecondaryButton("View receipt") { nav.go(.receipt(sv)) }
                 }
             } else if let f = found {
@@ -333,8 +372,11 @@ struct RecordPaymentScreen: View {
                 }
                 NtCard {
                     Field("Amount (AED)", $amount, keyboard: .decimalPad)
-                    Text("Purpose").font(.system(size: 15, weight: .semibold))
-                    ChipRow(options: Pay.purposes, selected: purpose) { purpose = $0 }
+                    if isEvent { KeyValue("Event", ev?.title ?? "") }   // 2.4.0 #83: purpose is the event
+                    else {
+                        Text("Purpose").font(.system(size: 15, weight: .semibold))
+                        ChipRow(options: Pay.purposes, selected: purpose) { purpose = $0 }
+                    }
                     Field("Note (optional)", $note, singleLine: false, minLines: 2)
                     KeyValue("Date", Pay.fmt(Date()) + " GST")
                     KeyValue("Collected by", (Graph.me.fullName.isBlank ? "Admin" : Graph.me.fullName) + " (you)")
@@ -345,10 +387,14 @@ struct RecordPaymentScreen: View {
                     busy = true
                     launch {
                         let ref = Graph.db.collection("payments").document()
-                        let data: [String: Any] = ["uid": f.uid, "memberNo": f.memberNo, "memberName": String((f.name.isBlank ? "Member" : f.name).prefix(80)),
+                        var data: [String: Any] = ["uid": f.uid, "memberNo": f.memberNo, "memberName": String((f.name.isBlank ? "Member" : f.name).prefix(80)),
                             "house": String(f.house.prefix(80)), "amount": amt, "purpose": purpose, "note": String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)),
                             "at": FieldValue.serverTimestamp(), "byUid": Graph.uid ?? "", "byName": String((Graph.me.fullName.isBlank ? "Admin" : Graph.me.fullName).prefix(80)),
                             "month": Pay.month(), "receiptNo": "R-" + String(ref.documentID.prefix(6)).uppercased(), "scanned": f.scanned]
+                        if isEvent {   // 2.4.0 #83: linked to the event; rules let the event's organiser record it
+                            data["purpose"] = "Event"; data["eventId"] = eventId; data["eventTitle"] = String((ev?.title ?? "").prefix(140))
+                            data["byRole"] = Graph.isAdmin ? "Admin" : "Organiser"
+                        }
                         do { try await ref.setData(data); await V240Api.paymentNotify(ref.documentID); saved = ref.documentID }
                         catch { self.error = "Could not save: " + error.localizedDescription }
                         busy = false
@@ -374,7 +420,10 @@ struct RecordPaymentScreen: View {
                             busy = true
                             launch {
                                 let id = idText.trimmingCharacters(in: .whitespaces).uppercased()
-                                if let q = try? await Graph.db.collection("memberCards").whereField("memberNo", isEqualTo: id).limit(to: 1).getDocuments(), let d = q.documents.first {
+                                if isEvent {   // 2.4.0 #83
+                                    if let m = await V240Api.eventMember(eventId: eventId, uid: "", code: nil, memberNo: id) { found = m; error = nil }
+                                    else { error = "No active member with ID \(id)." }
+                                } else if let q = try? await Graph.db.collection("memberCards").whereField("memberNo", isEqualTo: id).limit(to: 1).getDocuments(), let d = q.documents.first {
                                     await load(d.documentID, scanned: false, code: nil)
                                 } else { error = "No member with ID \(id)." }
                                 busy = false
@@ -385,6 +434,141 @@ struct RecordPaymentScreen: View {
                 if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
             }
         }
+        .task {   // 2.4.0 #83
+            if isEvent, ev == nil { ev = await Graph.posts.get(eventId); if let e = ev { amount = Pay.num(e.feeAmount); purpose = "Event" } }
+        }
+    }
+}
+
+// ---------------- 2.4.0 #83 Event fee collection by QR (cash, recorded in the app) ----------------
+/// Paid count + total for the post line, kept by the Worker in eventFees/{postId} (numbers only, every approved member reads).
+final class EventFeeStore: ObservableObject {
+    @Published var paid = 0
+    @Published var total = 0.0
+    private var reg: ListenerRegistration? = nil
+    init(postId: String) {
+        reg = Graph.db.collection("eventFees").document(postId).addSnapshotListener { [weak self] s, _ in
+            guard let d = s?.data() else { return }
+            DispatchQueue.main.async {
+                self?.paid = (d["paidCount"] as? NSNumber)?.intValue ?? 0
+                self?.total = (d["total"] as? NSNumber)?.doubleValue ?? 0
+            }
+        }
+    }
+    deinit { reg?.remove() }
+}
+
+private struct EventQrBox: View {
+    let postId: String
+    var body: some View {
+        VStack(spacing: 8) {
+            QrImage(payload: Pay.eventLink(postId), size: 170).padding(14)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.line, lineWidth: 1))
+            Note("Scan with the phone camera to open this event in the app.")
+        }.frame(maxWidth: .infinity)
+    }
+}
+
+/// On an event post that collects a fee: "Fee · Paid · total", the event QR, and Collect for the organiser and admins.
+struct EventFeeCard: View {
+    let p: Post
+    let canCollect: Bool
+    let onCollect: () -> Void
+    @StateObject private var store: EventFeeStore
+    @State private var showQr = false
+    init(p: Post, canCollect: Bool, onCollect: @escaping () -> Void) {
+        self.p = p; self.canCollect = canCollect; self.onCollect = onCollect
+        _store = StateObject(wrappedValue: EventFeeStore(postId: p.id))
+    }
+    var body: some View {
+        NtCard {
+            Heading("Event fee")
+            Text("Fee: " + Pay.aed(p.feeAmount) + " per person · Paid: \(store.paid) · " + Pay.aed(store.total) + " total")
+                .font(.system(size: 14, weight: .semibold)).foregroundColor(.violet)
+            if showQr { EventQrBox(postId: p.id) }
+            HStack(spacing: 10) {
+                Pill(text: showQr ? "Hide event QR" : "Event QR", filled: false, expand: true) { showQr.toggle() }
+                if canCollect { Pill(text: "Collect", filled: true, expand: true, onClick: onCollect) }
+            }
+            Note("Cash only. The organiser scans your Member Card QR and the app records it; your receipt shows in My payments. No online payment.")
+        }
+    }
+}
+
+private struct FeeMemberRow: View {
+    let name: String, sub: String, paid: Bool
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(Pay.initials(name)).font(.system(size: 14, weight: .bold)).foregroundColor(.indigo).frame(width: 40, height: 40).background(Circle().fill(Color.lavenderChip))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                Text(sub).font(.system(size: 12)).foregroundColor(.muted)
+            }.padding(.horizontal, 12)
+            Spacer()
+            if paid { TagChip("Paid", bg: .onlineGreen, fg: .white) } else { TagChip("Pending", bg: Color(argb: 0x99FDD95E)) }
+        }.padding(14).frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+    }
+}
+
+/// Organiser / admin: scan attendees' Member Card QR (record payment flow, prefilled), paid and unpaid lists.
+struct EventCollectScreen: View {
+    @EnvironmentObject var nav: Nav
+    let postId: String
+    @State private var ev: Post? = nil
+    @State private var fees: EventFees? = nil
+    @State private var failed = false
+    @State private var filter = "Paid"
+    @State private var showQr = false
+    var body: some View {
+        Screen("Collect", onBack: { nav.back() }) {
+            if let e = ev {
+                if !Graph.isAdmin && e.posterUid != Graph.uid {
+                    Empty("Only the organiser and FCB Dubai admins can collect for this event.")
+                } else {
+                    Text(e.title).font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
+                    let paidUids = Set(fees?.paid.map { $0.uid } ?? [])
+                    let unpaid = (fees?.attending ?? []).filter { !paidUids.contains($0.uid) }
+                    GradientCard {
+                        Text("Fee " + Pay.aed(e.feeAmount) + " per person · cash").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text(Pay.aed(fees?.total ?? 0)).font(.system(size: 28, weight: .bold)).foregroundColor(.white)
+                        Text("Collected for this event · \(fees?.paidCount ?? 0) paid").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        HStack(spacing: 10) {
+                            FeeStat(label: "Paid", value: "\(fees?.paidCount ?? 0) members")
+                            if !(fees?.attending ?? []).isEmpty { FeeStat(label: "Unpaid", value: "\(unpaid.count) attending") }
+                        }.padding(.top, 8)
+                    }
+                    HStack(spacing: 10) {
+                        PrimaryButton("Scan member QR") { nav.go(.eventRecord(postId)) }
+                        SecondaryButton(showQr ? "Hide event QR" : "Event QR") { showQr.toggle() }
+                    }
+                    if showQr { NtCard { EventQrBox(postId: postId) } }
+                    if let f = fees {
+                        ChipRow(options: f.attending.isEmpty ? ["Paid"] : ["Paid", "Unpaid"], selected: filter) { filter = $0 }
+                        if filter == "Unpaid" && !f.attending.isEmpty {
+                            if unpaid.isEmpty { Empty("Everyone who said they are attending has paid.") }
+                            ForEach(unpaid) { a in FeeMemberRow(name: a.name, sub: (a.memberNo.isBlank ? "" : a.memberNo + " · ") + "\(a.people) " + (a.people == 1 ? "person" : "people"), paid: false) }
+                        } else {
+                            if f.paid.isEmpty { Empty("No payments recorded for this event yet. Tap Scan member QR to record the first one.") }
+                            ForEach(f.paid) { r in FeeMemberRow(name: r.name, sub: (r.memberNo.isBlank ? "" : r.memberNo + " · ") + Pay.aed(r.amount) + " · " + Pay.fmt(r.at, "dd MMM, HH:mm"), paid: true) }
+                        }
+                    } else { Empty(failed ? "Could not load the list. Check your connection." : "Loading…") }
+                    Note("Cash only. The app records what you enter; it cannot check the cash. Each member gets a notification and a receipt in My payments.")
+                }
+            } else { Empty("Loading…") }
+        }
+        .task { ev = await Graph.posts.get(postId) }
+        .task { if let f = await V240Api.eventFees(postId) { fees = f } else { failed = true } }
+    }
+}
+
+private struct FeeStat: View {
+    let label: String, value: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 12)).foregroundColor(.white.opacity(0.85))
+            Text(value).font(.system(size: 18, weight: .bold)).foregroundColor(.white)
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.14)))
     }
 }
 

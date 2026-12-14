@@ -20,6 +20,7 @@ enum Route: Hashable {
     // 2.2.1
     case history, adminSpam, diaries, match
     case memberCard, payments, receipt(String), adminPayments, adminRecordPayment, adminDuplicates   // 2.4.0 #29 #80 #82
+    case eventCollect(String), eventRecord(String)   // 2.4.0 #83 event fee collection by QR
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -76,7 +77,10 @@ enum Route: Hashable {
         case "blocked": return .blocked
         case "weather": return .weather
         case "rules", "welcome": return .rules
-        case "event": return seg.count > 2 && seg[2] == "attendees" ? .eventAttendees(seg[1]) : (seg.count > 1 ? .post(seg[1]) : nil)
+        case "event":
+            if seg.count > 2 && seg[2] == "collect" { return .eventCollect(seg[1]) }   // 2.4.0 #83
+            if seg.count > 2 && seg[2] == "record" { return .eventRecord(seg[1]) }
+            return seg.count > 2 && seg[2] == "attendees" ? .eventAttendees(seg[1]) : (seg.count > 1 ? .post(seg[1]) : nil)
         case "admin":
             switch seg.count > 1 ? seg[1] : "" {
             case "approvals": return .adminApprovals
@@ -313,6 +317,8 @@ struct RouteView: View {
         case .receipt(let id): ReceiptScreen(id: id)
         case .adminPayments: AdminPaymentsScreen()
         case .adminRecordPayment: RecordPaymentScreen()
+        case .eventCollect(let id): EventCollectScreen(postId: id)   // 2.4.0 #83
+        case .eventRecord(let id): RecordPaymentScreen(eventId: id)
         case .adminDuplicates: AdminDuplicatesScreen()
         case .match: MemberMatchScreen()
         case .adminSpam: AdminSpamScreen()

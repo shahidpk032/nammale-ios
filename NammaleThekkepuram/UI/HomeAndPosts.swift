@@ -442,6 +442,10 @@ struct PostDetailScreen: View {
             EventRegistrationCard(p: p, isAdmin: session.state.isAdmin) { nav.go(.eventAttendees(p.id)) }
                 .id("ntShot")
         }
+        // 2.4.0 #83 event fee: "Fee · Paid · total", the event QR, and Collect for the organiser and admins
+        if p.cat == .events && p.status == "approved" && p.collectsFee {
+            EventFeeCard(p: p, canCollect: mine || session.state.isAdmin) { nav.go(.eventCollect(p.id)) }
+        }
 
         if p.status == "approved" && !p.isAuto {
             VStack(alignment: .leading, spacing: 10) {

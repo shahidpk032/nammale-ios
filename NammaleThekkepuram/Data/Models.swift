@@ -238,6 +238,9 @@ struct Post: Identifiable {
     var isAuto: Bool { (x["auto"] as? Bool) == true }
     /// 2.3.2 #77: events ask about food unless the poster turned it off (old events: on)
     var asksFood: Bool { (x["askFood"] as? Bool) != false }
+    /// 2.4.0 #83: the organiser collects a fee per person at this event (cash, recorded with the attendee's Member Card QR)
+    var feeAmount: Double { (x["feeAmount"] as? NSNumber)?.doubleValue ?? 0 }
+    var collectsFee: Bool { (x["collectFee"] as? Bool) == true && feeAmount > 0 }
     var noExpiry: Bool { Expiry.isNever(expiresAt) }
     /// whole days left before the post disappears (0 = less than a day), nil when it never expires
     func daysLeft(_ now: Int64 = nowMs()) -> Int? {
@@ -262,6 +265,8 @@ struct Post: Identifiable {
         "hideFromHome", "jobPortal", "externalJob", "altPhone", "contactEmail", "flagStatus", "autoHideAt",
         // 2.3.2 #77: event poster can turn off the food question (false = no food at this event)
         "askFood",
+        // 2.4.0 #83: event fee collection by QR (cash, recorded in the app)
+        "collectFee", "feeAmount",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {
