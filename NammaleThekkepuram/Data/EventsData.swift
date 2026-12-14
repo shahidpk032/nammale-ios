@@ -26,6 +26,8 @@ struct Registration: Identifiable {
     var coupleKey = ""
     var spouse = false
     var adultKids = 0, childKids = 0
+    /// 2.4.1 #84: small kids who are free (absent on older replies = every kid pays)
+    var freeKids = 0
     var id: String { uid }
 
     /// The reply as the headcount sees it. Older replies: the member + (people - 1) extra adults.
@@ -40,7 +42,7 @@ struct Registration: Identifiable {
                             food: d.str("food"), foodNotes: d.str("foodNotes"), createdAt: d.ms("createdAt"), updatedAt: d.ms("updatedAt"),
                             familyComing: d.bool("familyComing"), adults: Int(d.num("adults") ?? -1), kids: Int(d.num("kids") ?? 0),
                             coupleKey: d.str("coupleKey"), spouse: d.bool("spouse"),
-                            adultKids: Int(d.num("adultKids") ?? 0), childKids: Int(d.num("childKids") ?? 0))
+                            adultKids: Int(d.num("adultKids") ?? 0), childKids: Int(d.num("childKids") ?? 0), freeKids: Int(d.num("freeKids") ?? 0))
     }
 }
 
@@ -63,7 +65,7 @@ final class EventsRepo {
     /// familyComing = the family from the member's profile comes too; it is added to the count at this moment.
     @MainActor
     func save(_ postId: String, attending: Bool, people: Int, food: String, foodNotes: String, isNew: Bool,
-              familyComing: Bool = false, adultsOverride: Int? = nil, kidsOverride: Int? = nil) async throws {
+              familyComing: Bool = false, adultsOverride: Int? = nil, kidsOverride: Int? = nil, freeKids: Int = 0) async throws {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
         let me = Graph.me
         let name = me.fullName
@@ -82,6 +84,7 @@ final class EventsRepo {
             adultKidsN = max(0, adults - 1 - (spouseFlag ? 1 : 0))
             p = min(adults + kids, 50)
         }
+        let fk = !attending ? 0 : min(max(freeKids, 0), min(max(p - 1, 0), fam != nil ? kids : p))   // 2.4.1 #84
         let f = attending ? food : Food.none
         let notes = attending ? String(foodNotes.trimmed.prefix(200)) : ""
         func n(_ v: Int) -> NSNumber { NSNumber(value: Int64(v)) }
@@ -90,6 +93,7 @@ final class EventsRepo {
             "food": f, "foodNotes": notes, "updatedAt": FieldValue.serverTimestamp(),
             "familyComing": fam != nil, "adults": n(adults), "kids": n(kids), "coupleKey": coupleKey,
             "spouse": spouseFlag, "adultKids": n(adultKidsN), "childKids": n(kids),
+            "freeKids": n(fk),
         ]
         if isNew { data["createdAt"] = FieldValue.serverTimestamp() }
         let ref = regs(postId).document(uid)

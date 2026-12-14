@@ -82,6 +82,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             strings["collectFee"] = (p.x["collectFee"] as? Bool) == true ? "yes" : "no"
             let fee = (p.x["feeAmount"] as? NSNumber)?.doubleValue ?? 0
             strings["feeAmount"] = fee > 0 ? Pay.num(fee) : ""
+            if let k = p.x["kidsFreeUnder"] as? NSNumber { strings["kidsFreeUnder"] = "\(k.intValue)" }   // 2.4.1 #84
         }
         let timing = p.x.sub("timing")
         strings["kind"] = timing.str("kind"); strings["time"] = timing.str("time"); strings["days"] = timing.str("days")
@@ -293,6 +294,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             let on = f("collectFee") == "yes" && fee != nil
             m["collectFee"] = on
             m["feeAmount"] = on ? fee! : 0.0
+            if on { m["kidsFreeUnder"] = NSNumber(value: Int64(min(max(Int(f("kidsFreeUnder").trimmed) ?? V241.defaultFreeUnder, 0), 17))) }   // 2.4.1 #84
         }
         return m
     }
@@ -559,8 +561,10 @@ private struct CategoryFields: View {
             Text("Collect money from attendees?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["Yes", "No"], selected: vm.f("collectFee") == "yes" ? "Yes" : "No") { v in
                 vm.setX("collectFee", v == "Yes" ? "yes" : "no")
+                if v == "Yes" && vm.f("kidsFreeUnder").isBlank { vm.setX("kidsFreeUnder", "\(V241.defaultFreeUnder)") }   // 2.4.1 #84 default 5
             }
             if vm.f("collectFee") == "yes" { F("feeAmount", "Amount per person (AED)", .decimalPad) }
+            if vm.f("collectFee") == "yes" { F("kidsFreeUnder", "Kids under this age are free (years)", .numberPad) }   // 2.4.1 #84
         case .demise:
             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo)
             F("deceasedName", "Name of the deceased")

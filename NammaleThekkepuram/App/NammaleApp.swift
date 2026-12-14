@@ -90,6 +90,10 @@ enum AppLinks {
             // 2.0.4: email-link sign-in removed. An old Firebase invite link only records the invite email
             // (onboarding locks it); the member then taps "Continue with Google".
             if !email.isBlank && Graph.auth.currentUser == nil { Graph.local.pendingInviteEmail = email }
+        case let .checkinPost(id):   // 2.4.1 #85
+            V241State.shared.pendingCheckin = id
+            Graph.local.pendingPostId = id
+            if Session.shared.state.gate == .approved { NavBus.shared.go("post/\(id)") }
         case let .openPost(id):
             // kept until the member is signed in and approved; MainShell opens it
             Graph.local.pendingPostId = id

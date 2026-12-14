@@ -267,6 +267,7 @@ struct Post: Identifiable {
         "askFood",
         // 2.4.0 #83: event fee collection by QR (cash, recorded in the app)
         "collectFee", "feeAmount",
+        "kidsFreeUnder",   // 2.4.1 #84
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {

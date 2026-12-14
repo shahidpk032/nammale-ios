@@ -37,6 +37,7 @@ struct EventRegistrationCard: View {
     // 2.3.0 (5) #63 edited adults / kids (nil = the profile's numbers)
     @State private var editAdults: Int? = nil
     @State private var editKids: Int? = nil
+    @State private var editFree = 0   // 2.4.1 #84 small kids under the organiser's age (free)
     @StateObject private var counts: LiveList<RsvpRow>
     @StateObject private var spouseRow: LiveDoc<RsvpRow>
 
@@ -63,7 +64,8 @@ struct EventRegistrationCard: View {
         choice = r.attending ? ATTENDING : NOT_ATTENDING
         people = String(max(r.people, 1)); food = r.food.ifBlank(Food.nonveg); notes = r.foodNotes
         familyChoice = family == nil ? nil : (r.familyComing ? FAMILY_YES : FAMILY_NO)
-        if r.familyComing && r.adults >= 1 { editAdults = r.adults; editKids = r.kids } else { editAdults = nil; editKids = nil }
+        if r.familyComing && r.adults >= 1 { editAdults = r.adults; editKids = p.collectsFee ? max(r.kids - r.freeKids, 0) : r.kids } else { editAdults = nil; editKids = nil }
+        editFree = r.freeKids
     }
 
     var body: some View {
@@ -79,6 +81,10 @@ struct EventRegistrationCard: View {
                 if r.attending && r.familyComing {
                     Note("Your family is counted: \(max(r.adults, 1)) \(r.adults == 1 ? "adult" : "adults"), \(r.kids) \(r.kids == 1 ? "kid" : "kids")")
                 }
+                if r.attending && p.collectsFee {   // 2.4.1 #84
+                    let fr = V241.clampFree(r.people, r.freeKids)
+                    Note("You pay " + Pay.aed(V241.due(p.feeAmount, r.people, r.freeKids)) + " for " + V241.payWords(r.people - fr, fr))
+                }
                 if r.attending && p.asksFood { Note("Food: \(Food.label(r.food))" + (r.foodNotes.isBlank ? "" : " · \(r.foodNotes)")) }
                 SecondaryButton("Change my reply") { loadFrom(r); editing = true }
             } else {
@@ -90,7 +96,8 @@ struct EventRegistrationCard: View {
                     if familyYes {
                         Note("Added from your profile: \(familyWords(fam, female: female)) = \(fam.size) people " +
                              "(\(adultsKids(1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids, fam.childKids))).")
-                        FamilyCountsEditor(fam: fam, adults: $editAdults, kids: $editKids)
+                        if p.collectsFee { FeeFamilyCountsEditor(fam: fam, freeUnder: V241.freeUnder(p), adults: $editAdults, kids: $editKids, free: $editFree) }   // 2.4.1 #84
+                        else { FamilyCountsEditor(fam: fam, adults: $editAdults, kids: $editKids) }
                     }
                     if let sr = spouseRow.value, sr.attending, sr.familyComing, !sr.coupleKey.isEmpty {
                         Note("Your \(female ? "husband" : "wife") has already added your family. Your family is counted only once.")
@@ -102,6 +109,15 @@ struct EventRegistrationCard: View {
                     if !familyYes {
                         Field("How many people (including you)", Binding(get: { people }, set: { people = String($0.filter { $0.isNumber }.prefix(2)) }),
                               keyboard: .numberPad)
+                        if p.collectsFee {   // 2.4.1 #84
+                            CountStepper(label: "Small kids (under \(V241.freeUnder(p)), free)", value: $editFree, range: 0...max(min((Int(people) ?? 1) - 1, 49), 0))
+                        }
+                    }
+                    if p.collectsFee {   // 2.4.1 #84 "You pay AED X", same line style as the headcount
+                        let baseA = family.map { 1 + ($0.hasSpouse ? 1 : 0) + $0.adultKids } ?? 1
+                        let tot = familyYes ? (editAdults ?? baseA) + (editKids ?? family?.childKids ?? 0) + editFree : max(Int(people) ?? 1, 1)
+                        let fr = V241.clampFree(tot, editFree)
+                        Text("You pay " + Pay.aed(V241.due(p.feeAmount, tot, fr)) + " for " + V241.payWords(tot - fr, fr)).font(.system(size: 14, weight: .semibold)).foregroundColor(.violet)
                     }
                     if p.asksFood {   // 2.3.2 #77
                         Text("Food").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
@@ -123,7 +139,9 @@ struct EventRegistrationCard: View {
                         do {
                             try await Graph.events.save(p.id, attending: choice == ATTENDING, people: n, food: p.asksFood ? food : Food.none, foodNotes: p.asksFood ? notes : "", isNew: isNew,
                                                         familyComing: familyYes,
-                                                        adultsOverride: familyYes ? editAdults : nil, kidsOverride: familyYes ? editKids : nil)
+                                                        adultsOverride: familyYes ? (p.collectsFee && editFree > 0 ? (editAdults ?? (1 + (family?.hasSpouse == true ? 1 : 0) + (family?.adultKids ?? 0))) : editAdults) : nil,
+                                                        kidsOverride: familyYes ? (p.collectsFee ? ((editKids != nil || editFree > 0) ? (editKids ?? family?.childKids ?? 0) + editFree : nil) : editKids) : nil,
+                                                        freeKids: p.collectsFee && choice == ATTENDING ? editFree : 0)
                             editing = false; Toast.show("Thank you. Your reply is saved.")
                         } catch { self.error = "Could not save your reply: \(error.localizedDescription)" }
                         busy = false
@@ -150,6 +168,8 @@ struct EventAttendeesScreen: View {
     @StateObject private var log: LiveList<RegistrationLog>
     @StateObject private var att: AttendanceStore
     @State private var tab = 0
+    @State private var feeRows: [String: EventAttendee] = [:]   // 2.4.1 #84 #85 (from the Worker)
+    @State private var feeReload = 0
 
     init(postId: String) {
         self.postId = postId
@@ -197,6 +217,9 @@ struct EventAttendeesScreen: View {
                         }
                     } }
                     AttendancePanel(store: att, uids: yes.map { $0.uid }, people: hc.total)   // 2.3.0 #45
+                        .task(id: feeReload) {   // 2.4.1 #84 #85: due per family + "I paid" to confirm (fee events)
+                            if post.value?.collectsFee == true, let f = await V240Api.eventFees(postId) { feeRows = Dictionary(f.attending.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a }) }
+                        }
                     PillTabs(labels: ["Attending", "Not attending", "Log"], index: tab) { tab = $0 }
                     switch tab {
                     case 0:
@@ -211,6 +234,10 @@ struct EventAttendeesScreen: View {
                                 if askFood && !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 Note("Updated \(fmtDateTime(r.updatedAt))")
                                 AttendanceToggles(store: att, uid: r.uid)
+                                if let a = feeRows[r.uid] {   // 2.4.1 #84 #85
+                                    Note("Pays " + Pay.aed(a.due) + " for " + V241.payWords(a.payers, a.freeKids) + " · " + (a.status == "received" ? "✓ Received" : a.status == "pending" ? "says paid, to confirm" : "unpaid"))
+                                    FeeDecisionPills(eventId: postId, uid: r.uid, status: a.status) { feeReload += 1 }
+                                }
                             }
                         }
                     case 1:

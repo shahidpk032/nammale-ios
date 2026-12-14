@@ -18,7 +18,9 @@ struct Payment: Identifiable {
 }
 // 2.4.0 #83 event fee collection (list from the Worker: organisers cannot read other members' payments or cards)
 struct EventPaid: Identifiable { let uid: String; let name: String; let memberNo: String; let amount: Double; let at: Date; var id: String { uid } }
-struct EventAttendee: Identifiable { let uid: String; let name: String; let memberNo: String; let people: Int; var id: String { uid } }
+struct EventAttendee: Identifiable { let uid: String; let name: String; let memberNo: String; let people: Int; var id: String { uid }
+    // 2.4.1 #84 #85 (from the Worker): due = fee x payers, small kids free, checked in by the event QR, unpaid / pending / received
+    var due: Double = 0; var payers: Int = 0; var freeKids: Int = 0; var attended = false; var status = "unpaid" }
 struct EventFees { let paidCount: Int; let total: Double; let paid: [EventPaid]; let attending: [EventAttendee] }
 
 enum V240Api {
@@ -44,7 +46,9 @@ enum V240Api {
         let paid = (o["paid"] as? [[String: Any]] ?? []).map { EventPaid(uid: $0["uid"] as? String ?? "", name: $0["name"] as? String ?? "", memberNo: $0["memberNo"] as? String ?? "",
             amount: ($0["amount"] as? NSNumber)?.doubleValue ?? 0, at: Date(timeIntervalSince1970: (($0["at"] as? NSNumber)?.doubleValue ?? 0) / 1000)) }
         let att = (o["attending"] as? [[String: Any]] ?? []).map { EventAttendee(uid: $0["uid"] as? String ?? "", name: $0["name"] as? String ?? "", memberNo: $0["memberNo"] as? String ?? "",
-            people: max(1, (($0["people"] as? NSNumber)?.intValue ?? 1))) }
+            people: max(1, (($0["people"] as? NSNumber)?.intValue ?? 1)), due: ($0["due"] as? NSNumber)?.doubleValue ?? 0,
+            payers: ($0["payers"] as? NSNumber)?.intValue ?? max(1, (($0["people"] as? NSNumber)?.intValue ?? 1)), freeKids: ($0["freeKids"] as? NSNumber)?.intValue ?? 0,
+            attended: ($0["attended"] as? Bool) == true, status: ($0["status"] as? String) ?? "unpaid") }
         return EventFees(paidCount: (o["paidCount"] as? NSNumber)?.intValue ?? 0, total: (o["total"] as? NSNumber)?.doubleValue ?? 0, paid: paid, attending: att)
     }
 }
@@ -462,10 +466,10 @@ private struct EventQrBox: View {
     let postId: String
     var body: some View {
         VStack(spacing: 8) {
-            QrImage(payload: Pay.eventLink(postId), size: 170).padding(14)
+            QrImage(payload: V241.checkinLink(postId), size: 170).padding(14)   // 2.4.1 #85: scanning at the event checks the member in
                 .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.line, lineWidth: 1))
-            Note("Scan with the phone camera to open this event in the app.")
+            Note("At the event, members scan this with the phone camera (or Scan event QR in the app) to check in and see what they pay.")
         }.frame(maxWidth: .infinity)
     }
 }
@@ -475,29 +479,32 @@ struct EventFeeCard: View {
     let p: Post
     let canCollect: Bool
     let onCollect: () -> Void
+    var previewMe: FeeMe? = nil   // 2.4.1
     @StateObject private var store: EventFeeStore
     @State private var showQr = false
-    init(p: Post, canCollect: Bool, onCollect: @escaping () -> Void) {
-        self.p = p; self.canCollect = canCollect; self.onCollect = onCollect
+    init(p: Post, canCollect: Bool, previewMe: FeeMe? = nil, onCollect: @escaping () -> Void) {
+        self.p = p; self.canCollect = canCollect; self.onCollect = onCollect; self.previewMe = previewMe
         _store = StateObject(wrappedValue: EventFeeStore(postId: p.id))
     }
     var body: some View {
         NtCard {
             Heading("Event fee")
-            Text("Fee: " + Pay.aed(p.feeAmount) + " per person · Paid: \(store.paid) · " + Pay.aed(store.total) + " total")
+            Text("Fee: " + Pay.aed(p.feeAmount) + " per person" + (V241.freeUnder(p) > 0 ? " (kids under \(V241.freeUnder(p)) free)" : "") + " · Paid: \(store.paid) · " + Pay.aed(store.total) + " total")
                 .font(.system(size: 14, weight: .semibold)).foregroundColor(.violet)
             if showQr { EventQrBox(postId: p.id) }
             HStack(spacing: 10) {
                 Pill(text: showQr ? "Hide event QR" : "Event QR", filled: false, expand: true) { showQr.toggle() }
                 if canCollect { Pill(text: "Collect", filled: true, expand: true, onClick: onCollect) }
             }
-            Note("Cash only. The organiser scans your Member Card QR and the app records it; your receipt shows in My payments. No online payment.")
+            MemberFeeSection(p: p, preview: previewMe)   // 2.4.1 #84 #85
+            Note("Pay in cash or by bank transfer, then tap I paid. The organiser confirms it and your receipt shows in My payments. No online payment.")
         }
     }
 }
 
 private struct FeeMemberRow: View {
     let name: String, sub: String, paid: Bool
+    var status = "unpaid"   // 2.4.1
     var body: some View {
         HStack(spacing: 0) {
             Text(Pay.initials(name)).font(.system(size: 14, weight: .bold)).foregroundColor(.indigo).frame(width: 40, height: 40).background(Circle().fill(Color.lavenderChip))
@@ -506,7 +513,7 @@ private struct FeeMemberRow: View {
                 Text(sub).font(.system(size: 12)).foregroundColor(.muted)
             }.padding(.horizontal, 12)
             Spacer()
-            if paid { TagChip("Paid", bg: .onlineGreen, fg: .white) } else { TagChip("Pending", bg: Color(argb: 0x99FDD95E)) }
+            if paid { TagChip("✓ Paid", bg: .onlineGreen, fg: .white) } else { TagChip(status == "pending" ? "Pending" : "Unpaid", bg: Color(argb: 0x99FDD95E)) }
         }.padding(14).frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
     }
 }
@@ -520,6 +527,11 @@ struct EventCollectScreen: View {
     @State private var failed = false
     @State private var filter = "Paid"
     @State private var showQr = false
+    @State private var reload = 0   // 2.4.1: after Received / Not received
+    private func famLine(_ a: EventAttendee) -> String {
+        (a.memberNo.isBlank ? "" : a.memberNo + " · ") + "\(a.people) " + (a.people == 1 ? "person" : "people") + (a.freeKids > 0 ? " (\(a.freeKids) free)" : "")
+            + (a.due > 0 ? " · " + Pay.aed(a.due) : "") + (a.attended ? " · ✓ Attended" : "")
+    }
     var body: some View {
         Screen("Collect", onBack: { nav.back() }) {
             if let e = ev {
@@ -528,7 +540,8 @@ struct EventCollectScreen: View {
                 } else {
                     Text(e.title).font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
                     let paidUids = Set(fees?.paid.map { $0.uid } ?? [])
-                    let unpaid = (fees?.attending ?? []).filter { !paidUids.contains($0.uid) }
+                    let unpaid = (fees?.attending ?? []).filter { !paidUids.contains($0.uid) && $0.status != "pending" }
+                    let toConfirm = (fees?.attending ?? []).filter { !paidUids.contains($0.uid) && $0.status == "pending" }   // 2.4.1 #85
                     GradientCard {
                         Text("Fee " + Pay.aed(e.feeAmount) + " per person · cash").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                         Text(Pay.aed(fees?.total ?? 0)).font(.system(size: 28, weight: .bold)).foregroundColor(.white)
@@ -536,6 +549,7 @@ struct EventCollectScreen: View {
                         HStack(spacing: 10) {
                             FeeStat(label: "Paid", value: "\(fees?.paidCount ?? 0) members")
                             if !(fees?.attending ?? []).isEmpty { FeeStat(label: "Unpaid", value: "\(unpaid.count) attending") }
+                            if !toConfirm.isEmpty { FeeStat(label: "To confirm", value: "\(toConfirm.count) paid?") }
                         }.padding(.top, 8)
                     }
                     HStack(spacing: 10) {
@@ -544,21 +558,27 @@ struct EventCollectScreen: View {
                     }
                     if showQr { NtCard { EventQrBox(postId: postId) } }
                     if let f = fees {
-                        ChipRow(options: f.attending.isEmpty ? ["Paid"] : ["Paid", "Unpaid"], selected: filter) { filter = $0 }
-                        if filter == "Unpaid" && !f.attending.isEmpty {
+                        ChipRow(options: f.attending.isEmpty ? ["Paid"] : ["Paid", "Unpaid", "To confirm"], selected: filter) { filter = $0 }
+                        if filter == "To confirm" && !f.attending.isEmpty {   // 2.4.1 #85 Received / Not received per family
+                            if toConfirm.isEmpty { Empty("No one is waiting. When a member taps I paid, they show here.") }
+                            ForEach(toConfirm) { a in
+                                FeeMemberRow(name: a.name, sub: famLine(a), paid: false, status: "pending")
+                                FeeDecisionPills(eventId: postId, uid: a.uid, status: a.status) { reload += 1 }
+                            }
+                        } else if filter == "Unpaid" && !f.attending.isEmpty {
                             if unpaid.isEmpty { Empty("Everyone who said they are attending has paid.") }
-                            ForEach(unpaid) { a in FeeMemberRow(name: a.name, sub: (a.memberNo.isBlank ? "" : a.memberNo + " · ") + "\(a.people) " + (a.people == 1 ? "person" : "people"), paid: false) }
+                            ForEach(unpaid) { a in FeeMemberRow(name: a.name, sub: famLine(a), paid: false) }
                         } else {
                             if f.paid.isEmpty { Empty("No payments recorded for this event yet. Tap Scan member QR to record the first one.") }
                             ForEach(f.paid) { r in FeeMemberRow(name: r.name, sub: (r.memberNo.isBlank ? "" : r.memberNo + " · ") + Pay.aed(r.amount) + " · " + Pay.fmt(r.at, "dd MMM, HH:mm"), paid: true) }
                         }
                     } else { Empty(failed ? "Could not load the list. Check your connection." : "Loading…") }
-                    Note("Cash only. The app records what you enter; it cannot check the cash. Each member gets a notification and a receipt in My payments.")
+                    Note("Members pay in cash or by transfer and tap I paid. Tap Received only when you have the money; the member gets a notification and a receipt in My payments.")
                 }
             } else { Empty("Loading…") }
         }
         .task { ev = await Graph.posts.get(postId) }
-        .task { if let f = await V240Api.eventFees(postId) { fees = f } else { failed = true } }
+        .task(id: reload) { if let f = await V240Api.eventFees(postId) { fees = f } else { failed = true } }
     }
 }
 

@@ -5,6 +5,8 @@ import FirebaseAuth
 enum DeepLink: Equatable {
     /// https://my-thekkepuram.web.app/p/<postId>
     case openPost(String)
+    /// 2.4.1 #85: the event QR at the venue (/p/<id>?checkin=1): open the event and check the member in
+    case checkinPost(String)
     /// https://my-thekkepuram.web.app/invite?e=<email>&by=<uid> (WhatsApp fallback invite)
     case inviteInfo(email: String, by: String)
     /// Firebase email sign-in link (https://my-thekkepuram.firebaseapp.com/__/auth/links?...)
@@ -21,7 +23,7 @@ enum DeepLinks {
         }
         let segs = url.pathComponents.filter { $0 != "/" }
         let q = query(url)
-        if segs.count >= 2 && segs[0] == "p" && !segs[1].isBlank { return .openPost(segs[1]) }
+        if segs.count >= 2 && segs[0] == "p" && !segs[1].isBlank { return q["checkin"] == "1" ? .checkinPost(segs[1]) : .openPost(segs[1]) }
         if segs.first == "p", let id = q["id"], !id.isBlank { return .openPost(id) }
         if segs.first == "invite" { return .inviteInfo(email: (q["e"] ?? "").lowercased(), by: q["by"] ?? "") }
         // custom scheme mythekkepuram://p/<id>
