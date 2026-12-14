@@ -25,6 +25,7 @@ enum Route: Hashable {
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
+    case funWq(String)   // 2.4.2 #88 Weekly Quiz (games removed; the old game routes open Funtime)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
     var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
@@ -336,12 +337,8 @@ struct RouteView: View {
         case .walkers: WalkersScreen()
         case .funtime: FuntimeScreen()
         case .funQuiz(let seed, let ch): QuizScreen(seedArg: seed, ch: ch)
-        case .fun2048(let seed, let ch): Game2048Screen(seedArg: seed, ch: ch)
-        case .funSnake(let seed, let ch): SnakeScreen(seedArg: seed, ch: ch)
-        case .funSudoku(let seed, let level, let ch): SudokuScreen(seedArg: seed, levelArg: level, ch: ch)
-        case .funTtt: TttLobbyScreen()
-        case .funTttPhone: TttPhoneScreen()
-        case .funTttGame(let id): TttGameScreen(id: id)
+        case .fun2048, .funSnake, .funSudoku, .funTtt, .funTttPhone, .funTttGame: FuntimeScreen()   // 2.4.2: games removed
+        case .funWq(let t): WeeklyQuizScreen(topic: t)
         case .funBoards: FunBoardsScreen()
         case .saved: SavedScreen()
         case .blocked: BlockedScreen()
