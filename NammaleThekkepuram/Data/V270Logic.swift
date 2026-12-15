@@ -16,6 +16,9 @@ struct SmPrice {
     var at: Int64 = 0
     var byName = ""
     var trusted = false
+    /// 2.7.0 #109: prices fetched from a supermarket website carry its page and the fetch date (member posts leave these empty)
+    var sourceUrl = ""
+    var fetched = ""
     /// price per kg / litre / piece, nil when the size can't be read
     var unitPrice: Double? { SmLogic.unitPrice(price, size.isBlank ? (SmLogic.essential(itemKey)?.unit ?? "") : size) }
 }
