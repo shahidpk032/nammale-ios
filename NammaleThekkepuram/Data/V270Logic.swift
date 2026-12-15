@@ -2,7 +2,7 @@ import Foundation
 
 // =====================================================================================
 // 2.7.0 pure logic (port of android data/V270Logic.kt; no UI, no Firebase).
-// #109 supermarket prices, #103 event auto-attendance window + geofence dwell, #108 airline sites,
+// #109 supermarket prices, #103 event auto-attendance window + geofence dwell,
 // #110 Blood removal, #104 moderation visibility.
 // =====================================================================================
 
@@ -196,36 +196,6 @@ enum AttRules {
         let a = s1 * s1 + cos(lat1 * rad) * cos(lat2 * rad) * s2 * s2
         return 2 * r * asin(min(1, a.squareRoot()))
     }
-}
-
-// ------------------------------------------------------------------ #108 airline's own booking site
-enum AirlineSites {
-    /// IATA code -> the airline's own website. Only official airline domains, never an aggregator.
-    private static let sites: [String: String] = [
-        "IX": "https://www.airindiaexpress.com/",
-        "AI": "https://www.airindia.com/",
-        "6E": "https://www.goindigo.in/",
-        "EK": "https://www.emirates.com/ae/english/",
-        "FZ": "https://www.flydubai.com/en/",
-        "G9": "https://www.airarabia.com/en",
-        "3L": "https://www.airarabia.com/en",
-        "EY": "https://www.etihad.com/en-ae/",
-        "SG": "https://www.spicejet.com/",
-        "WY": "https://www.omanair.com/",
-        "QR": "https://www.qatarairways.com/",
-        "GF": "https://www.gulfair.com/",
-        "SV": "https://www.saudia.com/",
-        "J9": "https://www.jazeeraairways.com/",
-        "KU": "https://www.kuwaitairways.com/",
-        "QP": "https://www.akasaair.com/",
-        "OV": "https://www.salamair.com/",
-        "XY": "https://www.flynas.com/",
-        "UL": "https://www.srilankan.com/",
-    ]
-    private static func k(_ code: String) -> String { code.trimmingCharacters(in: .whitespaces).uppercased() }
-    static func has(_ code: String) -> Bool { sites[k(code)] != nil }
-    /// The airline's own booking page for this fare, or nil for an unknown airline (the app then keeps the old Book link).
-    static func url(_ code: String) -> String? { sites[k(code)] }
 }
 
 // ------------------------------------------------------------------ #110 Blood removed, #104 moderation
