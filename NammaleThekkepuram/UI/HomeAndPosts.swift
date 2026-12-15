@@ -404,6 +404,8 @@ struct PostDetailScreen: View {
         .confirm($confirmSpec)
         // 2.0.5: reason chips; one report per member; 3 reports hide the post until an admin reviews it
         .sheet(isPresented: $reporting) { if let p = live.value { ReportSheet(p: p) } }
+        // 2.5.1 #97: opening a post marks it read on this iPhone (its cards then show dimmed)
+        .onAppear { ReadPosts.shared.mark(id) }
     }
 
     @ViewBuilder

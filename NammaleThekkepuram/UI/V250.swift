@@ -258,6 +258,7 @@ final class PodcastPlayer: ObservableObject {
     @MainActor func play(_ ep: Episode) async -> String? {
         stop()
         id = ep.id; title = ep.title; loading = true
+        DrivePrefs.markPlayed(ep.id)   // 2.5.1 #98: a played episode is not suggested on a long drive
         let url: URL
         let f = PodcastStore.localFile(ep.id)
         if FileManager.default.fileExists(atPath: f.path) { url = f } else {

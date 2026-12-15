@@ -60,7 +60,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>The app does not write anything to Apple Health. It only reads your step count for Walkers.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>If Apple Health is not available, Walkers counts your daily steps with the iPhone motion sensor. The Altitude tool in Tools also reads the barometer. Steps stay on this iPhone unless you join the leaderboard.</string>
+	<string>If Apple Health is not available, Walkers counts your daily steps with the iPhone motion sensor. The Altitude tool in Tools also reads the barometer. Motion detection also notices a long car drive so the app can quietly suggest a Thekkepuram Podcast episode (you can turn this off in Settings). Steps stay on this iPhone unless you join the leaderboard.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used when you tap "Speak in Malayalam" to turn a voice note into a post, by the Sound meter in Tools to show the noise level (nothing is recorded or saved by the Sound meter), and when you record a Thekkepuram Podcast episode.</string>
 	<key>NSCameraUsageDescription</key>

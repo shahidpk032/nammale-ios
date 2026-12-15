@@ -8,6 +8,10 @@ struct CompactHomeCard: View {
     let onOpen: () -> Void
     @State private var thumb: UIImage? = nil
     var body: some View {
+        // 2.5.1 #97: dimmed once opened, small unread dot on the left while unread (still tappable)
+        ReadStateCard(postId: p.id) { card }
+    }
+    private var card: some View {
         NtCard(onClick: onOpen) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {

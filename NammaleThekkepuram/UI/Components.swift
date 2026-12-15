@@ -294,6 +294,10 @@ struct PostCard: View {
     /// 2.3.3: News posted by a member (not auto news from news sites) gets a soft lavender card background
     private var memberNews: Bool { p.cat == .news && !p.isAuto && !p.posterUid.isBlank }
     var body: some View {
+        // 2.5.1 #97: dimmed once opened, small unread dot on the left while unread (still tappable)
+        ReadStateCard(postId: p.id) { card }
+    }
+    private var card: some View {
         NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .white) {
             HStack(spacing: 6) {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))

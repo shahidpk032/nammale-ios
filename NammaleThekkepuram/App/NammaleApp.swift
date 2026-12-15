@@ -123,7 +123,7 @@ struct NammaleApp: App {
         WindowGroup {
             AppRoot()
                 .dynamicTypeSize(...DynamicTypeSize.large)   // 2.3.0 #37
-                .onAppear { Session.shared.start() }
+                .onAppear { Session.shared.start(); DriveNudge.shared.sync() }   // 2.5.1 #98
                 .onOpenURL { url in
                     if GIDSignIn.sharedInstance.handle(url) { return }
                     AppLinks.handle(url)
@@ -135,6 +135,7 @@ struct NammaleApp: App {
         .onChange(of: phase) { p in
             // 2.3.0 #38: never leave a stuck app icon badge
             if p == .active {
+                DriveNudge.shared.onActive()   // 2.5.1 #98 long-drive podcast suggestion
                 UNUserNotificationCenter.current().setBadgeCount(0)
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()
             }
