@@ -23,6 +23,7 @@ enum Route: Hashable {
     case memberCard, payments, receipt(String), adminPayments, adminRecordPayment, adminDuplicates   // 2.4.0 #29 #80 #82
     case eventCollect(String), eventRecord(String)   // 2.4.0 #83 event fee collection by QR
     case tools, tool(String), adminTopMember   // 2.4.2 #89 phone tools, #90 weekly top member
+    case dua, podcast, podcastEp(String), podcastUpload, ramadan   // 2.5.0 #92 #93 #96
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -51,6 +52,7 @@ enum Route: Hashable {
         case "more": return .more
         case "cat": if seg.count > 1, let f = q["focus"], !f.isEmpty { return .catFocus(seg[1], f) }; return seg.count > 1 ? .cat(seg[1]) : nil
         case "post": return seg.count > 1 ? .post(seg[1]) : nil
+        case "create" where seg.count > 1 && seg[1] == "podcast": return .podcastUpload   // 2.5.0 #93
         case "create": return .create(cat: q["cat"], share: q["share"] == "1", edit: q["edit"], urgent: q["urgent"] == "1")
         case "myposts": return .myposts
         case "rate": return .rate(seg.count > 1 ? seg[1] : "gold")
@@ -64,6 +66,9 @@ enum Route: Hashable {
         case "history": return .history
         case "tools": return seg.count > 1 ? .tool(seg[1]) : .tools   // 2.4.2 #89
         case "diaries": return .diaries   // 2.3.0 #43
+        case "dua": return .dua   // 2.5.0 #92
+        case "podcast": return seg.count > 1 ? .podcastEp(seg[1]) : .podcast   // 2.5.0 #93
+        case "ramadan": return .ramadan   // 2.5.0 #96
         case "match": return .match   // 2.3.1 #70 #71 #72
         case "card": return .memberCard   // 2.4.0 #29
         case "payments": return .payments   // 2.4.0 #80 (payment push opens it)
@@ -319,6 +324,11 @@ struct RouteView: View {
         case .askai: AskAiScreen()
         case .history: HistoryScreen()
         case .diaries: DiariesScreen()
+        case .dua: DuaScreen()   // 2.5.0 #92
+        case .podcast: PodcastScreen()   // 2.5.0 #93
+        case .podcastEp(let id): PodcastPlayerScreen(id: id)
+        case .podcastUpload: PodcastUploadScreen()
+        case .ramadan: RamadanScreen()   // 2.5.0 #96
         case .memberCard: MemberCardScreen()
         case .payments: MyPaymentsScreen()
         case .receipt(let id): ReceiptScreen(id: id)

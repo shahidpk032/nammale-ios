@@ -14,7 +14,7 @@ enum AdPages {
     /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
     static func shows(_ r: Route) -> Bool {
         switch r {
-        case .home, .emergency, .create, .profile, .blocked, .rules: return false
+        case .home, .emergency, .create, .podcastUpload, .profile, .blocked, .rules: return false
         case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember: return false
         default: return true
         }

@@ -377,6 +377,7 @@ struct NotificationSettingsScreen: View {
                 if Access.canSeeLadies() { SwitchRow(label: "Ladies Only", checked: local.notif(NotifKeys.ladies)) { set(NotifKeys.ladies, $0) } }
                 Divider().background(Color.line)
                 SwitchRow(label: "Rate alerts", checked: local.notif(NotifKeys.rates), sub: "Gold, petrol and INR targets you set") { set(NotifKeys.rates, $0) }
+                SwitchRow(label: "Big rate moves", checked: local.notif(NotifKeys.bigmove), sub: "Gold or exchange rate moves more than 5% in a day, up or down") { set(NotifKeys.bigmove, $0) }   // 2.5.0 #94
                 SwitchRow(label: "Daily morning digest", checked: local.notif(NotifKeys.digest), sub: "One summary around 7:30 am") { set(NotifKeys.digest, $0) }
                 if session.state.isAdmin {
                     SwitchRow(label: "New members", checked: local.notif(NotifKeys.members), sub: "Admins: a member is waiting for approval") { set(NotifKeys.members, $0) }

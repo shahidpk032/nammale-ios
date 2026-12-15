@@ -238,6 +238,7 @@ enum NotifKeys {
     static let ladies = "ladies"
     static let rates = "rates"
     static let digest = "digest"
+    static let bigmove = "bigmove"   // 2.5.0 #94 automatic >5% gold / exchange move alert (topic alert_bigmove)
     static let carpool = "carpool"
     // 2.0.5: one switch per tab
     static let innovation = "innovation"

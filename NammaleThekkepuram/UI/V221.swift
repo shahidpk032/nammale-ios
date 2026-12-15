@@ -55,6 +55,8 @@ func tileSymbol(_ route: String) -> String {
     case "govt": return "building.columns.fill"
     case "walkers": return "figure.walk"
     case "history": return "book.closed.fill"
+    case "dua": return "book.fill"   // 2.5.0 #92
+    case "podcast": return "mic.fill"   // 2.5.0 #93
     default: return "star.fill"
     }
 }

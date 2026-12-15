@@ -40,6 +40,7 @@ private struct AdminRow: View {
 struct AdminPanelScreen: View {
     @EnvironmentObject var nav: Nav
     @StateObject private var pendingUsers = LiveList<UserProfile>(Graph.admin.pendingUsersQuery) { $0.users() }
+    @StateObject private var podPending = LiveList<Episode>(Graph.db.collection("podcasts").whereField("status", isEqualTo: "pending")) { $0.documents.map { Episode.from($0) } }   // 2.5.0 #93
     @StateObject private var pendingPosts = LiveList<Post>(Graph.admin.postsByStatus("pending")) { $0.posts() }
     @StateObject private var reports = LiveList<Report>(Graph.admin.reportsQuery, map: AdminRepo.mapReports)
     @StateObject private var flagged = LiveList<Post>(Graph.admin.aiFlaggedQuery) { $0.posts() }
@@ -55,6 +56,7 @@ struct AdminPanelScreen: View {
             AdminRow(emoji: "💰", label: "Payments", count: nil) { nav.go(.adminPayments) }   // 2.4.0 #80
             AdminRow(emoji: "🏆", label: "Weekly top member", count: nil) { nav.go(.adminTopMember) }   // 2.4.2 #90
             AdminRow(emoji: "🙋", label: "Join approvals", count: pendingUsers.items.count) { nav.go(.adminApprovals) }
+            AdminRow(emoji: "🎙️", label: "Podcast approvals", count: podPending.items.count) { nav.go(.podcast) }   // 2.5.0 #93
             AdminRow(emoji: "📝", label: "Post approvals", count: pendingPosts.items.count) { nav.go(.adminPosts) }
             AdminRow(emoji: "🚩", label: "Flagged, reported and AI-flagged posts",
                      count: hidden.items.count + reports.items.count + flagged.items.filter { $0.status != "rejected" }.count) { nav.go(.adminReports) }

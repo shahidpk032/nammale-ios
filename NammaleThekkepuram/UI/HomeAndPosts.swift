@@ -79,6 +79,9 @@ private func homeTiles(canSeeLadies: Bool) -> [Tile] {
         Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
         // 2.3.0 #43: Thekkepuram Diaries (community photo gallery)
         Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
+        // 2.5.0 #92 #93: Dua and Thekkepuram Podcast in the next free grid slots, same style
+        Tile(label: "Dua", emoji: "🤲", tint: .yellow, route: "dua"),
+        Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast"),
         // There is no Ladies Discounts tile: it is a tab inside Ladies Only.
     ]
 }
@@ -151,6 +154,7 @@ struct HomeScreen: View {
                     Spacer(minLength: 4)
                     HomeBadgesPill(uid: me?.uid ?? "")
                 }.padding(.horizontal, 12)
+                RamadanHomeCard { nav.go(.ramadan) }   // 2.5.0 #96 shown only during Ramadan
                 tiles(canSeeLadies: Access.canSeeLadies())
                 TopMemberCard()   // 2.4.2 #90 weekly top member (hidden when there is none)
                 HStack {
