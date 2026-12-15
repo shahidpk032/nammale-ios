@@ -42,7 +42,7 @@ enum V260Lang {
 struct SuggestedCategoryLabel: View {
     let p: Post
     var body: some View {
-        if let s = Cat.allCases.first(where: { $0.rawValue == p.suggestedCategory }), s != p.cat {
+        if let s = Cat.allCases.first(where: { $0.rawValue == p.suggestedCategory }), s != p.cat, s != .blood {   // 2.7.0 #110
             Text("Suggested category: \(s.label)").font(.system(size: 12)).foregroundColor(.muted)
         }
     }
@@ -230,7 +230,7 @@ enum WelcomeBack {
         let l = await AI.oneLine("welcome|\(Graph.uid ?? "")|\(Int64(returnAt()))",
             prompt: "Welcome a member back after \(days) days away. First name: \(me.firstName.ifBlank("friend")). " +
                 "New community posts since then: \(fresh.count). New jobs matching their skills: \(jobs). " +
-                "Mention the most useful of these in one line.")
+                "Mention the most useful of these in one line." + (Suggest.shared.welcome.map { " Also suggested for them: " + $0 + "." } ?? ""))   // 2.7.0 #105
         if let l = l { save(l) }
         return l
     }

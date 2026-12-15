@@ -34,6 +34,7 @@ struct FirstAchievementRow: View {
 /// #10 Indigo vector icons (SF Symbols) inside the same pastel tile circles.
 func tileSymbol(_ route: String) -> String {
     switch route {
+    case "supermarket": return "cart.fill"   // 2.7.0 #109
     case "cat/help": return "hand.raised.fill"
     case "cat/blood": return "drop.fill"
     case "cat/rooms": return "bed.double.fill"

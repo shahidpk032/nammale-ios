@@ -100,7 +100,9 @@ struct FlightsScreen: View {
                     FlightCard(r: r, hasAlert: vm.alerts.contains { $0.from == r.from && $0.to == r.to && $0.on },
                                onBook: {
                                    let url: String
-                                   if let rf = rf { url = FlightSearch.bookUrl(r.from, r.to, departIso: rf.departAt, returnIso: isReturn ? rf.returnAt : nil) }
+                                   // 2.7.0 #108: book on the airline's own website when the fare's airline is known
+                                   if let own = AirlineSites.url(rf?.airline ?? r.best?.airline ?? "") { url = own }
+                                   else if let rf = rf { url = FlightSearch.bookUrl(r.from, r.to, departIso: rf.departAt, returnIso: isReturn ? rf.returnAt : nil) }
                                    else if let d = depart {
                                        url = FlightSearch.bookUrl(r.from, r.to, departIso: FlightSearch.iso(d.0),
                                                                   returnIso: isReturn ? ret.map { FlightSearch.iso($0.0) } : nil)
@@ -164,6 +166,11 @@ private struct FlightCard: View {
                         if r.updatedAt > 0 { Text("Updated \(timeAgo(r.updatedAt))").font(.system(size: 12)).foregroundColor(.muted) }
                     } else {
                         Text("Fare not available yet").font(.system(size: 14)).foregroundColor(.muted)
+                    }
+                    // 2.7.0 #108: say where Book goes (same muted 12 pt line)
+                    let code = range?.airline ?? r.best?.airline ?? ""
+                    if AirlineSites.has(code) && (range != nil || (!searched && r.best != nil)) {
+                        Text("Book opens " + Airlines.name(code) + "'s own website").font(.system(size: 12)).foregroundColor(.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

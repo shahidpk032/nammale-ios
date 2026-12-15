@@ -61,7 +61,7 @@ private enum TileUse {
 private func homeTiles(canSeeLadies: Bool) -> [Tile] {
     func c(_ cat: Cat) -> Tile { Tile(label: cat.label, emoji: cat.emoji, tint: cat.tint, route: "cat/\(cat.rawValue)") }
     return [
-        c(.help), c(.blood), c(.rooms), c(.jobs),
+        c(.help), c(.rooms), c(.jobs),   // 2.7.0 #110: Blood Needed tile removed
         c(.businesses), Tile(label: "Our Businesses", emoji: Cat.ourBusinesses.emoji, tint: .sky, route: "biz"), c(.events), c(.demise),
         // 2.0.7: Funtime replaces the Prayer Times tile (Prayer stays in the bottom nav)
         Tile(label: "Funtime", emoji: "🎯", tint: .yellow, route: "funtime"), c(.classifieds), c(.news),
@@ -82,6 +82,8 @@ private func homeTiles(canSeeLadies: Bool) -> [Tile] {
         // 2.5.0 #92 #93: Dua and Thekkepuram Podcast in the next free grid slots, same style
         Tile(label: "Dua", emoji: "🤲", tint: .yellow, route: "dua"),
         Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast"),
+        // 2.7.0 #109: Supermarket prices in the next free grid slot, same style
+        Tile(label: "Supermarket", emoji: "🛒", tint: .pink, route: "supermarket"),
         // There is no Ladies Discounts tile: it is a tab inside Ladies Only.
     ]
 }
@@ -388,7 +390,9 @@ private struct CategoryList: View {
                         let divider = cat == nil ? -1 : dividerIndex(list, since: since)
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
                             if i == divider { NewSinceDivider() }
-                            JobMatchLine(skills: JobMatch.matches(p, jobTerms))   // 2.6.0 #100: shown only on matching jobs
+                            let jm = JobMatch.matches(p, jobTerms)
+                            JobMatchLine(skills: jm)   // 2.6.0 #100: shown only on matching jobs
+                            SuggestLine(p: p, shownMatch: !jm.isEmpty)   // 2.7.0 #105
                             PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
                                      onCall: { Outbound.call(Outbound.contactFor(p)) },
                                      onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
@@ -406,6 +410,7 @@ private struct CategoryList: View {
         }
         .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) } }
         .task(id: "\(query)|\(vm.posts != nil)") { await runSmartSearch() }
+        .task { await Suggest.shared.refresh() }   // 2.7.0 #105 server suggestions
         .fab(cat == nil ? Route.create(cat: nil, share: false, edit: nil)
              : (cat!.adminPostOnly && !session.state.isAdmin) ? nil : Route.create(cat: cat!.rawValue, share: false, edit: nil))
     }
@@ -457,12 +462,13 @@ struct PostDetailScreen: View {
             }
             if let s = statusLabel(p), mine || session.state.isAdmin { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             if p.pinned || p.resolved { HStack(spacing: 6) { PostTopChips(p: p) } }
-            if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo) }
+            if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo).modifier(NoAdsWhileShown()) }   // 2.7.0 #111
             Text(p.title).font(.system(size: 21, weight: .bold)).foregroundColor(.ink)
             PostPhoto(p: p)
             SuggestedCategoryLabel(p: p)   // 2.6.0 #102 (nothing when missing or the same)
             PostBody260(p: p)   // 2.3.1 #66 links; 2.6.0 cleaned_text + "Original", translate link
             SkillChips(p: p) { s in nav.go(.catSearch("jobs", s)) }   // 2.6.0 #102 extracted_skills
+            PostAiLines(p: p, mine: mine, isAdmin: session.state.isAdmin)   // 2.7.0 #111 quiet AI lines + #104 soft warning (nothing when missing)
             if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
             DetailFacts(p: p)
             // 2.0.7: auto news links to the full story (same style as the Govt page's "Official link")

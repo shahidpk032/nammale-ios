@@ -116,6 +116,7 @@ final class Session: ObservableObject {
         else if p!.status == "rejected" { gate = .rejected }
         else { gate = .pending }
         if let p = p, p.blocked { try? Graph.auth.signOut(); return }
+        V270Rules.adminCache = isAdmin   // 2.7.0: read by the feed filter (#104 #111)
         state = SessionState(gate: gate, user: p, config: config, email: email, isAdmin: isAdmin)
 
         if gate == .approved, var p = p {

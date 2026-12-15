@@ -52,6 +52,7 @@ struct AdminPanelScreen: View {
                 Text("New members and important posts need an admin's approval. General posts go live at once.").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             AdminRow(emoji: "⚠️", label: "Spam guard", count: nil) { nav.go(.adminSpam) }   // 2.2.1
+            AdminRow(emoji: "🤖", label: "AI moderation", count: nil) { nav.go(.adminAiMod) }   // 2.7.0 #104
             AdminRow(emoji: "🔁", label: "Possible duplicates", count: nil) { nav.go(.adminDuplicates) }   // 2.4.0 #82
             AdminRow(emoji: "💰", label: "Payments", count: nil) { nav.go(.adminPayments) }   // 2.4.0 #80
             AdminRow(emoji: "🏆", label: "Weekly top member", count: nil) { nav.go(.adminTopMember) }   // 2.4.2 #90

@@ -150,6 +150,7 @@ struct EventRegistrationCard: View {
                 if r != nil { SecondaryButton("Cancel") { editing = false } }
                 Note("Only FCB Dubai admins see the attendee list.")
             }
+            AutoAttendanceRows(p: p, isAdmin: isAdmin, attending: mine.value?.attending == true)   // 2.7.0 #103
             if isAdmin {
                 Divider().background(Color.line)
                 Pill(text: "Attendee list, totals and log (admin)", filled: false, expand: true, onClick: onAttendees)

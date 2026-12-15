@@ -54,7 +54,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your approximate location shows your emirate on Home and sets prayer times for where you are. It stays on this iPhone. It is also used when you tap "Use my current location" to pin a post on the map.</string>
+	<string>Your approximate location shows your emirate on Home and sets prayer times for where you are. It stays on this iPhone. It is also used when you tap "Use my current location" to pin a post on the map, and, only for an event you said you are attending where FCB Dubai turned on auto attendance, to mark you attending while the app is open at the venue during that event (the location is not stored).</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Walkers reads your daily step count from Apple Health to show your steps and, if you choose, your place on the community leaderboard. Nothing is written to Health.</string>
 	<key>NSHealthUpdateUsageDescription</key>

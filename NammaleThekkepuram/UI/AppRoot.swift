@@ -25,6 +25,7 @@ enum Route: Hashable {
     case eventCollect(String), eventRecord(String)   // 2.4.0 #83 event fee collection by QR
     case tools, tool(String), adminTopMember   // 2.4.2 #89 phone tools, #90 weekly top member
     case dua, podcast, podcastEp(String), podcastUpload, ramadan   // 2.5.0 #92 #93 #96
+    case supermarket, supermarketItem(String), supermarketPost(String?), adminAiMod   // 2.7.0 #109 #104
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -73,6 +74,10 @@ enum Route: Hashable {
         case "dua": return .dua   // 2.5.0 #92
         case "podcast": return seg.count > 1 ? .podcastEp(seg[1]) : .podcast   // 2.5.0 #93
         case "ramadan": return .ramadan   // 2.5.0 #96
+        case "supermarket":   // 2.7.0 #109
+            if seg.count > 2 && seg[1] == "item" { return .supermarketItem(seg[2]) }
+            if seg.count > 1 && seg[1] == "post" { return .supermarketPost(q["item"]) }
+            return .supermarket
         case "match": return .match   // 2.3.1 #70 #71 #72
         case "card": return .memberCard   // 2.4.0 #29
         case "payments": return .payments   // 2.4.0 #80 (payment push opens it)
@@ -108,6 +113,7 @@ enum Route: Hashable {
             case "payments": return seg.count > 2 && seg[2] == "record" ? .adminRecordPayment : .adminPayments
             case "duplicates": return .adminDuplicates
             case "topmember": return .adminTopMember   // 2.4.2 #90
+            case "aimod": return .adminAiMod   // 2.7.0 #104
             default: return .admin
             }
         default: return nil
@@ -202,6 +208,7 @@ struct Splash: View {
 struct MainShell: View {
     @StateObject private var nav = Nav()
     @ObservedObject private var bus = NavBus.shared
+    @ObservedObject private var adState = V270AdState.shared   // 2.7.0 #111
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -226,13 +233,15 @@ struct MainShell: View {
             }
             // Reserved empty banner slot on every screen except Home (the app is ad-free)
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
-            if AdPages.shows(nav.current) { AdBannerRow() } else if nav.current != .home { BannerSlot() }
+            // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
+            if AdPages.shows(nav.current) && !adState.noAds { AdBannerRow() } else if nav.current != .home { BannerSlot() }
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         .background(Color.lavender.ignoresSafeArea())
         .overlay { LogoEasterEggOverlay() }   // #91 hidden logo easter egg (covers the whole screen, no ad)
         // 2.1.1: profile reminders (10th open, then every 5) and the one-time "Your profile finished."
         .modifier(ProfileNudges { nav.go(.profile) })
+        .modifier(EventAttendanceLoop())   // 2.7.0 #103: only while the app is open on screen
         .environmentObject(nav)
         .task {
             #if SCREENSHOTS
@@ -334,6 +343,10 @@ struct RouteView: View {
         case .podcastEp(let id): PodcastPlayerScreen(id: id)
         case .podcastUpload: PodcastUploadScreen()
         case .ramadan: RamadanScreen()   // 2.5.0 #96
+        case .supermarket: SupermarketScreen()   // 2.7.0 #109
+        case .supermarketItem(let key): SupermarketItemScreen(key: key)
+        case .supermarketPost(let item): SupermarketPostScreen(startItem: item)
+        case .adminAiMod: AdminAiModerationScreen()   // 2.7.0 #104
         case .memberCard: MemberCardScreen()
         case .payments: MyPaymentsScreen()
         case .receipt(let id): ReceiptScreen(id: id)

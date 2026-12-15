@@ -240,7 +240,20 @@ struct Post: Identifiable {
     var extractedSkills: [String] = []
     /// voice posts: cleaned-up text in the member's language; the raw text stays in description
     var cleanedText: String = ""
+    // ---- 2.7.0: optional server fields (Cloudflare Worker + Gemini). Missing = show nothing / behave as before. ----
+    /// #104 moderation: "", "ok", "flagged" (admin review), "blocked" (hidden from members)
+    var modStatus: String = ""
+    var modWarn: Bool = false
+    var modReason: String = ""
+    var modConfidence: Double = 0
+    var modKind: String = ""
+    var modVerdict: String = ""
+    /// #111 per-category AI fields: summary, summaryMl, flags, fields, actions, expired, fairPrice, urgency
+    var ai: Doc = [:]
+    /// #103 admin toggle: auto attendance by location for this event
+    var autoAttendance: Bool = false
 
+    var aiExpired: Bool { (ai["expired"] as? Bool) == true }
     var cat: Cat { Cat.of(category) }
     var isUrgent: Bool { priority == "urgent" || cat == .demise }
     var isImportant: Bool { important || isUrgent }
@@ -308,7 +321,16 @@ struct Post: Identifiable {
             // 2.6.0: optional server fields; wrong types or missing values simply decode as empty
             suggestedCategory: ((d["suggested_category"] as? String) ?? "").trimmed,
             extractedSkills: Post.skillList(d["extracted_skills"]),
-            cleanedText: ((d["cleaned_text"] as? String) ?? "").trimmed
+            cleanedText: ((d["cleaned_text"] as? String) ?? "").trimmed,
+            // 2.7.0 #104 #111 #103
+            modStatus: d.sub("moderation").str("status"),
+            modWarn: (d.sub("moderation")["warn"] as? Bool) == true,
+            modReason: d.sub("moderation").str("reason"),
+            modConfidence: d.sub("moderation").num("confidence") ?? 0,
+            modKind: d.sub("moderation").str("kind"),
+            modVerdict: d.sub("moderation").str("adminVerdict"),
+            ai: d.sub("ai"),
+            autoAttendance: (d["autoAttendance"] as? Bool) == true
         )
     }
 

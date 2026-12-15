@@ -46,6 +46,7 @@ final class Push: NSObject, MessagingDelegate {
         // 2.2.1 smart teaser topics follow the profile switches (Worker sends the visible alert)
         set("alert_gold", u.alert("rates")); set("alert_inr", u.alert("rates")); set("alert_fuel", u.alert("fuel"))
         set("alert_flights", u.alert("flights")); set("alert_news", u.alert("news")); set("alert_occasions", u.alert("occasions"))
+        set("daily_gold", u.alert("rates"))   // 2.7.0 #106 morning gold rate push (Worker sends, follows the rates switch)
         set("alert_bigmove", l.notif(NotifKeys.bigmove))   // 2.5.0 #94 big rate moves (Worker sends, >5% in a day)
         if !u.uid.isBlank { set("u_\(u.uid)", true) }
     }

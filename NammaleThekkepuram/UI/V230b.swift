@@ -14,8 +14,11 @@ enum AdPages {
     /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
     static func shows(_ r: Route) -> Bool {
         switch r {
-        case .home, .emergency, .create, .podcastUpload, .profile, .blocked, .rules: return false
-        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember: return false
+        case .home, .emergency, .create, .podcastUpload, .supermarketPost, .profile, .blocked, .rules: return false
+        case .cat(let id) where id == "demise": return false   // 2.7.0 #111: no ads on Demise News
+        case .catFocus(let id, _) where id == "demise": return false
+        case .catSearch(let id, _) where id == "demise": return false
+        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember, .adminAiMod: return false
         default: return true
         }
     }

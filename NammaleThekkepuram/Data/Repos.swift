@@ -23,7 +23,9 @@ private extension Array where Element == Post {
     /// 2.0.6: posts of members this member blocked are hidden.
     func tidy() -> [Post] {
         let blocked = Graph.local205.blockedUids()
-        return filter { !$0.closed && !blocked.contains($0.posterUid) }.sorted { $0.createdAt > $1.createdAt }
+        let me = Graph.uid, admin = V270Rules.adminCache
+        // 2.7.0 #110 old blood posts hidden; #104 AI-blocked posts and #111 expired offers hidden (poster + admins still see them)
+        return filter { !$0.closed && !blocked.contains($0.posterUid) && V270Rules.visible($0, me: me, admin: admin) }.sorted { $0.createdAt > $1.createdAt }
     }
 }
 
