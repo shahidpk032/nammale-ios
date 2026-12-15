@@ -65,7 +65,22 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         x = ["familyCountry": "971"]
         self.editId = editId; loading = editId != nil
         if let id = editId { launch { await self.loadForEdit(id) } }
+        else if catId == nil && !share { launch { await self.smartDefaults() } }   // 2.6.0 #101
         // share == true: iOS phase 1 has no share extension yet, so there is nothing pending to draft from.
+    }
+
+    /// 2.6.0 #101 smart defaults (no AI call, no new UI): a new post opened without a category starts on the category this
+    /// member posts most often, and the area of their latest post. Only fills what the member has not touched yet.
+    private func smartDefaults() async {
+        let mine = Array(((try? await Graph.posts.mineOnce()) ?? []).prefix(20))
+        if mine.isEmpty { return }
+        var counts: [Cat: Int] = [:]
+        for p in mine where Cat.postable.contains(p.cat) { counts[p.cat, default: 0] += 1 }
+        let top = counts.max { $0.value < $1.value }?.key
+        let lastArea = mine.first { !$0.area.isBlank }?.area ?? ""
+        if aiDraft || !title.isBlank || !details.isBlank { return }
+        if cat == .help, let t = top { cat = t }
+        if area.isBlank { area = lastArea }
     }
 
     private func loadForEdit(_ id: String) async {
@@ -99,18 +114,24 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     }
 
     // ---------- AI: Malayalam voice ----------
-    private func applyOutcome(_ r: AiOutcome<AiDraft>, keepText: String = "") {
+    private func applyOutcome(_ r: AiOutcome<AiDraft>, keepText: String = "", voice: Bool = false) {
         switch r {
-        case let .ok(d, _): applyDraft(d)
+        case let .ok(d, _): applyDraft(d, voice: voice)
         case let .limit(m), let .error(m):
             aiBusy = false; aiMessage = m; details = details.ifBlank(keepText)
         }
     }
 
-    private func applyDraft(_ d: AiDraft) {
+    private func applyDraft(_ d: AiDraft, voice: Bool = false) {
         if !catLocked, let c = Cat.postable.first(where: { $0.rawValue == d.category }) { cat = c }
         for (k, v) in d.fields { x[k] = anyText(v) }
         if !d.descriptionMl.isBlank { x["descriptionMl"] = d.descriptionMl }
+        // 2.6.0: a draft made from audio is a voice post; keep the AI draft body before the member's edits for the server
+        if voice {
+            x["source"] = "voice"
+            let raw = d.description.ifBlank(d.transcriptMl)
+            if !raw.isBlank { x["rawText"] = raw.take(4000) }
+        }
         aiBusy = false; aiDraft = true; spamScore = d.spamScore
         title = d.title.ifBlank(title); details = d.description.ifBlank(details)
         area = d.area.ifBlank(area)
@@ -169,7 +190,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             let bytes = f.flatMap { try? Data(contentsOf: $0) }
             if let f = f { try? FileManager.default.removeItem(at: f) }     // voice notes are sent to AI once, then discarded
             guard let b = bytes, b.count >= 800 else { self.aiBusy = false; self.aiMessage = "Nothing was recorded."; return }
-            self.applyOutcome(await AI.voiceToPost(b, mime: "audio/wav"))
+            self.applyOutcome(await AI.voiceToPost(b, mime: "audio/wav"), voice: true)
         }
     }
 
@@ -288,6 +309,11 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             if let p = homePin { m["homeLocation"] = pinMap(p) }
         }
         if !f("descriptionMl").isBlank { m["descriptionMl"] = f("descriptionMl").take(2000) }
+        // 2.6.0: voice posts are marked for the server (cleaned_text), with the AI draft body before the member's edits
+        if f("source") == "voice" {
+            m["source"] = "voice"
+            if !f("rawText").isBlank { m["rawText"] = f("rawText").take(4000) }
+        }
         // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
         if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(details) \(f("descriptionMl"))") }
         if cat == .events { m["askFood"] = f("askFood") != "no" }   // 2.3.2 #77

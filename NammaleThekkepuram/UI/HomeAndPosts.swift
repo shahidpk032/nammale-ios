@@ -99,6 +99,7 @@ struct HomeScreen: View {
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
     @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
     @State private var opened = 0
+    @State private var welcome: String? = nil   // 2.6.0 #101 welcome-back line (nil = normal header text)
     @StateObject private var funInbox = FunInbox()   // 2.0.7: Funtime challenges / Tic-Tac-Toe turns waiting
 
     private var unread: [String: Int] {
@@ -135,8 +136,9 @@ struct HomeScreen: View {
                             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.18)))
                         }.buttonStyle(.plain)
                     }
-                    Text(((me?.fullName).map { $0.isBlank ? "" : "\($0), here are " } ?? "") +
-                         "Thekkepuram community updates, support, and local connections across the Emirates.")
+                    // 2.6.0 #101: after 3+ days away, one warm Gemini line replaces this text (same style); else unchanged
+                    Text(welcome ?? (((me?.fullName).map { $0.isBlank ? "" : "\($0), here are " } ?? "") +
+                         "Thekkepuram community updates, support, and local connections across the Emirates."))
                         .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                 }.padding(.horizontal, 16)
                 RatesStrip(rates: vm.rates) { nav.go(.rate($0)) }
@@ -182,6 +184,7 @@ struct HomeScreen: View {
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
         .onAppear { opened += 1 }
+        .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
     }
 
     private func tiles(canSeeLadies: Bool) -> some View {
@@ -284,9 +287,10 @@ private struct RateChip: View {
 struct CategoryScreen: View {
     let id: String
     var focus: String? = nil
+    var query: String = ""   // 2.6.0: opened from a job skill chip
     var body: some View {
         let cat: Cat? = id == "all" ? nil : Cat.of(id)
-        if let c = cat, c.ladiesOnly { LadiesScreen() } else { CategoryList(id: id, cat: cat, focus: focus) }
+        if let c = cat, c.ladiesOnly { LadiesScreen() } else { CategoryList(id: id, cat: cat, focus: focus, initialQuery: query) }
     }
 }
 
@@ -305,18 +309,44 @@ private struct CategoryList: View {
     let focus: String?
     @State private var focusDone = false
 
-    init(id: String, cat: Cat?, focus: String? = nil) {
+    // 2.6.0 #101 smart search: a natural phrase with no direct hits is mapped (Gemini, cached) to category, emirate and keywords
+    @State private var smart: AI.SmartQuery? = nil
+
+    init(id: String, cat: Cat?, focus: String? = nil, initialQuery: String = "") {
         self.id = id; self.cat = cat; self.focus = focus
+        _query = State(initialValue: initialQuery)
         _vm = StateObject(wrappedValue: FeedModel(cats: cat == nil ? [] : [cat!.rawValue]))
         if let c = cat { _since = State(initialValue: Graph.local205.lastOpened(Tabs.forCat(c).key)) }
     }
 
+    private func hay(_ p: Post) -> [String] {
+        [p.title, p.description, p.cleanedText, p.area, postFacts(p), p.extractedSkills.joined(separator: " ")]
+    }
+    private func base(_ p: Post) -> Bool {
+        (cat != nil || p.category != Cat.news.rawValue) &&   // 2.0.8: "View all" never lists News posts (the News section does)
+        (emirate == "All" || emirateName(p.emirate) == emirate) &&
+        (cat != .blood || group == "Any" || p.xs("bloodGroup") == group)
+    }
+    private func literal(_ p: Post) -> Bool {
+        query.isBlank || hay(p).contains { $0.localizedCaseInsensitiveContains(query.trimmed) }
+    }
+    private func smartHit(_ p: Post) -> Bool {
+        guard let s = smart else { return false }
+        return (cat != nil || s.category.isEmpty || p.category == s.category) &&
+            (s.emirate.isEmpty || p.emirate == s.emirate) &&
+            (s.keywords.isEmpty || s.keywords.contains { k in hay(p).contains { $0.localizedCaseInsensitiveContains(k) } })
+    }
+    private func runSmartSearch() async {
+        smart = nil
+        let q = query.trimmed
+        guard let posts = vm.posts, q.split(whereSeparator: { $0.isWhitespace }).count >= 3 else { return }
+        try? await Task.sleep(nanoseconds: 900_000_000)   // typing pause
+        if Task.isCancelled || posts.contains(where: { base($0) && literal($0) }) { return }
+        smart = await AI.smartSearch(q)
+    }
+
     private var shown: [Post]? {
-        vm.posts?.filter { p in
-            (cat != nil || p.category != Cat.news.rawValue) &&   // 2.0.8: "View all" never lists News posts (the News section does)
-            (emirate == "All" || emirateName(p.emirate) == emirate) &&
-            (cat != .blood || group == "Any" || p.xs("bloodGroup") == group) &&
-            (query.isBlank || [p.title, p.description, p.area, postFacts(p)].contains { $0.localizedCaseInsensitiveContains(query.trimmed) })
+        vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
         }.sorted { a, b in
             a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant : a.createdAt > b.createdAt
         }
@@ -349,10 +379,16 @@ private struct CategoryList: View {
                         }
                     }
                     if let list = shown {
-                        if list.isEmpty { Empty("Nothing here right now.") }
+                        if list.isEmpty {
+                            // 2.6.0 #101: one warm line in the member's language (only when the section itself is empty, not a search)
+                            if query.isBlank && emirate == "All" { SmartEmpty(section: cat?.label ?? "All posts", fallback: "Nothing here right now.") }
+                            else { Empty("Nothing here right now.") }
+                        }
+                        let jobTerms = cat == .jobs ? JobMatch.terms(Graph.me) : []   // 2.6.0 #100
                         let divider = cat == nil ? -1 : dividerIndex(list, since: since)
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
                             if i == divider { NewSinceDivider() }
+                            JobMatchLine(skills: JobMatch.matches(p, jobTerms))   // 2.6.0 #100: shown only on matching jobs
                             PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
                                      onCall: { Outbound.call(Outbound.contactFor(p)) },
                                      onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
@@ -369,6 +405,7 @@ private struct CategoryList: View {
             }
         }
         .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) } }
+        .task(id: "\(query)|\(vm.posts != nil)") { await runSmartSearch() }
         .fab(cat == nil ? Route.create(cat: nil, share: false, edit: nil)
              : (cat!.adminPostOnly && !session.state.isAdmin) ? nil : Route.create(cat: cat!.rawValue, share: false, edit: nil))
     }
@@ -423,7 +460,9 @@ struct PostDetailScreen: View {
             if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo) }
             Text(p.title).font(.system(size: 21, weight: .bold)).foregroundColor(.ink)
             PostPhoto(p: p)
-            if !p.description.isBlank { LinkText(text: p.description) }   // 2.3.1 #66
+            SuggestedCategoryLabel(p: p)   // 2.6.0 #102 (nothing when missing or the same)
+            PostBody260(p: p)   // 2.3.1 #66 links; 2.6.0 cleaned_text + "Original", translate link
+            SkillChips(p: p) { s in nav.go(.catSearch("jobs", s)) }   // 2.6.0 #102 extracted_skills
             if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
             DetailFacts(p: p)
             // 2.0.7: auto news links to the full story (same style as the Govt page's "Official link")

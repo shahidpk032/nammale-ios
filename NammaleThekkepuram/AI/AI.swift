@@ -99,18 +99,21 @@ enum AI {
         if let j = jpeg { keyData += j }
         if let a = audio { keyData += a }
         let voice = audio != nil
+        let lang = memberLang()
+        if voice && lang != "English" { keyData += Data("|\(lang)".utf8) }
         var parts: [any Part] = []
         if let j = jpeg { parts.append(InlineDataPart(data: j, mimeType: "image/jpeg")) }
         if let a = audio { parts.append(InlineDataPart(data: a, mimeType: audioMime.ifBlank("audio/ogg"))) }
         parts.append(TextPart(text.isBlank ? "Make the post from this content." : "Content:\n\(text.take(3000))"))
-        return await call(sha256(keyData), draftSchema(voice: voice), voice ? "\(SYS_DRAFT) \(SYS_VOICE)" : SYS_DRAFT, parts)
+        return await call(sha256(keyData), draftSchema(voice: voice), voice ? "\(SYS_DRAFT) \(sysVoice(lang))" : SYS_DRAFT, parts)
             .map { AiDraft.from($0) }
     }
 
     /// Malayalam voice-to-post (recording of at most 60 s).
     static func voiceToPost(_ audio: Data, mime: String) async -> AiOutcome<AiDraft> {
-        let key = sha256(Data("voice|".utf8) + audio)
-        return await call(key, draftSchema(voice: true), "\(SYS_DRAFT) \(SYS_VOICE)",
+        let lang = memberLang()
+        let key = sha256(Data("voice|".utf8) + audio + Data((lang == "English" ? "" : "|\(lang)").utf8))
+        return await call(key, draftSchema(voice: true), "\(SYS_DRAFT) \(sysVoice(lang))",
                           [InlineDataPart(data: audio, mimeType: mime), TextPart("Make the post from this voice note.")])
             .map { AiDraft.from($0) }
     }
@@ -146,15 +149,95 @@ enum AI {
         return []
     }
 
+    // ---------- 2.6.0 (#100 / #101): quiet Gemini helpers. Callers show content as-is on anything but .ok ----------
+    private static let BG_RESERVE_DAY = 4
+    private static let BG_RESERVE_MONTH = 150
+
+    /// The member's language for AI output: profile "language" (ml / en / ar), default Malayalam.
+    static func memberLang() -> String {
+        switch Graph.me.language.ifBlank(Graph.me.lang).trimmed.lowercased() {
+        case "en", "english": return "English"
+        case "ar", "arabic": return "Arabic"
+        default: return "Malayalam"
+        }
+    }
+
+    /// Voice posts come out in the member's language (profile language, default Malayalam).
+    private static func sysVoice(_ lang: String) -> String {
+        if lang == "English" { return SYS_VOICE }
+        return "The audio is a member speaking (usually Malayalam). Write transcriptMl (Malayalam script, short). " +
+            "Clean up filler words, punctuation and sentence flow. Then write the post title and description in \(lang) " +
+            "(use \(lang) script)" + (lang == "Malayalam" ? ", and leave descriptionMl empty" : ", and descriptionMl in Malayalam") +
+            ". Reply in JSON only, keep it brief."
+    }
+
+    private static let lineSchema = Schema.object(properties: ["line": .string()])
+    private static let textSchema = Schema.object(properties: ["text": .string()])
+    private static let searchSchema = Schema.object(
+        properties: [
+            "category": .enumeration(values: Cat.postable.map { $0.rawValue } + ["none"]),
+            "emirate": .enumeration(values: EMIRATES.map { $0.code } + ["none"]),
+            "keywords": .array(items: .string()),
+        ],
+        optionalProperties: ["category", "emirate"])
+
+    /// Translate a post on an explicit tap. nil when capped / failed (the post stays as it is).
+    static func translate(_ text: String, to target: String) async -> String? {
+        let t = text.trimmed.take(1500)
+        if t.isBlank { return nil }
+        let key = sha256(Data("tr|\(target)|\(t)".utf8))
+        if case let .ok(o, _) = await call(key, textSchema, "Translate the community post into \(target) (use \(target) script). " +
+            "Keep names, phone numbers and amounts as they are. Natural, simple wording. JSON only.", [TextPart(t)]) {
+            let s = o.str("text").trimmed
+            return s.isBlank || s == "null" ? nil : s
+        }
+        return nil
+    }
+
+    /// One short warm line (empty states, welcome back). cacheKey decides how often it can be made.
+    static func oneLine(_ cacheKey: String, prompt: String) async -> String? {
+        let lang = memberLang()
+        let key = sha256(Data("line|\(lang)|\(cacheKey)".utf8))
+        if case let .ok(o, _) = await call(key, lineSchema, "You write one short, warm, friendly line (under 18 words) for members of the " +
+            "Thekkepuram (Calicut) community app in the UAE. Write it in \(lang) (\(lang) script). No emojis, no quotes. JSON only.",
+            [TextPart(prompt.take(600))], background: true) {
+            let s = o.str("line").trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            return s.isBlank || s == "null" ? nil : s.take(160)
+        }
+        return nil
+    }
+
+    struct SmartQuery: Equatable { let category: String; let emirate: String; let keywords: [String] }
+
+    /// Natural-language search ("I need a plumber near Al Nahda") -> category, emirate and keywords.
+    static func smartSearch(_ query: String) async -> SmartQuery? {
+        let q = query.trimmed.lowercased().take(200)
+        if q.isBlank { return nil }
+        let key = sha256(Data("search|\(q)".utf8))
+        let cats = Cat.postable.map { "\($0.rawValue) (\($0.label))" }.joined(separator: ", ")
+        guard case let .ok(o, _) = await call(key, searchSchema, "Map a community app search phrase to a post category, an emirate and up to 5 short " +
+            "English search keywords (single words found in such posts, e.g. plumber, room, driver). Categories: \(cats). " +
+            "Emirate codes: AUH, DXB, SHJ, AJM, UAQ, RAK, FUJ. Use none when unsure. JSON only.", [TextPart(q)], background: true) else { return nil }
+        let kw = Array(o.strList("keywords").map { $0.trimmed.lowercased() }.filter { $0.count >= 2 }.prefix(5))
+        let c = Cat.postable.map { $0.rawValue }.contains(o.str("category")) ? o.str("category") : ""
+        let e = EMIRATES.map { $0.code }.contains(o.str("emirate")) ? o.str("emirate") : ""
+        return kw.isEmpty && c.isEmpty && e.isEmpty ? nil : SmartQuery(category: c, emirate: e, keywords: kw)
+    }
+
     // ---------- the single guarded call path ----------
-    private static func call(_ key: String, _ schema: Schema, _ system: String, _ parts: [any Part]) async -> AiOutcome<Doc> {
+    private static func call(_ key: String, _ schema: Schema, _ system: String, _ parts: [any Part], background: Bool = false) async -> AiOutcome<Doc> {
         let cfg = Graph.config
         if !cfg.aiEnabled { return .limit("AI is switched off right now, you can still post manually.") }
         if let c = await cached(key) { return .ok(c, cached: true) }
 
-        let cap = Graph.isAdmin ? cfg.aiCapAdmin : cfg.aiCapMember
+        // 2.6.0: quiet features (empty-state line, welcome line, smart search) stop early so the member's own
+        // taps (voice post, translate) always keep some of the daily allowance; "near a cap" = skip
+        let fullCap = Graph.isAdmin ? cfg.aiCapAdmin : cfg.aiCapMember
+        let cap = background ? fullCap - BG_RESERVE_DAY : fullCap
+        let monthCap = background ? cfg.aiMonthlyCap - BG_RESERVE_MONTH : cfg.aiMonthlyCap
+        if cap <= 0 || monthCap <= 0 { return .limit(LIMIT_MSG) }
         if Graph.local.aiCountToday() >= cap { return .limit(LIMIT_MSG) }
-        switch await reserve(dayCap: cap, monthCap: cfg.aiMonthlyCap) {
+        switch await reserve(dayCap: cap, monthCap: monthCap) {
         case "day", "month": return .limit(LIMIT_MSG)
         case "error": return .error("AI needs an internet connection. You can still post manually.")
         default: break

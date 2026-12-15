@@ -8,6 +8,7 @@ enum Route: Hashable {
     case home, prayer, emergency, more
     case cat(String)
     case catFocus(String, String)   // 2.4.0 (5) #86: category page scrolled to one post (opened from a compact Home card)
+    case catSearch(String, String)   // 2.6.0: category page with a search filled in (job skill chips)
     case post(String)
     case create(cat: String?, share: Bool, edit: String?, urgent: Bool = false)
     case myposts
@@ -50,7 +51,10 @@ enum Route: Hashable {
         case "prayer": return .prayer
         case "emergency": return .emergency
         case "more": return .more
-        case "cat": if seg.count > 1, let f = q["focus"], !f.isEmpty { return .catFocus(seg[1], f) }; return seg.count > 1 ? .cat(seg[1]) : nil
+        case "cat":
+            if seg.count > 1, let f = q["focus"], !f.isEmpty { return .catFocus(seg[1], f) }
+            if seg.count > 1, let s = q["q"]?.removingPercentEncoding, !s.isEmpty { return .catSearch(seg[1], s) }
+            return seg.count > 1 ? .cat(seg[1]) : nil
         case "post": return seg.count > 1 ? .post(seg[1]) : nil
         case "create" where seg.count > 1 && seg[1] == "podcast": return .podcastUpload   // 2.5.0 #93
         case "create": return .create(cat: q["cat"], share: q["share"] == "1", edit: q["edit"], urgent: q["urgent"] == "1")
@@ -311,6 +315,7 @@ struct RouteView: View {
         case .more: MoreScreen()
         case .cat(let id): CategoryScreen(id: id)
         case .catFocus(let id, let f): CategoryScreen(id: id, focus: f)
+        case .catSearch(let id, let s): CategoryScreen(id: id, query: s)
         case .post(let id): PostDetailScreen(id: id)
         case let .create(cat, share, edit, urgent): CreatePostScreen(catId: cat, share: share, editId: edit, urgent: urgent)
         case .myposts: MyPostsScreen()

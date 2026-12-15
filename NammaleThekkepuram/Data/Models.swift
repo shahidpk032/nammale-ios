@@ -123,6 +123,10 @@ struct UserProfile: Equatable, Identifiable {
     var alerts: [String: Bool] = [:]
     var roomEmirate: String = ""
     var houseKey: String = ""
+    /// 2.6.0: optional preferred language for AI output ("ml", "en", "ar"); read only, empty = Malayalam
+    var language: String = ""
+    /// 2.6.0: app / phone language code written on launch ("ml", "en", "ar"); the server reads it too
+    var lang: String = ""
 
     var id: String { uid }
     var isFemale: Bool { gender == "female" }
@@ -171,7 +175,8 @@ struct UserProfile: Equatable, Identifiable {
             rulesAgreedAt: d.ms("rulesAgreedAt"), rulesVersion: Int(d.num("rulesVersion") ?? 0),
             family: FamilyInfo.from(d["family"]), spouseEmail: d.str("spouseEmail"), linkedSpouseUid: d.str("linkedSpouseUid"),
             companyLocation: d.str("companyLocation"), alerts: d.sub("alerts").compactMapValues { $0 as? Bool },
-            roomEmirate: d.str("roomEmirate"), houseKey: d.str("houseKey")
+            roomEmirate: d.str("roomEmirate"), houseKey: d.str("houseKey"),
+            language: d.str("language"), lang: d.str("lang")
         )
     }
 }
@@ -228,6 +233,13 @@ struct Post: Identifiable {
     var stillOpenAt: Int64 = 0
     var editedAt: Int64 = 0     // 2.2.2
     var spamReasons: [String] = []
+    // ---- 2.6.0: optional fields written by the server (Cloudflare Worker + Gemini). Missing = show nothing. ----
+    /// category id the server thinks fits best (may equal category)
+    var suggestedCategory: String = ""
+    /// job skills the server extracted from the job text
+    var extractedSkills: [String] = []
+    /// voice posts: cleaned-up text in the member's language; the raw text stays in description
+    var cleanedText: String = ""
 
     var cat: Cat { Cat.of(category) }
     var isUrgent: Bool { priority == "urgent" || cat == .demise }
@@ -268,6 +280,8 @@ struct Post: Identifiable {
         // 2.4.0 #83: event fee collection by QR (cash, recorded in the app)
         "collectFee", "feeAmount",
         "kidsFreeUnder",   // 2.4.1 #84
+        // 2.6.0: voice posts ("voice") and the AI draft body before the member's edits, for the server's cleaned_text
+        "source", "rawText",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {
@@ -290,8 +304,20 @@ struct Post: Identifiable {
             flagCount: Int(d.num("flagCount") ?? 0), flaggedAt: d.ms("flaggedAt"), removedAt: d.ms("removedAt"),
             reactions: d.sub("reactions").compactMapValues { ($0 as? NSNumber)?.intValue },
             stillPingAt: d.ms("stillPingAt"), stillOpenAt: d.ms("stillOpenAt"), editedAt: d.ms("editedAt"),
-            spamReasons: (d.sub("spamGuard")["reasons"] as? [String]) ?? []
+            spamReasons: (d.sub("spamGuard")["reasons"] as? [String]) ?? [],
+            // 2.6.0: optional server fields; wrong types or missing values simply decode as empty
+            suggestedCategory: ((d["suggested_category"] as? String) ?? "").trimmed,
+            extractedSkills: Post.skillList(d["extracted_skills"]),
+            cleanedText: ((d["cleaned_text"] as? String) ?? "").trimmed
         )
+    }
+
+    static func skillList(_ v: Any?) -> [String] {
+        var seen = Set<String>(), out: [String] = []
+        for s in ((v as? [Any]) ?? []).compactMap({ ($0 as? String)?.trimmed }) where !s.isEmpty && !seen.contains(s.lowercased()) {
+            seen.insert(s.lowercased()); out.append(s)
+        }
+        return Array(out.prefix(8))
     }
 }
 

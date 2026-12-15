@@ -146,6 +146,7 @@ final class Session: ObservableObject {
                     await Graph.family.indexMyEmail(); Graph.profileLocal.emailIndexedFor = p.uid
                 }
                 await Graph.users.pullNotificationSettings()
+                await AppLang.sync(p)   // 2.6.0: app language for the server (cleaned_text)
                 if isAdmin {
                     await Graph.admin.cleanupExpired()
                     await Graph.rates.refreshInrIfDue()
