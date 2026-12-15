@@ -9,6 +9,33 @@ enum Outbound {
         UIApplication.shared.open(u, options: [:]) { ok in if !ok, let f = fail { Toast.show(f) } }
     }
 
+    // 2.5.0: job "Apply by email". Opens the email app (mailto) with the recipient, subject and a cover letter from the
+    // member's profile; the member edits it and sends it from the email app. Nothing is sent automatically.
+    nonisolated static func isEmail(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.count <= 120 && t.range(of: #"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil
+    }
+    static func jobEmailSubject(_ p: Post) -> String { "Application for " + p.title.trimmed + " - via NAMMALE Thekkepuram" }
+    static func jobCoverLetter(_ p: Post, _ me: UserProfile) -> String {
+        let company = p.xs("company").trimmed, name = me.fullName.trimmed, prof = me.profession.trimmed, phone = me.phone.trimmed
+        var s = company.isBlank ? "Dear Hiring Manager,\n\n" : "Dear " + company + " Hiring Team,\n\n"
+        s += "I am writing to apply for the position of " + p.title.trimmed + (company.isBlank ? "" : " at " + company) + ", which I saw on the NAMMALE Thekkepuram app.\n\n"
+        if !prof.isBlank { s += "I currently work as " + ("aeiou".contains(prof.lowercased().first ?? "x") ? "an " : "a ") + prof + ". " }
+        s += "I believe my experience and skills make me a good fit for this role, and I would welcome the chance to discuss how I can contribute to your team.\n\n"
+        s += "I would be happy to share my CV and any further details you need.\n\n"
+        s += "Thank you for your time and consideration.\n\nKind regards,\n"
+        for line in [name, prof, phone] where !line.isBlank { s += line + "\n" }
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    static func applyByEmail(_ p: Post) {
+        let to = p.xs("contactEmail").trimmed
+        guard isEmail(to) else { Toast.show("No email on this post"); return }
+        var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
+        func q(_ v: String) -> String { v.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
+        guard let u = URL(string: "mailto:" + to + "?subject=" + q(jobEmailSubject(p)) + "&body=" + q(jobCoverLetter(p, Graph.me))) else { Toast.show("No email app found"); return }
+        UIApplication.shared.open(u, options: [:]) { ok in if !ok { Toast.show("No email app found") } }
+    }
+
     static func call(_ phone: String) {
         if phone.isBlank { Toast.show("No phone number on this post"); return }
         open("tel:" + phone.filter { $0.isNumber || $0 == "+" }, fail: "No phone app found")

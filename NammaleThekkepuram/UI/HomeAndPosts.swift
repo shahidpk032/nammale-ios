@@ -452,6 +452,10 @@ struct PostDetailScreen: View {
                 let phone = Outbound.contactFor(p)
                 CallWhatsAppRow(onCall: { Outbound.call(phone) }, onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
                                 waLabel: p.cat == .demise ? "Condolence" : nil)
+                // 2.5.0: job with a contact email: opens Mail with an editable cover letter (nothing is sent automatically)
+                if p.cat == .jobs && Outbound.isEmail(p.xs("contactEmail")) && p.posterUid != Graph.uid {
+                    Pill(text: "Apply by email", icon: "envelope.fill", filled: false, expand: true) { Outbound.applyByEmail(p) }
+                }
             }
         }
 

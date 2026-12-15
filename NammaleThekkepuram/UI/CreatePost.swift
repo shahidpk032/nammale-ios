@@ -230,6 +230,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         if cat.isRide && f("time").trimmed.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) == nil {
             return "Enter the time as HH:MM (24 hour), for example 07:15"
         }
+        if cat == .jobs && !f("contactEmail").isBlank && !Outbound.isEmail(f("contactEmail")) { return "Enter a valid contact email, or leave it empty" }
         if autoTitle().trimmed.count < 3 { return "Enter a title" }
         return nil
     }
@@ -278,6 +279,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             m["familyContact"] = familyNumber()
             m["familyCountry"] = familyDial()
         }
+        if cat == .jobs { m["contactEmail"] = String(f("contactEmail").trimmed.prefix(120)) }   // 2.5.0 (saved even when empty, so clearing it on edit clears it)
         if cat == .jobs { m["skills"] = Array(f("skills").split(separator: ",").map { String($0).trimmed }.filter { !$0.isBlank }.prefix(8)) }
         if cat == .demise, let p = pin { m["mapPin"] = pinMap(p) }
         if cat.isRide {
@@ -550,6 +552,7 @@ private struct CategoryFields: View {
             F("rent", "Rent (AED per month)", .numberPad)
         case .jobs:
             F("role", "Role"); F("company", "Company"); F("skills", "Skills, separated by commas")
+            F("contactEmail", "Contact email (optional)", .emailAddress)   // 2.5.0: members can apply by email
         case .events:
             F("eventDate", "Event date (YYYY-MM-DD)"); F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
