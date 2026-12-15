@@ -307,10 +307,56 @@ final class PodcastPlayer: ObservableObject {
         ticks += 1
         if ticks % 5 == 0 && playing { PodcastStore.saveResume(id, positionMs) }
         if !counted && positionMs > 30_000 {
-            counted = true
+            // 2.7.0 listen count fix: counted only after the Worker answers ok == true; a failed send is kept and retried
             let i = id
-            Task { await V250Api.post("/v250/podcast/listen", ["id": i]) }
+            if PodcastPlayer.listenOK(i) { counted = true }
+            else {
+                PodcastPlayer.markPending(i)
+                let now = Date().timeIntervalSince1970
+                if now - lastListenTry >= 15 {
+                    lastListenTry = now
+                    Task { @MainActor [weak self] in
+                        if await PodcastPlayer.sendListen(i), self?.id == i { self?.counted = true }
+                    }
+                }
+            }
         }
+        if ticks % 15 == 0 && playing { PodcastPlayer.retryPendingListens() }
+    }
+
+    // ---- 2.7.0 listen count: one confirmed send per member and episode ----
+    private var lastListenTry: TimeInterval = 0
+    private static var inFlight = Set<String>()
+    private static var lastRetry: TimeInterval = 0
+    private static func key(_ kind: String, _ epId: String) -> String { kind + "_" + (Graph.uid ?? "") + "_" + epId }
+    static func listenOK(_ epId: String) -> Bool { UserDefaults.standard.bool(forKey: key("podListenOK", epId)) }
+    static func markPending(_ epId: String) {
+        if Graph.uid == nil || listenOK(epId) { return }
+        UserDefaults.standard.set(true, forKey: key("podListenPending", epId))
+    }
+    /// Sends one listen; true when the Worker answered ok == true (then it is never sent again).
+    @MainActor static func sendListen(_ epId: String) async -> Bool {
+        if listenOK(epId) { return true }
+        if Graph.uid == nil || inFlight.contains(epId) { return false }
+        inFlight.insert(epId); defer { inFlight.remove(epId) }
+        let r = await V250Api.post("/v250/podcast/listen", ["id": epId])
+        if (r["ok"] as? Bool) == true {
+            UserDefaults.standard.set(true, forKey: key("podListenOK", epId))
+            UserDefaults.standard.removeObject(forKey: key("podListenPending", epId))
+            return true
+        }
+        return false
+    }
+    /// Retries pending listens of this member (at most every 15 s): from the player tick and when the Podcast page opens.
+    static func retryPendingListens() {
+        guard let uid = Graph.uid else { return }
+        let now = Date().timeIntervalSince1970
+        if now - lastRetry < 15 { return }
+        lastRetry = now
+        let prefix = "podListenPending_" + uid + "_"
+        let ids = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+        if ids.isEmpty { return }
+        Task { @MainActor in for i in ids { _ = await sendListen(i) } }
     }
     func pause() {
         player?.pause(); playing = false
@@ -497,6 +543,7 @@ struct PodcastScreen: View {
             Note("Episodes stream in the app and keep playing with the screen locked. Each episode is removed automatically 30 days after it is posted.")
         }
         .task { feed.start(admin: session.state.isAdmin) }
+        .onAppear { PodcastPlayer.retryPendingListens() }   // 2.7.0: listens that failed to reach the server are sent again
     }
 }
 

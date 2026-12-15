@@ -16,15 +16,15 @@ struct SmPrice {
     var at: Int64 = 0
     var byName = ""
     var trusted = false
-    /// 2.7.0 #109: prices fetched from a supermarket website carry its page and the fetch date (member posts leave these empty)
-    var sourceUrl = ""
-    var fetched = ""
+    /// "member" (posted in the app) or "website" (fetched daily from the store's own public website)
+    var source = "member", url = "", productName = ""
+    var fromWebsite: Bool { source == "website" }
     /// price per kg / litre / piece, nil when the size can't be read
     var unitPrice: Double? { SmLogic.unitPrice(price, size.isBlank ? (SmLogic.essential(itemKey)?.unit ?? "") : size) }
 }
 
 enum SmLogic {
-    static let stores = ["Carrefour", "LuLu", "Union Coop", "Nesto", "Grandiose"]
+    static let stores = ["Carrefour", "LuLu", "Union Coop", "Nesto", "Grandiose", "Spinneys", "Choithrams"]
 
     static let essentials: [SmEssential] = [
         SmEssential(key: "rice", name: "Rice", unit: "5 kg", qty: 5, kind: "kg"),
@@ -37,6 +37,8 @@ enum SmLogic {
         SmEssential(key: "tomato", name: "Tomato", unit: "1 kg", qty: 1, kind: "kg"),
         SmEssential(key: "chicken", name: "Chicken (fresh)", unit: "1 kg", qty: 1, kind: "kg"),
         SmEssential(key: "bread", name: "Bread (sliced)", unit: "1 loaf", qty: 1, kind: "pcs"),
+        SmEssential(key: "dal", name: "Toor dal", unit: "1 kg", qty: 1, kind: "kg"),
+        SmEssential(key: "tea", name: "Tea powder", unit: "450 g", qty: 0.45, kind: "kg"),
     ]
 
     static func essential(_ key: String) -> SmEssential? { essentials.first { $0.key == key } }
@@ -53,6 +55,8 @@ enum SmLogic {
         ("tomato", ["tomato", "thakkali", "തക്കാളി"]),
         ("chicken", ["chicken", "kozhi", "broiler", "കോഴി", "ചിക്കൻ"]),
         ("bread", ["bread", "rotti", "loaf", "ബ്രെഡ്"]),
+        ("dal", ["dal", "dhal", "parippu", "തുവര", "പരിപ്പ്"]),
+        ("tea", ["tea", "chaya", "chai", "ചായ"]),
     ]
 
     /// Item key for free text, or nil when it is not one of the essentials.
@@ -70,6 +74,8 @@ enum SmLogic {
         if t.contains("union") || t.contains("coop") || t.contains("co-op") { return "Union Coop" }
         if t.contains("nesto") { return "Nesto" }
         if t.contains("grandiose") { return "Grandiose" }
+        if t.contains("spinneys") { return "Spinneys" }
+        if t.contains("choithram") { return "Choithrams" }
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return s.isEmpty ? "Other" : s
     }

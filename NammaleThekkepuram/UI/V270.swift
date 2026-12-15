@@ -30,35 +30,6 @@ enum AiWorker {
 
 private func jNum(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? (v as? String).flatMap { Double($0) } ?? 0 }
 private func jStr(_ v: Any?) -> String { (v as? String) ?? "" }
-/// first non-empty string among the keys (the Worker's web-fetched rows)
-private func jAny(_ o: [String: Any], _ keys: [String]) -> String {
-    for k in keys { let s = jStr(o[k]).trimmed; if !s.isEmpty { return s } }
-    return ""
-}
-/// "updated 15 Dec" from a fetch time (ms or seconds number, or an ISO / yyyy-MM-dd string)
-private func smFetched(_ o: [String: Any]) -> String {
-    for k in ["fetchedAt", "fetched_at", "fetched", "fetchedDate", "sourceDate"] {
-        guard let v = o[k] else { continue }
-        var date: Date? = nil
-        if let n = v as? NSNumber, n.doubleValue > 0 { let x = n.doubleValue; date = Date(timeIntervalSince1970: x > 1e11 ? x / 1000 : x) }
-        else if let s = v as? String, !s.isBlank {
-            let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let iso2 = ISO8601DateFormatter()
-            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-            date = iso.date(from: s) ?? iso2.date(from: s) ?? f.date(from: String(s.prefix(10)))
-            if date == nil { return s }
-        }
-        if let d = date {
-            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "d MMM"
-            f.timeZone = TimeZone(identifier: "Asia/Dubai"); return f.string(from: d)
-        }
-    }
-    return ""
-}
-private func smSourceUrl(_ o: [String: Any]) -> String {
-    let u = jAny(o, ["sourceUrl", "source_url", "url", "link"])
-    return u.lowercased().hasPrefix("http") ? u : ""
-}
 
 // ------------------------------------------------------------------ #111 no ads while a Demise News post is open
 @MainActor
@@ -76,7 +47,7 @@ struct NoAdsWhileShown: ViewModifier {
 }
 
 // ------------------------------------------------------------------ #109 Supermarket prices
-struct SmOffer: Identifiable { let id: Int; let store: String, item: String; let was: Double, now: Double; let until: String; var sourceUrl = "", fetched = "" }
+struct SmOffer: Identifiable { let id: Int; let store: String, item: String; let was: Double, now: Double; let until: String }
 struct SmData {
     let prices: [SmPrice]
     let lastWeekMin: [String: Double]
@@ -95,12 +66,11 @@ enum SmRepo {
             if key.isBlank || price <= 0 { return nil }
             return SmPrice(itemKey: key, store: jStr(p["store"]), price: price, size: jStr(p["size"]), branch: jStr(p["branch"]),
                            at: Int64(jNum(p["at"])), byName: jStr(p["byName"]), trusted: (p["trusted"] as? Bool) == true,
-                           sourceUrl: smSourceUrl(p), fetched: smFetched(p))
+                           source: jStr(p["source"]).isBlank ? "member" : jStr(p["source"]), url: jStr(p["url"]), productName: jStr(p["item"]))
         }
         let lastWeek = ((o["lastWeekMin"] as? [String: Any]) ?? [:]).mapValues { jNum($0) }.filter { $0.value > 0 }
         let offers: [SmOffer] = ((o["offers"] as? [[String: Any]]) ?? []).enumerated().compactMap { i, p in
-            jStr(p["item"]).isBlank ? nil : SmOffer(id: i, store: jStr(p["store"]), item: jStr(p["item"]), was: jNum(p["was"]), now: jNum(p["now"]), until: jStr(p["until"]),
-                                                    sourceUrl: smSourceUrl(p), fetched: smFetched(p))
+            jStr(p["item"]).isBlank ? nil : SmOffer(id: i, store: jStr(p["store"]), item: jStr(p["item"]), was: jNum(p["was"]), now: jNum(p["now"]), until: jStr(p["until"]))
         }
         let line = jStr(o["line"])
         let bd = ((o["bestDays"] as? [String: Any]) ?? [:]).mapValues { jStr($0) }.filter { !$0.value.isBlank }
@@ -155,11 +125,21 @@ private func smIcon(_ key: String) -> String {
     case "onion": return "carrot.fill"
     case "tomato": return "leaf.circle.fill"
     case "chicken": return "flame.fill"
+    case "dal": return "circle.grid.3x3.fill"
+    case "tea": return "mug.fill"
     default: return "basket.fill"
     }
 }
 private func smTint(_ i: Int) -> Color { [Tint.pink, Tint.sky, Tint.yellow][i % 3].color }
 func aed2(_ v: Double) -> String { String(format: "%.2f", v) }
+private let SM_DAY: DateFormatter = {
+    let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "d MMM"; f.timeZone = TimeZone(identifier: "Asia/Dubai"); return f
+}()
+/// "Carrefour website · updated 15 Dec" for store-website prices, "Posted by Riyas · 2h ago" for member prices
+func smSource(_ p: SmPrice) -> String {
+    if p.fromWebsite { return p.store + " website · updated " + SM_DAY.string(from: Date(timeIntervalSince1970: Double(p.at) / 1000)) }
+    return [p.byName.isBlank ? "Posted by a member" : "Posted by " + p.byName, p.at > 0 ? timeAgo(p.at) : ""].filter { !$0.isBlank }.joined(separator: " · ")
+}
 
 private struct SmUpdatedLine: View {
     let d: SmData?
@@ -239,7 +219,7 @@ struct SupermarketScreen: View {
                 }
             }
             Pill(text: "Post a price you saw", filled: false, expand: true) { nav.go(.supermarketPost(nil)) }
-            Note("Prices come from supermarket websites and from members, and are checked automatically. The cheapest store is compared per kg or litre. Prices can change in store.")
+            Note("Prices come from the supermarkets' own websites (checked every morning, tap a line to open the store page) and from members (checked automatically). The cheapest store is compared per kg or litre. Prices can change in store.")
         }
     }
 }
@@ -250,22 +230,11 @@ private struct SmStoreRow: View {
     let cheap: Bool
     let trusted: Bool
     var fontSize: CGFloat = 14
-    var p: SmPrice? = nil
+    var src: SmPrice? = nil
     var body: some View {
-        let url = p?.sourceUrl ?? ""
+        let url = src?.url ?? ""
+        let tappable = url.hasPrefix("https://")
         VStack(alignment: .leading, spacing: 0) {
-            row
-            // 2.7.0 #109: web prices say which store site and when (tap opens the store's page)
-            if !url.isEmpty || !(p?.fetched ?? "").isEmpty {
-                Text([store + " website", (p?.fetched ?? "").isEmpty ? "" : "updated " + (p?.fetched ?? "")].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundColor(.muted).padding(.horizontal, 8)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { if !url.isEmpty { Outbound.openUrl(url) } }
-        .allowsHitTesting(!url.isEmpty)
-    }
-    private var row: some View {
         HStack(spacing: 0) {
             Text(store).font(.system(size: fontSize, weight: cheap ? .semibold : .regular)).foregroundColor(cheap ? .indigo : .ink)
             Spacer()
@@ -273,8 +242,14 @@ private struct SmStoreRow: View {
             else if trusted { TagChip("Trusted"); Spacer().frame(width: 8) }
             Text("AED " + aed2(price)).font(.system(size: fontSize, weight: cheap ? .bold : .regular)).foregroundColor(cheap ? .indigo : .ink)
         }
+        // 2.7.0 #109: where the price comes from (store website + date, or the member), tap opens the store page
+        if let s = src { Text(smSource(s) + (s.size.isBlank ? "" : " · " + s.size)).font(.system(size: 11)).foregroundColor(.muted) }
+        }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 10).fill(cheap ? Color.lavenderChip : Color.clear))
+        .contentShape(Rectangle())
+        .onTapGesture { if tappable { Outbound.openUrl(url) } }
+        .allowsHitTesting(tappable)
     }
 }
 
@@ -304,7 +279,7 @@ private struct SmItemCard: View {
                 }
                 Divider().background(Color.line)
                 ForEach(byStore.values.sorted { SmLogic.packPrice($0) < SmLogic.packPrice($1) }, id: \.store) { p in
-                    SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && byStore.count > 1, trusted: p.trusted, p: p)
+                    SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && byStore.count > 1, trusted: p.trusted, src: p)
                 }
                 if let b = bestDay { Note("Usually cheapest on " + b) }
             }
@@ -352,9 +327,9 @@ struct SupermarketItemScreen: View {
                 NtCard {
                     Heading("Price by supermarket")
                     ForEach(m.values.sorted { SmLogic.packPrice($0) < SmLogic.packPrice($1) }, id: \.store) { p in
-                        SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && m.count > 1, trusted: p.trusted, fontSize: 15, p: p)
-                        let sub = [p.size, p.branch, p.at > 0 ? timeAgo(p.at) : ""].filter { !$0.isBlank }.joined(separator: " · ")
-                        if !sub.isBlank { Text(sub).font(.system(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
+                        SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && m.count > 1, trusted: p.trusted, fontSize: 15, src: p)
+                        if p.fromWebsite && !p.productName.isBlank { Text(p.productName).font(.system(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
+                        else if !p.branch.isBlank { Text(p.branch).font(.system(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
                     }
                 }
                 if let b = d.bestDays[key] { Note("Best time to buy: usually cheapest on " + b + ".") }
@@ -384,7 +359,7 @@ private struct SmOffers: View {
             Empty("No supermarket offers this week yet. Offers posted in Offers & Deals show here automatically.")
         } else {
             ForEach(d.offers) { o in
-                NtCard(onClick: o.sourceUrl.isEmpty ? nil : { Outbound.openUrl(o.sourceUrl) }) {
+                NtCard {
                     HStack(spacing: 6) {
                         TagChip(o.store, bg: Tint.sky.color.opacity(0.45))
                         Spacer()
@@ -397,13 +372,9 @@ private struct SmOffers: View {
                             if o.was > o.now { Text("was AED " + aed2(o.was)).font(.system(size: 12)).foregroundColor(.muted) }
                         }
                     }
-                    if !o.sourceUrl.isEmpty || !o.fetched.isEmpty {
-                        Text([o.store + " website", o.fetched.isEmpty ? "" : "updated " + o.fetched].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.system(size: 12)).foregroundColor(.muted)
-                    }
                 }
             }
-            Note("Offers are read automatically from supermarket websites and from posts in Offers & Deals.")
+            Note("Offers are read automatically from posts in Offers & Deals.")
         }
     }
 }
@@ -458,7 +429,7 @@ struct SupermarketPostScreen: View {
             Field("Branch / area", Binding(get: { branch }, set: { branch = String($0.prefix(40)) }))
             if let m = msg { Note(m) }
             if !item.isBlank && key == nil {
-                Note("Only the 10 daily essentials are compared for now (rice, oil, milk, eggs, sugar, atta, onion, tomato, chicken, bread).")
+                Note("Only the daily essentials are compared for now (rice, oil, milk, eggs, sugar, atta, onion, tomato, chicken, bread, dal, tea).")
             }
             PrimaryButton("Send price", enabled: key != nil && store != nil && p > 0, busy: busy) { send(key: key, p: p) }
         }
