@@ -7,7 +7,6 @@ import FirebaseFirestore
 // final results (under the "Latest posts" heading) for 3 days. Admins can end early or deactivate. Same as Android ui/Polls.kt.
 // =====================================================================================
 private func ms(_ t: Timestamp?) -> Int64 { t.map { Int64($0.dateValue().timeIntervalSince1970 * 1000) } ?? 0 }
-func nowMs() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
 extension Poll {
     static func from(id: String, data d: [String: Any]) -> Poll {
