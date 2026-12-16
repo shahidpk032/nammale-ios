@@ -336,7 +336,7 @@ private struct CategoryList: View {
 
     private var shown: [Post]? {
         let myEm = V280Emirate.code()
-        vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
+        return vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
         }.sorted { a, b in
             a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant
                 : (cat == .rooms && V280Emirate.same(a.emirate, myEm) != V280Emirate.same(b.emirate, myEm)) ? V280Emirate.same(a.emirate, myEm)   // 2.8.0 same emirate first
