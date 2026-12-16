@@ -71,7 +71,8 @@ enum HomeFeedLogic {
 
     static func podcasts(_ l: [Episode]) -> [HomeFeedRow] {
         let now = nowMs()
-        return Array(l.filter { $0.status == "approved" && $0.availableUntil > now }  .sorted { $0.postedAt > $1.postedAt }   // owner 13:46 "PODCAST KEEP": all approved episodes, incl. weekly Tharavad series.prefix(perSource)).map {
+        return Array(l.filter { $0.status == "approved" && $0.availableUntil > now }  .sorted { $0.postedAt > $1.postedAt }   // owner 13:46 "PODCAST KEEP": all approved episodes, incl. weekly Tharavad series
+                        .prefix(perSource)).map {
             HomeFeedRow(key: "podcast:" + $0.id, label: "Thekkepuram Podcast", tint: .lav, title: $0.title.isBlank ? "New episode" : $0.title,
                         at: $0.postedAt, route: "podcast/" + $0.id, thumbB64: $0.coverB64) }
     }
