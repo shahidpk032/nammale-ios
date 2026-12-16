@@ -82,6 +82,8 @@ enum NotifyRules {
         if p.posterUid == l.uid { return nil }
         // 1. Important: urgent posts, janaza, and anything an admin marked important. Cannot be switched off.
         if p.isImportant { return .important }
+        // 2.8.0: low-priority categories wait for the morning digest when bundling is on (urgent stays instant)
+        if V280Quiet.bundle && V280Quiet.isLow(p.cat) { return nil }
         // 2. Events go to everybody; a member may turn them off unless EVENTS_LOCKED.
         if p.cat == .events { return (EVENTS_LOCKED || l.notif(NotifKeys.events)) ? .events : nil }
         // 3. Everything else: the member's own choice, then smart matching on the member's profile.
@@ -226,7 +228,7 @@ enum Poller {
     /// One morning notification, built locally (never an AI call per member).
     static func digest() async {
         let l = Graph.local
-        guard Graph.uid != nil, l.approved, l.notif(NotifKeys.digest) else { return }
+        guard Graph.uid != nil, l.approved, l.notif(NotifKeys.digest) || V280Quiet.bundle else { return }
         do {
             let since = l.lastDigestMs
             var posts = try await Graph.posts.approvedSince(since, ladies: false)

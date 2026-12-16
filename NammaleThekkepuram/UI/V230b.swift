@@ -14,7 +14,8 @@ enum AdPages {
     /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
     static func shows(_ r: Route) -> Bool {
         switch r {
-        case .home, .emergency, .create, .podcastUpload, .supermarketPost, .profile, .blocked, .rules: return false
+        case .home, .emergency, .create, .podcastUpload, .supermarketPost, .profile, .blocked, .rules, .sportsPost: return false
+        case .prayer, .dua: return false   // 2.8.0: no ads on Prayer (and Dua) as on Home and Demise News
         case .cat(let id) where id == "demise": return false   // 2.7.0 #111: no ads on Demise News
         case .catFocus(let id, _) where id == "demise": return false
         case .catSearch(let id, _) where id == "demise": return false

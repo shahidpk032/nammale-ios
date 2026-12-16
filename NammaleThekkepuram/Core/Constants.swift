@@ -123,6 +123,8 @@ enum Cat: String, CaseIterable, Identifiable {
     case schoolUniform = "school_uniform"
     case schoolRideRequest = "school_ride_request"
     case schoolRideOffer = "school_ride_offer"
+    case schoolTuition = "school_tuition"   // 2.8.0
+    case schoolMadrasa = "school_madrasa"   // 2.8.0
     // 2.0.4: work / school carpool for members (separate from the parents' school pick-up & drop)
     case carpoolOffer = "carpool_offer"
     case carpoolRequest = "carpool_request"
@@ -150,6 +152,8 @@ enum Cat: String, CaseIterable, Identifiable {
         case .schoolUniform: return "School uniforms"
         case .schoolRideRequest: return "Pick-up & drop request"
         case .schoolRideOffer: return "Pick-up & drop offer"
+        case .schoolTuition: return "Home Tuition"
+        case .schoolMadrasa: return "Madrasa"
         case .carpoolOffer: return "Carpool offer"
         case .carpoolRequest: return "Carpool request"
         }
@@ -176,6 +180,8 @@ enum Cat: String, CaseIterable, Identifiable {
         case .schoolUniform: return "👕"
         case .schoolRideRequest: return "🚸"
         case .schoolRideOffer: return "🚗"
+        case .schoolTuition: return "🧑‍🏫"
+        case .schoolMadrasa: return "🕌"
         case .carpoolOffer: return "🚘"
         case .carpoolRequest: return "🙋"
         }
@@ -183,9 +189,9 @@ enum Cat: String, CaseIterable, Identifiable {
 
     var tint: Tint {
         switch self {
-        case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer: return .sky
+        case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer, .schoolTuition: return .sky
         case .blood, .events, .classifieds, .ladies, .ladiesDiscount, .schoolRideRequest: return .pink
-        case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest: return .yellow
+        case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest, .schoolMadrasa: return .yellow
         case .committee, .support: return .lav
         }
     }
@@ -200,7 +206,7 @@ enum Cat: String, CaseIterable, Identifiable {
         case .demise: return 7
         case .innovation: return 180
         case .committee, .support: return 3650
-        case .ladies, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer: return 60
+        case .ladies, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer, .schoolTuition, .schoolMadrasa: return 60
         }
     }
 
@@ -209,7 +215,7 @@ enum Cat: String, CaseIterable, Identifiable {
     var canClose: Bool {
         switch self {
         case .help, .blood, .rooms, .jobs, .classifieds, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer,
-             .carpoolOffer, .carpoolRequest: return true
+             .carpoolOffer, .carpoolRequest, .schoolTuition, .schoolMadrasa: return true
         default: return false
         }
     }

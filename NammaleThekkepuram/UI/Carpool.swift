@@ -8,6 +8,7 @@ struct CarpoolScreen: View {
     @StateObject private var vm = FeedModel(cats: [Cat.carpoolOffer.rawValue, Cat.carpoolRequest.rawValue])
     @State private var filter = "All"
     @State private var query = ""
+    @State private var emirate = "All"   // 2.8.0
 
     var body: some View {
         Screen("Carpool", onBack: { nav.back() }) {
@@ -21,12 +22,18 @@ struct CarpoolScreen: View {
             }
             Field("Search area, e.g. Al Nahda", $query)
             ChipRow(options: ["All", "Offers", "Requests"], selected: filter) { filter = $0 }
+            V280EmirateChips(selected: $emirate)
             if let all = vm.posts {
                 let q = query.trimmed
+                let myEm = V280Emirate.code()
                 let list = all.filter { p in
+                    (emirate == "All" || emirateName(V280Emirate.norm(p.emirate)) == emirate) &&
                     (filter == "All" || (filter == "Offers") == (p.cat == .carpoolOffer)) &&
                     (q.isEmpty || [p.title, p.description, p.area, postFacts(p)].contains { $0.localizedCaseInsensitiveContains(q) })
-                }
+                }.enumerated().sorted { a, b in   // 2.8.0 same emirate first, otherwise newest order kept
+                    let sa = V280Emirate.same(a.element.emirate, myEm), sb = V280Emirate.same(b.element.emirate, myEm)
+                    return sa != sb ? sa : a.offset < b.offset
+                }.map { $0.element }
                 if list.isEmpty { Empty("No carpool posts yet. Offer a ride or ask for one.") }
                 ForEach(list) { p in
                     PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(p.contactPhone) },

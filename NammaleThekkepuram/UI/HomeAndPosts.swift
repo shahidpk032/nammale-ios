@@ -26,7 +26,7 @@ final class FeedModel: ObservableObject {
     }
 }
 
-private struct Tile: Identifiable {
+struct Tile: Identifiable {
     let label: String, emoji: String, tint: Tint, route: String
     var locked = false
     var id: String { label }
@@ -58,33 +58,20 @@ private enum TileUse {
     }
 }
 
+/// 2.8.0: 16 grouped tiles in a fixed order (usage-based reordering is off). Moved items live in group pages (UI/V280.swift).
 private func homeTiles(canSeeLadies: Bool) -> [Tile] {
     func c(_ cat: Cat) -> Tile { Tile(label: cat.label, emoji: cat.emoji, tint: cat.tint, route: "cat/\(cat.rawValue)") }
     return [
-        c(.help), c(.rooms), c(.jobs),   // 2.7.0 #110: Blood Needed tile removed
-        c(.businesses), Tile(label: "Our Businesses", emoji: Cat.ourBusinesses.emoji, tint: .sky, route: "biz"), c(.events), c(.demise),
-        // 2.0.7: Funtime replaces the Prayer Times tile (Prayer stays in the bottom nav)
-        Tile(label: "Funtime", emoji: "🎯", tint: .yellow, route: "funtime"), c(.classifieds), c(.news),
-        Tile(label: "Emergency", emoji: "✱", tint: .pink, route: "tab:emergency"),
-        c(.innovation), Tile(label: "Ladies Only", emoji: Cat.ladies.emoji, tint: .pink, route: "ladies", locked: !canSeeLadies),
+        c(.news), c(.jobs), Tile(label: "Fun & Fitness", emoji: "🚶", tint: .yellow, route: "group/funfit"), c(.events),
+        Tile(label: "Ladies Only", emoji: Cat.ladies.emoji, tint: .pink, route: "ladies", locked: !canSeeLadies),
+        Tile(label: "UAE Govt Announcements", emoji: "🏛️", tint: .pink, route: "govt"), c(.innovation),
         Tile(label: "School", emoji: "🎒", tint: .sky, route: "school"),
-        // 2.0.4: new tiles in the next free grid slots, same style
         Tile(label: "Flights", emoji: "✈️", tint: .pink, route: "flights"),
-        Tile(label: "Carpool", emoji: Cat.carpoolOffer.emoji, tint: .yellow, route: "carpool"),
-        // 2.0.5: new tiles in the next free grid slots, same style
-        Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
-        Tile(label: "UAE Govt Announcements", emoji: "🏛️", tint: .pink, route: "govt"),
-        Tile(label: "Walkers", emoji: "🚶", tint: .yellow, route: "walkers"),
-        // 2.2.1: History of Thekkepuram
-        Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
-        // 2.3.0 #43: Thekkepuram Diaries (community photo gallery)
-        Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
-        // 2.5.0 #92 #93: Dua and Thekkepuram Podcast in the next free grid slots, same style
-        Tile(label: "Dua", emoji: "🤲", tint: .yellow, route: "dua"),
-        Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast"),
-        // 2.7.0 #109: Supermarket prices in the next free grid slot, same style
-        Tile(label: "Supermarket", emoji: "🛒", tint: .pink, route: "supermarket"),
-        // There is no Ladies Discounts tile: it is a tab inside Ladies Only.
+        Tile(label: "Our Thekkepuram", emoji: "📜", tint: .sky, route: "group/ourthekkepuram"), c(.demise), c(.classifieds),
+        Tile(label: "Market", emoji: "🛍️", tint: .yellow, route: "group/market"),
+        Tile(label: "Help & Volunteer", emoji: Cat.help.emoji, tint: Cat.help.tint, route: "group/helpvol"),
+        Tile(label: "Rooms & Rides", emoji: Cat.rooms.emoji, tint: Cat.rooms.tint, route: "group/roomsrides"),
+        Tile(label: "Our Businesses", emoji: Cat.ourBusinesses.emoji, tint: .sky, route: "biz"),
     ]
 }
 
@@ -190,7 +177,7 @@ struct HomeScreen: View {
     }
 
     private func tiles(canSeeLadies: Bool) -> some View {
-        let all = TileUse.arrange(homeTiles(canSeeLadies: canSeeLadies), posts: vm.posts ?? [])   // 2.3.0 #59
+        let all = homeTiles(canSeeLadies: canSeeLadies)   // 2.8.0: fixed order (2.3.0 #59 reordering off)
         let counts = unread
         let rows = stride(from: 0, to: all.count, by: 4).map { Array(all[$0..<min($0 + 4, all.count)]) }
         return VStack(spacing: 10) {
@@ -198,7 +185,7 @@ struct HomeScreen: View {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(rows[i]) { t in
                         let tab = Tabs.all.first { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }
-                        TileView(t: t, count: t.route == "funtime" ? funInbox.count : ((t.locked || tab == nil) ? 0 : counts[tab!.key] ?? 0)) {
+                        TileView(t: t, count: tab == nil && !t.route.hasPrefix("group/") && t.route != "funtime" ? 0 : v280TileCount(t, counts: counts, fun: funInbox.count)) {   // 2.8.0 group badge = sum of children
                             // 2.2.0: opening Carpool, School, Ladies Only or Our Businesses clears its tile badge
                             switch t.route { case "carpool": Graph.local205.markOpened("carpool"); case "school": Graph.local205.markOpened("school")
                             case "ladies": Graph.local205.markOpened("ladies"); case "biz": Graph.local205.markOpened("businesses"); default: break }
@@ -213,7 +200,7 @@ struct HomeScreen: View {
     }
 }
 
-private struct TileView: View {
+struct TileView: View {
     let t: Tile
     var count: Int = 0
     let onClick: () -> Void
@@ -348,9 +335,12 @@ private struct CategoryList: View {
     }
 
     private var shown: [Post]? {
+        let myEm = V280Emirate.code()
         vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
         }.sorted { a, b in
-            a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant : a.createdAt > b.createdAt
+            a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant
+                : (cat == .rooms && V280Emirate.same(a.emirate, myEm) != V280Emirate.same(b.emirate, myEm)) ? V280Emirate.same(a.emirate, myEm)   // 2.8.0 same emirate first
+                : a.createdAt > b.createdAt
         }
     }
 

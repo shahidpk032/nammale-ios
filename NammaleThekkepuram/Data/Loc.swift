@@ -15,7 +15,9 @@ final class Loc: NSObject, ObservableObject, CLLocationManagerDelegate {
     private static let MAX_KM = 150.0
 
     /// the effective place; SwiftUI views observe it
-    @Published private(set) var place: Emirate = Loc.current()
+    @Published private(set) var place: Emirate = Loc.current() {
+        didSet { V280Emirate.placeChanged() }   // 2.8.0: re-follow the emirate topics when the emirate changes
+    }
 
     private let manager = CLLocationManager()
     private var waiting: [CheckedContinuation<CLLocation?, Never>] = []

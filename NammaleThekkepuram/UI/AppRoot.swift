@@ -26,6 +26,7 @@ enum Route: Hashable {
     case tools, tool(String), adminTopMember   // 2.4.2 #89 phone tools, #90 weekly top member
     case dua, podcast, podcastEp(String), podcastUpload, ramadan   // 2.5.0 #92 #93 #96
     case supermarket, supermarketItem(String), supermarketPost(String?), adminAiMod   // 2.7.0 #109 #104
+    case group(String), sports, sportsPost   // 2.8.0
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -79,6 +80,8 @@ enum Route: Hashable {
             if seg.count > 1 && seg[1] == "post" { return .supermarketPost(q["item"]) }
             return .supermarket
         case "match": return .match   // 2.3.1 #70 #71 #72
+        case "group": return seg.count > 1 ? .group(seg[1]) : nil   // 2.8.0
+        case "sports": return seg.count > 1 && seg[1] == "new" ? .sportsPost : .sports
         case "card": return .memberCard   // 2.4.0 #29
         case "payments": return .payments   // 2.4.0 #80 (payment push opens it)
         case "receipt": return seg.count > 1 ? .receipt(seg[1]) : .payments
@@ -133,6 +136,8 @@ final class Nav: ObservableObject {
     func go(_ r: Route) {
         if r.isTab { tab(r); return }
         if path.last == r { return }          // launchSingleTop
+        // 2.8.0: a moved screen opened from Home, a push or a link gets its group page underneath (Back goes to the group)
+        if path.isEmpty, let g = V280Groups.parent(r) { path.append(.group(g)) }
         path.append(r)
     }
     func go(_ s: String) { if let r = Route.parse(s) { s.hasPrefix("tab:") ? tab(r) : go(r) } }
@@ -234,7 +239,7 @@ struct MainShell: View {
             // Reserved empty banner slot on every screen except Home (the app is ad-free)
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
             // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
-            if AdPages.shows(nav.current) && !adState.noAds { AdBannerRow(route: nav.current) } else if nav.current != .home { BannerSlot() }
+            if AdPages.shows(nav.current) && !adState.noAds { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
@@ -350,6 +355,9 @@ struct RouteView: View {
         case .podcastUpload: PodcastUploadScreen()
         case .ramadan: RamadanScreen()   // 2.5.0 #96
         case .supermarket: SupermarketScreen()   // 2.7.0 #109
+        case .group(let k): GroupScreen(key: k)   // 2.8.0
+        case .sports: SportsScreen()
+        case .sportsPost: SportsPostScreen()
         case .supermarketItem(let key): SupermarketItemScreen(key: key)
         case .supermarketPost(let item): SupermarketPostScreen(startItem: item)
         case .adminAiMod: AdminAiModerationScreen()   // 2.7.0 #104

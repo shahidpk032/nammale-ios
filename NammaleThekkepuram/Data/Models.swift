@@ -280,6 +280,7 @@ struct Post: Identifiable {
         "eventDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
         "shop", "offer", "validity", "ladiesCategory",
         "grade", "school", "curriculum", "subject", "condition", "mode", "size",
+        "madrasaName", "ages", "timings",   // 2.8.0 Home Tuition / Madrasa
         "schoolLocation", "homeArea", "homeLocation", "timing", "children", "routeArea", "seatsFree",
         "titleMl", "descriptionMl", "moneyHelp",
         // 2.0.4 carpool + demise relative's country

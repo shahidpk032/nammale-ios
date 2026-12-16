@@ -37,6 +37,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var spamScore: Double = 0
     @Published var dupAck = false                 // 2.3.0 #46
     @Published var dupAlert: DupInfo? = nil
+    var quiet: Set<String> = []                  // 2.8.0 quiet auto-fill: fields already filled once
     var dupOf = ""                                 // 2.4.0 #82: "Post anyway" on a likely duplicate -> admin review
     @Published var recording = false
     @Published var busy = false
@@ -65,6 +66,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         x = ["familyCountry": "971"]
         self.editId = editId; loading = editId != nil
         if let id = editId { launch { await self.loadForEdit(id) } }
+        else { V280Quiet.catChanged(self) }   // 2.8.0: rooms / rides start on the member's emirate
         else if catId == nil && !share { launch { await self.smartDefaults() } }   // 2.6.0 #101
         // share == true: iOS phase 1 has no share extension yet, so there is nothing pending to draft from.
     }
@@ -286,6 +288,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .schoolUniform: keys = ["school", "size", "condition", "mode"]
         case .schoolRideRequest: keys = ["school", "homeArea", "children"]
         case .schoolRideOffer: keys = ["school", "routeArea", "seatsFree"]
+        case .schoolTuition: keys = ["mode", "subject", "grade", "timings"]
+        case .schoolMadrasa: keys = ["mode", "madrasaName", "ages", "timings"]
         case .carpoolOffer: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsFree"]
         case .carpoolRequest: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded"]
         default: keys = []
@@ -293,6 +297,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         var m: Doc = [:]
         for k in keys { let v = f(k).trimmed; if !v.isBlank { m[k] = v.take(200) } }
         if cat.isCarpool && m["carpoolFor"] == nil { m["carpoolFor"] = "work" }
+        if (cat == .schoolTuition || cat == .schoolMadrasa) && m["mode"] == nil { m["mode"] = "offer" }
         if cat == .demise {
             // 2.0.6: saved even when empty, so clearing an optional field on edit also clears it on the saved post
             m["masjid"] = f("masjid").trimmed.take(200)
@@ -460,7 +465,7 @@ struct CreatePostScreen: View {
                     if !vm.catLocked {
                         let options = Cat.postable + (session.state.isAdmin ? [Cat.committee, .support] : [])
                         Dropdown(label: "Category", value: cat.label, options: options.map { $0.label }) { l in
-                            if let c = options.first(where: { $0.label == l }) { vm.cat = c }
+                            if let c = options.first(where: { $0.label == l }) { vm.cat = c; vm.quiet.insert("cat"); V280Quiet.catChanged(vm) }
                         }
                     } else { TagChip(cat.label, bg: cat.tint.color.opacity(0.45)) }
 
@@ -470,7 +475,7 @@ struct CreatePostScreen: View {
                         Field(cat == .demise || cat == .blood ? "Title (optional)" : cat == .schoolBook ? "Book title" : "Title",
                               Binding(get: { vm.title }, set: { vm.title = String($0.prefix(140)) }))
                     }
-                    Field("Details (English or Malayalam)", Binding(get: { vm.details }, set: { vm.details = String($0.prefix(4000)) }),
+                    Field("Details (English or Malayalam)", Binding(get: { vm.details }, set: { vm.details = String($0.prefix(4000)); V280Quiet.fill(vm) }),
                           singleLine: false, minLines: 3)
                     // 2.2.2 #35: Improve with AI (New Post + Edit Post)
                     Pill(text: vm.improving ? "Improving…" : "✨ Improve with AI", filled: false, enabled: !vm.improving, expand: true) { vm.improve() }
@@ -639,6 +644,12 @@ private struct CategoryFields: View {
             F("days", "Days (e.g. Mon to Fri)")
             if offer { F("seatsFree", "Seats free", .numberPad) } else { F("children", "Number of children", .numberPad) }
             Note(S.rideSafetyNote)
+        case .schoolTuition:   // 2.8.0
+            ChipRow(options: ["Offering tuition", "Looking for a tutor"], selected: vm.f("mode") == "need" ? "Looking for a tutor" : "Offering tuition") { vm.setX("mode", $0.hasPrefix("Looking") ? "need" : "offer") }
+            F("subject", "Subjects"); F("grade", "Grade or class"); F("timings", "Days and timings")
+        case .schoolMadrasa:   // 2.8.0
+            ChipRow(options: ["Madrasa classes", "Looking for a madrasa"], selected: vm.f("mode") == "need" ? "Looking for a madrasa" : "Madrasa classes") { vm.setX("mode", $0.hasPrefix("Looking") ? "need" : "offer") }
+            F("madrasaName", "Madrasa or masjid"); F("ages", "Ages or classes"); F("timings", "Days and timings")
         case .carpoolOffer, .carpoolRequest:
             let offer = cat == .carpoolOffer
             Text(offer ? "Offer a ride" : "Anyone going my way?").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)

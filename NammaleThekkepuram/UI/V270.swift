@@ -47,7 +47,12 @@ struct NoAdsWhileShown: ViewModifier {
 }
 
 // ------------------------------------------------------------------ #109 Supermarket prices
-struct SmOffer: Identifiable { let id: Int; let store: String, item: String; let was: Double, now: Double; let until: String }
+struct SmOffer: Identifiable {
+    let id: Int; let store: String, item: String; let was: Double, now: Double; let until: String
+    // 2.8.0 flyers (kind == "flyer")
+    var kind = "", title = "", image = "", url = "", source = ""
+    var pages = 0
+}
 struct SmData {
     let prices: [SmPrice]
     let lastWeekMin: [String: Double]
@@ -70,7 +75,8 @@ enum SmRepo {
         }
         let lastWeek = ((o["lastWeekMin"] as? [String: Any]) ?? [:]).mapValues { jNum($0) }.filter { $0.value > 0 }
         let offers: [SmOffer] = ((o["offers"] as? [[String: Any]]) ?? []).enumerated().compactMap { i, p in
-            jStr(p["item"]).isBlank ? nil : SmOffer(id: i, store: jStr(p["store"]), item: jStr(p["item"]), was: jNum(p["was"]), now: jNum(p["now"]), until: jStr(p["until"]))
+            jStr(p["item"]).isBlank && jStr(p["kind"]) != "flyer" ? nil : SmOffer(id: i, store: jStr(p["store"]), item: jStr(p["item"]), was: jNum(p["was"]), now: jNum(p["now"]), until: jStr(p["until"]),
+                kind: jStr(p["kind"]), title: jStr(p["title"]), image: jStr(p["image"]), url: jStr(p["url"]), source: jStr(p["source"]), pages: Int(jNum(p["pages"])))
         }
         let line = jStr(o["line"])
         let bd = ((o["bestDays"] as? [String: Any]) ?? [:]).mapValues { jStr($0) }.filter { !$0.value.isBlank }
@@ -354,11 +360,22 @@ struct SupermarketItemScreen: View {
 private struct SmOffers: View {
     let d: SmData
     var body: some View {
+        let flyers = d.offers.filter { $0.kind == "flyer" }
+        let items = d.offers.filter { $0.kind != "flyer" }
+        // 2.8.0: this week's supermarket flyers, grouped by store (cover inside the card, tap opens the flyer)
+        if !flyers.isEmpty {
+            let stores = flyers.reduce(into: [String]()) { if !$0.contains($1.store) { $0.append($1.store) } }
+            ForEach(stores, id: \.self) { st in
+                Heading(st.ifBlank("Supermarket"))
+                ForEach(flyers.filter { $0.store == st }) { f in SmFlyerCard(f: f) }
+            }
+            Note("Flyers via D4D Online and WowDeals")
+        }
         Heading("This week's offers")
-        if d.offers.isEmpty {
+        if items.isEmpty {
             Empty("No supermarket offers this week yet. Offers posted in Offers & Deals show here automatically.")
         } else {
-            ForEach(d.offers) { o in
+            ForEach(items) { o in
                 NtCard {
                     HStack(spacing: 6) {
                         TagChip(o.store, bg: Tint.sky.color.opacity(0.45))
@@ -375,6 +392,26 @@ private struct SmOffers: View {
                 }
             }
             Note("Offers are read automatically from posts in Offers & Deals.")
+        }
+    }
+}
+
+private struct SmFlyerCard: View {
+    let f: SmOffer
+    var body: some View {
+        NtCard(onClick: f.url.isBlank ? nil : { Outbound.openUrl(f.url) }) {
+            if let u = URL(string: f.image), !f.image.isBlank {
+                AsyncImage(url: u) { img in img.resizable().scaledToFit() } placeholder: { Color.lavenderChip.frame(height: 160) }
+                    .frame(maxWidth: .infinity).frame(maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+            HStack(spacing: 6) {
+                TagChip(f.store, bg: Tint.sky.color.opacity(0.45))
+                if f.pages > 0 { TagChip(f.pages == 1 ? "1 page" : "\(f.pages) pages") }
+                Spacer()
+                if !f.until.isBlank { Text(f.until).font(.system(size: 12)).foregroundColor(.muted) }
+            }
+            Text(f.title.ifBlank("Weekly flyer")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            if !f.url.isBlank { Text("Tap to open the flyer").font(.system(size: 12)).foregroundColor(.violet) }
         }
     }
 }

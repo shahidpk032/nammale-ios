@@ -132,7 +132,7 @@ struct SchoolScreen: View {
     @StateObject private var rides = FeedModel(cats: [Cat.schoolRideRequest.rawValue, Cat.schoolRideOffer.rawValue])
     @StateObject private var mineList = LiveList<Post>(Graph.posts.mineQuery()) { $0.posts() }
 
-    init(startTab: Int) { _tab = State(initialValue: min(max(startTab, 0), 2)) }
+    init(startTab: Int) { _tab = State(initialValue: min(max(startTab, 0), 4)) }
 
     private func request(_ p: Post, _ what: String) {
         Outbound.whatsApp(p.contactPhone,
@@ -142,9 +142,17 @@ struct SchoolScreen: View {
     var body: some View {
         Screen("School", onBack: { nav.back() }) {
             PillTabs(labels: ["Books", "Uniforms", "Pick-up & drop"], index: tab) { tab = $0 }
-            if tab == 0 || tab == 1 { swapTab } else { rideTab }
+            // 2.8.0: Home Tuition and Madrasa posts (same pill style)
+            HStack(spacing: 8) {
+                Pill(text: "Home Tuition", filled: tab == 3) { tab = 3 }
+                Pill(text: "Madrasa", filled: tab == 4) { tab = 4 }
+                Spacer(minLength: 0)
+            }
+            if tab == 3 || tab == 4 { V280SchoolPosts(cat: tab == 3 ? .schoolTuition : .schoolMadrasa).id(tab) }
+            else if tab == 0 || tab == 1 { swapTab } else { rideTab }
         }
-        .fab(tab == 0 ? "create?cat=\(Cat.schoolBook.rawValue)" : tab == 1 ? "create?cat=\(Cat.schoolUniform.rawValue)" : nil)
+        .fab(tab == 0 ? "create?cat=\(Cat.schoolBook.rawValue)" : tab == 1 ? "create?cat=\(Cat.schoolUniform.rawValue)"
+             : tab == 3 ? "create?cat=\(Cat.schoolTuition.rawValue)" : tab == 4 ? "create?cat=\(Cat.schoolMadrasa.rawValue)" : nil)
     }
 
     @ViewBuilder private var swapTab: some View {
@@ -353,6 +361,7 @@ struct PrayerScreen: View {
                     }
                 }
             }
+            V280DuaCard { nav.go(.dua) }   // 2.8.0: Dua & Adhkar moved here from the Home grid
         }
         .onAppear {
             if PRAYER_PLACES.contains(where: { $0.code == place.code }) { Graph.local.prayerPlaceResolved = place.code }

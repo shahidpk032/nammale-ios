@@ -380,6 +380,11 @@ struct NotificationSettingsScreen: View {
                 SwitchRow(label: "Big rate moves", checked: local.notif(NotifKeys.bigmove), sub: "Gold or exchange rate moves more than 5% in a day, up or down") { set(NotifKeys.bigmove, $0) }   // 2.5.0 #94
                 DriveNudgeSwitch()   // 2.5.1 #98 long-drive podcast suggestion (on by default)
                 SwitchRow(label: "Daily morning digest", checked: local.notif(NotifKeys.digest), sub: "One summary around 7:30 am") { set(NotifKeys.digest, $0) }
+                // 2.8.0 quiet alerts
+                SwitchRow(label: "Bundle low-priority alerts into morning digest", checked: V280Quiet.bundle,
+                          sub: "Classifieds, Offers, Innovation, News and Govt come in the 7:30 am digest. Urgent alerts stay instant.") { on in
+                    V280Quiet.bundle = on; version += 1; Push.syncTopics()
+                }
                 if session.state.isAdmin {
                     SwitchRow(label: "New members", checked: local.notif(NotifKeys.members), sub: "Admins: a member is waiting for approval") { set(NotifKeys.members, $0) }
                 }

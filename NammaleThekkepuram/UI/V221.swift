@@ -35,6 +35,13 @@ struct FirstAchievementRow: View {
 func tileSymbol(_ route: String) -> String {
     switch route {
     case "supermarket": return "cart.fill"   // 2.7.0 #109
+    // 2.8.0 group tiles and Sports
+    case "group/funfit": return "figure.walk"
+    case "group/ourthekkepuram": return "book.closed.fill"
+    case "group/market": return "bag.fill"
+    case "group/helpvol": return "hand.raised.fill"
+    case "group/roomsrides": return "bed.double.fill"
+    case "sports": return "tennisball.fill"
     case "cat/help": return "hand.raised.fill"
     case "cat/blood": return "drop.fill"
     case "cat/rooms": return "bed.double.fill"
