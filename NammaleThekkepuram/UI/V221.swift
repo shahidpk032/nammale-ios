@@ -44,7 +44,7 @@ func tileSymbol(_ route: String) -> String {
     case "cat/events": return "calendar"
     case "cat/demise": return "moon.stars.fill"
     case "funtime": return "gamecontroller.fill"
-    case "cat/classifieds": return "cart.fill"
+    case "cat/classifieds": return "megaphone.fill"   // 16 Dec: Classifieds icon changed from cart (owner request)
     case "cat/news": return "newspaper.fill"
     case "tab:emergency": return "cross.case.fill"
     case "cat/innovation": return "lightbulb.fill"
