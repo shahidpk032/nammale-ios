@@ -76,6 +76,9 @@ struct V280NearbyMasjids: View {
         .task(id: loc.place.code + String(loc.place.lat)) { await search() }
     }
 
+    /// results kept only for this app session (nothing stored, nothing shown outside the Prayer tab)
+    @MainActor private static var cache: [String: ([(MKMapItem, Double)], Bool)] = [:]
+
     private func search() async {
         loading = true
         if Loc.isAuto && loc.hasPermission { _ = await Loc.shared.refresh() }
@@ -86,6 +89,8 @@ struct V280NearbyMasjids: View {
             let e = EMIRATES.first { $0.code == V280Emirate.code() } ?? EMIRATES[1]
             here = CLLocation(latitude: e.lat, longitude: e.lng); usingEmirate = true
         }
+        let key = String(format: "%.2f,%.2f", here.coordinate.latitude, here.coordinate.longitude)
+        if let c = V280NearbyMasjids.cache[key] { items = c.0; loading = false; return }
         var found: [MKMapItem] = []
         for q in ["mosque", "masjid"] {
             let req = MKLocalSearch.Request()
@@ -102,6 +107,7 @@ struct V280NearbyMasjids: View {
             return (m, here.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1000)
         }.sorted { $0.1 < $1.1 }
         items = Array(list.prefix(12))
+        if !items.isEmpty { V280NearbyMasjids.cache[key] = (items, usingEmirate) }
         loading = false
     }
 }
