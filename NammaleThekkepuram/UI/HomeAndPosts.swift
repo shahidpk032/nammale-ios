@@ -306,6 +306,7 @@ private struct CategoryList: View {
     @StateObject private var vm: FeedModel
     @State private var emirate = "All"
     @State private var group = "Any"
+    @State private var jobTab = 0   // 2.8.4 Jobs page: 0 Jobs, 1 Job Seekers
     @State private var query = ""
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
@@ -352,6 +353,7 @@ private struct CategoryList: View {
     private var shown: [Post]? {
         let myEm = V280Emirate.code()
         return vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
+            && (cat != .jobs || JobsLogic.inTab(category: p.category, jobType: p.jobType, tab: jobTab))   // 2.8.4 Jobs | Job Seekers
         }.sorted { a, b in
             a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant
                 : (cat == .rooms && V280Emirate.same(a.emirate, myEm) != V280Emirate.same(b.emirate, myEm)) ? V280Emirate.same(a.emirate, myEm)   // 2.8.0 same emirate first
@@ -380,6 +382,7 @@ private struct CategoryList: View {
                             }
                         }
                         if cat == .blood { ChipRow(options: ["Any"] + BLOOD_GROUPS, selected: group) { group = $0 } }
+                        if cat == .jobs { PillTabs(labels: ["Jobs", "Job Seekers"], index: jobTab) { jobTab = $0 } }   // 2.8.4 existing pill tabs
                         if cat == .demise {
                             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 18)).foregroundColor(.indigo)
                                 .frame(maxWidth: .infinity, alignment: .center)
@@ -395,7 +398,7 @@ private struct CategoryList: View {
                         let divider = cat == nil ? -1 : dividerIndex(list, since: since)
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
                             if i == divider { NewSinceDivider() }
-                            let jm = JobMatch.matches(p, jobTerms)
+                            let jm = p.isSeeker ? [] : JobMatch.matches(p, jobTerms)   // 2.8.4: no match line on Job Seeker posts
                             JobMatchLine(skills: jm)   // 2.6.0 #100: shown only on matching jobs
                             SuggestLine(p: p, shownMatch: !jm.isEmpty)   // 2.7.0 #105
                             PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
@@ -417,7 +420,10 @@ private struct CategoryList: View {
         .task(id: "\(query)|\(vm.posts != nil)") { await runSmartSearch() }
         .task { await Suggest.shared.refresh() }   // 2.7.0 #105 server suggestions
         .fab(cat == nil ? Route.create(cat: nil, share: false, edit: nil)
-             : (cat!.adminPostOnly && !session.state.isAdmin) ? nil : Route.create(cat: cat!.rawValue, share: false, edit: nil))
+             : (cat!.adminPostOnly && !session.state.isAdmin) ? nil
+             : cat == .jobs ? Route.create(cat: cat!.rawValue, share: false, edit: nil, jobType: jobTab == 1 ? JobsLogic.seeker : nil)   // 2.8.4
+             : Route.create(cat: cat!.rawValue, share: false, edit: nil))
+        .seekerCheck(cat == .jobs ? vm.posts : nil)   // 2.8.4 30-day check for the member's own seeker post
     }
 }
 
@@ -453,6 +459,7 @@ struct PostDetailScreen: View {
         .sheet(isPresented: $reporting) { if let p = live.value { ReportSheet(p: p) } }
         // 2.5.1 #97: opening a post marks it read on this iPhone (its cards then show dimmed)
         .onAppear { ReadPosts.shared.mark(id) }
+        .seekerCheck(live.value.map { [$0] })   // 2.8.4: the reminder push opens this post (own posts only)
     }
 
     @ViewBuilder
@@ -460,7 +467,8 @@ struct PostDetailScreen: View {
         let mine = p.posterUid == Graph.uid
         NtCard {
             HStack(spacing: 6) {
-                TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
+                TagChip(p.jobsLabel, bg: p.cat.tint.color.opacity(0.45))
+                if p.isSeeker { TagChip("Looking for work") }   // 2.8.4
                 if p.isUrgent { UrgentBadge(p: p) }
                 Spacer()
                 Text("Posted \(timeAgo(p.createdAt))" + (p.editedAt > 0 ? " · Edited" : "")).font(.system(size: 12)).foregroundColor(.muted)

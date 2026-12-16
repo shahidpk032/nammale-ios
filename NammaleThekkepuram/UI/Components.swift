@@ -268,7 +268,7 @@ func postFacts(_ p: Post) -> String {
     switch p.cat {
     case .blood: parts = [p.xs("bloodGroup"), p.xs("hospital"), opt(p.xs("unitsNeeded")) { "\($0) units" }]
     case .rooms: parts = [p.xs("roomType"), opt(p.xs("rent")) { "AED \($0)" }]
-    case .jobs: parts = [p.xs("role"), p.xs("company")]
+    case .jobs: parts = p.isSeeker ? [p.xs("role"), p.xs("experience")] : [p.xs("role"), p.xs("company")]   // 2.8.4 Job Seekers
     case .events: parts = [p.xs("eventDate"), p.xs("venue")]
     case .demise: parts = [p.xs("masjid"), p.xs("prayerTime")]
     case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \($0)" }]
@@ -301,7 +301,8 @@ struct PostCard: View {
     private var card: some View {
         NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .white) {
             HStack(spacing: 6) {
-                TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
+                TagChip(p.jobsLabel, bg: p.cat.tint.color.opacity(0.45))
+                if p.isSeeker { TagChip("Looking for work") }   // 2.8.4: existing TagChip, lavender
                 if p.isUrgent { UrgentBadge(p: p) }
                 PostTopChips(p: p)
                 Spacer()

@@ -252,6 +252,9 @@ struct Post: Identifiable {
     var ai: Doc = [:]
     /// #103 admin toggle: auto attendance by location for this event
     var autoAttendance: Bool = false
+    // ---- 2.8.4 Job Seekers: the Worker's 30-day reminder and the poster's "Still looking" answer ----
+    var seekerPingAt: Int64 = 0
+    var seekerOpenAt: Int64 = 0
 
     var aiExpired: Bool { (ai["expired"] as? Bool) == true }
     var cat: Cat { Cat.of(category) }
@@ -296,6 +299,8 @@ struct Post: Identifiable {
         "kidsFreeUnder",   // 2.4.1 #84
         // 2.6.0: voice posts ("voice") and the AI draft body before the member's edits, for the server's cleaned_text
         "source", "rawText",
+        // 2.8.4 Jobs / Job Seekers: post type, profession / industry chip, seeker experience, "Got the job" answer
+        "jobType", "profession", "experience", "gotJob",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {
@@ -331,7 +336,8 @@ struct Post: Identifiable {
             modKind: d.sub("moderation").str("kind"),
             modVerdict: d.sub("moderation").str("adminVerdict"),
             ai: d.sub("ai"),
-            autoAttendance: (d["autoAttendance"] as? Bool) == true
+            autoAttendance: (d["autoAttendance"] as? Bool) == true,
+            seekerPingAt: d.ms("seekerPingAt"), seekerOpenAt: d.ms("seekerOpenAt")   // 2.8.4
         )
     }
 

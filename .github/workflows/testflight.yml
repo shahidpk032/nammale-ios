@@ -72,6 +72,12 @@ jobs:
           cp ci/PollMedalTests.swift "$RUNNER_TEMP/main.swift"
           swiftc NammaleThekkepuram/Data/PollLogic.swift NammaleThekkepuram/Data/MedalLogic.swift "$RUNNER_TEMP/main.swift" -o /tmp/poll_medal_tests
           /tmp/poll_medal_tests
+      - name: Unit tests - Jobs and Job Seekers (2.8.4)
+        if: github.event.inputs.mode != 'release'
+        run: |
+          cp ci/JobsLogicTests.swift "$RUNNER_TEMP/main.swift"
+          swiftc NammaleThekkepuram/Data/JobsLogic.swift "$RUNNER_TEMP/main.swift" -o /tmp/jobs_logic_tests
+          /tmp/jobs_logic_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         env:

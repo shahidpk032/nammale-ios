@@ -164,6 +164,7 @@ struct PostTopChips: View {
 
 func daysLeftText(_ p: Post) -> String? {
     if p.status != "approved" || p.closed { return nil }
+    if p.noExpiry && p.isSeeker { return "No expiry" }   // 2.8.4: seekers stay until they get a job
     guard let d = p.daysLeft(), d > 0 else { return nil }
     return d == 1 ? "1 day left" : "\(d) days left"
 }

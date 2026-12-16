@@ -187,6 +187,7 @@ enum Poller {
             for p in fresh.sorted(by: { $0.approvedAt < $1.approvedAt }) {
                 if p.approvedAt > newest { newest = p.approvedAt }
                 if !p.isLive || p.posterUid == l.uid { continue }
+                if p.isSeeker { continue }   // 2.8.4: Job Seeker posts send no "new Jobs post" alert
                 if p.cat.isRide && !p.isImportant {
                     // School pick-up & drop: only matched parents are notified
                     if !l.notif(NotifKeys.school) { continue }

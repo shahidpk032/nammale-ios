@@ -10,7 +10,7 @@ enum Route: Hashable {
     case catFocus(String, String)   // 2.4.0 (5) #86: category page scrolled to one post (opened from a compact Home card)
     case catSearch(String, String)   // 2.6.0: category page with a search filled in (job skill chips)
     case post(String)
-    case create(cat: String?, share: Bool, edit: String?, urgent: Bool = false)
+    case create(cat: String?, share: Bool, edit: String?, urgent: Bool = false, jobType: String? = nil)   // 2.8.4 jt=seeker
     case myposts
     case rate(String)
     case school(Int)
@@ -60,7 +60,7 @@ enum Route: Hashable {
             return seg.count > 1 ? .cat(seg[1]) : nil
         case "post": return seg.count > 1 ? .post(seg[1]) : nil
         case "create" where seg.count > 1 && seg[1] == "podcast": return .podcastUpload   // 2.5.0 #93
-        case "create": return .create(cat: q["cat"], share: q["share"] == "1", edit: q["edit"], urgent: q["urgent"] == "1")
+        case "create": return .create(cat: q["cat"], share: q["share"] == "1", edit: q["edit"], urgent: q["urgent"] == "1", jobType: q["jt"])
         case "myposts": return .myposts
         case "rate": return .rate(seg.count > 1 ? seg[1] : "gold")
         case "school": return .school(Int(q["tab"] ?? "0") ?? 0)
@@ -233,7 +233,7 @@ struct MainShell: View {
                         Button { nav.go(target) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                                Text("Post").font(.system(size: 12, weight: .semibold))
+                                Text(jobsFabLabel(target) ?? "Post").font(.system(size: 12, weight: .semibold))   // 2.8.4 Jobs page labels
                             }
                             .foregroundColor(.white).padding(.horizontal, 16).frame(height: 46)
                             .background(RoundedRectangle(cornerRadius: 13).fill(Color.indigo))
@@ -346,7 +346,7 @@ struct RouteView: View {
         case .catFocus(let id, let f): CategoryScreen(id: id, focus: f)
         case .catSearch(let id, let s): CategoryScreen(id: id, query: s)
         case .post(let id): PostDetailScreen(id: id)
-        case let .create(cat, share, edit, urgent): CreatePostScreen(catId: cat, share: share, editId: edit, urgent: urgent)
+        case let .create(cat, share, edit, urgent, jt): CreatePostScreen(catId: cat, share: share, editId: edit, urgent: urgent, jobType: jt)
         case .myposts: MyPostsScreen()
         case .rate(let t): RateDetailScreen(type: t)
         case .school(let tab): SchoolScreen(startTab: tab)

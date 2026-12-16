@@ -56,7 +56,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         Binding(get: { self.x[k] ?? "" }, set: { self.x[k] = String($0.prefix(max)) })
     }
 
-    func start(catId: String?, share: Bool, editId: String?, urgent: Bool = false) {
+    func start(catId: String?, share: Bool, editId: String?, urgent: Bool = false, jobType: String? = nil) {
         if started { return }
         started = true
         let me = Graph.me
@@ -64,6 +64,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         // 2.0.4: emergency (urgent) alerts are admin-only
         self.urgent = urgent && Graph.isAdmin
         x = ["familyCountry": "971"]
+        if Cat.of(catId) == .jobs && JobsLogic.typeOf(jobType) == JobsLogic.seeker { x["jobType"] = JobsLogic.seeker }   // 2.8.4
         self.editId = editId; loading = editId != nil
         if let id = editId { launch { await self.loadForEdit(id) } }
         else if catId == nil && !share { launch { await self.smartDefaults() } }   // 2.6.0 #101
@@ -267,6 +268,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             return "Enter the time as HH:MM (24 hour), for example 07:15"
         }
         if cat == .jobs && !f("contactEmail").isBlank && !Outbound.isEmail(f("contactEmail")) { return "Enter a valid contact email, or leave it empty" }
+        if cat == .jobs && f("jobType") == JobsLogic.seeker && f("role").isBlank { return "Enter the job you are looking for" }   // 2.8.4
         if autoTitle().trimmed.count < 3 { return "Enter a title" }
         return nil
     }
@@ -292,7 +294,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         switch cat {
         case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded"]
         case .rooms: keys = ["rent", "roomType"]
-        case .jobs: keys = ["role", "company"]
+        case .jobs: keys = f("jobType") == JobsLogic.seeker ? ["role", "experience", "profession"] : ["role", "company", "profession"]   // 2.8.4
         case .events: keys = ["eventDate", "venue"]
         case .demise: keys = ["deceasedName", "masjid", "prayerTime", "familyContact"]
         case .ladies: keys = ["ladiesCategory"]
@@ -318,6 +320,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             m["familyContact"] = familyNumber()
             m["familyCountry"] = familyDial()
         }
+        if cat == .jobs { m["jobType"] = JobsLogic.typeOf(f("jobType")) }   // 2.8.4 vacancy | seeker
         if cat == .jobs { m["contactEmail"] = String(f("contactEmail").trimmed.prefix(120)) }   // 2.5.0 (saved even when empty, so clearing it on edit clears it)
         if cat == .jobs { m["skills"] = Array(f("skills").split(separator: ",").map { String($0).trimmed }.filter { !$0.isBlank }.prefix(8)) }
         if cat == .demise, let p = pin { m["mapPin"] = pinMap(p) }
@@ -397,7 +400,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: Phone.normalise(self.phone),
                     aiFlagged: !duplicateOf.isBlank || self.spamScore >= 0.6,
                     aiDuplicateOf: duplicateOf, aiSpamScore: self.spamScore,
-                    expiresAt: Graph.posts.expiryFor(self.cat, dateMs: dateMs),
+                    // 2.8.4: a Job Seeker post stays until they get a job (the Worker asks every 30 days)
+                    expiresAt: self.cat == .jobs && self.f("jobType") == JobsLogic.seeker ? Expiry.NEVER_MS
+                        : Graph.posts.expiryFor(self.cat, dateMs: dateMs),
                     x: x, audience: NotifyRules.audienceFor(self.cat, emirate: self.emirate, area: self.area, x: x)
                 )
                 // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
@@ -440,6 +445,7 @@ struct CreatePostScreen: View {
     let share: Bool
     let editId: String?
     var urgent: Bool = false
+    var jobType: String? = nil   // 2.8.4 jt=seeker
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     @StateObject private var vm = CreatePostModel()
@@ -474,6 +480,12 @@ struct CreatePostScreen: View {
                     }
                 }
 
+                // 2.8.4: Jobs = "Post a job" | "I'm looking for work" (existing pill tabs), new posts only
+                if cat == .jobs && vm.editId == nil {
+                    PillTabs(labels: ["Post a job", "I'm looking for work"], index: vm.f("jobType") == JobsLogic.seeker ? 1 : 0) { i in
+                        vm.setX("jobType", i == 1 ? JobsLogic.seeker : JobsLogic.vacancy)
+                    }
+                }
                 NtCard {
                     if !vm.catLocked {
                         let options = Cat.postable + (session.state.isAdmin ? [Cat.committee, .support] : [])
@@ -562,7 +574,7 @@ struct CreatePostScreen: View {
                 Note("Every post is checked by FCB Dubai admins before it becomes public.")
             }
         }
-        .onAppear { vm.start(catId: catId, share: share, editId: editId, urgent: urgent) }
+        .onAppear { vm.start(catId: catId, share: share, editId: editId, urgent: urgent, jobType: jobType) }
         .onChange(of: photoItem) { item in
             guard let item = item else { return }
             launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }
@@ -595,8 +607,21 @@ private struct CategoryFields: View {
             Dropdown(label: "Room type", value: vm.f("roomType"), options: ROOM_TYPES) { vm.setX("roomType", $0) }
             F("rent", "Rent (AED per month)", .numberPad)
         case .jobs:
-            F("role", "Role"); F("company", "Company"); F("skills", "Skills, separated by commas")
-            F("contactEmail", "Contact email (optional)", .emailAddress)   // 2.5.0: members can apply by email
+            // 2.8.4: profession / industry chips (the profile Skills list, existing ChipRow); matching members with "Looking for Job" on get an alert
+            let seeker = vm.f("jobType") == JobsLogic.seeker
+            Text(seeker ? "Your profession / industry" : "Profession / industry").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: SKILL_SUGGESTIONS, selected: vm.f("profession").isBlank ? nil : vm.f("profession")) { v in
+                vm.setX("profession", vm.f("profession") == v ? "" : v)
+            }
+            if seeker {
+                Note("Your post stays up until you get a job. Every 30 days we ask if you are still looking.")
+                F("role", "Job you are looking for"); F("experience", "Experience (e.g. 4 years UAE)")
+                F("skills", "Skills, separated by commas")
+            } else {
+                Note("Members in this profession or industry who turned on \"Looking for Job\" get an alert.")
+                F("role", "Role"); F("company", "Company"); F("skills", "Skills, separated by commas")
+                F("contactEmail", "Contact email (optional)", .emailAddress)   // 2.5.0: members can apply by email
+            }
         case .events:
             F("eventDate", "Event date (YYYY-MM-DD)"); F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
