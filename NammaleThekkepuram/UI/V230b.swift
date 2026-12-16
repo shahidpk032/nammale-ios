@@ -45,16 +45,19 @@ enum AdPages {
 
 /// Fixed 320x50 banner in its own reserved row (between the screen and the bottom bar), so nothing is overlapped.
 struct AdBannerRow: View {
+    /// Current route, so an empty banner (no fill / failed load) tries again when the member opens another page.
+    var route: Route? = nil
     var body: some View {
         ZStack {
             Color.lavenderChip
-            AdBannerContainer().frame(width: 320, height: 50)
+            AdBannerContainer(route: route).frame(width: 320, height: 50)
         }
         .frame(height: 50).frame(maxWidth: .infinity)
     }
 }
 
 private struct AdBannerContainer: UIViewRepresentable {
+    var route: Route? = nil
     func makeCoordinator() -> Loader { Loader() }
 
     func makeUIView(context: Context) -> BannerView {
@@ -69,6 +72,7 @@ private struct AdBannerContainer: UIViewRepresentable {
     func updateUIView(_ uiView: BannerView, context: Context) {
         if uiView.rootViewController == nil { uiView.rootViewController = AdBannerContainer.rootVC() }
         context.coordinator.loadWhenReady()   // loads once the SDK is started and a root view controller is available
+        context.coordinator.routeChanged(route)   // 2.7.1: retry an empty banner when the page changes
     }
     static func rootVC() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -76,11 +80,18 @@ private struct AdBannerContainer: UIViewRepresentable {
         return win?.rootViewController
     }
 
-    /// Loads the banner once (after Mobile Ads start and with a root view controller); retries a failed load twice, ~5 s apart.
+    /// Loads the banner once (after Mobile Ads start and with a root view controller).
+    /// 2.7.1: a failed load (e.g. no fill) no longer stops after two retries. The same banner row stays on screen
+    /// while the member moves between internal pages, so it keeps trying: after 5 s, 10 s, then every 30 s,
+    /// and straight away when the page changes, until an ad is shown. Nothing retries once an ad has loaded.
     final class Loader: NSObject, BannerViewDelegate {
         weak var banner: BannerView?
         private var requested = false
         private var retries = 0
+        private var loaded = false
+        private var retryPending = false
+        private var lastRoute: Route? = nil
+        private var lastAttempt = Date.distantPast
 
         func loadWhenReady() {
             guard !requested, let banner = banner else { return }
@@ -93,20 +104,42 @@ private struct AdBannerContainer: UIViewRepresentable {
             if banner.rootViewController == nil { banner.rootViewController = AdBannerContainer.rootVC() }
             guard banner.rootViewController != nil else { return }   // updateUIView tries again
             requested = true
+            lastAttempt = Date()
             banner.load(Request())
         }
+        /// Page changed: if the banner is still empty and no retry is already booked, ask again (at most once every 5 s).
+        func routeChanged(_ r: Route?) {
+            guard let r = r else { return }
+            defer { lastRoute = r }
+            guard let last = lastRoute, last != r else { return }
+            guard requested, !loaded, !retryPending, let banner = banner else { return }
+            guard Date().timeIntervalSince(lastAttempt) >= 5 else { return }
+            if banner.rootViewController == nil { banner.rootViewController = AdBannerContainer.rootVC() }
+            lastAttempt = Date()
+            banner.load(Request())
+        }
+        private func scheduleRetry() {
+            guard !loaded, !retryPending else { return }
+            retryPending = true
+            let delay: Double = retries < 2 ? 5 : (retries < 3 ? 10 : 30)
+            retries += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self else { return }
+                self.retryPending = false
+                guard !self.loaded, let banner = self.banner else { return }
+                if banner.rootViewController == nil { banner.rootViewController = AdBannerContainer.rootVC() }
+                self.lastAttempt = Date()
+                banner.load(Request())
+            }
+        }
         func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            loaded = true
             print("NT AdMob banner loaded")
         }
         func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
-            print("NT AdMob banner failed (retry \(retries)/2): \(error.localizedDescription)")
-            guard retries < 2 else { return }
-            retries += 1
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak bannerView] in
-                guard let bannerView = bannerView else { return }
-                if bannerView.rootViewController == nil { bannerView.rootViewController = AdBannerContainer.rootVC() }
-                bannerView.load(Request())
-            }
+            loaded = false
+            print("NT AdMob banner failed (attempt \(retries + 1)): \(error.localizedDescription)")
+            scheduleRetry()
         }
     }
 }

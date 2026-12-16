@@ -234,8 +234,14 @@ struct MainShell: View {
             // Reserved empty banner slot on every screen except Home (the app is ad-free)
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
             // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
-            if AdPages.shows(nav.current) && !adState.noAds { AdBannerRow() } else if nav.current != .home { BannerSlot() }
+            if AdPages.shows(nav.current) && !adState.noAds { AdBannerRow(route: nav.current) } else if nav.current != .home { BannerSlot() }
             BottomBar(current: nav.current) { nav.tab($0) }
+        }
+        // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
+        // leaving the post detail clears it so the banner comes back on the other pages.
+        .onChange(of: nav.current) { r in
+            if case .post = r { return }
+            if adState.noAds { adState.noAds = false }
         }
         .background(Color.lavender.ignoresSafeArea())
         .overlay { LogoEasterEggOverlay() }   // #91 hidden logo easter egg (covers the whole screen, no ad)
