@@ -65,6 +65,8 @@ func tileSymbol(_ route: String) -> String {
     case "history": return "book.closed.fill"
     case "dua": return "book.fill"   // 2.5.0 #92
     case "podcast": return "mic.fill"   // 2.5.0 #93
+    case "tools": return "wrench.and.screwdriver.fill"   // 2.8.3 Fun & Fitness tiles moved from More
+    case "match": return "person.2.fill"
     default: return "star.fill"
     }
 }

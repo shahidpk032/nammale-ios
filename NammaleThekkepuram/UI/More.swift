@@ -31,35 +31,78 @@ struct MoreRow: View {
 // More
 // =====================================================================================
 struct MoreScreen: View {
+    // 2.8.3 compact More (owner approved preview 16 Dec 19:46): slim Achievements card, grouped cards with small section labels,
+    // single-line rows (no subtitles). Innovation, Ladies Only, History and Ask AI are on Home; Tools and Member Match moved to Fun & Fitness.
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     var body: some View {
         Screen("More", onBack: nil) {
-            // 2.0.5: "Your profile is N% done" until complete
-            ProfileProgressRow(me: session.state.user) { nav.go(.profile) }
-            FrequentVisitorCard()   // 2.3.0 (5) #60
-            MoreRow("🪪", "Member Card", "Your digital NAMMALE card with QR code") { nav.go(.memberCard) }   // 2.4.0 #29
-            MoreRow("💰", "My payments", "Payment history and receipts") { nav.go(.payments) }   // 2.4.0 #80
-            MoreRow("👥", "Committee") { nav.go(.cat(Cat.committee.rawValue)) }
-            MoreRow("💜", "Support Thekkepuram") { nav.go(.support) }
-            MoreRow("💡", "Innovation") { nav.go(.cat(Cat.innovation.rawValue)) }
-            MoreRow("👩", "Ladies Only", Access.canSeeLadies() ? "Posts and Discounts" : "Women members only") { nav.go(.ladies) }
-            MoreRow("✉️", "Invite", "Invite someone by email") { nav.go(.invite) }
-            MoreRow("✦", "Ask AI", "Live community concierge: posts, businesses, offers and member skills") { nav.go(.askai) }
-            MoreRow("📜", "History of Thekkepuram", "Heritage, landmarks and memories") { nav.go(.history) }
-            MoreRow("🧰", "Tools", "Spirit level, Qibla, compass, torch and more") { nav.go(.tools) }   // 2.4.2 #89
-            MoreRow("🤝", "Member Match", "School, grade and interest matches (opt-in)") { nav.go(.match) }   // 2.3.1 #70 #71 #72
-            MoreRow("💬", "Feedback", "Only FCB Dubai can read it") { nav.go(.feedback) }
-            MoreRow("📝", "My posts") { nav.go(.myposts) }
-            MoreRow("🔖", "Saved", "Posts you bookmarked") { nav.go(.saved) }
-            MoreRow("🚫", "Blocked members", "Members you blocked") { nav.go(.blocked) }
-            MoreRow("🤝", "House rules", "Our community rules") { nav.go(.rules) }
-            if session.state.isAdmin {
-                MoreRow("📋", "Members", "Admins only") { nav.go(.adminMembers) }
-                MoreRow("🛡", "Admin panel", S.managedBy) { nav.go(.admin) }
+            SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
+            MoreSection("MY ACCOUNT") {
+                CompactRow("👤", "Your profile") { nav.go(.profile) }
+                CompactRow("🪪", "Member Card") { nav.go(.memberCard) }   // 2.4.0 #29
+                CompactRow("💰", "My payments") { nav.go(.payments) }   // 2.4.0 #80
+                CompactRow("📝", "My posts") { nav.go(.myposts) }
+                CompactRow("🔖", "Saved", last: true) { nav.go(.saved) }
             }
-            MoreRow("⚙️", "Settings") { nav.go(.settings) }
-            // There is no "Ladies Discounts" row: it is a tab inside Ladies Only.
+            MoreSection("COMMUNITY") {
+                CompactRow("💜", "Support Thekkepuram") { nav.go(.support) }
+                CompactRow("✉️", "Invite") { nav.go(.invite) }
+                CompactRow("💬", "Feedback") { nav.go(.feedback) }
+                CompactRow("📖", "House rules", last: true) { nav.go(.rules) }
+            }
+            if session.state.isAdmin {
+                MoreSection("ADMIN") {
+                    CompactRow("👥", "Committee") { nav.go(.cat(Cat.committee.rawValue)) }
+                    CompactRow("🚫", "Blocked members") { nav.go(.blocked) }
+                    CompactRow("📋", "Members") { nav.go(.adminMembers) }
+                    CompactRow("🛡", "Admin panel", last: true) { nav.go(.admin) }
+                }
+            }
+            MoreSection("APP") {
+                CompactRow("⚙️", "Settings", last: true) { nav.go(.settings) }
+            }
+        }
+    }
+}
+
+/// 2.8.3: small grey uppercase label + one white rounded card (same radius / colours as the More rows).
+struct MoreSection<Rows: View>: View {
+    let label: String
+    @ViewBuilder var rows: () -> Rows
+    init(_ label: String, @ViewBuilder rows: @escaping () -> Rows) { self.label = label; self.rows = rows }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.system(size: 12, weight: .bold)).foregroundColor(.muted).tracking(0.6).padding(.leading, 10)
+            VStack(spacing: 0) { rows() }
+                .frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
+    }
+}
+
+/// 2.8.3: compact single-line row (about 44 pt): small lavender icon circle, title, chevron, thin divider below unless last.
+struct CompactRow: View {
+    let emoji: String
+    let label: String
+    var last = false
+    let onClick: () -> Void
+    init(_ emoji: String, _ label: String, last: Bool = false, onClick: @escaping () -> Void) {
+        self.emoji = emoji; self.label = label; self.last = last; self.onClick = onClick
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: onClick) {
+                HStack(spacing: 0) {
+                    Text(emoji).font(.system(size: 16)).frame(width: 32, height: 32).background(Circle().fill(Color.lavenderChip))
+                    Text(label).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink).lineLimit(1).padding(.horizontal, 12)
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundColor(.muted)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if !last { Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 58) }
         }
     }
 }

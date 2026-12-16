@@ -138,7 +138,9 @@ enum V280Groups {
                                    Tile(label: "Rides", emoji: Cat.carpoolOffer.emoji, tint: .yellow, route: "carpool")]
         case "funfit": return [Tile(label: "Fun", emoji: "🎯", tint: .yellow, route: "funtime"),
                                Tile(label: "Fitness", emoji: "🚶", tint: .yellow, route: "walkers"),
-                               Tile(label: "Sports", emoji: "🏏", tint: .pink, route: "sports")]
+                               Tile(label: "Sports", emoji: "🏏", tint: .pink, route: "sports"),
+                               Tile(label: "Tools", emoji: "🧰", tint: .sky, route: "tools"),          // 2.8.3: moved from More
+                               Tile(label: "Member Match", emoji: "🤝", tint: .pink, route: "match")]
         default: return []
         }
     }

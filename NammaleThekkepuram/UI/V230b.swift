@@ -202,6 +202,30 @@ struct VisitorChip: View {
     }
 }
 
+/// 2.8.3 compact More: slim Achievements card (one line, progress bar, next-tier line). Same data, colours and medal animation.
+struct SlimAchievementsCard: View {
+    @ObservedObject var v = Visits.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 0) {
+                Text("🏅 Achievements").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text(" · \(v.days) active \(v.days == 1 ? "day" : "days")").font(.system(size: 12)).foregroundColor(.muted)
+            }
+            if let n = v.next {
+                let prev = VISIT_TIERS.last { $0.days <= v.days }?.days ?? 0
+                let frac = Double(v.days - prev) / Double(max(n.days - prev, 1))
+                ProgressView(value: min(max(frac, 0), 1)).tint(.violet)
+                Text("\(n.days - v.days) more \(n.days - v.days == 1 ? "day" : "days") to \(n.name)").font(.system(size: 12)).foregroundColor(.muted)
+            } else {
+                Text("🥇 Gold Frequent Visitor").font(.system(size: 12)).foregroundColor(.muted)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+        .background(MedalCelebrations(visitDays: v.days))   // medal animation once per newly earned achievement
+    }
+}
+
 /// Achievements card (More and Settings): tier, active-day count and progress to the next tier.
 struct FrequentVisitorCard: View {
     @ObservedObject var v = Visits.shared
