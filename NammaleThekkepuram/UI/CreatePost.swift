@@ -66,8 +66,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         x = ["familyCountry": "971"]
         self.editId = editId; loading = editId != nil
         if let id = editId { launch { await self.loadForEdit(id) } }
-        else { V280Quiet.catChanged(self) }   // 2.8.0: rooms / rides start on the member's emirate
         else if catId == nil && !share { launch { await self.smartDefaults() } }   // 2.6.0 #101
+        if editId == nil { V280Quiet.catChanged(self) }   // 2.8.0: rooms / rides start on the member's emirate
         // share == true: iOS phase 1 has no share extension yet, so there is nothing pending to draft from.
     }
 
