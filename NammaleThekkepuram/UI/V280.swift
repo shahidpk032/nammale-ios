@@ -145,7 +145,7 @@ enum V280Groups {
     /// The group page a moved screen lives under (deep links and pushes open it underneath).
     static func parent(_ r: Route) -> String? {
         switch r {
-        case .supermarket: return "market"
+        case .supermarket, .flyer: return "market"
         case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
             switch id { case "businesses": return "market"; case "help": return "helpvol"; case "rooms": return "roomsrides"; default: return nil }
         case .history, .diaries, .podcast: return "ourthekkepuram"

@@ -27,6 +27,7 @@ enum Route: Hashable {
     case dua, podcast, podcastEp(String), podcastUpload, ramadan   // 2.5.0 #92 #93 #96
     case supermarket, supermarketItem(String), supermarketPost(String?), adminAiMod   // 2.7.0 #109 #104
     case group(String), sports, sportsPost   // 2.8.0
+    case flyer(String)   // 2.8.0: big-offer push opens the flyer reader (route "flyer?url=<percent-encoded flyer link>")
     // 2.0.7 Funtime
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
@@ -81,6 +82,7 @@ enum Route: Hashable {
             return .supermarket
         case "match": return .match   // 2.3.1 #70 #71 #72
         case "group": return seg.count > 1 ? .group(seg[1]) : nil   // 2.8.0
+        case "flyer": return (q["url"]?.removingPercentEncoding).flatMap { $0.hasPrefix("https://") ? .flyer($0) : nil } ?? .supermarket
         case "sports": return seg.count > 1 && seg[1] == "new" ? .sportsPost : .sports
         case "card": return .memberCard   // 2.4.0 #29
         case "payments": return .payments   // 2.4.0 #80 (payment push opens it)
@@ -359,6 +361,7 @@ struct RouteView: View {
         case .group(let k): GroupScreen(key: k)   // 2.8.0
         case .sports: SportsScreen()
         case .sportsPost: SportsPostScreen()
+        case .flyer(let u): FlyerBookViewer(f: SmOffer(id: 0, store: "Flyer", item: "", was: 0, now: 0, until: "", url: u))
         case .supermarketItem(let key): SupermarketItemScreen(key: key)
         case .supermarketPost(let item): SupermarketPostScreen(startItem: item)
         case .adminAiMod: AdminAiModerationScreen()   // 2.7.0 #104
