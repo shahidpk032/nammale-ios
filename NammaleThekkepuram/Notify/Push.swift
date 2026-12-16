@@ -42,7 +42,8 @@ final class Push: NSObject, MessagingDelegate {
                 m.subscribe(toTopic: topic) { err in
                     if let err = err { print("NT push: subscribe \(topic) failed: \(err.localizedDescription)") }
                 }
-            } else if hasTok {
+            } else if hasTok && topic != "all" && topic != "important" {
+                // 16 Dec 2026: "all" and "important" always stay subscribed, whatever the in-app switches say
                 m.unsubscribe(fromTopic: topic)
             }
         }
