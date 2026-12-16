@@ -90,6 +90,7 @@ struct HomeScreen: View {
     @State private var opened = 0
     @State private var welcome: String? = nil   // 2.6.0 #101 welcome-back line (nil = normal header text)
     @StateObject private var funInbox = FunInbox()   // 2.0.7: Funtime challenges / Tic-Tac-Toe turns waiting
+    @StateObject private var extraFeed = HomeFeedSources()   // 2.8.1 "All post must come in home"
 
     private var unread: [String: Int] {
         _ = opened
@@ -154,14 +155,16 @@ struct HomeScreen: View {
                     Button("View all") { nav.go(.cat("all")) }.font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(6)
                 }.padding(.horizontal, 16)
                 // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
-                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) })
-                    .enumerated().sorted(by: { ($0.element.pinned ? 0 : 1, $0.offset) < ($1.element.pinned ? 0 : 1, $1.offset) }).map({ $0.element }) {   // 2.3.0 #39 #53 #57 #58
-                    if list.isEmpty {
+                // 2.8.1: every kind of post (posts + podcasts + diaries + history + sports + walking groups + volunteer + member govt + supermarket + flyers), newest first
+                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) }) {   // 2.3.0 #39 #53 #57
+                    let feed = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods),
+                                                    HomeFeedLogic.volunteer(needs.items), HomeFeedLogic.govt(gov.items), extraFeed.extra])
+                    if feed.isEmpty {
                         Empty("No posts yet. Tap + Post to share something with the community.").padding(.horizontal, 16)
                     } else {
-                        ForEach(Array(list.sorted { $0.approvedAt > $1.approvedAt }.prefix(20))) { p in
-                            // 2.4.0 (5) #86: compact summary card on Home; tap opens the full post in its category page
-                            CompactHomeCard(p: p, onOpen: { nav.go(.catFocus(p.cat.rawValue, p.id)) })
+                        ForEach(feed) { r in
+                            // 2.4.0 (5) #86: compact summary card on Home; tap opens the item in its own page (posts: full post in its category page)
+                            HomeFeedCard(r: r, onOpen: { nav.go(r.route) })
                                 .padding(.horizontal, 16)
                         }
                     }
@@ -173,6 +176,9 @@ struct HomeScreen: View {
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
         .onAppear { opened += 1 }
+        .onAppear { extraFeed.startPodcasts() }
+        .onDisappear { extraFeed.stopPodcasts() }
+        .task { await extraFeed.refresh() }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
     }
 
