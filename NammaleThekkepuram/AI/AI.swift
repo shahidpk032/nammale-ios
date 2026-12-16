@@ -92,8 +92,8 @@ enum AI {
         "and by whom, e.g. 'That message was posted 4 days ago by Name', and mention when it has expired."
 
     // ---------- public features ----------
-    /// Share-in content (text, a poster image, or a voice note) -> structured draft. Phase 1 iOS has no share
-    /// extension yet; kept for 2.0.4 / the extension.
+    /// Share-in content (text, a poster image, or a voice note) -> structured draft.
+    /// 2.8.2 build 24: used by the iPhone share extension flow (CreatePostModel.draftFromShare).
     static func draftFromShare(text: String, jpeg: Data?, audio: Data?, audioMime: String) async -> AiOutcome<AiDraft> {
         var keyData = Data("share|\(text.trimmed.lowercased())|".utf8)
         if let j = jpeg { keyData += j }

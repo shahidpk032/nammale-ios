@@ -62,12 +62,18 @@ jobs:
           cp ci/NotifRouteTests.swift "$RUNNER_TEMP/main.swift"   # top-level test code must be in main.swift
           swiftc NammaleThekkepuram/Notify/NotifRoute.swift "$RUNNER_TEMP/main.swift" -o /tmp/notif_route_tests
           /tmp/notif_route_tests
+      - name: Unit tests - share-in helpers (2.8.2 build 24)
+        run: |
+          cp ci/ShareStoreTests.swift "$RUNNER_TEMP/main.swift"
+          swiftc NammaleShare/ShareStore.swift "$RUNNER_TEMP/main.swift" -o /tmp/share_store_tests
+          /tmp/share_store_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         env:
           P12_B64: ${{ secrets.DIST_CERT_P12_B64 }}
           P12_PASSWORD: ${{ secrets.DIST_CERT_P12_PASSWORD }}
           PROFILE_B64: ${{ secrets.PROFILE_B64 }}
+          PROFILE_SHARE_B64: ${{ secrets.PROFILE_SHARE_B64 }}
         run: |
           KC="$RUNNER_TEMP/sign.keychain-db"; KP=$(uuidgen)
           security create-keychain -p "$KP" "$KC"
@@ -80,6 +86,10 @@ jobs:
           rm "$RUNNER_TEMP/dist.p12"
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           echo "$PROFILE_B64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/nammale_appstore.mobileprovision
+          # 2.8.2 build 24: share extension profile ("Nammale Share AppStore")
+          echo "$PROFILE_SHARE_B64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/nammale_share_appstore.mobileprovision
+          mkdir -p ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles
+          cp ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
       - name: Archive
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         run: |
@@ -119,4 +129,4 @@ jobs:
           retention-days: 3
       - name: Clean up keys
         if: always()
-        run: rm -rf "$RUNNER_TEMP/keys" ~/Library/MobileDevice/Provisioning\ Profiles/nammale_appstore.mobileprovision NammaleThekkepuram/Resources/GoogleService-Info.plist Config/Local.xcconfig; security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true
+        run: rm -rf "$RUNNER_TEMP/keys" ~/Library/MobileDevice/Provisioning\ Profiles/nammale_appstore.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/nammale_share_appstore.mobileprovision ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/nammale_*.mobileprovision NammaleThekkepuram/Resources/GoogleService-Info.plist Config/Local.xcconfig; security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true

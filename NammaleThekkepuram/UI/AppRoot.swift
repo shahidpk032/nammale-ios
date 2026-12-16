@@ -261,6 +261,7 @@ struct MainShell: View {
         .modifier(ProfileNudges { nav.go(.profile) })
         .modifier(EventAttendanceLoop())   // 2.7.0 #103: only while the app is open on screen
         .environmentObject(nav)
+        .onAppear { ShareInbox.route() }   // 2.8.2 build 24: share kept while signed out / before the app was open
         .task {
             #if SCREENSHOTS
             // store screenshots: no permission prompts, no network jobs; open the screen named by the -ntRoute launch argument

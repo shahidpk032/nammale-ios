@@ -94,6 +94,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 @MainActor
 enum AppLinks {
     static func handle(_ url: URL) {
+        // 2.8.2 build 24: the share extension opens mythekkepuram://share after keeping the shared content
+        if url.scheme == "mythekkepuram" && url.host == "share" { ShareInbox.route(); return }
         switch DeepLinks.parse(url) {
         case let .emailSignIn(link, email):
             // 2.0.4: email-link sign-in removed. An old Firebase invite link only records the invite email
@@ -142,6 +144,7 @@ struct NammaleApp: App {
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()
             }
             guard p == .active, Session.shared.state.gate == .approved else { return }
+            ShareInbox.route()   // 2.8.2 build 24: a share kept by the share extension opens New Post
             Task {
                 await Poller.pollNow()
                 await PrayerAlerts.reschedule()

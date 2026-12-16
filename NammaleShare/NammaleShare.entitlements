@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 2.8.2 build 24: shared keychain group with the app (ShareStore); covered by the App Store profile's TEAM.* keychain groups -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>J35LR8WZ6W.com.mythekkepuram.shared</string>
+	</array>
+</dict>
+</plist>

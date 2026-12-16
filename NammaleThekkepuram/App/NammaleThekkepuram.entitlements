@@ -21,6 +21,13 @@
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>
 	<array/>
+	<!-- 2.8.2 build 24: share extension hand-off through a shared keychain group (ShareStore).
+	     The app's own group stays first, so the default keychain group of existing items (sign-in) does not change. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>J35LR8WZ6W.com.mythekkepuram.app</string>
+		<string>J35LR8WZ6W.com.mythekkepuram.shared</string>
+	</array>
 	<!-- Sign in with Apple (iPhone only, App Store rule 4.8) -->
 	<key>com.apple.developer.applesignin</key>
 	<array>

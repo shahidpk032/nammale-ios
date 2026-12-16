@@ -68,7 +68,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         if let id = editId { launch { await self.loadForEdit(id) } }
         else if catId == nil && !share { launch { await self.smartDefaults() } }   // 2.6.0 #101
         if editId == nil { V280Quiet.catChanged(self) }   // 2.8.0: rooms / rides start on the member's emirate
-        // share == true: iOS phase 1 has no share extension yet, so there is nothing pending to draft from.
+        // 2.8.2 build 24: share == true opens with what the share extension kept (text, photo, voice note), like Android
+        if editId == nil && share { launch { await self.draftFromShare() } }
     }
 
     /// 2.6.0 #101 smart defaults (no AI call, no new UI): a new post opened without a category starts on the category this
@@ -113,6 +114,18 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         phone = p.contactPhone.ifBlank(phone)
         if let a = p.lat, let b = p.lng { pin = Pin(lat: a, lng: b) } else { pin = pinOf("mapPin") }
         schoolPin = pinOf("schoolLocation"); homePin = pinOf("homeLocation"); x = strings
+    }
+
+    // ---------- AI: share-in from WhatsApp (2.8.2 build 24, iPhone share extension) ----------
+    /// Port of Android draftFromShare: the shared text fills the details at once, a shared photo / poster becomes the
+    /// post photo (compressed like any post photo), then the quiet AI draft runs on text + photo + voice note.
+    private func draftFromShare() async {
+        guard let s = ShareStore.take() else { return }
+        aiBusy = true; aiMessage = nil
+        details = s.text.take(4000)
+        if let img = s.image { setPhoto(img) }
+        applyOutcome(await AI.draftFromShare(text: s.text, jpeg: photo ?? s.image, audio: s.audio, audioMime: s.audioMime),
+                     keepText: s.text, voice: s.audio != nil)
     }
 
     // ---------- AI: Malayalam voice ----------
