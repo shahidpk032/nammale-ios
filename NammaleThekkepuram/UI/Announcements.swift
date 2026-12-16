@@ -98,19 +98,24 @@ enum AnnouncementRepo {
     }
 }
 
-/// Home header: same white circle as the bell, left of the bell. Shown only to admins.
-struct AdminAnnounceButton: View {
-    @EnvironmentObject var session: Session
+/// 2.8.2: floating "Announce" button for admins only, stacked directly above the Home "+ Post" button.
+/// Same style as the Post button (indigo, rounded 16, same shadow, semibold label), about 18% smaller like the Post button.
+struct AdminAnnounceFab: View {
+    @ObservedObject private var session = Session.shared
     @State private var open = false
     var body: some View {
         if session.state.isAdmin {
             Button { open = true } label: {
-                Image(systemName: "megaphone.fill").font(.system(size: 18)).foregroundColor(.indigo)
-                    .frame(width: 42, height: 42).background(Circle().fill(Color.white))
+                HStack(spacing: 6) {
+                    Image(systemName: "megaphone.fill").font(.system(size: 15, weight: .semibold))
+                    Text("Announce").font(.system(size: 12, weight: .semibold))
+                }
+                .foregroundColor(.white).padding(.horizontal, 16).frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 13).fill(Color.indigo))
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
             }
             .accessibilityLabel("Post announcement")
-            Spacer().frame(width: 8)
-            Color.clear.frame(width: 0, height: 0).sheet(isPresented: $open) { AnnouncementSheet() }
+            .sheet(isPresented: $open) { AnnouncementSheet() }
         }
     }
 }

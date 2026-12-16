@@ -57,6 +57,10 @@ jobs:
             -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log \
             | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
+      - name: Unit tests - notification tap routing (2.8.2)
+        run: |
+          swiftc NammaleThekkepuram/Notify/NotifRoute.swift ci/NotifRouteTests.swift -o /tmp/notif_route_tests
+          /tmp/notif_route_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         env:

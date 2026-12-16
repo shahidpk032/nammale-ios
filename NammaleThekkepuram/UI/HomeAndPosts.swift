@@ -112,7 +112,7 @@ struct HomeScreen: View {
             LazyVStack(spacing: 8) {
                 LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
                            profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) },
-                           easterEgg: true, announce: { AnyView(AdminAnnounceButton()) })   // #91  // 2.8.2
+                           easterEgg: true)   // #91
                     .background(HomePopupsHost())   // 2.2.1 occasion wishes (no birthdays) + fuel popup
                 GradientCard {
                     HStack(alignment: .center) {
@@ -174,7 +174,7 @@ struct HomeScreen: View {
                 } else {
                     ProgressView().tint(.violet).padding(24)
                 }
-            }.padding(.bottom, 96)
+            }.padding(.bottom, session.state.isAdmin ? 140 : 96)   // 2.8.2: admins also have the Announce button above Post
         }
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)

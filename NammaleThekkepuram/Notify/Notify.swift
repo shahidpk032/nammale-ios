@@ -69,10 +69,14 @@ enum Notifier {
              customSound: p.cat == .demise ? (V230Prefs.demiseAudio ? "inna_lillahi.caf" : "") : nil)   // 2.3.0 #48
     }
 
-    /// Notification tap -> route.
+    /// Notification tap -> route. 2.8.2: one mapping for every notification (see NotifRoute).
     static func route(from info: [AnyHashable: Any]) -> String? {
-        if let p = info["postId"] as? String, !p.isEmpty { return "post/\(p)" }
-        return info["route"] as? String
+        func str(_ k: String) -> String? {
+            if let s = info[k] as? String { return s }
+            if let n = info[k] as? NSNumber { return n.stringValue }
+            return nil
+        }
+        return NotifRoute.resolve(postId: str("postId"), route: str("route"), kind: str("kind"), type: str("ntype") ?? str("type"))
     }
 }
 

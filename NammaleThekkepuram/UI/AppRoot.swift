@@ -226,14 +226,19 @@ struct MainShell: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if let target = nav.fabs[nav.current] {
-                    Button { nav.go(target) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
-                            Text("Post").font(.system(size: 15, weight: .semibold))
+                    // 2.8.2: about 18% smaller than the old 56 pt button (same colour, shape, shadow, font)
+                    VStack(alignment: .trailing, spacing: 10) {
+                        // 2.8.2: admin-only Announce button directly above "+ Post" on Home (admins only)
+                        if nav.current == .home { AdminAnnounceFab() }
+                        Button { nav.go(target) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                                Text("Post").font(.system(size: 12, weight: .semibold))
+                            }
+                            .foregroundColor(.white).padding(.horizontal, 16).frame(height: 46)
+                            .background(RoundedRectangle(cornerRadius: 13).fill(Color.indigo))
+                            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
                         }
-                        .foregroundColor(.white).padding(.horizontal, 20).frame(height: 56)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.indigo))
-                        .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
                     }
                     .padding(.trailing, 16).padding(.bottom, 16)
                 }
