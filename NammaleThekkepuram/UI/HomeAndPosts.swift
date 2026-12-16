@@ -110,9 +110,9 @@ struct HomeScreen: View {
         let me = session.state.user
         ScrollView {
             LazyVStack(spacing: 8) {
-                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true, announce: { AnyView(AdminAnnounceButton()) },
+                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
                            profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) },
-                           easterEgg: true)   // #91
+                           easterEgg: true, announce: { AnyView(AdminAnnounceButton()) })   // #91  // 2.8.2
                     .background(HomePopupsHost())   // 2.2.1 occasion wishes (no birthdays) + fuel popup
                 GradientCard {
                     HStack(alignment: .center) {
