@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import ImageIO
 
 // 2.8.0 (16 Dec 2026, owner requests 8:50 and 8:51): flyers shown like books (cover thumbnail, page-curl viewer)
 // and listed by emirate and location. Same card, chip, colour and font styles as the rest of the app.
@@ -47,7 +48,7 @@ enum V280Flyers {
     static func pages(_ f: SmOffer) async -> [String] {
         if let c = cache[f.url] { return c }
         guard let u = URL(string: f.url), f.url.hasPrefix("https://") else { return f.image.isBlank ? [] : [f.image] }
-        var req = URLRequest(url: u); req.timeoutInterval = 15
+        var req = URLRequest(url: u); req.timeoutInterval = 15; req.cachePolicy = .returnCacheDataElseLoad   // 2.8.0 data
         req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
         var out: [String] = []
         if let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
@@ -238,8 +239,11 @@ final class FlyerZoomPage: UIViewController, UIScrollViewDelegate {
     private func load() {
         guard let u = URL(string: url) else { spinner.stopAnimating(); return }
         if let c = FlyerZoomPage.images.object(forKey: url as NSString) { imageView.image = c; spinner.stopAnimating(); return }
-        URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
-            let img = data.flatMap { UIImage(data: $0) }
+        // 2.8.0 data: flyer pages never change, so a cached page is never downloaded again; only the page being turned to loads
+        var req = URLRequest(url: u); req.cachePolicy = .returnCacheDataElseLoad
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            // 2.8.0 battery: decoded off the main thread and downsampled (no full-size bitmaps in memory)
+            let img = data.flatMap { FlyerZoomPage.downsample($0, maxPixel: 2400) }
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.spinner.stopAnimating()
@@ -247,7 +251,15 @@ final class FlyerZoomPage: UIViewController, UIScrollViewDelegate {
             }
         }.resume()
     }
-    private static let images = NSCache<NSString, UIImage>()
+    private static let images: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 24; return c }()
+    static func downsample(_ data: Data, maxPixel: Int) -> UIImage? {
+        let opts = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let src = CGImageSourceCreateWithData(data as CFData, opts) else { return UIImage(data: data) }
+        let o = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceShouldCacheImmediately: true,
+                 kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel] as CFDictionary
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, o) else { return UIImage(data: data) }
+        return UIImage(cgImage: cg)
+    }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 

@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Poller.register()                                       // must be registered before launch finishes
         UNUserNotificationCenter.current().delegate = self
         Push.configure()                                        // 2.0.5 server push (FCM via APNs)
+        // 2.8.0 battery + data: one shared HTTP/disk cache (flyer covers and pages, weather); URLSession honours ETag / Cache-Control
+        URLCache.shared = URLCache(memoryCapacity: 24 * 1024 * 1024, diskCapacity: 150 * 1024 * 1024)
         Task { @MainActor in AdPages.startOnce() }              // 2.3.3 (3): start Google Mobile Ads at launch (banners load after it completes)
         return true
     }
