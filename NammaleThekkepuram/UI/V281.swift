@@ -25,10 +25,11 @@ enum HomeFeedLogic {
         return Array(out.sorted { $0.at > $1.at }.prefix(homeMax))   // newest first (as Home already did)
     }
 
+    /// 2.8.3: Ministry of Economy prices (source "official") never reach Home (safety net; the server hides them too).
     /// Member-posted supermarket prices only (website prices are not member posts), newest first, capped.
     /// 2.8.1 (owner 13:40 "LIKE WEEKLY OFFERS NO NEED"): weekly offer flyers are no longer shown on Home.
     static func market(_ d: SmData) -> [HomeFeedRow] {
-        d.prices.filter { !$0.fromWebsite && !$0.byName.isBlank && $0.at > 0 && $0.price > 0 }.sorted { $0.at > $1.at }.prefix(perSource).map { p -> HomeFeedRow in
+        d.prices.filter { !$0.fromWebsite && !$0.byName.isBlank && $0.at > 0 && $0.price > 0 && $0.source != "official" }.sorted { $0.at > $1.at }.prefix(perSource).map { p -> HomeFeedRow in
             let name = (p.productName.isBlank ? p.itemKey : p.productName)
             return HomeFeedRow(key: "smprice:\(p.itemKey):\(p.store):\(p.at)", label: "Supermarket", tint: .yellow,
                                title: name.prefix(1).uppercased() + name.dropFirst() + " · AED " + String(format: "%.2f", p.price) + " at " + p.store,

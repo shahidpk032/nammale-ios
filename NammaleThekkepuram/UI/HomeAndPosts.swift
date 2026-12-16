@@ -85,6 +85,7 @@ struct HomeScreen: View {
     @ObservedObject private var loc = Loc.shared
     @State private var choosePlace = false
     @ObservedObject private var announcements = AnnouncementFeed.shared   // 2.8.2
+    @ObservedObject private var polls = PollFeed.shared   // 2.8.3 admin polls
     // 2.0.5 unread counts: new approved posts since each tab was last opened
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
     @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
@@ -151,12 +152,16 @@ struct HomeScreen: View {
                 tiles(canSeeLadies: Access.canSeeLadies())
                 TopMemberCard()   // 2.4.2 #90 weekly top member (hidden when there is none)
                 // 2.8.2: newest active admin announcement, pinned at the top of Latest posts
+                // 2.8.3: open admin polls, pinned at the very top of Latest posts until they end
+                ForEach(polls.pinned) { pl in PollCard(p: pl, now: polls.now, pinned: true).padding(.horizontal, 16) }
                 if let a = announcements.pinned { AnnouncementCard(a: a).padding(.horizontal, 16) }
                 HStack {
                     Text("Latest posts").font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
                     Spacer()
                     Button("View all") { nav.go(.cat("all")) }.font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(6)
                 }.padding(.horizontal, 16)
+                // 2.8.3: ended polls are unpinned and show final results for 3 days
+                ForEach(polls.ended) { pl in PollCard(p: pl, now: polls.now, pinned: false).padding(.horizontal, 16) }
                 // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
                 // 2.8.1: every kind of post (posts + podcasts + diaries + history + sports + walking groups + volunteer + member govt + member supermarket prices), newest first
                 if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) && HomeFeedLogic.memberMade($0) }) {   // 2.3.0 #39 #53 #57   // 2.8.1: members only
@@ -180,7 +185,7 @@ struct HomeScreen: View {
         .placeChooser(isPresented: $choosePlace)
         .onAppear { opened += 1 }
         .onAppear { extraFeed.startPodcasts() }
-        .onAppear { announcements.start() }   // 2.8.2
+        .onAppear { announcements.start(); polls.start() }   // 2.8.2 announcements, 2.8.3 polls
         .onDisappear { extraFeed.stopPodcasts() }
         .task { await extraFeed.refresh() }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }

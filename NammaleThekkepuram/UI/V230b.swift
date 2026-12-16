@@ -217,6 +217,7 @@ struct FrequentVisitorCard: View {
             progress
             HStack(spacing: 8) { ForEach(VISIT_TIERS, id: \.name) { t in tierChip(t) } }
         }
+        .background(MedalCelebrations(visitDays: v.days))   // 2.8.3: medal animation once per newly earned achievement (no layout change)
     }
     private var title: String {
         if let t = v.tier { return "\(t.emoji) Frequent Visitor · \(t.name)" }

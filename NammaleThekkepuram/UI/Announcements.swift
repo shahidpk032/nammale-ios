@@ -127,10 +127,38 @@ struct AnnouncementSheet: View {
     @State private var link = ""
     @State private var busy = false
     @State private var error: String? = nil
+    // 2.8.3: Poll option in the same sheet (owner: "add poll build in annocument tab, by admin")
+    @State private var mode = "Announcement"
+    @State private var question = ""
+    @State private var options = ["", ""]
+    @State private var endsAt = Date().addingTimeInterval(86_400)
+    @State private var notifyAll = true
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Heading("Post announcement")
+                Heading(mode == "Poll" ? "Post poll" : "Post announcement")
+                ChipRow(options: ["Announcement", "Poll"], selected: mode) { mode = $0; error = nil }
+                if mode == "Poll" {
+                    PollFormFields(question: $question, options: $options, endsAt: $endsAt)
+                    ChipRow(options: ["Notify all members", "No notification"], selected: notifyAll ? "Notify all members" : "No notification") { notifyAll = $0 == "Notify all members" }
+                    if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+                    Note("The poll is pinned at the top of Home until it ends. Each member votes once and then sees the results.")
+                    PrimaryButton("Post", enabled: !busy, busy: busy) {
+                        let end = Int64(endsAt.timeIntervalSince1970 * 1000)
+                        if let e = PollLogic.validate(question: question, options: options, endsAt: end, now: nowMs()) { error = e; return }
+                        error = nil; busy = true
+                        let q = question, o = options, n = notifyAll
+                        launch {
+                            do {
+                                _ = try await PollRepo.create(question: q, options: o, endsAt: end, notify: n)
+                                Toast.show("Poll posted and pinned on Home.")
+                                dismiss()
+                            } catch { Toast.show("Could not post: \(error.localizedDescription)") }
+                            busy = false
+                        }
+                    }
+                    SecondaryButton("Cancel") { dismiss() }
+                } else {
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(AnnouncementLogic.titleMax)) }))
                 Field("Announcement", Binding(get: { text }, set: { text = String($0.prefix(AnnouncementLogic.bodyMax)) }), singleLine: false, minLines: 4)
                 Field("Link (optional)", Binding(get: { link }, set: { link = String($0.prefix(AnnouncementLogic.linkMax)) }), keyboard: .URL)
@@ -150,6 +178,7 @@ struct AnnouncementSheet: View {
                     }
                 }
                 SecondaryButton("Cancel") { dismiss() }
+                }
             }.padding(20)
         }.background(Color.lavender.ignoresSafeArea())
     }
