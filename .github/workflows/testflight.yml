@@ -59,7 +59,8 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
       - name: Unit tests - notification tap routing (2.8.2)
         run: |
-          swiftc NammaleThekkepuram/Notify/NotifRoute.swift ci/NotifRouteTests.swift -o /tmp/notif_route_tests
+          cp ci/NotifRouteTests.swift "$RUNNER_TEMP/main.swift"   # top-level test code must be in main.swift
+          swiftc NammaleThekkepuram/Notify/NotifRoute.swift "$RUNNER_TEMP/main.swift" -o /tmp/notif_route_tests
           /tmp/notif_route_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
