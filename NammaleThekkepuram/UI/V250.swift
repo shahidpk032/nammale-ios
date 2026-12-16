@@ -158,6 +158,9 @@ struct Episode: Identifiable {
     let minutes: Int, status: String
     let createdAt: Int64, publishedAt: Int64, expiresAt: Int64
     let listens: Int, likes: Int, sizeBytes: Int64, coverB64: String
+    // 2.8.1: admin / routine-added episodes (e.g. weekly Tharavad series) are marked adminAdded, uploaderUid "admin", series
+    var adminAdded = false
+    var series = ""
     var postedAt: Int64 { publishedAt > 0 ? publishedAt : createdAt }
     /// Episodes are removed 30 days after an admin approves them (R2 lifecycle + Worker cleanup).
     var availableUntil: Int64 { expiresAt > 0 ? expiresAt : postedAt + 30 * 86_400_000 }
@@ -172,7 +175,8 @@ struct Episode: Identifiable {
         func t(_ k: String) -> Int64 { (x[k] as? Timestamp).map { Int64($0.dateValue().timeIntervalSince1970 * 1000) } ?? 0 }
         return Episode(id: d.documentID, title: s("title"), desc: s("desc"), host: s("uploaderName"), uploaderUid: s("uploaderUid"),
                        minutes: max(1, Int(n("minutes"))), status: s("status"), createdAt: t("createdAt"), publishedAt: t("publishedAt"),
-                       expiresAt: t("expiresAt"), listens: Int(n("listens")), likes: Int(n("likes")), sizeBytes: n("sizeBytes"), coverB64: s("coverB64"))
+                       expiresAt: t("expiresAt"), listens: Int(n("listens")), likes: Int(n("likes")), sizeBytes: n("sizeBytes"), coverB64: s("coverB64"),
+                       adminAdded: (x["adminAdded"] as? Bool) == true, series: s("series"))
     }
 }
 

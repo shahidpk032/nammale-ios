@@ -25,23 +25,33 @@ enum HomeFeedLogic {
         return Array(out.sorted { $0.at > $1.at }.prefix(homeMax))   // newest first (as Home already did)
     }
 
+    /// Member-posted supermarket prices only (website prices are not member posts), newest first, capped.
+    /// 2.8.1 (owner 13:40 "LIKE WEEKLY OFFERS NO NEED"): weekly offer flyers are no longer shown on Home.
     static func market(_ d: SmData) -> [HomeFeedRow] {
-        let now = Double(nowMs())
-        let prices = d.prices.filter { !$0.fromWebsite && $0.at > 0 && $0.price > 0 }.sorted { $0.at > $1.at }.prefix(perSource).map { p -> HomeFeedRow in
+        d.prices.filter { !$0.fromWebsite && !$0.byName.isBlank && $0.at > 0 && $0.price > 0 }.sorted { $0.at > $1.at }.prefix(perSource).map { p -> HomeFeedRow in
             let name = (p.productName.isBlank ? p.itemKey : p.productName)
             return HomeFeedRow(key: "smprice:\(p.itemKey):\(p.store):\(p.at)", label: "Supermarket", tint: .yellow,
                                title: name.prefix(1).uppercased() + name.dropFirst() + " · AED " + String(format: "%.2f", p.price) + " at " + p.store,
                                at: p.at, route: "supermarket/item/" + p.itemKey)
         }
-        var urls = Set<String>()
-        let flyers = d.offers.filter { $0.kind == "flyer" && $0.url.hasPrefix("https://") && !($0.validTo > 0 && $0.validTo < now) && d.updatedAt > 0 }
-            .filter { urls.insert($0.url).inserted }.prefix(5).map { f -> HomeFeedRow in
-                let enc = f.url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? f.url
-                return HomeFeedRow(key: "flyer:" + f.url, label: "Weekly offers", tint: .pink, title: f.title.isBlank ? f.store + " offers" : f.title,
-                                   at: d.updatedAt, route: "flyer?url=" + enc)
-            }
-        return Array(prices) + Array(flyers)
     }
+
+    /// 2.8.1 (owner 16 Dec 13:40 "ONLY SHOW POST BY MEMBERS IN HOME PAGE, NOT AUTOMATIC ONES").
+    /// Member-made = has the member's uid and none of: auto / localNews (server news), jobPortal / externalJob / source "job_portal"
+    /// (daily Job Portal routine), adminAdded / addedBy "admin" (admin panel or a routine).
+    static func memberMade(_ p: Post) -> Bool {
+        !p.posterUid.isBlank && !p.isAuto && (p.x["localNews"] as? Bool) != true && (p.x["jobPortal"] as? Bool) != true &&
+            (p.x["externalJob"] as? Bool) != true && (p.x["source"] as? String) != "job_portal" &&
+            (p.x["adminAdded"] as? Bool) != true && (p.x["addedBy"] as? String) != "admin"
+    }
+
+    /// Podcast episode uploaded by a member (not admin/routine-added).
+    static func memberEpisode(_ e: Episode) -> Bool {
+        !e.uploaderUid.isBlank && e.uploaderUid != "admin" && !e.adminAdded && e.series.isBlank
+    }
+
+    /// Diary photo / history memory / game / group written by a member (a real member uid, not "admin").
+    static func memberAuthor(_ uid: String) -> Bool { !uid.isBlank && uid != "admin" }
 
     static func post(_ p: Post) -> HomeFeedRow {
         HomeFeedRow(key: p.id, label: p.cat.label, tint: p.cat.tint, title: p.title, at: p.approvedAt > 0 ? p.approvedAt : p.createdAt,
@@ -49,7 +59,7 @@ enum HomeFeedLogic {
     }
 
     static func volunteer(_ l: [VolunteerNeed]) -> [HomeFeedRow] {
-        Array(l.sorted { $0.createdAt > $1.createdAt }.prefix(perSource)).map {
+        Array(l.filter { memberAuthor($0.createdBy) }.sorted { $0.createdAt > $1.createdAt }.prefix(perSource)).map {
             HomeFeedRow(key: "volunteer:" + $0.id, label: "Volunteer", tint: .sky, title: $0.title, at: $0.createdAt, route: "volunteer") }
     }
 
@@ -61,7 +71,7 @@ enum HomeFeedLogic {
 
     static func podcasts(_ l: [Episode]) -> [HomeFeedRow] {
         let now = nowMs()
-        return Array(l.filter { $0.status == "approved" && $0.availableUntil > now }.sorted { $0.postedAt > $1.postedAt }.prefix(perSource)).map {
+        return Array(l.filter { $0.status == "approved" && $0.availableUntil > now && memberEpisode($0) }.sorted { $0.postedAt > $1.postedAt }.prefix(perSource)).map {
             HomeFeedRow(key: "podcast:" + $0.id, label: "Thekkepuram Podcast", tint: .lav, title: $0.title.isBlank ? "New episode" : $0.title,
                         at: $0.postedAt, route: "podcast/" + $0.id, thumbB64: $0.coverB64) }
     }
@@ -99,19 +109,19 @@ final class HomeFeedSources: ObservableObject {
         async let smQ = Self.market()
         var rows: [HomeFeedRow] = []
         for d in await diariesQ {
-            let x = d.data(); let cap = (x["caption"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let x = d.data(); guard memberAuthor(x["uid"] as? String ?? "") else { continue }; let cap = (x["caption"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let name = (x["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             rows.append(HomeFeedRow(key: "diary:" + d.documentID, label: "Thekkepuram Diaries", tint: .pink,
                                     title: cap.isEmpty ? "New photo" + (name.isEmpty ? "" : " by " + name) : cap, at: t(x, "createdAt"), route: "diaries",
                                     thumbB64: x["thumb"] as? String ?? ""))
         }
         for d in await historyQ {
-            let x = d.data(); let title = x["title"] as? String ?? ""
+            let x = d.data(); guard memberAuthor(x["uid"] as? String ?? "") else { continue }; let title = x["title"] as? String ?? ""
             rows.append(HomeFeedRow(key: "history:" + d.documentID, label: "History of Thekkepuram", tint: .yellow,
                                     title: title.isBlank ? "A Thekkepuram memory" : title, at: t(x, "createdAt"), route: "history"))
         }
         for d in await sportsQ {
-            let x = d.data(); let whenAt = t(x, "whenAt")
+            let x = d.data(); guard memberAuthor(x["createdBy"] as? String ?? "") else { continue }; let whenAt = t(x, "whenAt")
             if whenAt > 0 && whenAt < now - 3 * 3_600_000 { continue }   // game already played
             let g = (x["game"] as? String ?? ""); let game = g.isEmpty ? "Game" : g.prefix(1).uppercased() + g.dropFirst()
             let title0 = x["title"] as? String ?? ""; let title = title0.isBlank ? game : title0
@@ -120,7 +130,7 @@ final class HomeFeedSources: ObservableObject {
                                     title: place.isBlank ? title : title + " · " + place, at: t(x, "createdAt"), route: "sports"))
         }
         let walks = (await walksQ).compactMap { WalkGroup.from(id: $0.documentID, data: $0.data()) }
-            .filter { $0.createdAt > 0 }.sorted { $0.createdAt > $1.createdAt }.prefix(cap)
+            .filter { $0.createdAt > 0 && memberAuthor($0.createdBy) }.sorted { $0.createdAt > $1.createdAt }.prefix(cap)
         for g in walks {
             rows.append(HomeFeedRow(key: "walk:" + g.id, label: "Fitness", tint: .yellow,
                                     title: (g.name.isBlank ? "Walking group" : g.name) + (g.park.isBlank ? "" : " · " + g.park), at: g.createdAt, route: "walkers"))

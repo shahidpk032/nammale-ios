@@ -344,6 +344,7 @@ struct VolunteerNeed: Identifiable, Equatable {
     var notes = ""
     var createdAt: Int64 = 0
     var createdByName = ""
+    var createdBy = ""   // 2.8.1: Home shows only member-made items
     var full: Bool { slots > 0 && count >= slots }
     var typeLabel: String { VolunteerRepo.types.first { $0.0 == type }?.1 ?? "Other" }
 
@@ -351,7 +352,8 @@ struct VolunteerNeed: Identifiable, Equatable {
         guard let d = d else { return nil }
         return VolunteerNeed(id: id, title: d.str("title"), type: d.strOrNil("type") ?? "other", startAt: d.ms("startAt"),
                              place: d.str("place"), slots: Int(d.num("slots") ?? 0), count: Int(d.num("count") ?? 0),
-                             notes: d.str("notes"), createdAt: d.ms("createdAt"), createdByName: d.str("createdByName"))
+                             notes: d.str("notes"), createdAt: d.ms("createdAt"), createdByName: d.str("createdByName"),
+                       createdBy: d.str("createdBy"))
     }
 }
 

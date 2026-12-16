@@ -155,8 +155,8 @@ struct HomeScreen: View {
                     Button("View all") { nav.go(.cat("all")) }.font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(6)
                 }.padding(.horizontal, 16)
                 // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
-                // 2.8.1: every kind of post (posts + podcasts + diaries + history + sports + walking groups + volunteer + member govt + supermarket + flyers), newest first
-                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) }) {   // 2.3.0 #39 #53 #57
+                // 2.8.1: every kind of post (posts + podcasts + diaries + history + sports + walking groups + volunteer + member govt + member supermarket prices), newest first
+                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) && HomeFeedLogic.memberMade($0) }) {   // 2.3.0 #39 #53 #57   // 2.8.1: members only
                     let feed = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods),
                                                     HomeFeedLogic.volunteer(needs.items), HomeFeedLogic.govt(gov.items), extraFeed.extra])
                     if feed.isEmpty {
