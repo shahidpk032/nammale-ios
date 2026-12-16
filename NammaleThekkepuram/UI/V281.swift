@@ -110,19 +110,19 @@ final class HomeFeedSources: ObservableObject {
         async let smQ = Self.market()
         var rows: [HomeFeedRow] = []
         for d in await diariesQ {
-            let x = d.data(); guard memberAuthor(x["uid"] as? String ?? "") else { continue }; let cap = (x["caption"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let x = d.data(); guard HomeFeedLogic.memberAuthor(x["uid"] as? String ?? "") else { continue }; let cap = (x["caption"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let name = (x["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             rows.append(HomeFeedRow(key: "diary:" + d.documentID, label: "Thekkepuram Diaries", tint: .pink,
                                     title: cap.isEmpty ? "New photo" + (name.isEmpty ? "" : " by " + name) : cap, at: t(x, "createdAt"), route: "diaries",
                                     thumbB64: x["thumb"] as? String ?? ""))
         }
         for d in await historyQ {
-            let x = d.data(); guard memberAuthor(x["uid"] as? String ?? "") else { continue }; let title = x["title"] as? String ?? ""
+            let x = d.data(); guard HomeFeedLogic.memberAuthor(x["uid"] as? String ?? "") else { continue }; let title = x["title"] as? String ?? ""
             rows.append(HomeFeedRow(key: "history:" + d.documentID, label: "History of Thekkepuram", tint: .yellow,
                                     title: title.isBlank ? "A Thekkepuram memory" : title, at: t(x, "createdAt"), route: "history"))
         }
         for d in await sportsQ {
-            let x = d.data(); guard memberAuthor(x["createdBy"] as? String ?? "") else { continue }; let whenAt = t(x, "whenAt")
+            let x = d.data(); guard HomeFeedLogic.memberAuthor(x["createdBy"] as? String ?? "") else { continue }; let whenAt = t(x, "whenAt")
             if whenAt > 0 && whenAt < now - 3 * 3_600_000 { continue }   // game already played
             let g = (x["game"] as? String ?? ""); let game = g.isEmpty ? "Game" : g.prefix(1).uppercased() + g.dropFirst()
             let title0 = x["title"] as? String ?? ""; let title = title0.isBlank ? game : title0
@@ -131,7 +131,7 @@ final class HomeFeedSources: ObservableObject {
                                     title: place.isBlank ? title : title + " · " + place, at: t(x, "createdAt"), route: "sports"))
         }
         let walks = (await walksQ).compactMap { WalkGroup.from(id: $0.documentID, data: $0.data()) }
-            .filter { $0.createdAt > 0 && memberAuthor($0.createdBy) }.sorted { $0.createdAt > $1.createdAt }.prefix(cap)
+            .filter { $0.createdAt > 0 && HomeFeedLogic.memberAuthor($0.createdBy) }.sorted { $0.createdAt > $1.createdAt }.prefix(cap)
         for g in walks {
             rows.append(HomeFeedRow(key: "walk:" + g.id, label: "Fitness", tint: .yellow,
                                     title: (g.name.isBlank ? "Walking group" : g.name) + (g.park.isBlank ? "" : " · " + g.park), at: g.createdAt, route: "walkers"))
