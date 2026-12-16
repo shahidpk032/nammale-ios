@@ -43,6 +43,41 @@ enum V280Flyers {
             .map { $0.0 }
     }
 
+    /// A flyer whose end date has passed (worker validTo, ms). Flyers with no end date use 7 days from first seen.
+    static func expired(_ f: SmOffer) -> Bool {
+        if f.validTo > 0 { return Double(nowMs()) > f.validTo }
+        let k = "v280_flseen_" + f.url
+        let first = UserDefaults.standard.double(forKey: k)
+        if first == 0 { UserDefaults.standard.set(Double(nowMs()), forKey: k); return false }
+        return Double(nowMs()) - first > 7 * 86_400_000
+    }
+
+    /// Remembers the cached files of a flyer (cover, page list, pages) so they can be removed once it ends.
+    static func remember(_ f: SmOffer, extra: [String] = []) {
+        var m = UserDefaults.standard.dictionary(forKey: "v280_flcache") as? [String: [String: Any]] ?? [:]
+        var e = m[f.url] ?? [:]
+        let urls = Set(((e["urls"] as? [String]) ?? []) + [f.image, f.url] + extra).filter { !$0.isEmpty }
+        e["urls"] = Array(urls); e["end"] = f.validTo > 0 ? f.validTo : Double(nowMs()) + 7 * 86_400_000
+        m[f.url] = e
+        UserDefaults.standard.set(m, forKey: "v280_flcache")
+    }
+
+    /// Once a day (app open / back to the app): drop cached images and pages of flyers that have ended.
+    static func purgeExpired() {
+        let day = WalkersRepo.dayKey()
+        let d = UserDefaults.standard
+        if d.string(forKey: "v280_flpurge") == day { return }
+        d.set(day, forKey: "v280_flpurge")
+        var m = d.dictionary(forKey: "v280_flcache") as? [String: [String: Any]] ?? [:]
+        let now = Double(nowMs())
+        for (k, e) in m where ((e["end"] as? Double) ?? 0) < now {
+            for s in (e["urls"] as? [String]) ?? [] { if let u = URL(string: s) { URLCache.shared.removeCachedResponse(for: URLRequest(url: u)) } }
+            m.removeValue(forKey: k)
+            cache.removeValue(forKey: k)
+        }
+        d.set(m, forKey: "v280_flcache")
+    }
+
     // ---- flyer pages (read from the flyer's public page; cached for this session) ----
     private static var cache: [String: [String]] = [:]
     static func pages(_ f: SmOffer) async -> [String] {
@@ -70,6 +105,7 @@ enum V280Flyers {
         }
         if out.isEmpty && !f.image.isBlank { out = [f.image] }
         if out.count > 1 { cache[f.url] = out }
+        remember(f, extra: out)
         return out
     }
 }
@@ -160,7 +196,7 @@ struct FlyerBookViewer: View {
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(Color.white))
             }.padding(.horizontal, 16).padding(.top, 8)
         }
-        .task { pages = await V280Flyers.pages(f); loading = false }
+        .task { if V280Flyers.expired(f) { dismiss(); return }; pages = await V280Flyers.pages(f); loading = false }
     }
 }
 

@@ -52,6 +52,7 @@ struct SmOffer: Identifiable {
     // 2.8.0 flyers (kind == "flyer")
     var kind = "", title = "", image = "", url = "", source = ""
     var pages = 0
+    var validTo: Double = 0   // ms, end of the flyer (0 = not given)
 }
 struct SmData {
     let prices: [SmPrice]
@@ -76,7 +77,7 @@ enum SmRepo {
         let lastWeek = ((o["lastWeekMin"] as? [String: Any]) ?? [:]).mapValues { jNum($0) }.filter { $0.value > 0 }
         let offers: [SmOffer] = ((o["offers"] as? [[String: Any]]) ?? []).enumerated().compactMap { i, p in
             jStr(p["item"]).isBlank && jStr(p["kind"]) != "flyer" ? nil : SmOffer(id: i, store: jStr(p["store"]), item: jStr(p["item"]), was: jNum(p["was"]), now: jNum(p["now"]), until: jStr(p["until"]),
-                kind: jStr(p["kind"]), title: jStr(p["title"]), image: jStr(p["image"]), url: jStr(p["url"]), source: jStr(p["source"]), pages: Int(jNum(p["pages"])))
+                kind: jStr(p["kind"]), title: jStr(p["title"]), image: jStr(p["image"]), url: jStr(p["url"]), source: jStr(p["source"]), pages: Int(jNum(p["pages"])), validTo: jNum(p["validTo"]))
         }
         let line = jStr(o["line"])
         let bd = ((o["bestDays"] as? [String: Any]) ?? [:]).mapValues { jStr($0) }.filter { !$0.value.isBlank }
@@ -361,7 +362,7 @@ private struct SmOffers: View {
     let d: SmData
     @State private var flyerEm: String? = V280Emirate.code()   // 2.8.0: flyers for the member's emirate first (chip "All" shows every flyer)
     var body: some View {
-        let allFlyers = d.offers.filter { $0.kind == "flyer" }
+        let allFlyers = d.offers.filter { $0.kind == "flyer" && !V280Flyers.expired($0) }   // 2.8.0: expired flyers disappear at once
         let items = d.offers.filter { $0.kind != "flyer" }
         // 2.8.0: this week's supermarket flyers by emirate and nearest first, grouped by store, shown like books
         if !allFlyers.isEmpty {
