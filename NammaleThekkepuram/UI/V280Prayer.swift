@@ -41,7 +41,7 @@ struct V280JumuahCard: View {
     }
 }
 
-/// Nearby masjids: on-device MapKit search around the member's location (or the emirate centre when location is off), nearest first.
+/// Nearby masjids: OpenStreetMap Overpass search (as on Android) around the member's location (or the emirate centre when location is off), nearest first.
 struct V280NearbyMasjids: View {
     @ObservedObject private var loc = Loc.shared
     @State private var items: [(MKMapItem, Double)] = []
@@ -100,21 +100,49 @@ struct V280NearbyMasjids: View {
         }
         let key = String(format: "%.2f,%.2f", here.coordinate.latitude, here.coordinate.longitude)
         if let c = V280NearbyMasjids.cache[key] { items = c.0; loading = false; return }
-        var found: [MKMapItem] = []
-        for q in ["mosque", "masjid"] {
-            let req = MKLocalSearch.Request()
-            req.naturalLanguageQuery = q
-            req.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: 10_000, longitudinalMeters: 10_000)
-            if let r = try? await MKLocalSearch(request: req).start() { found += r.mapItems }
+        // 16 Dec 2026: Apple Maps text search ("mosque"/"masjid") only returned well-known mosques 10+ km away and
+        // skipped the small neighbourhood masjids. Use the same OpenStreetMap Overpass lookup as Android, nearest first.
+        var list: [(MKMapItem, Double)] = []
+        let lat = here.coordinate.latitude, lng = here.coordinate.longitude
+        let q = "[out:json][timeout:15];(node[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:10000,\(lat),\(lng));" +
+            "way[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:10000,\(lat),\(lng));" +
+            "relation[\"amenity\"=\"place_of_worship\"][\"religion\"=\"muslim\"](around:10000,\(lat),\(lng)););out center;"
+        // no "out ... N" cap: Overpass returns elements in id order, so a cap can drop the nearest masjids
+        // mail.ru mirror first: on 16 Dec 2026 23:45 Dubai it answered in ~17 s while overpass-api.de gave 502 and private.coffee failed
+        let hosts = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter",
+                     "https://overpass.private.coffee/api/interpreter"]
+        var elements: [[String: Any]] = []
+        for h in hosts {
+            guard var comps = URLComponents(string: h) else { continue }
+            comps.queryItems = [URLQueryItem(name: "data", value: q)]
+            guard let url = comps.url else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 25)
+            req.setValue("NammaleThekkepuram/2.8.4 (iOS)", forHTTPHeaderField: "User-Agent")
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let els = obj["elements"] as? [[String: Any]] else { continue }
+            elements = els
+            break
         }
         var seen = Set<String>()
-        let list: [(MKMapItem, Double)] = found.compactMap { m in
-            let c = m.placemark.coordinate
-            let k = (m.name ?? "") + String(format: "%.4f,%.4f", c.latitude, c.longitude)
-            if seen.contains(k) { return nil }
+        for e in elements {
+            let c = e["center"] as? [String: Any]
+            guard let la = (e["lat"] as? Double) ?? (c?["lat"] as? Double),
+                  let ln = (e["lon"] as? Double) ?? (c?["lon"] as? Double) else { continue }
+            let tags = e["tags"] as? [String: Any] ?? [:]
+            let en = (tags["name:en"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            let nm = (tags["name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            let name = !en.isEmpty ? en : (!nm.isEmpty ? nm : "Masjid")
+            let k = name + String(format: "%.4f,%.4f", la, ln)
+            if seen.contains(k) { continue }
             seen.insert(k)
-            return (m, here.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1000)
-        }.sorted { $0.1 < $1.1 }
+            let coord = CLLocationCoordinate2D(latitude: la, longitude: ln)
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: coord))
+            item.name = name
+            list.append((item, here.distance(from: CLLocation(latitude: la, longitude: ln)) / 1000))
+        }
+        list.sort { $0.1 < $1.1 }
         items = Array(list.prefix(12))
         if !items.isEmpty { V280NearbyMasjids.cache[key] = (items, usingEmirate) }
         loading = false
