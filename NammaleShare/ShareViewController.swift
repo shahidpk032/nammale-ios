@@ -172,7 +172,7 @@ final class ShareViewController: UIViewController {
 
     private func loadAudio(_ p: NSItemProvider, _ typeId: String) async -> (Data, String)? {
         await withCheckedContinuation { (c: CheckedContinuation<(Data, String)?, Never>) in
-            p.loadFileRepresentation(forTypeIdentifier: typeId) { url, _ in
+            _ = p.loadFileRepresentation(forTypeIdentifier: typeId) { url, _ in
                 guard let url = url, let d = Self.readFile(url, max: ShareStore.maxAudioBytes) else { c.resume(returning: nil); return }
                 let m = ShareStore.audioMime(forExtension: url.pathExtension) ?? ShareStore.audioMime(forTypeIdentifier: typeId)
                 c.resume(returning: (d, m))
@@ -182,7 +182,7 @@ final class ShareViewController: UIViewController {
 
     private func loadImage(_ p: NSItemProvider) async -> Data? {
         let fromFile: Data? = await withCheckedContinuation { c in
-            p.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
+            _ = p.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
                 c.resume(returning: url.flatMap { Self.smallJpeg(url: $0) })
             }
         }

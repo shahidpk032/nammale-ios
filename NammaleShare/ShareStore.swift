@@ -36,24 +36,24 @@ enum ShareStore {
             "img": p.image != nil, "aud": p.audio != nil,
         ]
         guard let m = try? JSONSerialization.data(withJSONObject: meta) else { return false }
-        if let i = p.image, !put("image", i) { clear(); return false }
-        if let a = p.audio, !put("audio", a) { clear(); return false }
-        if !put("meta", m) { clear(); return false }     // written last: the app only ever sees a complete share
+        if let i = p.image, !writeItem("image", i) { clear(); return false }
+        if let a = p.audio, !writeItem("audio", a) { clear(); return false }
+        if !writeItem("meta", m) { clear(); return false }     // written last: the app only ever sees a complete share
         return true
     }
 
-    static var hasPending: Bool { get("meta") != nil }
+    static var hasPending: Bool { readItem("meta") != nil }
 
     /// Reads the pending share and removes it (it is used once).
     static func take(now: Double = Date().timeIntervalSince1970) -> SharedPayload? {
         defer { clear() }
-        guard let m = get("meta"), let o = (try? JSONSerialization.jsonObject(with: m)) as? [String: Any] else { return nil }
+        guard let m = readItem("meta"), let o = (try? JSONSerialization.jsonObject(with: m)) as? [String: Any] else { return nil }
         let at = (o["at"] as? NSNumber)?.doubleValue ?? 0
         if now - at > maxAgeSeconds { return nil }
         let p = SharedPayload(
             text: o["text"] as? String ?? "",
-            image: (o["img"] as? Bool) == true ? get("image") : nil,
-            audio: (o["aud"] as? Bool) == true ? get("audio") : nil,
+            image: (o["img"] as? Bool) == true ? readItem("image") : nil,
+            audio: (o["aud"] as? Bool) == true ? readItem("audio") : nil,
             audioMime: o["mime"] as? String ?? "",
             at: at
         )
@@ -73,7 +73,7 @@ enum ShareStore {
         ]
     }
 
-    private static func put(_ account: String, _ data: Data) -> Bool {
+    private static func writeItem(_ account: String, _ data: Data) -> Bool {
         SecItemDelete(query(account) as CFDictionary)
         var q = query(account)
         q[kSecValueData as String] = data
@@ -81,7 +81,7 @@ enum ShareStore {
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
-    private static func get(_ account: String) -> Data? {
+    private static func readItem(_ account: String) -> Data? {
         var q = query(account)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
