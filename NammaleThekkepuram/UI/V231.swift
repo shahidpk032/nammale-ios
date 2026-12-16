@@ -148,7 +148,7 @@ struct MemberMatchScreen: View {
                             Text(m["name"] as? String ?? "").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
                             Text([m["common"] as? String ?? "", m["emirate"] as? String ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.system(size: 13)).foregroundColor(.muted)
-                            let wa = (m["phone"] as? String ?? "").filter { $0.isNumber }
+                            let wa = Phone.digits(m["phone"] as? String ?? "")   // 2.8.2: normalised, trunk 0 removed
                             if !wa.isEmpty, let u = URL(string: "https://wa.me/" + wa) {
                                 Link("Say salaam on WhatsApp", destination: u).font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
                             }

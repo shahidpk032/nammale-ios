@@ -8,9 +8,10 @@ enum Family {
 
     /// E.164 for the relative's WhatsApp, e.g. +971501234567 / +919876543210 / +966512345678
     static func number(country: String, other: String, local: String) -> String {
-        let l = String(local.filter { $0.isNumber }.drop(while: { $0 == "0" }))
         let d = dial(country: country, other: other)
-        return d.isEmpty || l.isEmpty ? "" : "+\(d)\(l)"
+        // 2.8.2: shared normaliser (drops the trunk 0 and a typed +971 / 00971, keeps spaces / dashes out)
+        if d.isEmpty || !local.contains(where: { $0.isNumber }) { return "" }
+        return Phone.normalise(local, defaultCode: "+\(d)")
     }
 
     /// Edit: "+971501234567" -> familyCountry=971, familyLocal=501234567 (longest matching listed code wins).

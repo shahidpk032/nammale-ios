@@ -198,12 +198,83 @@ func parseDate(_ s: String) -> Int64? {
 }
 
 enum Phone {
-    /// Normalises to E.164. Accepts +971 / +91 numbers; a bare UAE mobile (05x...) gets +971.
+    /// 2.8.2: one shared normaliser for every WhatsApp / phone number (saving AND opening wa.me / tel links).
+    /// People type local numbers with the trunk 0 (050 123 4567), or with +971 / 00971, spaces, dashes or brackets.
+    /// Result: E.164 with "+", e.g. +971501234567. Blank in -> blank out. Short service numbers (999, 800 46342, 1800...) stay unchanged.
+    static let trunkZero: Set<String> = ["971", "91", "966", "44"]
+    static let codes = ["971", "966", "968", "974", "965", "973", "91", "44", "1"]
+
+    static func nationalOk(_ cc: String, _ n: String) -> Bool {
+        switch cc {
+        case "971": return n.count == 8 || n.count == 9
+        case "91": return n.count == 10
+        case "966": return n.count == 8 || n.count == 9
+        case "968", "974", "965", "973": return n.count == 8
+        case "44": return (9...10).contains(n.count)
+        case "1": return n.count == 10
+        default: return (4...14).contains(n.count)
+        }
+    }
+
+    static func stripTrunk(_ cc: String, _ n: String) -> String {
+        trunkZero.contains(cc) && n.hasPrefix("0") ? String(n.dropFirst()) : n
+    }
+
+    static func isService(_ d: String) -> Bool {
+        d.count <= 6 || d.hasPrefix("800") || d.hasPrefix("600") || d.hasPrefix("1800")
+    }
+
+    static func onlyDigits(_ s: String) -> String { String(s.unicodeScalars.filter { $0.value >= 48 && $0.value <= 57 }.map { Character($0) }) }
+
+    /// Digits in international form without "+" (e.g. 971501234567), or a short service number as is.
+    static func intlDigits(_ raw: String, defaultCode: String = "971") -> String {
+        let def = onlyDigits(defaultCode)
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).filter { !" -()./\t".contains($0) }
+        if s.isEmpty { return "" }
+        var explicit = false
+        if s.hasPrefix("+") { explicit = true; s = String(s.dropFirst()) }
+        else if s.hasPrefix("00") { explicit = true; s = String(s.dropFirst(2)) }
+        s = onlyDigits(s)
+        if s.isEmpty { return "" }
+        if !explicit && isService(s) { return s }
+
+        // Typed with + or 00: the number already carries its own country code.
+        if explicit {
+            let cc = codes.first { s.hasPrefix($0) && nationalOk($0, stripTrunk($0, String(s.dropFirst($0.count)))) }
+                ?? codes.first { s.hasPrefix($0) }
+            if let cc = cc { return cc + stripTrunk(cc, String(s.dropFirst(cc.count))) }
+            return s
+        }
+
+        // Stored / typed with a known country code in front but no + (e.g. 9710501234567, 919876543210).
+        for cc in codes where s.hasPrefix(cc) && s.count > cc.count {
+            let rest = String(s.dropFirst(cc.count))
+            let nat = stripTrunk(cc, rest)
+            if nat != rest || nationalOk(cc, rest) {
+                if nationalOk(cc, nat) || !trunkZero.contains(cc) { return cc + nat }
+            }
+        }
+
+        // Local number: strip one trunk 0 and add the country code.
+        if def.isEmpty { let t = String(s.drop { $0 == "0" }); return t.isEmpty ? s : t }
+        var nat = s
+        // Local number that repeats the country code without + (e.g. 971 50 123 4567 typed in the number box)
+        if nat.hasPrefix(def) && nat.count > def.count && nationalOk(def, stripTrunk(def, String(nat.dropFirst(def.count)))) {
+            nat = String(nat.dropFirst(def.count))
+        }
+        nat = stripTrunk(def, nat)
+        // A bare Indian local number (0 + 10 digits starting 6-9) saved without its code
+        if def == "971" && s.hasPrefix("0") && nat.count == 10, let f = nat.first, ("6"..."9").contains(f) { return "91" + nat }
+        return def + nat
+    }
+
+    /// Normalises to E.164 (+971501234567). defaultCode is the picked country code, e.g. "+971" or "+91".
     static func normalise(_ raw: String, defaultCode: String = "+971") -> String {
-        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).filter { !" -()\t".contains($0) }
-        if s.hasPrefix("00") { s = "+" + s.dropFirst(2) }
-        if !s.hasPrefix("+") { s = defaultCode + String(s.drop { $0 == "0" }) }
-        return s
+        let d = intlDigits(raw, defaultCode: defaultCode)
+        if d.isEmpty { return "" }
+        let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isService(d) && !t.hasPrefix("+") && !t.hasPrefix("00") { return d }
+        return "+" + d
     }
 
     static func isValid(_ e164: String) -> Bool {
@@ -213,7 +284,49 @@ enum Phone {
         return true
     }
 
-    static func digits(_ p: String) -> String { p.filter { $0.isNumber } }
+    /// 2.8.2: digits for wa.me. Also repairs numbers stored earlier as 0501234567 or 9710501234567.
+    static func digits(_ p: String) -> String { intlDigits(p) }
+
+    /// 2.8.2: number for tel: links; keeps short service numbers, otherwise +E.164.
+    static func forDial(_ p: String) -> String {
+        let d = intlDigits(p)
+        if d.isEmpty { return p.filter { $0.isNumber || $0 == "+" } }
+        return isService(d) ? d : "+" + d
+    }
+
+    /// Placeholder in the local form, with the trunk 0 where the country uses one.
+    static func placeholder(_ dial: String) -> String? {
+        switch onlyDigits(dial) {
+        case "971": return "050 123 4567"
+        case "91": return "098765 43210"
+        case "966": return "050 123 4567"
+        case "968": return "9123 4567"
+        case "974": return "3312 3456"
+        case "965": return "5123 4567"
+        case "973": return "3612 3456"
+        case "44": return "07700 900123"
+        case "1": return "202 555 0123"
+        default: return nil
+        }
+    }
+
+    /// 2.8.2: readable local form for display, starting with 0 where the country uses one (050 123 4567, 098765 43210).
+    static func display(_ p: String) -> String {
+        let d = intlDigits(p)
+        if d.isEmpty || isService(d) { return p }
+        guard let cc = codes.first(where: { d.hasPrefix($0) && nationalOk($0, String(d.dropFirst($0.count))) }) else { return "+" + d }
+        let n = String(d.dropFirst(cc.count))
+        let local = trunkZero.contains(cc) ? "0" + n : n
+        switch cc {
+        case "971", "966":
+            if local.count == 10 { return "\(local.prefix(3)) \(local.dropFirst(3).prefix(3)) \(local.dropFirst(6))" }
+            return local
+        case "91":
+            if local.count == 11 { return "\(local.prefix(6)) \(local.dropFirst(6))" }
+            return local
+        default: return local
+        }
+    }
 }
 
 /// Character-trigram similarity (0..1), used by the local duplicate check.

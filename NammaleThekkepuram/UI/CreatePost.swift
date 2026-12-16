@@ -357,7 +357,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 let title = self.autoTitle().trimmed
                 var x = self.categoryFields()
                 // 2.3.0 #47 optional alternate WhatsApp mobile; #54 school name normalised and remembered
-                if !self.f("altPhone").isBlank { x["altPhone"] = self.f("altPhone").trimmed }
+                if !self.f("altPhone").isBlank { x["altPhone"] = Phone.normalise(self.f("altPhone")) }   // 2.8.2: was saved as typed
                 if let sc = x["school"] as? String, !sc.isBlank, let n = await V230Api.school(sc, save: true), !n.isBlank { x["school"] = n }
 
                 // Smart alerts: AI only fills a missing field (job skills). The matching rules themselves are local.
@@ -615,8 +615,8 @@ private struct CategoryFields: View {
                       set: { vm.setX("familyDialOther", String($0.filter { $0.isNumber }.prefix(4))) }), keyboard: .numberPad)
             }
             Field("WhatsApp number", Binding(get: { vm.f("familyLocal") },
-                  set: { vm.setX("familyLocal", String($0.filter { $0.isNumber || $0 == " " }.prefix(16))) }), keyboard: .phonePad,
-                  placeholder: country.dial == "971" ? "50 123 4567" : country.dial == "91" ? "98765 43210" : nil)
+                  set: { vm.setX("familyLocal", String($0.filter { $0.isNumber || " +-()".contains($0) }.prefix(22))) }), keyboard: .phonePad,
+                  placeholder: Phone.placeholder(country.dial))   // 2.8.2: local form with the leading 0; accepts 0, +971, 00971
             Note("Members can send a condolence message to this number on WhatsApp. Janaza notices are high priority: once approved, every member is notified.")
         case .ladies:
             F("ladiesCategory", "Topic (e.g. tailoring, cooking, childcare)")
@@ -758,8 +758,10 @@ struct CreatePostContactCard: View {
                 vm.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.emirate
             }
             Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
-            Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(16)) }), keyboard: .phonePad)
-            Field("Alternate WhatsApp mobile (optional)", vm.bindX("altPhone", 16), keyboard: .phonePad)
+            Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(22)) }), keyboard: .phonePad,
+                  placeholder: "050 123 4567")   // 2.8.2
+            Field("Alternate WhatsApp mobile (optional)", vm.bindX("altPhone", 22), keyboard: .phonePad,
+                  placeholder: "050 123 4567")
             Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")
         }
     }

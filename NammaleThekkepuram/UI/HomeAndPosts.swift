@@ -84,6 +84,7 @@ struct HomeScreen: View {
     @StateObject private var vm = FeedModel(cats: [], limit: 200, withRates: true)   // sorted by newest on the device
     @ObservedObject private var loc = Loc.shared
     @State private var choosePlace = false
+    @ObservedObject private var announcements = AnnouncementFeed.shared   // 2.8.2
     // 2.0.5 unread counts: new approved posts since each tab was last opened
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
     @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
@@ -109,7 +110,7 @@ struct HomeScreen: View {
         let me = session.state.user
         ScrollView {
             LazyVStack(spacing: 8) {
-                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
+                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true, announce: { AnyView(AdminAnnounceButton()) },
                            profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) },
                            easterEgg: true)   // #91
                     .background(HomePopupsHost())   // 2.2.1 occasion wishes (no birthdays) + fuel popup
@@ -149,6 +150,8 @@ struct HomeScreen: View {
                 RamadanHomeCard { nav.go(.ramadan) }   // 2.5.0 #96 shown only during Ramadan
                 tiles(canSeeLadies: Access.canSeeLadies())
                 TopMemberCard()   // 2.4.2 #90 weekly top member (hidden when there is none)
+                // 2.8.2: newest active admin announcement, pinned at the top of Latest posts
+                if let a = announcements.pinned { AnnouncementCard(a: a).padding(.horizontal, 16) }
                 HStack {
                     Text("Latest posts").font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
                     Spacer()
@@ -177,6 +180,7 @@ struct HomeScreen: View {
         .placeChooser(isPresented: $choosePlace)
         .onAppear { opened += 1 }
         .onAppear { extraFeed.startPodcasts() }
+        .onAppear { announcements.start() }   // 2.8.2
         .onDisappear { extraFeed.stopPodcasts() }
         .task { await extraFeed.refresh() }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
@@ -624,7 +628,7 @@ struct DetailFacts: View {
         case .jobs: return [("Role", p.xs("role")), ("Company", p.xs("company")), ("Skills", anyText(p.x["skills"]))]
         case .events: return [("Date", p.xs("eventDate")), ("Venue", p.xs("venue"))]
         case .demise: return [("Name", p.xs("deceasedName")), ("Masjid", p.xs("masjid")), ("Janaza prayer", p.xs("prayerTime")),
-                              ("Family WhatsApp", p.xs("familyContact"))]
+                              ("Family WhatsApp", Phone.display(p.xs("familyContact")))]   // 2.8.2: local form with 0
         case .carpoolOffer, .carpoolRequest:
             let forLabel = p.xs("carpoolFor") == "work" ? "Work" : p.xs("carpoolFor") == "school" ? "School" : ""
             return [("From", p.xs("carpoolFrom")), ("To", p.xs("carpoolTo")), ("Time", p.xs("carpoolTime")), ("Days", p.xs("carpoolDays")),

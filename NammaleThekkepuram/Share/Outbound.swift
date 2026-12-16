@@ -38,7 +38,7 @@ enum Outbound {
 
     static func call(_ phone: String) {
         if phone.isBlank { Toast.show("No phone number on this post"); return }
-        open("tel:" + phone.filter { $0.isNumber || $0 == "+" }, fail: "No phone app found")
+        open("tel:" + Phone.forDial(phone), fail: "No phone app found")
     }
 
     /// Opens a WhatsApp chat with `phone` and a prefilled message.

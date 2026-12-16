@@ -1,0 +1,191 @@
+import SwiftUI
+import FirebaseFirestore
+
+// =====================================================================================
+// 2.8.2 Admin Announcements (owner: "next build add announcement by admin option", "just one speaker emblem only for admin").
+// announcements/{id}: title, body, link, createdAt, createdBy (admin uid), active.
+// Rules: any signed-in member reads; only admins write. Push to topic "all" is sent by the Worker.
+// =====================================================================================
+struct Announcement: Identifiable, Equatable {
+    let id: String
+    var title: String
+    var body: String
+    var link: String
+    var createdAt: Int64
+    var createdBy: String
+    var active: Bool
+
+    static func from(id: String, data d: [String: Any]) -> Announcement {
+        Announcement(id: id, title: d["title"] as? String ?? "", body: d["body"] as? String ?? "", link: d["link"] as? String ?? "",
+                     createdAt: (d["createdAt"] as? Timestamp).map { Int64($0.dateValue().timeIntervalSince1970 * 1000) } ?? 0,
+                     createdBy: d["createdBy"] as? String ?? "", active: d["active"] as? Bool ?? true)
+    }
+}
+
+enum AnnouncementLogic {
+    static let titleMax = 140
+    static let bodyMax = 2000
+    static let linkMax = 500
+
+    /// Newest active announcement (the one pinned on Home), or nil.
+    static func newestActive(_ list: [Announcement]) -> Announcement? {
+        list.filter { $0.active && !$0.title.isBlank }.max { $0.createdAt < $1.createdAt }
+    }
+
+    /// Link as typed -> https URL, or "" when blank / not a web link. "example.com" gets https://.
+    static func cleanLink(_ raw: String) -> String {
+        let t = raw.trimmed
+        if t.isEmpty { return "" }
+        let lower = t.lowercased()
+        let u: String
+        if lower.hasPrefix("https://") || lower.hasPrefix("http://") { u = t }
+        else if t.contains("://") { return "" }
+        else { u = "https://" + t }
+        guard let r = u.range(of: "://") else { return "" }
+        let rest = String(u[r.upperBound...])
+        let host = String(rest.prefix { $0 != "/" && $0 != "?" })
+        let ok = host.contains(".") && !u.contains(where: { $0.isWhitespace }) && u.count <= linkMax
+        return ok ? u : ""
+    }
+
+    /// nil when the form is valid, otherwise the message to show.
+    static func validate(title: String, body: String, link: String) -> String? {
+        if title.trimmed.count < 3 { return "Enter a title" }
+        if body.trimmed.isEmpty { return "Enter the announcement text" }
+        if !link.trimmed.isEmpty && cleanLink(link).isEmpty { return "Enter a valid link, for example https://example.com" }
+        return nil
+    }
+}
+
+/// Live list of recent announcements; the newest active one is picked on the device (no composite index needed).
+@MainActor
+final class AnnouncementFeed: ObservableObject {
+    static let shared = AnnouncementFeed()
+    @Published var items: [Announcement] = []
+    private var reg: ListenerRegistration? = nil
+    var pinned: Announcement? { AnnouncementLogic.newestActive(items) }
+
+    func start() {
+        if reg != nil { return }
+        reg = Graph.db.collection("announcements").order(by: "createdAt", descending: true).limit(to: 20)
+            .addSnapshotListener { [weak self] s, _ in
+                guard let s = s else { return }
+                let list = s.documents.map { Announcement.from(id: $0.documentID, data: $0.data()) }
+                Task { @MainActor in self?.items = list }
+            }
+    }
+}
+
+enum AnnouncementRepo {
+    /// Admins only (enforced by the rules). Returns the new id.
+    static func post(title: String, body: String, link: String) async throws -> String {
+        let ref = Graph.db.collection("announcements").document()
+        try await ref.setData([
+            "title": String(title.trimmed.prefix(AnnouncementLogic.titleMax)),
+            "body": String(body.trimmed.prefix(AnnouncementLogic.bodyMax)),
+            "link": AnnouncementLogic.cleanLink(link),
+            "createdAt": FieldValue.serverTimestamp(),
+            "createdBy": Graph.uid ?? "",
+            "active": true,
+        ])
+        // Push to every member (topic "all") through the Worker; the Worker's cron is the backup if this call fails.
+        _ = await V250Api.post("/v282/announcement/notify", ["id": ref.documentID])
+        return ref.documentID
+    }
+
+    static func deactivate(_ id: String) async throws {
+        try await Graph.db.collection("announcements").document(id).updateData(["active": false])
+    }
+}
+
+/// Home header: same white circle as the bell, left of the bell. Shown only to admins.
+struct AdminAnnounceButton: View {
+    @EnvironmentObject var session: Session
+    @State private var open = false
+    var body: some View {
+        if session.state.isAdmin {
+            Button { open = true } label: {
+                Image(systemName: "megaphone.fill").font(.system(size: 18)).foregroundColor(.indigo)
+                    .frame(width: 42, height: 42).background(Circle().fill(Color.white))
+            }
+            .accessibilityLabel("Post announcement")
+            Spacer().frame(width: 8)
+            Color.clear.frame(width: 0, height: 0).sheet(isPresented: $open) { AnnouncementSheet() }
+        }
+    }
+}
+
+struct AnnouncementSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var text = ""
+    @State private var link = ""
+    @State private var busy = false
+    @State private var error: String? = nil
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Heading("Post announcement")
+                Field("Title", Binding(get: { title }, set: { title = String($0.prefix(AnnouncementLogic.titleMax)) }))
+                Field("Announcement", Binding(get: { text }, set: { text = String($0.prefix(AnnouncementLogic.bodyMax)) }), singleLine: false, minLines: 4)
+                Field("Link (optional)", Binding(get: { link }, set: { link = String($0.prefix(AnnouncementLogic.linkMax)) }), keyboard: .URL)
+                if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+                Note("Every member gets a notification, and the announcement is pinned at the top of Home.")
+                PrimaryButton("Post", enabled: !busy, busy: busy) {
+                    if let e = AnnouncementLogic.validate(title: title, body: text, link: link) { error = e; return }
+                    error = nil; busy = true
+                    let t = title, b = text, l = link
+                    launch {
+                        do {
+                            _ = try await AnnouncementRepo.post(title: t, body: b, link: l)
+                            Toast.show("Announcement posted. Members will be notified.")
+                            dismiss()
+                        } catch { Toast.show("Could not post: \(error.localizedDescription)") }
+                        busy = false
+                    }
+                }
+                SecondaryButton("Cancel") { dismiss() }
+            }.padding(20)
+        }.background(Color.lavender.ignoresSafeArea())
+    }
+}
+
+/// Pinned announcement card: the existing post card (NtCard, TagChip, fonts) with a small speaker emblem.
+struct AnnouncementCard: View {
+    let a: Announcement
+    @EnvironmentObject var session: Session
+    @State private var spec: ConfirmSpec? = nil
+    var body: some View {
+        NtCard(onClick: a.link.isBlank ? nil : { Outbound.openUrl(a.link) }) {
+            HStack(spacing: 6) {
+                Image(systemName: "megaphone.fill").font(.system(size: 14)).foregroundColor(.indigo).accessibilityLabel("Announcement")
+                TagChip("Announcement")
+                Spacer()
+                Text(timeAgo(a.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                if session.state.isAdmin {
+                    Menu {
+                        Button(role: .destructive) {
+                            let id = a.id
+                            spec = ConfirmSpec(title: "Deactivate this announcement?", text: "Members will no longer see it on Home.", confirm: "Deactivate") {
+                                launch {
+                                    do { try await AnnouncementRepo.deactivate(id); Toast.show("Announcement deactivated") }
+                                    catch { Toast.show("Could not deactivate the announcement") }
+                                }
+                            }
+                        } label: { Label("Deactivate announcement", systemImage: "eye.slash") }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundColor(.muted)
+                            .frame(width: 30, height: 24).contentShape(Rectangle())
+                    }
+                    .confirm($spec)
+                }
+            }
+            Text(a.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            if !a.body.isBlank { Text(a.body).font(.system(size: 14)).foregroundColor(.ink) }
+            if !a.link.isBlank {
+                Text(a.link).font(.system(size: 13)).foregroundColor(.indigo).underline()
+                    .onTapGesture { Outbound.openUrl(a.link) }
+            }
+        }
+    }
+}

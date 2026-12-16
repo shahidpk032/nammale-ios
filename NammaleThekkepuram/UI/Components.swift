@@ -76,6 +76,8 @@ struct LogoHeader: View {
     var onRing: (() -> Void)? = nil
     /// #91 hidden logo easter egg (Home only): tap the logo to lift it to the centre of the screen
     var easterEgg: Bool = false
+    /// 2.8.2: admin-only speaker icon, left of the bell (Home only)
+    var announce: (() -> AnyView)? = nil
     @ObservedObject private var egg = LogoEgg.shared
     var body: some View {
         HStack(alignment: .center) {
@@ -94,6 +96,7 @@ struct LogoHeader: View {
             Spacer()
             if showMembers { MembersPill(); Spacer().frame(width: 8) }
             if let pct = profilePercent { ProfileRing(pct: pct) { onRing?() }; Spacer().frame(width: 8) }
+            if let announce = announce { announce() }
             if let onBell = onBell {
                 Button(action: onBell) {
                     Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.indigo)
