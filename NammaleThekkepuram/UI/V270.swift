@@ -359,15 +359,21 @@ struct SupermarketItemScreen: View {
 
 private struct SmOffers: View {
     let d: SmData
+    @State private var flyerEm: String? = V280Emirate.code()   // 2.8.0: flyers for the member's emirate first (chip "All" shows every flyer)
     var body: some View {
-        let flyers = d.offers.filter { $0.kind == "flyer" }
+        let allFlyers = d.offers.filter { $0.kind == "flyer" }
         let items = d.offers.filter { $0.kind != "flyer" }
-        // 2.8.0: this week's supermarket flyers, grouped by store (cover inside the card, tap opens the flyer)
-        if !flyers.isEmpty {
+        // 2.8.0: this week's supermarket flyers by emirate and nearest first, grouped by store, shown like books
+        if !allFlyers.isEmpty {
+            let flyers = V280Flyers.arrange(allFlyers, emirate: flyerEm)
+            V280FlyerEmirateChips(selected: $flyerEm)
+            if flyers.isEmpty { Empty("No flyers for this emirate this week. Tap All to see every flyer.") }
             let stores = flyers.reduce(into: [String]()) { if !$0.contains($1.store) { $0.append($1.store) } }
             ForEach(stores, id: \.self) { st in
                 Heading(st.ifBlank("Supermarket"))
-                ForEach(flyers.filter { $0.store == st }) { f in SmFlyerCard(f: f) }
+                ForEach(flyers.filter { $0.store == st }) { f in
+                    if f.image.isBlank && f.url.isBlank { SmFlyerCard(f: f) } else { V280FlyerBookCard(f: f) }
+                }
             }
             Note("Flyers via D4D Online and WowDeals")
         }
