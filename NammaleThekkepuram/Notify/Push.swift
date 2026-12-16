@@ -34,8 +34,17 @@ final class Push: NSObject, MessagingDelegate {
         let u = Graph.me
         let l = Graph.local
         let m = Messaging.messaging()
+        // 16 Dec 2026: without an FCM token the topic calls cannot run; never queue an unsubscribe before the token
+        // exists, so topics added server-side for this phone are not removed. Subscribe failures are logged.
+        let hasTok = m.fcmToken != nil
         func set(_ topic: String, _ on: Bool) {
-            if on { m.subscribe(toTopic: topic) } else { m.unsubscribe(fromTopic: topic) }
+            if on {
+                m.subscribe(toTopic: topic) { err in
+                    if let err = err { print("NT push: subscribe \(topic) failed: \(err.localizedDescription)") }
+                }
+            } else if hasTok {
+                m.unsubscribe(fromTopic: topic)
+            }
         }
         set("all", true)
         set("important", true)
@@ -53,7 +62,13 @@ final class Push: NSObject, MessagingDelegate {
 
     nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
         guard let tok = fcmToken else { return }
-        Task { @MainActor in if Graph.uid != nil { await Graph.community.saveToken(tok) } }
+        Task { @MainActor in
+            guard Graph.uid != nil else { return }   // signed in
+            await Graph.community.saveToken(tok)
+            // 16 Dec 2026: follow the tab switches again once the FCM token exists (iPhone topic subscriptions
+            // were never completed when syncTopics ran before the token was ready)
+            Push.syncTopics()
+        }
     }
 
     /// A data push from the workers.
