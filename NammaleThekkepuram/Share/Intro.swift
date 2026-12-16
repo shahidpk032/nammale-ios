@@ -35,6 +35,8 @@ extension Outbound {
         case .schoolRideOffer: body = "I saw your school pick-up & drop offer\(opt(p.xs("school")) { " for \($0)" }) \(app). Is a seat still free?"
         case .carpoolOffer: body = "I saw your carpool offer\(route(p)) \(app). Is a seat still available?"
         case .carpoolRequest: body = "I saw your carpool request\(route(p)) \(app). I am going that way and can offer a ride."
+        case .schoolTuition: body = "I saw your home tuition post \(t) \(app). I would like to know more."   // 2.8.0
+        case .schoolMadrasa: body = "I saw your madrasa post \(t) \(app). I would like to know more."
         case .demise: body = ""
         }
         return "Assalamu Alaikum, I'm \(me). \(body)\n\(Links.post(p.id))"
