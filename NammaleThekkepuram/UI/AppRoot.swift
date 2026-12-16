@@ -262,6 +262,7 @@ struct MainShell: View {
             return
             #endif
             _ = await Notifier.requestPermission()      // iOS shows the system prompt only once
+            await V280Jumuah.sync()   // 2.8.0 Friday 12:00 Jumu'ah reminder (on by default)
             // 2.0.5: server push (FCM via APNs), saved posts, badges, presence, Walkers steps
             Push.start()
             V205State.shared.start()

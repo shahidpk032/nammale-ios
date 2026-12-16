@@ -361,6 +361,8 @@ struct PrayerScreen: View {
                     }
                 }
             }
+            V280JumuahCard()   // 2.8.0 Friday reminder
+            V280NearbyMasjids()   // 2.8.0 nearest masjids, tap for directions
             V280DuaCard { nav.go(.dua) }   // 2.8.0: Dua & Adhkar moved here from the Home grid
         }
         .onAppear {

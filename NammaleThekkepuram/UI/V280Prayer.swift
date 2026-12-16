@@ -1,0 +1,107 @@
+import SwiftUI
+import MapKit
+import CoreLocation
+import UserNotifications
+import FirebaseAuth
+
+// 2.8.0 (owner request 16 Dec 8:53): Prayer tab additions, same components and styles as the Prayer tab (NtCard, SwitchRow, Heading, Note).
+
+/// Friday Jumu'ah reminder: a repeating local notification every Friday at 12:00 (device time). On by default.
+enum V280Jumuah {
+    static let id = "jumuah_weekly"
+    static var on: Bool {
+        get { UserDefaults.standard.object(forKey: "v280_jumuah") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "v280_jumuah") }
+    }
+    static func sync() async {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard on, Graph.auth.currentUser != nil else { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Jumu'ah Mubarak"
+        c.body = "Time to get ready for Friday prayer."
+        c.sound = .default
+        c.threadIdentifier = "prayer"
+        c.userInfo = ["route": "prayer"]
+        var comps = DateComponents(); comps.weekday = 6; comps.hour = 12; comps.minute = 0
+        let trig = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
+        try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: trig))
+    }
+}
+
+struct V280JumuahCard: View {
+    @State private var on = V280Jumuah.on
+    var body: some View {
+        NtCard {
+            SwitchRow(label: "Jumu'ah reminder", checked: on, sub: "Every Friday at 12:00 pm") { v in
+                on = v; V280Jumuah.on = v
+                Task { if v { _ = await Notifier.requestPermission() }; await V280Jumuah.sync() }
+            }
+        }
+    }
+}
+
+/// Nearby masjids: on-device MapKit search around the member's location (or the emirate centre when location is off), nearest first.
+struct V280NearbyMasjids: View {
+    @ObservedObject private var loc = Loc.shared
+    @State private var items: [(MKMapItem, Double)] = []
+    @State private var loading = true
+    @State private var usingEmirate = false
+
+    var body: some View {
+        NtCard {
+            Heading("Nearby masjids")
+            if loading {
+                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(8)
+            } else if items.isEmpty {
+                Text("No masjids found nearby right now.").font(.system(size: 14)).foregroundColor(.muted)
+            } else {
+                ForEach(items.indices, id: \.self) { i in
+                    let it = items[i]
+                    Button { it.0.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]) } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(it.0.name ?? "Masjid").font(.system(size: 15)).foregroundColor(.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                Text(String(format: "%.1f km", it.1)).font(.system(size: 12)).foregroundColor(.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundColor(.muted)
+                        }.padding(.vertical, 4).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            Note(usingEmirate ? "Location is off, so these are near the centre of \(emirateName(V280Emirate.code())). Turn on location to see the masjids nearest to you. Tap one for directions."
+                 : "Nearest first. Tap a masjid for directions.")
+        }
+        .task(id: loc.place.code + String(loc.place.lat)) { await search() }
+    }
+
+    private func search() async {
+        loading = true
+        if Loc.isAuto && loc.hasPermission { _ = await Loc.shared.refresh() }
+        let here: CLLocation
+        if let a = Loc.autoPlace(), loc.hasPermission {
+            here = CLLocation(latitude: a.lat, longitude: a.lng); usingEmirate = false
+        } else {
+            let e = EMIRATES.first { $0.code == V280Emirate.code() } ?? EMIRATES[1]
+            here = CLLocation(latitude: e.lat, longitude: e.lng); usingEmirate = true
+        }
+        var found: [MKMapItem] = []
+        for q in ["mosque", "masjid"] {
+            let req = MKLocalSearch.Request()
+            req.naturalLanguageQuery = q
+            req.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: 10_000, longitudinalMeters: 10_000)
+            if let r = try? await MKLocalSearch(request: req).start() { found += r.mapItems }
+        }
+        var seen = Set<String>()
+        let list: [(MKMapItem, Double)] = found.compactMap { m in
+            let c = m.placemark.coordinate
+            let k = (m.name ?? "") + String(format: "%.4f,%.4f", c.latitude, c.longitude)
+            if seen.contains(k) { return nil }
+            seen.insert(k)
+            return (m, here.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1000)
+        }.sorted { $0.1 < $1.1 }
+        items = Array(list.prefix(12))
+        loading = false
+    }
+}
