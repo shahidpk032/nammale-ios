@@ -47,6 +47,7 @@ struct V280NearbyMasjids: View {
     @State private var items: [(MKMapItem, Double)] = []
     @State private var loading = true
     @State private var usingEmirate = false
+    @State private var chooser: V280MapChoice? = nil
 
     var body: some View {
         NtCard {
@@ -58,7 +59,7 @@ struct V280NearbyMasjids: View {
             } else {
                 ForEach(items.indices, id: \.self) { i in
                     let it = items[i]
-                    Button { it.0.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]) } label: {
+                    Button { chooser = V280MapChoice(item: it.0) } label: {   // 16 Dec 11:21: choose Google Maps, Waze or Apple Maps
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(it.0.name ?? "Masjid").font(.system(size: 15)).foregroundColor(.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -74,6 +75,14 @@ struct V280NearbyMasjids: View {
                  : "Nearest first. Tap a masjid for directions.")
         }
         .task(id: loc.place.code + String(loc.place.lat)) { await search() }
+        // 16 Dec 2026 11:21 (owner): people choose Google Maps, Waze or Apple Maps for directions to the masjid
+        .confirmationDialog(chooser?.item.name ?? "Directions", isPresented: Binding(get: { chooser != nil }, set: { if !$0 { chooser = nil } }),
+                            titleVisibility: .visible, presenting: chooser) { c in
+            Button("Google Maps") { V280MapChoice.google(c.item) }
+            Button("Waze") { V280MapChoice.waze(c.item) }
+            Button("Apple Maps") { c.item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("Directions with which app?") }
     }
 
     /// results kept only for this app session (nothing stored, nothing shown outside the Prayer tab)
@@ -109,5 +118,23 @@ struct V280NearbyMasjids: View {
         items = Array(list.prefix(12))
         if !items.isEmpty { V280NearbyMasjids.cache[key] = (items, usingEmirate) }
         loading = false
+    }
+}
+
+/// Masjid directions: Google Maps app if installed, else the Google Maps web directions; Waze link opens the app or its web page.
+struct V280MapChoice: Identifiable {
+    let id = UUID()
+    let item: MKMapItem
+    static func coord(_ m: MKMapItem) -> String { "\(m.placemark.coordinate.latitude),\(m.placemark.coordinate.longitude)" }
+    static func google(_ m: MKMapItem) {
+        let ll = coord(m)
+        if let app = URL(string: "comgooglemaps://?daddr=\(ll)&directionsmode=driving"), UIApplication.shared.canOpenURL(app) {
+            UIApplication.shared.open(app)
+        } else if let web = URL(string: "https://www.google.com/maps/dir/?api=1&destination=\(ll)&travelmode=driving") {
+            UIApplication.shared.open(web)
+        }
+    }
+    static func waze(_ m: MKMapItem) {
+        if let u = URL(string: "https://waze.com/ul?ll=\(coord(m))&navigate=yes") { UIApplication.shared.open(u) }
     }
 }
