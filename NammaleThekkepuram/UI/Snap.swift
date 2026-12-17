@@ -155,6 +155,11 @@ struct SnapDissolve<Content: View>: View {
 // Where the snaps play: category lists as on Android, plus the iPhone Home feed (owner 17 Dec: vanishing animation on the homepage also)
 // =====================================================================================
 
+/// 2.8.5: Carry for me posts stay inside their tile, so they never show (or vanish) on the Home feed.
+enum SnapHome {
+    static func allowed(_ p: Post) -> Bool { p.category != Cat.carry.rawValue }
+}
+
 @MainActor
 final class SnapTracker: ObservableObject {
     @Published private(set) var snaps: [Post] = []

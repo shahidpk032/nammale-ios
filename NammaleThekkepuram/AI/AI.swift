@@ -224,11 +224,48 @@ enum AI {
         return kw.isEmpty && c.isEmpty && e.isEmpty ? nil : SmartQuery(category: c, emirate: e, keywords: kw)
     }
 
+    // ---------- 2.8.5 Knowledge: AI only turns a hadith question into search words (the hadith text always comes from the source) ----------
+    private static let kwSchema = Schema.object(properties: ["keywords": .array(items: .string())])
+
+    static func hadithKeywords(_ question: String) async -> [String]? {
+        let q = question.trimmed.lowercased().take(200)
+        if q.isBlank { return nil }
+        let key = sha256(Data("hadithkw|\(q)".utf8))
+        guard case let .ok(o, _) = await call(key, kwSchema, "Turn the user's question about the hadith of the Prophet (peace be upon him) into 1 to 4 short " +
+            "English search words that would appear in an English hadith translation (for example: neighbour, honour, guest). " +
+            "Never quote, write or summarise any hadith yourself. JSON only.", [TextPart(q)], background: true) else { return nil }
+        var out: [String] = []
+        for w in o.strList("keywords").map({ $0.trimmed.lowercased() }) where w.count >= 3 && w.allSatisfy({ $0.isLetter || $0 == "'" }) && !out.contains(w) { out.append(w) }
+        return Array(out.prefix(4))
+    }
+
+    // ---------- 2.8.5 Jobs: AI CV maker (nothing about the CV is cached or kept on our server) ----------
+    struct CvPolish { let summary: String; let bullets: [String]; let skills: [String] }
+    private static let cvSchema = Schema.object(properties: ["summary": .string(), "bullets": .array(items: .string()), "skills": .array(items: .string())])
+
+    static func cvPolish(role: String, experience: String, skills: String, education: String) async -> AiOutcome<CvPolish> {
+        let input = ("Target job: " + role.take(80) + "\nExperience (member's notes): " + experience.take(1500) +
+            "\nSkills: " + skills.take(400) + "\nEducation: " + education.take(300)).trimmed
+        let key = sha256(Data("cv|\(UUID().uuidString)".utf8))
+        let r = await call(key, cvSchema, "You help a job seeker in the UAE write a one-page CV in clear, professional English. From their notes write: " +
+            "summary = 2 to 3 sentences; bullets = up to 6 short achievement bullets (start with a verb, no first person); " +
+            "skills = up to 10 short skills. Only use facts from the notes, never invent employers, dates, numbers or qualifications. " +
+            "Do not mention any community, village or app. JSON only.", [TextPart(input)], privateCall: true, maxTokens: 900)
+        return r.map { o in
+            func arr(_ k: String, _ n: Int) -> [String] { Array(o.strList(k).map { $0.trimmed }.filter { !$0.isBlank && $0 != "null" }.prefix(n)) }
+            let bullets = arr("bullets", 6).map { b -> String in
+                var t = b; for p in ["- ", "• "] where t.hasPrefix(p) { t = String(t.dropFirst(p.count)) }; return t.take(200) }
+            return CvPolish(summary: o.str("summary").trimmed.take(600), bullets: bullets, skills: arr("skills", 10).map { $0.take(40) })
+        }
+    }
+
     // ---------- the single guarded call path ----------
-    private static func call(_ key: String, _ schema: Schema, _ system: String, _ parts: [any Part], background: Bool = false) async -> AiOutcome<Doc> {
+    private static func call(_ key: String, _ schema: Schema, _ system: String, _ parts: [any Part], background: Bool = false,
+                             privateCall: Bool = false, maxTokens: Int = 512) async -> AiOutcome<Doc> {
         let cfg = Graph.config
         if !cfg.aiEnabled { return .limit("AI is switched off right now, you can still post manually.") }
-        if let c = await cached(key) { return .ok(c, cached: true) }
+        // 2.8.5: private calls (the CV maker) are never cached anywhere, not even in aiCache: nothing about the CV is kept on our server
+        if !privateCall, let c = await cached(key) { return .ok(c, cached: true) }
 
         // 2.6.0: quiet features (empty-state line, welcome line, smart search) stop early so the member's own
         // taps (voice post, translate) always keep some of the daily allowance; "near a cap" = skip
@@ -247,7 +284,7 @@ enum AI {
         do {
             let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
                 modelName: cfg.aiModel,
-                generationConfig: GenerationConfig(temperature: 0.2, maxOutputTokens: 512,
+                generationConfig: GenerationConfig(temperature: 0.2, maxOutputTokens: maxTokens,
                                                    responseMIMEType: "application/json", responseSchema: schema),
                 systemInstruction: ModelContent(role: "system", parts: system)
             )
@@ -257,7 +294,7 @@ enum AI {
             if t.hasSuffix("```") { t = String(t.dropLast(3)) }
             t = t.trimmed
             guard let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? Doc else { throw AppError("bad json") }
-            await store(key, t)
+            if !privateCall { await store(key, t) }
             return .ok(o, cached: false)
         } catch {
             print("NT AI call failed: \(type(of: error))")

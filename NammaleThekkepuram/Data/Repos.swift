@@ -231,6 +231,7 @@ final class PostRepo {
         let ten = now + Expiry.DAYS * DAY
         if cat == .events, let d = dateMs { return max(d + DAY, now + DAY) }                     // event date + 1
         if cat == .ladiesDiscount, let d = dateMs { return min(max(d + DAY, now + DAY), ten) }   // validity, max 10 days
+        if cat.isTravel, let d = dateMs { return TravelLogic.expiry(d, now: now) }   // 2.8.5: gone on the travel date
         return ten
     }
 
@@ -287,12 +288,12 @@ final class PostRepo {
         if Graph.isAdmin, let b = before {
             // 2.2.2: admin edits (any post) keep the post's status and end date
             data["status"] = b.status
-            if p.cat != .events { data["expiresAt"] = tsOf(b.expiresAt) }
+            if p.cat != .events && !p.cat.isTravel { data["expiresAt"] = tsOf(b.expiresAt) }   // 2.8.5: travel posts follow the travel date
             if b.posterUid != Graph.uid { data["editedBy"] = Graph.uid ?? "" }
         } else {
             let stayLive = before?.status == "approved" && publishesInstantly(p)
             data["status"] = stayLive ? "approved" : "pending"
-            if stayLive, p.cat != .events, let b = before { data["expiresAt"] = tsOf(b.expiresAt) }
+            if stayLive, p.cat != .events, !p.cat.isTravel, let b = before { data["expiresAt"] = tsOf(b.expiresAt) }
         }
         data["updatedAt"] = FieldValue.serverTimestamp()
         data["editedAt"] = FieldValue.serverTimestamp()
@@ -536,6 +537,20 @@ final class AdminRepo {
         if status == "approved" && !u.email.isBlank {
             try? await db.collection("invites").document(u.email.lowercased()).updateData(["status": "approved"])
         }
+    }
+
+    /// 2.8.5 Reject request: decline without blocking; counts the chance, keeps the optional reason and an admin log entry.
+    @MainActor
+    func rejectRequest(_ u: UserProfile, reason: String) async throws {
+        let count = u.rejectCount + 1
+        let who = Graph.me.fullName.ifBlank(Graph.auth.currentUser?.email ?? "").take(60)
+        let r = reason.trimmed.take(300)
+        try await db.collection("users").document(u.uid).updateData([
+            "status": "rejected", "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp(),
+            "rejectCount": count, "rejectReason": r,
+            "rejectedAt": FieldValue.serverTimestamp(), "rejectedBy": Graph.uid ?? "", "rejectedByName": who,
+            "rejectLog": FieldValue.arrayUnion([["by": Graph.uid ?? "", "byName": who, "at": nowMs(), "reason": r, "count": count] as [String: Any]]),
+        ])
     }
 
     func setBlocked(_ uid: String, _ blocked: Bool) async throws {

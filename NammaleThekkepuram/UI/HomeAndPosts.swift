@@ -165,7 +165,7 @@ struct HomeScreen: View {
                 ForEach(polls.ended) { pl in PollCard(p: pl, now: polls.now, pinned: false).padding(.horizontal, 16) }
                 // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
                 // 2.8.1: every kind of post (posts + podcasts + diaries + history + sports + walking groups + volunteer + member govt + member supermarket prices), newest first
-                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) && HomeFeedLogic.memberMade($0) }) {   // 2.3.0 #39 #53 #57   // 2.8.1: members only
+                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) && HomeFeedLogic.memberMade($0) && SnapHome.allowed($0) }) {   // 2.3.0 #39 #53 #57   // 2.8.1: members only   // 2.8.5: Carry for me stays inside its tile
                     let feed = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods),
                                                     HomeFeedLogic.volunteer(needs.items), HomeFeedLogic.govt(gov.items), extraFeed.extra])
                     // 2.8.5: posts that expired since this member last saw them vanish once (same compact Home card)
@@ -199,7 +199,7 @@ struct HomeScreen: View {
 
     /// 2.8.5: expired posts to snap on Home, filtered like the Home feed (no News, hidden or automatic posts)
     private var homeSnaps: [Post] {
-        snaps.snaps.filter { ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && HomeFeedLogic.memberMade($0) }
+        snaps.snaps.filter { ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && HomeFeedLogic.memberMade($0) && SnapHome.allowed($0) }
     }
 
     private func tiles(canSeeLadies: Bool) -> some View {
@@ -318,6 +318,10 @@ private struct CategoryList: View {
     @State private var emirate = "All"
     @State private var group = "Any"
     @State private var jobTab = 0   // 2.8.4 Jobs page: 0 Jobs, 1 Job Seekers
+    // 2.8.5 Knowledge (was Innovation): 0 Quran, 1 Hadith, 2 Tips (member posts), 3 Did you know
+    @State private var knowTab = 0
+    private var knowledge: Bool { cat == .innovation }
+    private func setQuiet() { V270AdState.shared.quiet = knowledge && knowTab <= 1 }   // no banner on Quran / Hadith
     @State private var query = ""
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
@@ -332,6 +336,7 @@ private struct CategoryList: View {
     init(id: String, cat: Cat?, focus: String? = nil, initialQuery: String = "") {
         self.id = id; self.cat = cat; self.focus = focus
         _query = State(initialValue: initialQuery)
+        if cat == .innovation && focus == "dyk" { _knowTab = State(initialValue: 3) }   // 2.8.5 daily-fact notification
         _vm = StateObject(wrappedValue: FeedModel(cats: cat == nil ? [] : [cat!.rawValue]))
         if let c = cat { _since = State(initialValue: Graph.local205.lastOpened(Tabs.forCat(c).key)) }
     }
@@ -385,22 +390,26 @@ private struct CategoryList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Field("Search", $query)
-                        ScrollView(.horizontal, showsIndicators: false) {
+                        if knowledge { KnowledgeTabs(index: knowTab) { knowTab = $0 } }   // 2.8.5
+                        if !knowledge || knowTab == 2 { Field("Search", $query) }
+                        if !knowledge || knowTab == 2 { ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in
                                     ChoiceChip(text: e, on: e == emirate) { emirate = e }
                                 }
                             }
-                        }
+                        } }
                         if cat == .blood { ChipRow(options: ["Any"] + BLOOD_GROUPS, selected: group) { group = $0 } }
                         if cat == .jobs { PillTabs(labels: ["Jobs", "Job Seekers"], index: jobTab) { jobTab = $0 } }   // 2.8.4 existing pill tabs
+                        if cat == .jobs { Pill(text: "📄 Make my CV with AI", filled: false, expand: true) { nav.go(.cvMaker) } }   // 2.8.5
                         if cat == .demise {
                             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 18)).foregroundColor(.indigo)
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
-                    if let list = shown {
+                    if knowledge && knowTab != 2 {
+                        KnowledgeBody(tab: knowTab).id("knowledge_\(knowTab)")   // 2.8.5
+                    } else if let list = shown {
                         if list.isEmpty && catSnaps.isEmpty {
                             // 2.6.0 #101: one warm line in the member's language (only when the section itself is empty, not a search)
                             if query.isBlank && emirate == "All" { SmartEmpty(section: cat?.label ?? "All posts", fallback: "Nothing here right now.") }
@@ -433,7 +442,11 @@ private struct CategoryList: View {
         .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) } }
         .task(id: "\(query)|\(vm.posts != nil)") { await runSmartSearch() }
         .task { await Suggest.shared.refresh() }   // 2.7.0 #105 server suggestions
+        .onAppear { setQuiet() }
+        .onChange(of: knowTab) { _ in setQuiet() }
+        .onDisappear { V270AdState.shared.quiet = false }
         .fab(cat == nil ? Route.create(cat: nil, share: false, edit: nil)
+             : (knowledge && knowTab != 2) ? nil   // 2.8.5: + Post only on Tips
              : (cat!.adminPostOnly && !session.state.isAdmin) ? nil
              : cat == .jobs ? Route.create(cat: cat!.rawValue, share: false, edit: nil, jobType: jobTab == 1 ? JobsLogic.seeker : nil)   // 2.8.4
              : Route.create(cat: cat!.rawValue, share: false, edit: nil))
@@ -541,7 +554,7 @@ struct PostDetailScreen: View {
                                 waLabel: p.cat == .demise ? "Condolence" : nil)
                 // 2.5.0: job with a contact email: opens Mail with an editable cover letter (nothing is sent automatically)
                 if p.cat == .jobs && Outbound.isEmail(p.xs("contactEmail")) && p.posterUid != Graph.uid {
-                    Pill(text: "Apply by email", icon: "envelope.fill", filled: false, expand: true) { Outbound.applyByEmail(p) }
+                    ApplyByEmailButton(p: p)   // 2.8.5: attach the app-made CV or a file from the phone
                 }
             }
         }

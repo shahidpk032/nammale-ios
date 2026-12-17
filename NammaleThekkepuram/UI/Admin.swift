@@ -93,6 +93,7 @@ private struct ProfileBlock: View {
 // ---------- Join approvals: full private profile + who invited them ----------
 struct AdminApprovalsScreen: View {
     @StateObject private var users = LiveList<UserProfile>(Graph.admin.pendingUsersQuery) { $0.users() }
+    @State private var rejecting: UserProfile? = nil   // 2.8.5 Reject request (3 chances, optional reason)
     var body: some View {
         AdminScreen(title: "Join approvals", secure: true) {
             if users.items.isEmpty { Empty("No one is waiting for approval.") }
@@ -101,12 +102,13 @@ struct AdminApprovalsScreen: View {
                     Text(u.fullName).font(.system(size: 17, weight: .bold)).foregroundColor(.ink)
                     ProfileBlock(u: u)
                     HStack(spacing: 10) {
-                        Pill(text: "Reject", filled: false, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "rejected") } }
+                        Pill(text: "Reject", filled: false, expand: true) { rejecting = u }   // 2.8.5: confirm + reason + chances
                         Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "approved") } }
                     }
                 }
             }
         }
+        .rejectRequestAlert($rejecting)
     }
 }
 
@@ -402,6 +404,7 @@ struct AdminMembersScreen: View {
     @State private var emirate = "All emirates"
     @State private var type = "Any business type"
     @State private var openUid: String? = nil
+    @State private var rejecting: UserProfile? = nil   // 2.8.5 Reject request
 
     private func reload() async { members = (try? await Graph.admin.members()) ?? [] }
 
@@ -452,6 +455,10 @@ struct AdminMembersScreen: View {
                                     if u.status != "approved" {
                                         Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "approved"); await reload() } }
                                     }
+                                    // 2.8.5: decline a pending join request without blocking (3 chances); same pill style
+                                    if u.status == "pending" && !u.blocked {
+                                        Pill(text: "Reject request", filled: false, expand: true) { rejecting = u }
+                                    }
                                     Pill(text: u.blocked ? "Unblock" : "Block user", filled: false, expand: true) {
                                         launch { try? await Graph.admin.setBlocked(u.uid, !u.blocked); await reload() }
                                     }
@@ -465,6 +472,7 @@ struct AdminMembersScreen: View {
             }
         }
         .task { await reload() }
+        .rejectRequestAlert($rejecting) { launch { await reload() } }
     }
 }
 

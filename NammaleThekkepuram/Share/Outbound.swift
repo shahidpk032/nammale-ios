@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import MessageUI
 
 /// Port of share/Outbound.kt: calls, WhatsApp chats, WhatsApp group sharing, maps, links.
 @MainActor
@@ -27,9 +28,33 @@ enum Outbound {
         for line in [name, prof, phone] where !line.isBlank { s += line + "\n" }
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    static func applyByEmail(_ p: Post) {
+    static func applyByEmail(_ p: Post, attachment: URL? = nil) {
         let to = p.xs("contactEmail").trimmed
         guard isEmail(to) else { Toast.show("No email on this post"); return }
+        if let file = attachment {
+            // 2.8.5: with a CV attached. Gmail's link cannot carry a file, so: Gmail installed -> iOS share sheet (pick Gmail;
+            // the address is copied to paste in To); otherwise Apple Mail with everything filled in; otherwise the share sheet.
+            // The file goes straight from the phone to the email app; nothing is uploaded to our server.
+            let subject = jobEmailSubject(p), body = jobCoverLetter(p, Graph.me)
+            let hasGmail = URL(string: "googlegmail://").map { UIApplication.shared.canOpenURL($0) } ?? false
+            if !hasGmail && MFMailComposeViewController.canSendMail(), let vc = Presenter.top() {
+                let m = MFMailComposeViewController()
+                m.mailComposeDelegate = MailDelegate.shared
+                m.setToRecipients([to]); m.setSubject(subject); m.setMessageBody(body, isHTML: false)
+                if let data = try? Data(contentsOf: file) {
+                    let ext = file.pathExtension.lowercased()
+                    let mime = ext == "pdf" ? "application/pdf" : ext == "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        : ext == "doc" ? "application/msword" : ext == "png" ? "image/png" : "image/jpeg"
+                    m.addAttachmentData(data, mimeType: mime, fileName: file.lastPathComponent)
+                }
+                vc.present(m, animated: true)
+                return
+            }
+            UIPasteboard.general.string = to
+            Toast.show(hasGmail ? "Choose Gmail. The email address is copied: paste it in To." : "The email address is copied: paste it in To.")
+            Presenter.share([EmailItem(body: body, subject: subject), file])
+            return
+        }
         var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
         func q(_ v: String) -> String { v.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
         let query = "?subject=" + q(jobEmailSubject(p)) + "&body=" + q(jobCoverLetter(p, Graph.me))

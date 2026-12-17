@@ -269,6 +269,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         if cat == .jobs && !f("contactEmail").isBlank && !Outbound.isEmail(f("contactEmail")) { return "Enter a valid contact email, or leave it empty" }
         if cat == .jobs && f("jobType") == JobsLogic.seeker && f("role").isBlank { return "Enter the job you are looking for" }   // 2.8.4
+        // 2.8.5: Hajj & Umrah companions / Carry for me: travel date is mandatory (the post disappears on that date)
+        if cat.isTravel, let e = TravelLogic.error(parseDate(f("travelDate")), todayStart: TravelLogic.todayStartMs()) { return e }
+        if cat == .carry && f("canCarry").isBlank { return "Enter what you can carry" }
         if autoTitle().trimmed.count < 3 { return "Enter a title" }
         return nil
     }
@@ -283,6 +286,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .schoolRideRequest: return "Pick-up & drop needed: \(f("school"))"
         case .schoolRideOffer: return "Seats available: \(f("school"))"
         case .carpoolOffer: return "Ride offered: \(f("carpoolFrom").trimmed) to \(f("carpoolTo").trimmed) at \(f("carpoolTime").trimmed)"
+        case .hajj: return "\(f("tripType").ifBlank("Umrah")) on \(f("travelDate").trimmed)"   // 2.8.5
+        case .carry: return "\(f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) on \(f("travelDate").trimmed)"
         case .carpoolRequest: return "Anyone going from \(f("carpoolFrom").trimmed) to \(f("carpoolTo").trimmed) at \(f("carpoolTime").trimmed)?"
         default: return ""
         }
@@ -307,11 +312,15 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .schoolMadrasa: keys = ["mode", "madrasaName", "ages", "timings"]
         case .carpoolOffer: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsFree"]
         case .carpoolRequest: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded"]
+        case .hajj: keys = ["tripType", "travelDate", "groupName"]   // 2.8.5
+        case .carry: keys = ["direction", "travelDate", "airports", "canCarry"]
         default: keys = []
         }
         var m: Doc = [:]
         for k in keys { let v = f(k).trimmed; if !v.isBlank { m[k] = v.take(200) } }
         if cat.isCarpool && m["carpoolFor"] == nil { m["carpoolFor"] = "work" }
+        if cat == .hajj && m["tripType"] == nil { m["tripType"] = "Umrah" }   // 2.8.5 chip defaults
+        if cat == .carry && m["direction"] == nil { m["direction"] = TravelLogic.CARRY_DIRECTIONS[0] }
         if (cat == .schoolTuition || cat == .schoolMadrasa) && m["mode"] == nil { m["mode"] = "offer" }
         if cat == .demise {
             // 2.0.6: saved even when empty, so clearing an optional field on edit also clears it on the saved post
@@ -393,7 +402,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 }
 
                 let dateMs: Int64? = self.cat == .events ? parseDate(self.f("eventDate"))
-                    : self.cat == .ladiesDiscount ? parseDate(self.f("validity")) : nil
+                    : self.cat == .ladiesDiscount ? parseDate(self.f("validity"))
+                    : self.cat.isTravel ? parseDate(self.f("travelDate")) : nil   // 2.8.5
                 let post = Post(
                     id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.details,
                     area: self.area, emirate: self.emirate, priority: ((self.urgent && Graph.isAdmin) || self.cat == .demise) ? "urgent" : "normal",
@@ -693,6 +703,17 @@ private struct CategoryFields: View {
         case .schoolMadrasa:   // 2.8.0
             ChipRow(options: ["Madrasa classes", "Looking for a madrasa"], selected: vm.f("mode") == "need" ? "Looking for a madrasa" : "Madrasa classes") { vm.setX("mode", $0.hasPrefix("Looking") ? "need" : "offer") }
             F("madrasaName", "Madrasa or masjid"); F("ages", "Ages or classes"); F("timings", "Days and timings")
+        case .hajj:   // 2.8.5 Hajj & Umrah companions (info and contact only, no bookings or payments)
+            ChipRow(options: TravelLogic.HAJJ_TYPES, selected: vm.f("tripType").ifBlank("Umrah")) { vm.setX("tripType", $0) }
+            F("travelDate", "Travel date (YYYY-MM-DD, required)")
+            F("groupName", "Group or agency (optional)")
+            Note("Your post shows on Home and disappears on your travel date.")
+        case .carry:   // 2.8.5 Carry for me (free help only, no payments)
+            ChipRow(options: TravelLogic.CARRY_DIRECTIONS, selected: vm.f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) { vm.setX("direction", $0) }
+            F("travelDate", "Travel date (YYYY-MM-DD, required)")
+            F("airports", "Flight route (e.g. DXB to CCJ)")
+            F("canCarry", "What you can carry (small parcels, documents…)")
+            Note("Free help only, no payments. Members contact you on WhatsApp. This post stays inside Carry for me (not on Home) and disappears on your travel date.")
         case .carpoolOffer, .carpoolRequest:
             let offer = cat == .carpoolOffer
             Text(offer ? "Offer a ride" : "Anyone going my way?").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
