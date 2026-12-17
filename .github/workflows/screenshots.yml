@@ -7,6 +7,11 @@ on:
         type: choice
         options: [store, preview]
         default: store
+      shot286:
+        description: "yes = also take the 2.8.6 previews (sign-up tharavad suggestions, Help & Volunteer tiles, New to the UAE guide); simulator only"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
 concurrency:
   group: shots-${{ github.ref }}
   cancel-in-progress: true
@@ -78,6 +83,20 @@ jobs:
               sleep 9
               xcrun simctl io "$UDID" screenshot "shots/0${i}_$(echo $r | tr '/' '_').png"
               i=$((i+1))
+            done
+          fi
+          if [ "${{ inputs.shot286 }}" = "yes" ]; then
+            # 2.8.6 previews (simulator only, nothing uploaded to Apple)
+            for spec in "286_1_signup_tharavad_K|onboarding|K" "286_2_help_volunteer_tiles|group/helpvol|" "286_3_new_to_uae_guide|uaeguide|"; do
+              IFS='|' read -r name r house <<< "\$spec"
+              xcrun simctl terminate "\$UDID" com.mythekkepuram.app 2>/dev/null || true
+              if [ -n "\$house" ]; then
+                xcrun simctl launch "\$UDID" com.mythekkepuram.app -ntRoute "\$r" -ntHouse "\$house"
+              else
+                xcrun simctl launch "\$UDID" com.mythekkepuram.app -ntRoute "\$r"
+              fi
+              sleep 11
+              xcrun simctl io "\$UDID" screenshot "shots/\${name}.png"
             done
           fi
           python3 -c "import struct,glob;[print(f,struct.unpack('>II',open(f,'rb').read()[16:24])) for f in sorted(glob.glob('shots/*.png'))]"

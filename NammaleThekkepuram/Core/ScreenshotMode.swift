@@ -7,7 +7,7 @@ import Foundation
 enum DemoData {
     static let me: UserProfile = {
         var u = UserProfile()
-        u.uid = "demo"; u.fullName = "Demo Member"; u.houseName = "Sample House"; u.profession = "Engineer"; u.phone = "+971500000000"
+        u.uid = "demo"; u.fullName = "Demo Member"; u.houseName = UserDefaults.standard.string(forKey: "ntHouse") ?? "Sample House";   // 2.8.6 screenshots: -ntHouse K shows the tharavad suggestions u.profession = "Engineer"; u.phone = "+971500000000"
         u.email = "demo@example.com"; u.emirate = "DXB"; u.area = "Al Nahda"; u.workplace = "Dubai"; u.gender = "male"; u.bloodGroup = "O+"
         u.status = "approved"; u.profileComplete = true; u.rulesAgreedAt = 1; u.rulesVersion = 1
         // 2.1.1 previews: family filled in, spouse linked, skills still empty (profile 91%)

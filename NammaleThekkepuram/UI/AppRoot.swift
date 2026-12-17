@@ -34,6 +34,7 @@ enum Route: Hashable {
     case funWq(String)   // 2.4.2 #88 Weekly Quiz (games removed; the old game routes open Funtime)
     // 2.8.5 Knowledge reader pages (no ad banner) and the Jobs CV maker
     case knowledgeSurah(Int, Int), knowledgeHadith(String, String), cvMaker
+    case uaeGuide   // 2.8.6 New to the UAE starter guide (Help & Volunteer; keeps the bottom banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
     var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
@@ -100,6 +101,7 @@ enum Route: Hashable {
         case "flights": return .flights(q["from"])
         case "carpool": return .carpool
         case "volunteer": return .volunteer
+        case "uaeguide": return .uaeGuide   // 2.8.6
         case "govt": return .govt
         case "walkers": return .walkers
         case "funtime": return .funtime
@@ -227,6 +229,11 @@ struct MainShell: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
+        #if SCREENSHOTS
+        if UserDefaults.standard.string(forKey: "ntRoute") == "onboarding" {
+            OnboardingScreen(edit: false, onDone: {})   // 2.8.6 store screenshots only: the sign-up form
+        } else {
+        #endif
         VStack(spacing: 0) {
             NavigationStack(path: $nav.path) {
                 RouteView(route: .home)
@@ -257,6 +264,9 @@ struct MainShell: View {
             if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
             BottomBar(current: nav.current) { nav.tab($0) }
         }
+        #if SCREENSHOTS
+        }
+        #endif
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
         // leaving the post detail clears it so the banner comes back on the other pages.
         .onChange(of: nav.current) { r in
@@ -404,6 +414,7 @@ struct RouteView: View {
         case .carpool: CarpoolScreen()
         case .eventAttendees(let id): EventAttendeesScreen(postId: id)
         case .volunteer: VolunteerScreen()
+        case .uaeGuide: UaeGuideScreen()   // 2.8.6
         case .govt: GovtScreen()
         case .walkers: WalkersScreen()
         case .funtime: FuntimeScreen()

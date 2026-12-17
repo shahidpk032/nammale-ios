@@ -67,6 +67,7 @@ func tileSymbol(_ route: String) -> String {
     case "history": return "book.closed.fill"
     case "dua": return "book.fill"   // 2.5.0 #92
     case "podcast": return "mic.fill"   // 2.5.0 #93
+    case "uaeguide": return "safari.fill"   // 2.8.6 New to the UAE
     case "tools": return "wrench.and.screwdriver.fill"   // 2.8.3 Fun & Fitness tiles moved from More
     case "match": return "person.2.fill"
     default: return "star.fill"
@@ -211,6 +212,7 @@ struct HouseMatcher: View {
     let typed: String
     let onPick: (String) -> Void
     @State private var houses: [HouseMatch.House] = []
+    @State private var tharavads: [TharavadItem] = Tharavads.bundled   // 2.8.6 fixed tharavad list
     @State private var family: [(String, String)] = []
     @State private var showFamily = false
     var body: some View {
@@ -224,13 +226,16 @@ struct HouseMatcher: View {
             }
             let t = typed.trimmingCharacters(in: .whitespaces)
             let pickable = Array(houses.filter { t.isEmpty || ($0.name.localizedCaseInsensitiveContains(t) && $0.name.lowercased() != t.lowercased()) }.prefix(6))
-            if !pickable.isEmpty { MultiChipRow(options: pickable.map { $0.name }, selected: []) { onPick($0) } }
+            // 2.8.6: from 1 typed character, up to 6 matching tharavad names (English) come first, then the member houses (no duplicates)
+            let chips = TharavadMatch.merge(TharavadMatch.match(typed, tharavads), pickable.map { $0.name })
+            if !chips.isEmpty { MultiChipRow(options: chips, selected: []) { onPick($0) } }
             if !t.isEmpty {
                 Text("Find my house family").font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
                     .onTapGesture { launch { family = await HouseMatch.members(t); showFamily = true } }
             }
         }
         .task { houses = await HouseMatch.list() }
+        .task { tharavads = await Tharavads.list() }   // 2.8.6
         .alert("Members from \(typed)", isPresented: $showFamily) { Button("Close", role: .cancel) {} } message: {
             Text(family.isEmpty ? "No other members from this house yet." : family.map { "\($0.0) · \($0.1)" }.joined(separator: "\n") + "\n\nTurn on Same-House Family Alerts to hear when they post.")
         }
