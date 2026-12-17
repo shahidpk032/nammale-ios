@@ -87,7 +87,9 @@ final class Local205 {
     var topics: [String] { get { sp.stringArray(forKey: "topics") ?? [] } set { sp.set(newValue, forKey: "topics") } }
 }
 
-extension Notification.Name { static let ntBlockedChanged = Notification.Name("ntBlockedChanged") 
+extension Notification.Name { static let ntBlockedChanged = Notification.Name("ntBlockedChanged") }
+
+extension Local205 {
     // ---- 2.8.5 Thanos snap (port of Local205.kt): posts this member has seen, with what is needed to draw them once more as they crumble ----
     private static let day30: Int64 = 30 * 86_400_000
     private func shownMap() -> [String: [String: Any]] { (sp.dictionary(forKey: "shown") as? [String: [String: Any]]) ?? [:] }

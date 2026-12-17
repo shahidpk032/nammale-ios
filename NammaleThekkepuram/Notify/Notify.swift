@@ -66,8 +66,8 @@ enum Notifier {
         let body = p.cat == .demise
             ? [p.xs("masjid"), p.xs("prayerTime")].filter { !$0.isBlank }.joined(separator: " · ").ifBlank(p.title)
             : p.title
-        show(channel, title: title, body: body, postId: p.id, tag: p.id, category: p.category,
-             customSound: p.cat == .demise ? (V230Prefs.demiseAudio ? "inna_lillahi.caf" : "") : nil)   // 2.3.0 #48
+        show(channel, title: title, body: body, postId: p.id, tag: p.id,
+             customSound: p.cat == .demise ? (V230Prefs.demiseAudio ? "inna_lillahi.caf" : "") : nil, category: p.category)   // 2.3.0 #48
     }
 
     /// Notification tap -> route. 2.8.2: one mapping for every notification (see NotifRoute).
