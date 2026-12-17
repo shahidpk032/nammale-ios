@@ -91,3 +91,22 @@ struct GemCard: View {
         }
     }
 }
+
+
+// MARK: - 2.8.7 Knowledge hub (Mohamed 17 Dec: "Make tile category for each"). Port of Android KnowledgeHub.
+// The 4 squeezed top pills are replaced by the same round-icon tiles as Help & Volunteer / Fun & Fitness, in one row of 4.
+struct KnowledgeHub: View {
+    let onPick: (Int) -> Void
+    static let tiles: [Tile] = [Tile(label: "Quran", emoji: "📖", tint: .sky, route: "know/quran"),
+                                Tile(label: "Hadith", emoji: "📚", tint: .sky, route: "know/hadith"),
+                                Tile(label: "Tips", emoji: "💡", tint: .yellow, route: "know/tips"),
+                                Tile(label: "Did you know", emoji: "❓", tint: .pink, route: "know/dyk")]
+    static let labels = ["Quran", "Hadith", "Tips", "Did you know"]
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(Self.tiles.enumerated()), id: \.offset) { i, t in
+                TileView(t: t) { onPick(i) }.frame(maxWidth: .infinity)
+            }
+        }.padding(.horizontal, -4).padding(.top, 8)
+    }
+}

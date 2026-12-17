@@ -319,12 +319,12 @@ private struct CategoryList: View {
     @State private var group = "Any"
     @State private var jobTab = 0   // 2.8.4 Jobs page: 0 Jobs, 1 Job Seekers
     // 2.8.5 Knowledge (was Innovation): 0 Quran, 1 Hadith, 2 Tips (member posts), 3 Did you know
-    @State private var knowTab = 0
+    @State private var knowTab = -1   // 2.8.7: -1 = Knowledge tiles
     private var knowledge: Bool { cat == .innovation }
     // 2.8.7 Hidden Gems: 0 Weekly Gems (config/hiddenGems), 1 Member Places (posts)
     @State private var gemsTab = 0
     private var gems: Bool { cat == .gems }
-    private func setQuiet() { V270AdState.shared.quiet = knowledge && knowTab <= 1 }   // no banner on Quran / Hadith
+    private func setQuiet() { V270AdState.shared.quiet = knowledge && (0...1).contains(knowTab) }   // 2.8.7: the tile hub keeps the banner;   // no banner on Quran / Hadith
     @State private var query = ""
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
@@ -340,6 +340,7 @@ private struct CategoryList: View {
         self.id = id; self.cat = cat; self.focus = focus
         _query = State(initialValue: initialQuery)
         if cat == .innovation && focus == "dyk" { _knowTab = State(initialValue: 3) }   // 2.8.5 daily-fact notification
+        else if cat == .innovation, let f = focus, !f.isEmpty { _knowTab = State(initialValue: 2) }   // 2.8.7: a Home tip opens Tips
         _vm = StateObject(wrappedValue: FeedModel(cats: cat == nil ? [] : [cat!.rawValue]))
         if let c = cat { _since = State(initialValue: Graph.local205.lastOpened(Tabs.forCat(c).key)) }
     }
@@ -388,12 +389,13 @@ private struct CategoryList: View {
     }
 
     var body: some View {
-        Screen(cat?.label ?? "All posts", onBack: { nav.back() }, scroll: false) {
+        Screen(knowledge && knowTab >= 0 ? KnowledgeHub.labels[knowTab] : (cat?.label ?? "All posts"),
+               onBack: { if knowledge && knowTab >= 0 { knowTab = -1 } else { nav.back() } }, scroll: false) {   // 2.8.7
             ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
-                        if knowledge { KnowledgeTabs(index: knowTab) { knowTab = $0 } }   // 2.8.5
+                        if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { Field("Search", $query) }
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
@@ -413,6 +415,8 @@ private struct CategoryList: View {
                     }
                     if gems && gemsTab == 0 {
                         WeeklyGemsBody()   // 2.8.7
+                    } else if knowledge && knowTab < 0 {
+                        EmptyView()   // 2.8.7 the tiles above are the whole hub
                     } else if knowledge && knowTab != 2 {
                         KnowledgeBody(tab: knowTab).id("knowledge_\(knowTab)")   // 2.8.5
                     } else if let list = shown {
