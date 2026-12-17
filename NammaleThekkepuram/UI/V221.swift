@@ -57,6 +57,7 @@ func tileSymbol(_ route: String) -> String {
     case "cat/innovation": return "lightbulb.fill"
     case "cat/hajj": return "moon.fill"   // 2.8.5 Hajj & Umrah companions
     case "cat/carry": return "suitcase.rolling.fill"   // 2.8.5 Carry for me
+    case "cat/gems": return "diamond.fill"   // 2.8.7 Hidden Gems
     case "ladies": return "person.fill"
     case "school": return "graduationcap.fill"
     case "flights": return "airplane"

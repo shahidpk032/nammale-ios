@@ -32,11 +32,12 @@ enum Tabs {
     static let volunteer = TabDef(key: "volunteer", label: "Volunteer", route: "volunteer", notifKey: NotifKeys.volunteer)
     static let govt = TabDef(key: "govt", label: "UAE Govt Announcements", route: "govt", notifKey: NotifKeys.govt)
     static let walkers = TabDef(key: "walkers", label: "Walkers", route: "walkers", notifKey: NotifKeys.walkers)
+    static let gems = TabDef(key: "gems", label: "Hidden Gems", route: "cat/gems", notifKey: nil)   // 2.8.7
     static let members = TabDef(key: "members", label: "New members", route: "admin/approvals", notifKey: NotifKeys.members, high: true)
     static let yourPosts = TabDef(key: "yourposts", label: "Your posts", route: "myposts", notifKey: nil)
 
     static let all: [TabDef] = [help, blood, rooms, jobs, businesses, events, demise, classifieds, news, innovation, committee,
-                                ladies, school, carpool, volunteer, govt, walkers, members, yourPosts]
+                                ladies, school, carpool, volunteer, govt, walkers, gems, members, yourPosts]
 
     static func of(_ key: String?) -> TabDef? { all.first { $0.key == key } }
 
@@ -55,6 +56,7 @@ enum Tabs {
         case .committee, .support: return committee
         case .ladies, .ladiesDiscount: return ladies
         case .carpoolOffer, .carpoolRequest: return carpool
+        case .gems: return gems   // 2.8.7
         default: return c.isSchool ? school : help
         }
     }
@@ -75,6 +77,7 @@ enum Approval {
 
     static func isImportant(_ cat: Cat, priority: String, important: Bool, moneyHelp: Bool) -> Bool {
         cat == .demise || cat == .blood || priority == "urgent" || important || (cat == .help && moneyHelp)
+            || cat == .gems   // 2.8.7: every Hidden Gems place waits for an admin
     }
 
     /// true = the post may go live at once.

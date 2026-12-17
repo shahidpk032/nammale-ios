@@ -157,7 +157,7 @@ struct SnapDissolve<Content: View>: View {
 
 /// 2.8.5: Carry for me posts stay inside their tile, so they never show (or vanish) on the Home feed.
 enum SnapHome {
-    static func allowed(_ p: Post) -> Bool { p.category != Cat.carry.rawValue }
+    static func allowed(_ p: Post) -> Bool { p.category != Cat.carry.rawValue && p.category != Cat.gems.rawValue }   // 2.8.7 Hidden Gems never on Home
 }
 
 @MainActor

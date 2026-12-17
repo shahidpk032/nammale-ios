@@ -143,7 +143,8 @@ enum V280Groups {
                                Tile(label: "Fitness", emoji: "🚶", tint: .yellow, route: "walkers"),
                                Tile(label: "Sports", emoji: "🏏", tint: .pink, route: "sports"),
                                Tile(label: "Tools", emoji: "🧰", tint: .sky, route: "tools"),          // 2.8.3: moved from More
-                               Tile(label: "Member Match", emoji: "🤝", tint: .pink, route: "match")]
+                               Tile(label: "Member Match", emoji: "🤝", tint: .pink, route: "match"),
+                               Tile(label: "Hidden Gems", emoji: "💎", tint: .sky, route: "cat/gems")]   // 2.8.7
         default: return []
         }
     }
@@ -152,7 +153,7 @@ enum V280Groups {
         switch r {
         case .supermarket, .flyer: return "market"
         case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
-            switch id { case "businesses": return "market"; case "help", "hajj", "carry": return "helpvol"; case "rooms": return "roomsrides"; default: return nil }
+            switch id { case "businesses": return "market"; case "help", "hajj", "carry": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
         case .history, .diaries, .podcast: return "ourthekkepuram"
         case .volunteer, .uaeGuide: return "helpvol"   // 2.8.6
         case .carpool: return "roomsrides"
@@ -209,13 +210,19 @@ struct GroupScreen: View {
         let tiles = V280Groups.children(key)
         let counts: [String: Int] = { _ = opened; return v280Unread(posts: vm.posts ?? [], needs: needs.items, gov: []) }()
         Screen(V280Groups.title(key), onBack: { nav.back() }) {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(tiles) { t in
-                    TileView(t: t, count: v280TileCount(t, counts: counts, fun: funInbox.count)) {
-                        v280TileTapped(t.route); opened += 1; nav.go(t.route)
-                    }.frame(maxWidth: .infinity)
+            // 2.8.7: more than 5 tiles (Fun & Fitness with Hidden Gems) wrap 4 per row, like the Home grid
+            let rows: [[Tile]] = tiles.count > 5 ? stride(from: 0, to: tiles.count, by: 4).map { Array(tiles[$0..<min($0 + 4, tiles.count)]) } : [tiles]
+            VStack(spacing: 4) {
+                ForEach(rows.indices, id: \.self) { ri in
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(rows[ri]) { t in
+                            TileView(t: t, count: v280TileCount(t, counts: counts, fun: funInbox.count)) {
+                                v280TileTapped(t.route); opened += 1; nav.go(t.route)
+                            }.frame(maxWidth: .infinity)
+                        }
+                        ForEach(0..<max(0, 4 - rows[ri].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
+                    }
                 }
-                ForEach(0..<max(0, 4 - tiles.count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
             }.padding(.horizontal, -4).padding(.top, 8)
         }
         .fab(Route?.none)

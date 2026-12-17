@@ -272,6 +272,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         // 2.8.5: Hajj & Umrah companions / Carry for me: travel date is mandatory (the post disappears on that date)
         if cat.isTravel, let e = TravelLogic.error(parseDate(f("travelDate")), todayStart: TravelLogic.todayStartMs()) { return e }
         if cat == .carry && f("canCarry").isBlank { return "Enter what you can carry" }
+        if cat == .gems && f("price").isBlank { return "Enter the entry price, or Free" }   // 2.8.7
         if autoTitle().trimmed.count < 3 { return "Enter a title" }
         return nil
     }
@@ -314,6 +315,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .carpoolRequest: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded"]
         case .hajj: keys = ["tripType", "travelDate", "groupName"]   // 2.8.5
         case .carry: keys = ["direction", "travelDate", "airports", "canCarry"]
+        case .gems: keys = ["mapsUrl", "price"]   // 2.8.7
         default: keys = []
         }
         var m: Doc = [:]
@@ -714,6 +716,10 @@ private struct CategoryFields: View {
             F("airports", "Flight route (e.g. DXB to CCJ)")
             F("canCarry", "What you can carry (small parcels, documents…)")
             Note("Free help only, no payments. Members contact you on WhatsApp. This post stays inside Carry for me (not on Home) and disappears on your travel date.")
+        case .gems:   // 2.8.7 Hidden Gems: title = place name, description = what is there; photo optional
+            F("price", "Entry price or ticket (e.g. AED 25, or Free)")
+            F("mapsUrl", "Google Maps link (optional)")
+            Note("Share a real place you visited. An admin checks it first. It stays inside Fun & Fitness > Hidden Gems (not on Home) for a year.")
         case .carpoolOffer, .carpoolRequest:
             let offer = cat == .carpoolOffer
             Text(offer ? "Offer a ride" : "Anyone going my way?").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)

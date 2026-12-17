@@ -321,6 +321,9 @@ private struct CategoryList: View {
     // 2.8.5 Knowledge (was Innovation): 0 Quran, 1 Hadith, 2 Tips (member posts), 3 Did you know
     @State private var knowTab = 0
     private var knowledge: Bool { cat == .innovation }
+    // 2.8.7 Hidden Gems: 0 Weekly Gems (config/hiddenGems), 1 Member Places (posts)
+    @State private var gemsTab = 0
+    private var gems: Bool { cat == .gems }
     private func setQuiet() { V270AdState.shared.quiet = knowledge && knowTab <= 1 }   // no banner on Quran / Hadith
     @State private var query = ""
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
@@ -391,8 +394,9 @@ private struct CategoryList: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
                         if knowledge { KnowledgeTabs(index: knowTab) { knowTab = $0 } }   // 2.8.5
-                        if !knowledge || knowTab == 2 { Field("Search", $query) }
-                        if !knowledge || knowTab == 2 { ScrollView(.horizontal, showsIndicators: false) {
+                        if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
+                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { Field("Search", $query) }
+                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in
                                     ChoiceChip(text: e, on: e == emirate) { emirate = e }
@@ -407,7 +411,9 @@ private struct CategoryList: View {
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
-                    if knowledge && knowTab != 2 {
+                    if gems && gemsTab == 0 {
+                        WeeklyGemsBody()   // 2.8.7
+                    } else if knowledge && knowTab != 2 {
                         KnowledgeBody(tab: knowTab).id("knowledge_\(knowTab)")   // 2.8.5
                     } else if let list = shown {
                         if list.isEmpty && catSnaps.isEmpty {
