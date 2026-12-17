@@ -229,11 +229,6 @@ struct MainShell: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        #if SCREENSHOTS
-        if UserDefaults.standard.string(forKey: "ntRoute") == "onboarding" {
-            OnboardingScreen(edit: false, onDone: {})   // 2.8.6 store screenshots only: the sign-up form
-        } else {
-        #endif
         VStack(spacing: 0) {
             NavigationStack(path: $nav.path) {
                 RouteView(route: .home)
@@ -264,9 +259,6 @@ struct MainShell: View {
             if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
             BottomBar(current: nav.current) { nav.tab($0) }
         }
-        #if SCREENSHOTS
-        }
-        #endif
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
         // leaving the post detail clears it so the banner comes back on the other pages.
         .onChange(of: nav.current) { r in
@@ -274,6 +266,12 @@ struct MainShell: View {
             if adState.noAds { adState.noAds = false }
         }
         .background(Color.lavender.ignoresSafeArea())
+        .overlay {
+            #if SCREENSHOTS
+            // 2.8.6 store screenshots only (-ntRoute onboarding): the real sign-up screen, to preview the tharavad suggestions
+            if UserDefaults.standard.string(forKey: "ntRoute") == "onboarding" { OnboardingScreen(edit: false, onDone: {}) }
+            #endif
+        }
         .overlay { LogoEasterEggOverlay() }   // #91 hidden logo easter egg (covers the whole screen, no ad)
         // 2.1.1: profile reminders (10th open, then every 5) and the one-time "Your profile finished."
         .modifier(ProfileNudges { nav.go(.profile) })
