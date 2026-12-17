@@ -573,7 +573,7 @@ final class AdminRepo {
     /// 2.0.5: approval starts the 10-day life (unless an admin set "Show until", or it is an event with a date).
     func approvePost(_ p: Post) async throws {
         var m: Doc = ["status": "approved", "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp()]
-        if !p.adminExpiry && p.cat != .events && !p.isSeeker && p.cat != .gems {   // 2.8.7 gems keep 365 days; m["expiresAt"] = tsOf(nowMs() + Expiry.DAYS * DAY) }   // 2.8.4: a Job Seeker post keeps "No expiry"
+        if !p.adminExpiry && p.cat != .events && !p.isSeeker && p.cat != .gems { m["expiresAt"] = tsOf(nowMs() + Expiry.DAYS * DAY) }   // 2.8.4: a Job Seeker post keeps "No expiry"; 2.8.7 gems keep 365 days
         try await db.collection("posts").document(p.id).updateData(m)
         // approving the one checked post of a repeat offender lets them post freely again
         if !p.posterUid.isBlank, let u = try? await db.collection("users").document(p.posterUid).getDocument(),
