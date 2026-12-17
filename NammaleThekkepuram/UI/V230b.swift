@@ -11,17 +11,25 @@ import FirebaseFirestore
 enum AdPages {
     /// NAMMALE THEKKEPURAM live iOS AdMob banner unit (set in 2.3.1 (2)).
     static let bannerUnit = "ca-app-pub-7031239607366443/2554795851"
-    /// 2.3.1 #68: every internal page; never Home, Emergency, forms (composer, profile) or admin tools
+    /// Next build: the bottom banner shows on EVERY screen except Home, Prayer (and Dua inside Prayer) and Demise News.
+    /// Create / edit forms, Emergency, profile, settings, admin tools etc. now keep the banner.
     static func shows(_ r: Route) -> Bool {
         switch r {
-        case .home, .emergency, .create, .podcastUpload, .supermarketPost, .profile, .blocked, .rules, .sportsPost: return false
-        case .prayer, .dua: return false   // 2.8.0: no ads on Prayer (and Dua) as on Home and Demise News
+        case .home, .prayer, .dua: return false
         case .cat(let id) where id == "demise": return false   // 2.7.0 #111: no ads on Demise News
         case .catFocus(let id, _) where id == "demise": return false
         case .catSearch(let id, _) where id == "demise": return false
-        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember, .adminAiMod: return false
+        case .create(let cat, _, _, _, _) where cat == "demise": return false   // Demise News post form
         default: return true
         }
+    }
+    /// Demise News post form, including editing a demise post (opened as create with edit id and no category).
+    static func isDemiseForm(_ r: Route, editCat: String?) -> Bool {
+        if case .create(let cat, _, let edit, _, _) = r {
+            if cat == "demise" { return true }
+            if edit != nil && editCat == "demise" { return true }
+        }
+        return false
     }
     private static var started = false
     private(set) static var ready = false

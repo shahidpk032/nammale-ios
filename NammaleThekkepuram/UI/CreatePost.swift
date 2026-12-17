@@ -575,6 +575,11 @@ struct CreatePostScreen: View {
             }
         }
         .onAppear { vm.start(catId: catId, share: share, editId: editId, urgent: urgent, jobType: jobType) }
+        // next build: no ads on a Demise News post form (editing a demise post opens create with edit id and no category)
+        .onAppear { V270AdState.shared.editCat = (editId != nil && vm.loading) ? "demise" : vm.cat.rawValue }
+        .onChange(of: vm.cat) { c in V270AdState.shared.editCat = c.rawValue }
+        .onChange(of: vm.loading) { l in if !l { V270AdState.shared.editCat = vm.cat.rawValue } }
+        .onDisappear { V270AdState.shared.editCat = nil }
         .onChange(of: photoItem) { item in
             guard let item = item else { return }
             launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }

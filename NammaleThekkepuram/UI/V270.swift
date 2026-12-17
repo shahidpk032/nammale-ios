@@ -36,6 +36,8 @@ private func jStr(_ v: Any?) -> String { (v as? String) ?? "" }
 final class V270AdState: ObservableObject {
     static let shared = V270AdState()
     @Published var noAds = false
+    /// Next build: category of the post being edited in the post form (set by CreatePostScreen once loaded).
+    @Published var editCat: String? = nil
 }
 
 struct NoAdsWhileShown: ViewModifier {
