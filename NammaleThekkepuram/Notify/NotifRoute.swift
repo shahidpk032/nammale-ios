@@ -7,23 +7,145 @@ import Foundation
 /// - Marker post ids used only to avoid duplicate alerts (podnew_, pod_, fog_, wx_, dg_, ann_, bm_, missed_) are not posts:
 ///   the payload route is used instead (podcast/<id>, rate/gold, home ...).
 /// - Otherwise the payload route, or nil (stay where the app is).
+///
+/// Next build (notification tap fix): tolerant mapping, same as Android.
+/// - The payload is read from the top level and from nested dictionaries ("data", "gcm.notification.*", "fcm_options").
+/// - Other key names are accepted (post_id, ntype, cat ...), and a bare category ("jobs", "job") opens that category.
+/// - A category with no post / route opens its category page.
+/// - The category of a tapped post is remembered so the post screen can fall back to it when the post is gone.
 enum NotifRoute {
     static let markers = ["podnew_", "pod_", "fog_", "wx_", "dg_", "ann_", "bm_", "missed_"]
 
     static func isMarker(_ postId: String) -> Bool { markers.contains { postId.hasPrefix($0) } }
 
-    static func resolve(postId: String?, route: String?, kind: String? = nil, type: String? = nil) -> String? {
+    /// category page to open when the tapped post no longer exists
+    static var fallbackRoute: String? = nil
+    static var fallbackPostId: String? = nil
+
+    static func categoryRoute(_ category: String?) -> String? {
+        let c = (category ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if c.isEmpty { return nil }
+        let k = c.lowercased().replacingOccurrences(of: "-", with: "_").replacingOccurrences(of: " ", with: "_")
+        switch k {
+        case "help": return "cat/help"
+        case "blood": return "cat/blood"
+        case "rooms", "room": return "cat/rooms"
+        case "jobs", "job", "jobseekers", "job_seekers", "jobseeker", "job_seeker", "seeker", "seekers", "vacancy": return "cat/jobs"
+        case "businesses", "business", "ourbusinesses", "our_businesses", "offers": return "cat/businesses"
+        case "events", "event": return "cat/events"
+        case "demise", "demise_news", "janaza": return "cat/demise"
+        case "classifieds", "classified": return "cat/classifieds"
+        case "news": return "cat/news"
+        case "innovation", "knowledge": return "cat/innovation"
+        case "committee", "support", "announcement", "announcements": return "cat/committee"
+        case "ladies", "ladiesdiscount", "ladies_discount", "ladies_only": return "ladies"
+        case "school", "school_book", "school_uniform", "school_ride_request", "school_ride_offer",
+             "school_tuition", "school_madrasa": return "school"
+        case "carpool", "carpool_offer", "carpool_request": return "carpool"
+        case "volunteer": return "volunteer"
+        case "govt": return "govt"
+        case "walkers": return "walkers"
+        case "sports": return "sports"
+        case "podcast": return "podcast"
+        case "supermarket": return "supermarket"
+        default: return nil
+        }
+    }
+
+    static let known: Set<String> = [
+        "home", "prayer", "emergency", "more", "cat", "post", "create", "myposts", "rate", "school", "ladies", "biz",
+        "support", "invite", "feedback", "askai", "history", "tools", "diaries", "dua", "podcast", "ramadan",
+        "supermarket", "match", "group", "flyer", "sports", "card", "payments", "receipt", "settings", "notifications",
+        "profile", "flights", "carpool", "volunteer", "govt", "walkers", "funtime", "fun", "saved", "blocked", "weather",
+        "rules", "welcome", "event", "admin", "topmember", "aimod",
+    ]
+
+    static func normalizeRoute(_ route: String?) -> String? {
+        var r = (route ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if r.isEmpty { return nil }
+        if r.hasPrefix("tab:") { r = String(r.dropFirst(4)) }
+        if r == "welcome" { return "rules" }
+        let path = r.split(separator: "?", maxSplits: 1).map(String.init).first ?? ""
+        let seg = path.split(separator: "/").map(String.init)
+        let head = seg.first ?? ""
+        if known.contains(head) {
+            if head == "cat" {
+                guard seg.count > 1 else { return nil }
+                guard let mapped = categoryRoute(seg[1]) else { return r }
+                let q = r.contains("?") ? "?" + r.split(separator: "?", maxSplits: 1).map(String.init)[1] : ""
+                return mapped.hasPrefix("cat/") ? mapped + q : mapped
+            }
+            return r
+        }
+        return categoryRoute(r)
+    }
+
+    static let typeRoute: [String: String] = [
+        "volunteer": "volunteer", "govt": "govt", "newmember": "admin/approvals", "welcome": "rules",
+        "prayer": "prayer", "sports": "sports", "podcast": "podcast",
+    ]
+
+    static func resolve(postId: String?, route: String?, kind: String? = nil, type: String? = nil, category: String? = nil) -> String? {
         let pid = (postId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let r = (route ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let k = (kind ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if k == "sports" || type == "sports" { return "sports" }
-        if !pid.isEmpty && !isMarker(pid) { return "post/\(pid)" }
-        if !r.isEmpty { return r == "welcome" ? "rules" : r }
+        let k = (kind ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let t = (type ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let cat = categoryRoute(category)
+        if k == "sports" || t == "sports" { return "sports" }
+        if !pid.isEmpty && !isMarker(pid) {
+            fallbackPostId = pid
+            fallbackRoute = cat
+            return "post/\(pid)"
+        }
+        if let r = normalizeRoute(route) {
+            if !(r.hasPrefix("post/") && isMarker(String(r.dropFirst(5)))) { return r }
+        }
         if pid.hasPrefix("podnew_") || pid.hasPrefix("pod_") {
             let id = String(pid.drop(while: { $0 != "_" }).dropFirst())
             return id.isEmpty ? "podcast" : "podcast/\(id)"
         }
         if pid.hasPrefix("dg_") { return "rate/gold" }
+        if let c = cat { return c }
+        if let r = typeRoute[t] { return r }
         return nil
+    }
+
+    /// Flattens the notification userInfo: top-level keys first, then nested "data" / "payload" dictionaries and
+    /// "gcm.notification.<key>" keys. Values become strings.
+    static func flatten(_ info: [AnyHashable: Any]) -> [String: String] {
+        var out: [String: String] = [:]
+        func str(_ v: Any) -> String? {
+            if let s = v as? String { return s }
+            if let n = v as? NSNumber { return n.stringValue }
+            return nil
+        }
+        func put(_ k: String, _ v: Any, override: Bool) {
+            guard let s = str(v), !s.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            if override || out[k] == nil { out[k] = s }
+        }
+        for (k, v) in info { if let k = k as? String { put(k, v, override: true) } }
+        for nested in ["data", "payload", "custom", "gcm.notification.data"] {
+            if let d = info[nested] as? [AnyHashable: Any] {
+                for (k, v) in d { if let k = k as? String { put(k, v, override: false) } }
+            } else if let s = info[nested] as? String, let data = s.data(using: .utf8),
+                      let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                for (k, v) in d { put(k, v, override: false) }
+            }
+        }
+        for (k, v) in info {
+            if let k = k as? String, k.hasPrefix("gcm.notification.") {
+                put(String(k.dropFirst("gcm.notification.".count)), v, override: false)
+            }
+        }
+        return out
+    }
+
+    static func route(from info: [AnyHashable: Any]) -> String? {
+        let d = flatten(info)
+        func first(_ keys: [String]) -> String? { keys.compactMap { d[$0] }.first }
+        return resolve(postId: first(["postId", "post_id", "postID"]),
+                       route: first(["route", "click_route", "deeplink"]),
+                       kind: first(["kind"]),
+                       type: first(["ntype", "type"]),
+                       category: first(["category", "cat"]))
     }
 }

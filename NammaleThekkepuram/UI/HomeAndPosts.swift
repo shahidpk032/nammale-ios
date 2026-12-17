@@ -452,6 +452,14 @@ struct PostDetailScreen: View {
                 detail(p)
             } else {
                 Empty("This post is not available. It may have been removed, or it is waiting for approval.")
+                    // Next build: a tapped notification whose post is gone opens the post's category page instead
+                    .onAppear {
+                        if let fb = NotifRoute.fallbackRoute, NotifRoute.fallbackPostId == id {
+                            NotifRoute.fallbackRoute = nil
+                            nav.back()
+                            nav.go(fb)
+                        }
+                    }
             }
         }
         .confirm($confirmSpec)

@@ -32,5 +32,23 @@ expect(NotifRoute.resolve(postId: nil, route: "admin/approvals", type: "newMembe
 expect(NotifRoute.resolve(postId: nil, route: "payments", kind: "payment", type: "smart"), "payments", "payment opens Payments")
 expect(NotifRoute.resolve(postId: nil, route: nil), nil, "nothing to open")
 
+// Next build: tolerant notification tap mapping
+expect(NotifRoute.resolve(postId: nil, route: nil, category: "jobs"), "cat/jobs", "category only opens Jobs")
+expect(NotifRoute.resolve(postId: nil, route: nil, category: "job"), "cat/jobs", "category alias job")
+expect(NotifRoute.resolve(postId: nil, route: nil, category: "seeker"), "cat/jobs", "seeker opens Jobs")
+expect(NotifRoute.resolve(postId: nil, route: nil, category: "demise"), "cat/demise", "demise category")
+expect(NotifRoute.resolve(postId: nil, route: nil, category: "school_book"), "school", "school category")
+expect(NotifRoute.resolve(postId: nil, route: "jobs"), "cat/jobs", "bare category route")
+expect(NotifRoute.normalizeRoute("cat/job"), "cat/jobs", "cat/job alias")
+expect(NotifRoute.route(from: ["post_id": "p1", "category": "jobs"]), "post/p1", "post_id key")
+expect(NotifRoute.route(from: ["data": ["postId": "p2", "category": "demise"]]), "post/p2", "nested data postId")
+expect(NotifRoute.route(from: ["data": ["route": "cat/committee"]]), "cat/committee", "nested data route")
+expect(NotifRoute.route(from: ["gcm.notification.route": "govt"]), "govt", "gcm.notification key")
+expect(NotifRoute.route(from: ["route": "walkers", "kind": "sports", "ntype": "smart"]), "sports", "sports still Sports")
+expect(NotifRoute.route(from: ["aps": ["alert": "x"]]), nil, "alert without target stays")
+_ = NotifRoute.resolve(postId: "p9", route: nil, category: "demise")
+expect(NotifRoute.fallbackRoute, "cat/demise", "post remembers its category")
+
+
 print("NotifRoute tests: \(count - failures)/\(count) passed")
 if failures > 0 { exit(1) }

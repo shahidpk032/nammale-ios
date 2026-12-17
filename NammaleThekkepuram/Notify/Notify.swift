@@ -25,7 +25,7 @@ enum Notifier {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    static func show(_ channel: Channel, title: String, body: String, postId: String? = nil, route: String? = nil, tag: String? = nil, customSound: String? = nil) {
+    static func show(_ channel: Channel, title: String, body: String, postId: String? = nil, route: String? = nil, tag: String? = nil, customSound: String? = nil, category: String? = nil) {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
@@ -38,6 +38,7 @@ enum Notifier {
         var info: [String: String] = [:]
         if let p = postId { info["postId"] = p }
         if let r = route { info["route"] = r }
+        if let c = category, !c.isEmpty { info["category"] = c }   // next build: category fallback for the tap
         c.userInfo = info
         let id = tag ?? postId ?? route ?? UUID().uuidString
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
@@ -65,18 +66,14 @@ enum Notifier {
         let body = p.cat == .demise
             ? [p.xs("masjid"), p.xs("prayerTime")].filter { !$0.isBlank }.joined(separator: " · ").ifBlank(p.title)
             : p.title
-        show(channel, title: title, body: body, postId: p.id, tag: p.id,
+        show(channel, title: title, body: body, postId: p.id, tag: p.id, category: p.category,
              customSound: p.cat == .demise ? (V230Prefs.demiseAudio ? "inna_lillahi.caf" : "") : nil)   // 2.3.0 #48
     }
 
     /// Notification tap -> route. 2.8.2: one mapping for every notification (see NotifRoute).
+    /// Next build: reads top-level and nested payload keys, key variants and category (NotifRoute.route(from:)).
     static func route(from info: [AnyHashable: Any]) -> String? {
-        func str(_ k: String) -> String? {
-            if let s = info[k] as? String { return s }
-            if let n = info[k] as? NSNumber { return n.stringValue }
-            return nil
-        }
-        return NotifRoute.resolve(postId: str("postId"), route: str("route"), kind: str("kind"), type: str("ntype") ?? str("type"))
+        NotifRoute.route(from: info)
     }
 }
 
