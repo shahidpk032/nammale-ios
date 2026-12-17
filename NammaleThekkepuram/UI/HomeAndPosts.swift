@@ -86,6 +86,7 @@ struct HomeScreen: View {
     @State private var choosePlace = false
     @ObservedObject private var announcements = AnnouncementFeed.shared   // 2.8.2
     @ObservedObject private var polls = PollFeed.shared   // 2.8.3 admin polls
+    @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
     // 2.0.5 unread counts: new approved posts since each tab was last opened
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
     @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
@@ -167,7 +168,11 @@ struct HomeScreen: View {
                 if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) && HomeFeedLogic.memberMade($0) }) {   // 2.3.0 #39 #53 #57   // 2.8.1: members only
                     let feed = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods),
                                                     HomeFeedLogic.volunteer(needs.items), HomeFeedLogic.govt(gov.items), extraFeed.extra])
-                    if feed.isEmpty {
+                    // 2.8.5: posts that expired since this member last saw them vanish once (same compact Home card)
+                    ForEach(homeSnaps) { p in
+                        SnapItem(p: p, compact: true) { snaps.remove(p.id) }.padding(.horizontal, 16)
+                    }
+                    if feed.isEmpty && homeSnaps.isEmpty {
                         Empty("No posts yet. Tap + Post to share something with the community.").padding(.horizontal, 16)
                     } else {
                         ForEach(feed) { r in
@@ -189,6 +194,12 @@ struct HomeScreen: View {
         .onDisappear { extraFeed.stopPodcasts() }
         .task { await extraFeed.refresh() }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
+        .onReceive(vm.$posts) { snaps.update($0, cats: nil) }
+    }
+
+    /// 2.8.5: expired posts to snap on Home, filtered like the Home feed (no News, hidden or automatic posts)
+    private var homeSnaps: [Post] {
+        snaps.snaps.filter { ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && HomeFeedLogic.memberMade($0) }
     }
 
     private func tiles(canSeeLadies: Bool) -> some View {
@@ -310,6 +321,7 @@ private struct CategoryList: View {
     @State private var query = ""
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
+    @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
 
     let focus: String?
     @State private var focusDone = false
@@ -389,11 +401,13 @@ private struct CategoryList: View {
                         }
                     }
                     if let list = shown {
-                        if list.isEmpty {
+                        if list.isEmpty && catSnaps.isEmpty {
                             // 2.6.0 #101: one warm line in the member's language (only when the section itself is empty, not a search)
                             if query.isBlank && emirate == "All" { SmartEmpty(section: cat?.label ?? "All posts", fallback: "Nothing here right now.") }
                             else { Empty("Nothing here right now.") }
                         }
+                        // 2.0.5: posts that expired since this member last saw them dissolve once
+                        ForEach(catSnaps) { p in SnapItem(p: p) { snaps.remove(p.id) } }
                         let jobTerms = cat == .jobs ? JobMatch.terms(Graph.me) : []   // 2.6.0 #100
                         let divider = cat == nil ? -1 : dividerIndex(list, since: since)
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
@@ -424,6 +438,11 @@ private struct CategoryList: View {
              : cat == .jobs ? Route.create(cat: cat!.rawValue, share: false, edit: nil, jobType: jobTab == 1 ? JobsLogic.seeker : nil)   // 2.8.4
              : Route.create(cat: cat!.rawValue, share: false, edit: nil))
         .seekerCheck(cat == .jobs ? vm.posts : nil)   // 2.8.4 30-day check for the member's own seeker post
+        .onReceive(vm.$posts) { snaps.update($0, cats: cat.map { [$0.rawValue] }) }
+    }
+
+    private var catSnaps: [Post] {
+        snaps.snaps.filter { cat != nil || $0.category != Cat.news.rawValue }
     }
 }
 

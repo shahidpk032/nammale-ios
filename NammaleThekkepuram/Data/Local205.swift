@@ -87,4 +87,65 @@ final class Local205 {
     var topics: [String] { get { sp.stringArray(forKey: "topics") ?? [] } set { sp.set(newValue, forKey: "topics") } }
 }
 
-extension Notification.Name { static let ntBlockedChanged = Notification.Name("ntBlockedChanged") }
+extension Notification.Name { static let ntBlockedChanged = Notification.Name("ntBlockedChanged") 
+    // ---- 2.8.5 Thanos snap (port of Local205.kt): posts this member has seen, with what is needed to draw them once more as they crumble ----
+    private static let day30: Int64 = 30 * 86_400_000
+    private func shownMap() -> [String: [String: Any]] { (sp.dictionary(forKey: "shown") as? [String: [String: Any]]) ?? [:] }
+    private func num(_ j: [String: Any], _ k: String) -> Int64 { (j[k] as? NSNumber)?.int64Value ?? 0 }
+
+    func rememberShown(_ posts: [Post]) {
+        if posts.isEmpty { return }
+        let now = nowMs()
+        var o = shownMap()
+        var changed = false
+        for p in posts {
+            if p.noExpiry || p.expiresAt <= now || o[p.id] != nil { continue }
+            var j: [String: Any] = ["e": NSNumber(value: p.expiresAt), "c": p.category, "t": String(p.title.prefix(140)),
+                       "a": p.area, "m": p.emirate, "n": p.posterName, "ap": NSNumber(value: p.approvedAt)]
+            // iPhone: the Home feed only shows member-made posts, so keep what that check needs
+            j["u"] = p.posterUid
+            for k in ["auto", "localNews", "jobPortal", "externalJob", "adminAdded", "hideFromHome"] { if let b = p.x[k] as? Bool { j[k] = b } }
+            if let src = p.x["source"] as? String { j["source"] = src }
+            if let ab = p.x["addedBy"] as? String { j["addedBy"] = ab }
+            o[p.id] = j
+            changed = true
+        }
+        // keep the record small: drop entries that expired more than 30 days ago
+        for (k, j) in o where num(j, "e") < now - Self.day30 { o.removeValue(forKey: k); changed = true }
+        if changed { sp.set(o, forKey: "shown") }
+    }
+
+    /// Posts this member saw before they expired and has not yet watched crumble. Removed once snapped.
+    func dueToSnap(_ cats: Set<String>?, now: Int64 = nowMs()) -> [Post] {
+        var out: [Post] = []
+        for (id, j) in shownMap() {
+            let e = num(j, "e")
+            if e > now || e < now - Self.day30 { continue }
+            let c = j["c"] as? String ?? ""
+            if let cats = cats, !cats.contains(c) { continue }
+            var p = Post()
+            p.id = id; p.category = c; p.title = j["t"] as? String ?? ""; p.area = j["a"] as? String ?? ""
+            p.emirate = j["m"] as? String ?? ""; p.posterName = j["n"] as? String ?? ""; p.status = "approved"
+            p.approvedAt = num(j, "ap")
+            p.expiresAt = e
+            p.posterUid = j["u"] as? String ?? ""
+            for k in ["auto", "localNews", "jobPortal", "externalJob", "adminAdded", "hideFromHome", "source", "addedBy"] { if let v = j[k] { p.x[k] = v } }
+            out.append(p)
+        }
+        return out.sorted { $0.expiresAt > $1.expiresAt }
+    }
+
+    func snapped(_ id: String) {
+        var o = shownMap()
+        o.removeValue(forKey: id)
+        sp.set(o, forKey: "shown")
+    }
+
+    /// a post that is still live again (extended) is not snapped
+    func forgetShown(_ ids: [String]) {
+        if ids.isEmpty { return }
+        var o = shownMap()
+        ids.forEach { o.removeValue(forKey: $0) }
+        sp.set(o, forKey: "shown")
+    }
+}

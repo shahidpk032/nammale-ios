@@ -163,6 +163,7 @@ final class EngageRepo {
                       "updatedAt": FieldValue.serverTimestamp()]
         if p.status == "expired" { m["status"] = "approved" }
         try await post(p.id).updateData(m)
+        Graph.local205.forgetShown([p.id])   // 2.8.5: a post that is live again is not snapped
     }
 
     /// Admin "Show until": a date (end of that day) or nil = No expiry.
@@ -171,6 +172,7 @@ final class EngageRepo {
         var m: Doc = ["expiresAt": tsOf(exp), "adminExpiry": true, "updatedAt": FieldValue.serverTimestamp()]
         if p.status == "expired" && exp > nowMs() { m["status"] = "approved" }
         try await post(p.id).updateData(m)
+        Graph.local205.forgetShown([p.id])   // 2.8.5: a post that is live again is not snapped
     }
 }
 
