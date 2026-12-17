@@ -20,6 +20,8 @@ enum AdPages {
         case .catFocus(let id, _) where id == "demise": return false
         case .catSearch(let id, _) where id == "demise": return false
         case .create(let cat, _, _, _, _) where cat == "demise": return false   // Demise News post form
+        // Mohamed 17 Dec: no banner on admin screens only (profile, house rules, blocked members keep it)
+        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember, .adminAiMod: return false
         default: return true
         }
     }
