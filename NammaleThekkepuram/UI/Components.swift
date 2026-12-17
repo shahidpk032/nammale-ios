@@ -274,6 +274,8 @@ func postFacts(_ p: Post) -> String {
     case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \($0)" }]
     case .schoolBook: parts = [p.xs("school"), opt(p.xs("grade")) { "Grade \($0)" }, p.xs("subject"), p.xs("condition"), p.xs("mode")]
     case .schoolUniform: parts = [p.xs("school"), opt(p.xs("size")) { "Size \($0)" }, p.xs("condition"), p.xs("mode")]
+    case .hajj: parts = [p.xs("tripType"), opt(p.xs("travelDate")) { "Travel \($0)" }, p.xs("groupName")]   // 2.8.5
+    case .carry: parts = [p.xs("direction"), opt(p.xs("travelDate")) { "Travel \($0)" }, p.xs("airports"), p.xs("canCarry")]
     case .schoolTuition, .schoolMadrasa: parts = [p.xs("subject"), p.xs("madrasaName"), p.xs("grade"), p.xs("ages"), p.xs("timings")]   // 2.8.0
     case .carpoolOffer, .carpoolRequest:
         let carpoolFor: String = p.xs("carpoolFor") == "work" ? "Work" : p.xs("carpoolFor") == "school" ? "School" : ""

@@ -36,7 +36,9 @@ enum NotifRoute {
         case "demise", "demise_news", "janaza": return "cat/demise"
         case "classifieds", "classified": return "cat/classifieds"
         case "news": return "cat/news"
-        case "innovation", "knowledge": return "cat/innovation"
+        case "innovation", "knowledge", "tips": return "cat/innovation"
+        case "hajj", "umrah", "hajj_umrah": return "cat/hajj"   // 2.8.5
+        case "carry", "carry_for_me": return "cat/carry"   // 2.8.5
         case "committee", "support", "announcement", "announcements": return "cat/committee"
         case "ladies", "ladiesdiscount", "ladies_discount", "ladies_only": return "ladies"
         case "school", "school_book", "school_uniform", "school_ride_request", "school_ride_offer",

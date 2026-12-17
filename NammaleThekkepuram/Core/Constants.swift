@@ -128,6 +128,9 @@ enum Cat: String, CaseIterable, Identifiable {
     // 2.0.4: work / school carpool for members (separate from the parents' school pick-up & drop)
     case carpoolOffer = "carpool_offer"
     case carpoolRequest = "carpool_request"
+    // 2.8.5: Help & Volunteer tiles. Both expire on the member's travel date (mandatory). Hajj & Umrah posts show on Home; Carry for me never does.
+    case hajj = "hajj"
+    case carry = "carry"
 
     var id: String { rawValue }
 
@@ -143,7 +146,7 @@ enum Cat: String, CaseIterable, Identifiable {
         case .demise: return "Demise News"
         case .classifieds: return "Classifieds"
         case .news: return "News"
-        case .innovation: return "Innovation"
+        case .innovation: return "Knowledge"   // 2.8.5: Innovation tile renamed Knowledge (Tips are these posts)
         case .committee: return "Committee"
         case .support: return "Support Thekkepuram"
         case .ladies: return "Ladies Only"
@@ -156,6 +159,8 @@ enum Cat: String, CaseIterable, Identifiable {
         case .schoolMadrasa: return "Madrasa"
         case .carpoolOffer: return "Carpool offer"
         case .carpoolRequest: return "Carpool request"
+        case .hajj: return "Hajj & Umrah companions"   // 2.8.5
+        case .carry: return "Carry for me"
         }
     }
 
@@ -184,14 +189,16 @@ enum Cat: String, CaseIterable, Identifiable {
         case .schoolMadrasa: return "🕌"
         case .carpoolOffer: return "🚘"
         case .carpoolRequest: return "🙋"
+        case .hajj: return "🕋"   // 2.8.5
+        case .carry: return "🧳"
         }
     }
 
     var tint: Tint {
         switch self {
         case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer, .schoolTuition: return .sky
-        case .blood, .events, .classifieds, .ladies, .ladiesDiscount, .schoolRideRequest: return .pink
-        case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest, .schoolMadrasa: return .yellow
+        case .blood, .events, .classifieds, .ladies, .ladiesDiscount, .schoolRideRequest, .carry: return .pink
+        case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest, .schoolMadrasa, .hajj: return .yellow
         case .committee, .support: return .lav
         }
     }
@@ -202,7 +209,7 @@ enum Cat: String, CaseIterable, Identifiable {
         case .blood: return 3
         case .rooms, .jobs, .classifieds, .news, .carpoolOffer, .carpoolRequest: return 30
         case .businesses, .ourBusinesses: return 365
-        case .events, .ladiesDiscount: return 0
+        case .events, .ladiesDiscount, .hajj, .carry: return 0   // 2.8.5: Hajj & Umrah / Carry for me end on the travel date
         case .demise: return 7
         case .innovation: return 180
         case .committee, .support: return 3650
@@ -215,20 +222,22 @@ enum Cat: String, CaseIterable, Identifiable {
     var canClose: Bool {
         switch self {
         case .help, .blood, .rooms, .jobs, .classifieds, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer,
-             .carpoolOffer, .carpoolRequest, .schoolTuition, .schoolMadrasa: return true
+             .carpoolOffer, .carpoolRequest, .schoolTuition, .schoolMadrasa, .hajj, .carry: return true
         default: return false
         }
     }
     var isSchool: Bool { rawValue.hasPrefix("school_") }
     var isRide: Bool { self == .schoolRideRequest || self == .schoolRideOffer }
     var isCarpool: Bool { self == .carpoolOffer || self == .carpoolRequest }
+    /// 2.8.5: posts that expire on their travel date (Hajj & Umrah companions, Carry for me)
+    var isTravel: Bool { self == .hajj || self == .carry }
 
     static func of(_ id: String?) -> Cat { Cat(rawValue: id ?? "") ?? .help }
 
     /// Categories a member can pick on the general Create Post screen.
     static let postable: [Cat] = [.help, .rooms,   // 2.7.0 #110: Blood removed from the choices
                                    .jobs, .businesses, .events, .demise, .classifieds, .news, .innovation,
-                                  .carpoolOffer, .carpoolRequest]
+                                  .carpoolOffer, .carpoolRequest, .hajj, .carry]   // 2.8.5
 }
 
 /// Notification preference keys (Settings + background checks). Locked ones are not listed here.
@@ -260,7 +269,7 @@ enum NotifKeys {
         ("Help requests", help), ("Classifieds", classifieds), ("School", school),
         ("Offers & Deals", businesses), ("News", news), ("Carpool", carpool),
         // 2.0.5
-        ("Innovation", innovation), ("Volunteer", volunteer), ("UAE Govt Announcements", govt), ("Walkers", walkers),
+        ("Knowledge (Tips)", innovation), ("Volunteer", volunteer), ("UAE Govt Announcements", govt), ("Walkers", walkers),
     ]
 
     static func forCategory(_ c: Cat) -> String? {

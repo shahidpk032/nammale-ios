@@ -106,6 +106,9 @@ struct UserProfile: Equatable, Identifiable {
     /// 2.0.5: repeat offender; the next post waits for an admin (cleared when that post is approved)
     var needsApproval: Bool = false
     var verifiedParent: Bool = false
+    /// 2.8.5 Reject request: how many times the join request was rejected (3 chances), and the admin's optional reason
+    var rejectCount: Int = 0
+    var rejectReason: String = ""
     var invitedBy: String = ""
     var invitedByName: String = ""
     var approvedBy: String = ""
@@ -169,7 +172,9 @@ struct UserProfile: Equatable, Identifiable {
             skills: d.strList("skills"), donor: d.bool("donor"), status: d.str("status"),
             profileComplete: d.bool("profileComplete"), blocked: d.bool("blocked"),
             needsApproval: d.bool("needsApproval"),
-            verifiedParent: d.bool("verifiedParent"), invitedBy: d.str("invitedBy"),
+            verifiedParent: d.bool("verifiedParent"),
+            rejectCount: Int(d.num("rejectCount") ?? 0), rejectReason: d.str("rejectReason"),   // 2.8.5
+            invitedBy: d.str("invitedBy"),
             invitedByName: d.str("invitedByName"), approvedBy: d.str("approvedBy"),
             approvedAt: d.ms("approvedAt"), createdAt: d.ms("createdAt"),
             rulesAgreedAt: d.ms("rulesAgreedAt"), rulesVersion: Int(d.num("rulesVersion") ?? 0),
@@ -284,6 +289,7 @@ struct Post: Identifiable {
         "shop", "offer", "validity", "ladiesCategory",
         "grade", "school", "curriculum", "subject", "condition", "mode", "size",
         "madrasaName", "ages", "timings",   // 2.8.0 Home Tuition / Madrasa
+        "tripType", "travelDate", "groupName", "direction", "airports", "canCarry",   // 2.8.5 Hajj & Umrah companions, Carry for me
         "schoolLocation", "homeArea", "homeLocation", "timing", "children", "routeArea", "seatsFree",
         "titleMl", "descriptionMl", "moneyHelp",
         // 2.0.4 carpool + demise relative's country

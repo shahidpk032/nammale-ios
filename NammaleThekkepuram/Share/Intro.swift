@@ -24,7 +24,7 @@ extension Outbound {
         case .events: body = "I saw your event \(t) \(app)\(opt(p.xs("eventDate")) { " on \($0)" }). Please share more details."
         case .classifieds: body = "I saw your classified ad \(t) \(app). Is it still available?"
         case .news: body = "I read your news post \(t) \(app) and would like to know more."
-        case .innovation: body = "I saw your innovation post \(t) \(app). I find it interesting and would like to know more."
+        case .innovation: body = "I saw your tip \(t) \(app). I find it useful and would like to know more."
         case .committee: body = "I saw the committee notice \(t) \(app) and have a question."
         case .support: body = "I saw the Support Thekkepuram post \(t) \(app). I would like to support. Please share details."
         case .ladies: body = "I saw your post \(t) in Ladies Only \(app) and would like to know more."
@@ -37,6 +37,8 @@ extension Outbound {
         case .carpoolRequest: body = "I saw your carpool request\(route(p)) \(app). I am going that way and can offer a ride."
         case .schoolTuition: body = "I saw your home tuition post \(t) \(app). I would like to know more."   // 2.8.0
         case .schoolMadrasa: body = "I saw your madrasa post \(t) \(app). I would like to know more."
+        case .hajj: body = "I saw your \(p.xs("tripType").ifBlank("Hajj / Umrah")) post \(t) \(app). I am going around the same time, can we connect?"   // 2.8.5
+        case .carry: body = "I saw your Carry for me post \(t) \(app). Could you help me carry a small item? Please let me know."
         case .demise: body = ""
         }
         // next build: job applications (Jobs and Job Seekers WhatsApp) never mention the app and carry no app link

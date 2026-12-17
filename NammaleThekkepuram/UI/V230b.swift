@@ -16,6 +16,8 @@ enum AdPages {
     static func shows(_ r: Route) -> Bool {
         switch r {
         case .home, .prayer, .dua: return false
+        // 2.8.5: no ads on the Quran surah reader or a hadith page (the Quran / Hadith tabs use V270AdState.quiet)
+        case .knowledgeSurah, .knowledgeHadith: return false
         case .cat(let id) where id == "demise": return false   // 2.7.0 #111: no ads on Demise News
         case .catFocus(let id, _) where id == "demise": return false
         case .catSearch(let id, _) where id == "demise": return false

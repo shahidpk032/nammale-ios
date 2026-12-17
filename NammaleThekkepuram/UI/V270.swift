@@ -38,6 +38,8 @@ final class V270AdState: ObservableObject {
     @Published var noAds = false
     /// Next build: category of the post being edited in the post form (set by CreatePostScreen once loaded).
     @Published var editCat: String? = nil
+    /// 2.8.5: true while the Quran or Hadith tab of Knowledge is open (Mohamed 17 Dec: no ads on Quran / Hadith)
+    @Published var quiet = false
 }
 
 struct NoAdsWhileShown: ViewModifier {

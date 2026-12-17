@@ -133,7 +133,9 @@ enum V280Groups {
                                        Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
                                        Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast")]
         case "helpvol": return [Tile(label: "Help", emoji: Cat.help.emoji, tint: Cat.help.tint, route: "cat/help"),
-                                Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer")]
+                                Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
+                                Tile(label: "Hajj & Umrah", emoji: Cat.hajj.emoji, tint: Cat.hajj.tint, route: "cat/hajj"),   // 2.8.5
+                                Tile(label: Cat.carry.label, emoji: Cat.carry.emoji, tint: Cat.carry.tint, route: "cat/carry")]
         case "roomsrides": return [Tile(label: "Rooms", emoji: Cat.rooms.emoji, tint: Cat.rooms.tint, route: "cat/rooms"),
                                    Tile(label: "Rides", emoji: Cat.carpoolOffer.emoji, tint: .yellow, route: "carpool")]
         case "funfit": return [Tile(label: "Fun", emoji: "🎯", tint: .yellow, route: "funtime"),
@@ -149,7 +151,7 @@ enum V280Groups {
         switch r {
         case .supermarket, .flyer: return "market"
         case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
-            switch id { case "businesses": return "market"; case "help": return "helpvol"; case "rooms": return "roomsrides"; default: return nil }
+            switch id { case "businesses": return "market"; case "help", "hajj", "carry": return "helpvol"; case "rooms": return "roomsrides"; default: return nil }
         case .history, .diaries, .podcast: return "ourthekkepuram"
         case .volunteer: return "helpvol"
         case .carpool: return "roomsrides"

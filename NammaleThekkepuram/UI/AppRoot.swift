@@ -32,6 +32,8 @@ enum Route: Hashable {
     case funtime, funQuiz(seed: Int, ch: String), fun2048(seed: Int, ch: String), funSnake(seed: Int, ch: String)
     case funSudoku(seed: Int, level: Int, ch: String), funTtt, funTttPhone, funTttGame(String), funBoards
     case funWq(String)   // 2.4.2 #88 Weekly Quiz (games removed; the old game routes open Funtime)
+    // 2.8.5 Knowledge reader pages (no ad banner) and the Jobs CV maker
+    case knowledgeSurah(Int, Int), knowledgeHadith(String, String), cvMaker
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
     var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
@@ -85,6 +87,11 @@ enum Route: Hashable {
         case "flyer": return (q["url"]?.removingPercentEncoding).flatMap { $0.hasPrefix("https://") ? .flyer($0) : nil } ?? .supermarket
         case "sports": return seg.count > 1 && seg[1] == "new" ? .sportsPost : .sports
         case "card": return .memberCard   // 2.4.0 #29
+        case "knowledge":   // 2.8.5
+            if seg.count > 2 && seg[1] == "surah" { return .knowledgeSurah(min(max(Int(seg[2]) ?? 1, 1), 114), Int(q["a"] ?? "") ?? 0) }
+            if seg.count > 3 && seg[1] == "hadith" { let n = seg[3].filter { $0.isNumber }; return .knowledgeHadith(seg[2], n.isEmpty ? "1" : n) }
+            return .cat("innovation")
+        case "jobs" where seg.count > 1 && seg[1] == "cv": return .cvMaker   // 2.8.5
         case "payments": return .payments   // 2.4.0 #80 (payment push opens it)
         case "receipt": return seg.count > 1 ? .receipt(seg[1]) : .payments
         case "settings": return .settings
@@ -183,7 +190,8 @@ struct AppRoot: View {
             case .loading: Splash()
             case .signedOut: WelcomeScreen()
             case .onboarding: OnboardingScreen(edit: false, onDone: {})
-            case .pending, .rejected: WaitingScreen(rejected: session.state.gate == .rejected)
+            case .pending: WaitingScreen(rejected: false)
+            case .rejected: RejectedScreen()   // 2.8.5 Reject request: reason, chances left, "Send my request again"
             // 2.0.5: welcome & house rules, once, before the app (no skip)
             case .approved:
                 if !agreed && (session.state.user?.rulesAgreedAt ?? 0) == 0 {
@@ -246,7 +254,7 @@ struct MainShell: View {
             // Reserved empty banner slot on every screen except Home (the app is ad-free)
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
             // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
-            if AdPages.shows(nav.current) && !adState.noAds && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
+            if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
@@ -271,6 +279,7 @@ struct MainShell: View {
             #endif
             _ = await Notifier.requestPermission()      // iOS shows the system prompt only once
             await V280Jumuah.sync()   // 2.8.0 Friday 12:00 Jumu'ah reminder (on by default)
+            await DykAlarm.sync()   // 2.8.5 daily fact (only if the member turned it on)
             // 2.0.5: server push (FCM via APNs), saved posts, badges, presence, Walkers steps
             Push.start()
             V205State.shared.start()
@@ -286,7 +295,7 @@ struct MainShell: View {
             }
         }
         .onChange(of: phase) { p in
-            if p == .active { V280Flyers.purgeExpired(); launch { await Visits.shared.record(); await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
+            if p == .active { V280Flyers.purgeExpired(); launch { await DykAlarm.sync() }; launch { await Visits.shared.record(); await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
         }
         .onReceive(bus.$request) { r in
             guard let r = r else { return }
@@ -371,6 +380,9 @@ struct RouteView: View {
         case .supermarketItem(let key): SupermarketItemScreen(key: key)
         case .supermarketPost(let item): SupermarketPostScreen(startItem: item)
         case .adminAiMod: AdminAiModerationScreen()   // 2.7.0 #104
+        case let .knowledgeSurah(n, a): SurahScreen(n: n, focusAyah: a)   // 2.8.5
+        case let .knowledgeHadith(b, n): HadithDetailScreen(book: b, n: n)
+        case .cvMaker: CvMakerScreen()
         case .memberCard: MemberCardScreen()
         case .payments: MyPaymentsScreen()
         case .receipt(let id): ReceiptScreen(id: id)
