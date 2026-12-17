@@ -19,7 +19,7 @@ extension Outbound {
         case .help: body = "I saw your help request \(t) \(app). I would like to help. How can I support?"
         case .blood: body = "I saw your blood request \(t) \(app)\(opt(p.xs("bloodGroup")) { " (\($0))" }). I would like to help. Is blood still needed?"
         case .rooms: body = "I saw your room for rent post \(t) \(app). Is it still available? Please share the details."
-        case .jobs: body = "I saw your job post \(t) \(app)\(opt(p.xs("role")) { " for the \($0) role" }). I am interested. Is the position still open?"
+        case .jobs: body = "I saw your job post \(t)\(opt(p.xs("role")) { " for the \($0) role" }). I am interested. Is the position still open?"
         case .businesses, .ourBusinesses: body = "I found your business post \(t) \(app). I would like to know more about your products and services."
         case .events: body = "I saw your event \(t) \(app)\(opt(p.xs("eventDate")) { " on \($0)" }). Please share more details."
         case .classifieds: body = "I saw your classified ad \(t) \(app). Is it still available?"
@@ -39,6 +39,8 @@ extension Outbound {
         case .schoolMadrasa: body = "I saw your madrasa post \(t) \(app). I would like to know more."
         case .demise: body = ""
         }
+        // next build: job applications (Jobs and Job Seekers WhatsApp) never mention the app and carry no app link
+        if p.cat == .jobs { return "Assalamu Alaikum, I'm \(me). \(body)" }
         return "Assalamu Alaikum, I'm \(me). \(body)\n\(Links.post(p.id))"
     }
 

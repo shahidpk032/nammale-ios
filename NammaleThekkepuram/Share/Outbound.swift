@@ -9,17 +9,17 @@ enum Outbound {
         UIApplication.shared.open(u, options: [:]) { ok in if !ok, let f = fail { Toast.show(f) } }
     }
 
-    // 2.5.0: job "Apply by email". Opens the email app (mailto) with the recipient, subject and a cover letter from the
+    // 2.5.0: job "Apply by email". Opens the email app (Gmail if installed, else mailto) with the recipient, subject and a cover letter from the
     // member's profile; the member edits it and sends it from the email app. Nothing is sent automatically.
     nonisolated static func isEmail(_ s: String) -> Bool {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.count <= 120 && t.range(of: #"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil
     }
-    static func jobEmailSubject(_ p: Post) -> String { "Application for " + p.title.trimmed + " - via NAMMALE Thekkepuram" }
+    static func jobEmailSubject(_ p: Post) -> String { "Application for " + p.title.trimmed }   // next build: no app mention in job applications
     static func jobCoverLetter(_ p: Post, _ me: UserProfile) -> String {
         let company = p.xs("company").trimmed, name = me.fullName.trimmed, prof = me.profession.trimmed, phone = me.phone.trimmed
         var s = company.isBlank ? "Dear Hiring Manager,\n\n" : "Dear " + company + " Hiring Team,\n\n"
-        s += "I am writing to apply for the position of " + p.title.trimmed + (company.isBlank ? "" : " at " + company) + ", which I saw on the NAMMALE Thekkepuram app.\n\n"
+        s += "I am writing to apply for the position of " + p.title.trimmed + (company.isBlank ? "" : " at " + company) + ".\n\n"   // next build: no app mention in job applications
         if !prof.isBlank { s += "I currently work as " + ("aeiou".contains(prof.lowercased().first ?? "x") ? "an " : "a ") + prof + ". " }
         s += "I believe my experience and skills make me a good fit for this role, and I would welcome the chance to discuss how I can contribute to your team.\n\n"
         s += "I would be happy to share my CV and any further details you need.\n\n"
@@ -32,8 +32,17 @@ enum Outbound {
         guard isEmail(to) else { Toast.show("No email on this post"); return }
         var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
         func q(_ v: String) -> String { v.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
-        guard let u = URL(string: "mailto:" + to + "?subject=" + q(jobEmailSubject(p)) + "&body=" + q(jobCoverLetter(p, Graph.me))) else { Toast.show("No email app found"); return }
-        UIApplication.shared.open(u, options: [:]) { ok in if !ok { Toast.show("No email app found") } }
+        let query = "?subject=" + q(jobEmailSubject(p)) + "&body=" + q(jobCoverLetter(p, Graph.me))
+        guard let mail = URL(string: "mailto:" + to + query) else { Toast.show("No email app found"); return }
+        // next build: open the Gmail app first when it is installed; otherwise fall back to the default mail app (mailto)
+        if let gmailScheme = URL(string: "googlegmail://"), UIApplication.shared.canOpenURL(gmailScheme),
+           let gmail = URL(string: "googlegmail:///co?to=" + q(to) + "&subject=" + q(jobEmailSubject(p)) + "&body=" + q(jobCoverLetter(p, Graph.me))) {
+            UIApplication.shared.open(gmail, options: [:]) { ok in
+                if !ok { UIApplication.shared.open(mail, options: [:]) { ok2 in if !ok2 { Toast.show("No email app found") } } }
+            }
+            return
+        }
+        UIApplication.shared.open(mail, options: [:]) { ok in if !ok { Toast.show("No email app found") } }
     }
 
     static func call(_ phone: String) {
