@@ -30,6 +30,7 @@ struct VolunteerScreen: View {
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
     @State private var creating = false
     @State private var openList: VolunteerNeed? = nil
+    @State private var pushTarget: PushTarget289? = nil
 
     var body: some View {
         Screen("Volunteer", onBack: { nav.back() }) {
@@ -41,11 +42,12 @@ struct VolunteerScreen: View {
             if session.state.isAdmin { PrimaryButton("Post a volunteer need") { creating = true } }
             if !needs.loaded { ProgressView().tint(.violet) }
             else if needs.items.isEmpty { Empty("No volunteer needs right now.") }
-            else { ForEach(needs.items) { n in VolunteerCard(n: n, admin: session.state.isAdmin) { openList = n } } }
+            else { ForEach(needs.items) { n in VolunteerCard(n: n, admin: session.state.isAdmin, onList: { openList = n }, onPush: { pushTarget = PushTarget289(kind: "volunteer", id: n.id, title: n.title, count: n.count) }) } }
         }
         .onAppear { Graph.local205.markOpened("volunteer") }
         .sheet(isPresented: $creating) { VolunteerCreateSheet() }
-        .sheet(item: $openList) { n in VolunteerListSheet(n: n) }
+        .sheet(item: $openList) { n in VolunteerListSheet(n: n, isAdmin: session.state.isAdmin) { openList = nil; pushTarget = PushTarget289(kind: "volunteer", id: n.id, title: n.title, count: n.count) } }
+        .sheet(item: $pushTarget) { t in OrganiserPushSheet(target: t) }
     }
 }
 
@@ -53,11 +55,12 @@ private struct VolunteerCard: View {
     let n: VolunteerNeed
     let admin: Bool
     let onList: () -> Void
+    let onPush: () -> Void
     @StateObject private var mine: LiveDoc<Bool>
     @State private var confirmSpec: ConfirmSpec? = nil
 
-    init(n: VolunteerNeed, admin: Bool, onList: @escaping () -> Void) {
-        self.n = n; self.admin = admin; self.onList = onList
+    init(n: VolunteerNeed, admin: Bool, onList: @escaping () -> Void, onPush: @escaping () -> Void) {
+        self.n = n; self.admin = admin; self.onList = onList; self.onPush = onPush
         let ref = Graph.volunteer.mineRef(n.id) ?? Graph.db.collection("volunteerNeeds").document(n.id).collection("signups").document("_")
         _mine = StateObject(wrappedValue: LiveDoc(ref) { $0.exists ? true : nil })
     }
@@ -82,9 +85,12 @@ private struct VolunteerCard: View {
                     launch { do { try await Graph.volunteer.signUp(n) } catch { Toast.show("Could not sign up. It may be full.") } }
                 }
             }
-            if admin {
-                HStack(spacing: 10) {
+            if OrganiserLogic.canManage(ownerUid: n.createdBy, myUid: Graph.uid ?? "", isAdmin: admin) {
+                HStack(spacing: 8) {
                     Pill(text: "Volunteers (\(n.count))", filled: false, expand: true) { onList() }
+                    Pill(text: "Notify joined", icon: "bell.fill", filled: true, enabled: n.count > 0, expand: true) { onPush() }
+                }
+                if admin {
                     Pill(text: "Delete", filled: false, expand: true) {
                         confirmSpec = ConfirmSpec(title: "Delete this need?", text: "Volunteers who signed up will no longer see it.", confirm: "Delete") {
                             launch { try? await Graph.volunteer.delete(n) }
@@ -99,29 +105,56 @@ private struct VolunteerCard: View {
 
 private struct VolunteerListSheet: View {
     let n: VolunteerNeed
+    let isAdmin: Bool
+    let onPush: () -> Void
     @StateObject private var list: LiveList<VolunteerSignup>
+    @State private var serverList: [JoinedMember]? = nil
+    @State private var removing: JoinedMember? = nil
     @Environment(\.dismiss) private var dismiss
-    init(n: VolunteerNeed) {
-        self.n = n
+    init(n: VolunteerNeed, isAdmin: Bool, onPush: @escaping () -> Void) {
+        self.n = n; self.isAdmin = isAdmin; self.onPush = onPush
         _list = StateObject(wrappedValue: LiveList(Graph.volunteer.signupsQuery(n.id), map: VolunteerRepo.mapSignups))
     }
     var body: some View {
+        let items: [JoinedMember] = serverList ?? list.items.map { JoinedMember(uid: $0.uid, name: $0.name, phone: $0.phone) }
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Heading("\(list.items.count) volunteer\(list.items.count == 1 ? "" : "s")")
-                if list.items.isEmpty { Text("No one yet.").foregroundColor(.muted) }
-                ForEach(list.items) { v in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(v.name).font(.system(size: 15, weight: .semibold))
-                        CallWhatsAppRow(onCall: { Outbound.call(v.phone) }, onWhatsApp: {
-                            let first = v.name.split(separator: " ").first.map(String.init) ?? v.name
-                            Outbound.whatsApp(v.phone, "Assalamu Alaikum \(first), thank you for volunteering for \"\(n.title)\".")
-                        })
+                Heading("\(items.count) volunteer\(items.count == 1 ? "" : "s")")
+                if !items.isEmpty {
+                    Pill(text: "Notify all joined (\(items.count))", icon: "bell.fill", filled: true, expand: true) { onPush() }
+                }
+                if items.isEmpty { Text("No one yet.").foregroundColor(.muted) }
+                ForEach(items) { v in
+                    JoinedMemberRow(member: v, kind: "volunteer", title: n.title, showCall: true) {
+                        removing = v
                     }
                 }
                 SecondaryButton("Close") { dismiss() }
             }.padding(20)
-        }.background(Color.lavender.ignoresSafeArea())
+        }
+        .background(Color.lavender.ignoresSafeArea())
+        .task { serverList = await V289Api.joined(kind: "volunteer", id: n.id) }
+        .confirmationDialog("Remove joiner?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let v = removing {
+                    Task {
+                        let ok = await V289Api.removeJoiner(kind: "volunteer", id: n.id, targetUid: v.uid)
+                        if ok {
+                            serverList = items.filter { $0.uid != v.uid }
+                            Toast.show("Removed \(v.name).")
+                        } else {
+                            Toast.show("Could not remove. Please try again.")
+                        }
+                    }
+                }
+                removing = nil
+            }
+            Button("Cancel", role: .cancel) { removing = nil }
+        } message: {
+            if let v = removing {
+                Text("Remove \(v.name) from \"\(n.title)\"? They can join again if a spot is open.")
+            }
+        }
     }
 }
 

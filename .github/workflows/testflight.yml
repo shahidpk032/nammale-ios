@@ -88,6 +88,11 @@ jobs:
           cp ci/EventReminder288Tests.swift "$RUNNER_TEMP/main.swift"
           swiftc NammaleThekkepuram/Notify/EventReminderLogic.swift "$RUNNER_TEMP/main.swift" -o /tmp/ev288_tests
           /tmp/ev288_tests
+      - name: Unit tests - Sports, Events & Volunteer organiser tools (2.8.9)
+        run: |
+          cp ci/Organiser289Tests.swift "$RUNNER_TEMP/main.swift"
+          swiftc NammaleThekkepuram/Data/OrganiserLogic289.swift "$RUNNER_TEMP/main.swift" -o /tmp/org289_tests
+          /tmp/org289_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         env:

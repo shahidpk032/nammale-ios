@@ -283,6 +283,12 @@ struct SportsScreen: View {
     @State private var filter = "All"
     @State private var busy = ""
     @State private var deleting: SportsGame? = nil
+    @State private var pushTarget: PushTarget289? = nil
+    @State private var expandedGameId: String? = nil
+    @State private var joinedByGame: [String: [JoinedMember]] = [:]
+    @State private var loadingJoinedId: String? = nil
+    @State private var removingGame: SportsGame? = nil
+    @State private var removingMember: JoinedMember? = nil
 
     var body: some View {
         let me = Graph.uid ?? ""
@@ -323,7 +329,45 @@ struct SportsScreen: View {
                             Pill(text: "Map", icon: "mappin.and.ellipse", filled: false) { Outbound.openMaps(la, ln, label: g.locationText) }
                         }
                     }
-                    if g.createdBy == me || session.state.isAdmin {
+                    if OrganiserLogic.canManage(ownerUid: g.createdBy, myUid: me, isAdmin: session.state.isAdmin) {
+                        Divider().background(Color.line)
+                        HStack(spacing: 8) {
+                            Pill(text: "Joined (\(g.members.count))", icon: "person.2.fill", filled: false, expand: true) {
+                                if expandedGameId == g.id {
+                                    expandedGameId = nil
+                                } else {
+                                    expandedGameId = g.id
+                                    loadingJoinedId = g.id
+                                    Task {
+                                        if let res = await V289Api.joined(kind: "sports", id: g.id) {
+                                            joinedByGame[g.id] = res
+                                        } else {
+                                            Toast.show("Could not load joined players.")
+                                        }
+                                        if loadingJoinedId == g.id { loadingJoinedId = nil }
+                                    }
+                                }
+                            }
+                            Pill(text: "Notify joined", icon: "bell.fill", filled: true, enabled: !g.members.isEmpty, expand: true) {
+                                pushTarget = PushTarget289(kind: "sports", id: g.id, title: g.title.ifBlank(gameLabel(g.game)), count: g.members.count)
+                            }
+                        }
+                        if expandedGameId == g.id {
+                            if loadingJoinedId == g.id {
+                                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(8)
+                            } else {
+                                let players = joinedByGame[g.id] ?? []
+                                if players.isEmpty {
+                                    Note("No joined players yet.")
+                                } else {
+                                    ForEach(players) { m in
+                                        JoinedMemberRow(member: m, kind: "sports", title: g.title.ifBlank(gameLabel(g.game))) {
+                                            removingGame = g; removingMember = m
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Pill(text: "Delete game", filled: false, expand: true) { deleting = g }
                     }
                 }
@@ -336,6 +380,28 @@ struct SportsScreen: View {
                 deleting = nil
             }
             Button("Cancel", role: .cancel) { deleting = nil }
+        }
+        .sheet(item: $pushTarget) { t in OrganiserPushSheet(target: t) }
+        .confirmationDialog("Remove joiner?", isPresented: Binding(get: { removingMember != nil }, set: { if !$0 { removingMember = nil; removingGame = nil } }), titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let g = removingGame, let m = removingMember {
+                    Task {
+                        let ok = await V289Api.removeJoiner(kind: "sports", id: g.id, targetUid: m.uid)
+                        if ok {
+                            joinedByGame[g.id] = (joinedByGame[g.id] ?? []).filter { $0.uid != m.uid }
+                            Toast.show("Removed \(m.name).")
+                        } else {
+                            Toast.show("Could not remove. Please try again.")
+                        }
+                    }
+                }
+                removingMember = nil; removingGame = nil
+            }
+            Button("Cancel", role: .cancel) { removingMember = nil; removingGame = nil }
+        } message: {
+            if let g = removingGame, let m = removingMember {
+                Text("Remove \(m.name) from \"\(g.title.ifBlank(gameLabel(g.game)))\"? They can join again if a spot is open.")
+            }
         }
     }
 

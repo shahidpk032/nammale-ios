@@ -154,9 +154,9 @@ struct EventRegistrationCard: View {
                 Note("Only FCB Dubai admins see the attendee list.")
             }
             AutoAttendanceRows(p: p, isAdmin: isAdmin, attending: mine.value?.attending == true)   // 2.7.0 #103
-            if isAdmin {
+            if OrganiserLogic.canManage(ownerUid: p.posterUid, myUid: Graph.uid ?? "", isAdmin: isAdmin) {
                 Divider().background(Color.line)
-                Pill(text: "Attendee list, totals and log (admin)", filled: false, expand: true, onClick: onAttendees)
+                Pill(text: isAdmin ? "Attendee list, totals and log (admin)" : "Joined attendees (organiser)", filled: false, expand: true, onClick: onAttendees)
             }
         }
         .task(id: mine.value?.attending) {
@@ -177,6 +177,11 @@ struct EventAttendeesScreen: View {
     @State private var tab = 0
     @State private var feeRows: [String: EventAttendee] = [:]   // 2.4.1 #84 #85 (from the Worker)
     @State private var feeReload = 0
+    @State private var search = ""
+    @State private var enriched: [JoinedMember]? = nil
+    @State private var reloadKey = 0
+    @State private var pushTarget: PushTarget289? = nil
+    @State private var removing: JoinedMember? = nil
 
     init(postId: String) {
         self.postId = postId
@@ -188,15 +193,25 @@ struct EventAttendeesScreen: View {
     }
 
     var body: some View {
+        let me = Graph.uid ?? ""
+        let canManage = OrganiserLogic.canManage(ownerUid: post.value?.posterUid ?? "", myUid: me, isAdmin: session.state.isAdmin)
+        let eventTitle = (post.value?.title ?? "").ifBlank("Event")
         Screen("Attendees", onBack: { nav.back() }) {
-            if !session.state.isAdmin {
-                Empty("Only FCB Dubai admins can see the attendee list.")
+            if !post.loaded && !session.state.isAdmin {
+                ProgressView().tint(.violet)
+            } else if !canManage {
+                Empty("Only the event organiser and FCB Dubai admins can see the attendee list.")
             } else {
                 if let t = post.value?.title, !t.isBlank { Text(t).font(.system(size: 18, weight: .bold)).foregroundColor(.ink) }
-                if !regs.loaded {
+                if (session.state.isAdmin && !regs.loaded) || (!session.state.isAdmin && enriched == nil) {
                     ProgressView().tint(.violet)
                 } else {
-                    let list = regs.items
+                    let list: [Registration] = session.state.isAdmin ? regs.items : (enriched ?? []).map {
+                        Registration(uid: $0.uid, name: $0.name, attending: $0.attending, people: $0.people, food: $0.food,
+                                     foodNotes: $0.foodNotes, createdAt: $0.updatedAt, updatedAt: $0.updatedAt,
+                                     familyComing: $0.familyComing, adults: $0.adults, kids: $0.kids, coupleKey: $0.coupleKey)
+                    }
+                    let phoneMap = Dictionary((enriched ?? []).map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
                     let yes = list.filter { $0.attending }
                     let no = list.filter { !$0.attending }
                     // 2.1.1: couples' shared family counted once; adults vs kids
@@ -227,23 +242,50 @@ struct EventAttendeesScreen: View {
                         .task(id: feeReload) {   // 2.4.1 #84 #85: due per family + "I paid" to confirm (fee events)
                             if post.value?.collectsFee == true, let f = await V240Api.eventFees(postId) { feeRows = Dictionary(f.attending.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a }) }
                         }
-                    PillTabs(labels: ["Attending", "Not attending", "Log"], index: tab) { tab = $0 }
+                    Pill(text: "Notify all joined (\(yes.count))", icon: "bell.fill", filled: true, enabled: !yes.isEmpty, expand: true) {
+                        pushTarget = PushTarget289(kind: "event", id: postId, title: eventTitle, count: yes.count)
+                    }
+                    let yesMembers = yes.map { r -> JoinedMember in
+                        let e = phoneMap[r.uid]
+                        return JoinedMember(uid: r.uid, name: r.name.ifBlank(e?.name ?? "Member"), phone: e?.phone ?? "", tharavad: e?.tharavad ?? "")
+                    }
+                    let filteredYes = OrganiserLogic.filterJoined(yesMembers, query: search)
+                    let filteredIds = Set(filteredYes.map { $0.uid })
+                    if tab == 0 && !yes.isEmpty {
+                        OrganiserSearchBar(query: $search, matchCount: filteredYes.count)
+                    }
+                    PillTabs(labels: session.state.isAdmin ? ["Attending", "Not attending", "Log"] : ["Attending", "Not attending"], index: tab) { tab = $0 }
                     switch tab {
                     case 0:
                         if yes.isEmpty { Empty("No one has registered yet.") }
-                        ForEach(yes) { r in
+                        else if filteredYes.isEmpty { Empty("No attendees match '\(search)'.") }
+                        ForEach(yes.filter { filteredIds.contains($0.uid) }) { r in
+                            let em = phoneMap[r.uid]
+                            let jm = JoinedMember(uid: r.uid, name: r.name.ifBlank(em?.name ?? "Member"), phone: em?.phone ?? "", tharavad: em?.tharavad ?? "")
                             NtCard {
-                                Text(r.name.ifBlank("Member")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                                Text(jm.name).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
                                 Text("\(r.people) \(r.people == 1 ? "person" : "people")" + (askFood ? " · \(Food.label(r.food))" : "")).font(.system(size: 13)).foregroundColor(.violet)
                                 if r.familyComing {
                                     Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
                                 }
+                                let infoParts = [jm.tharavad.isBlank ? nil : "Tharavad: \(jm.tharavad)", jm.phone.isBlank ? nil : jm.phone].compactMap { $0 }
+                                if !infoParts.isEmpty { Note(infoParts.joined(separator: " · ")) }
                                 if askFood && !r.foodNotes.isBlank { Note(r.foodNotes) }
+                                HStack(spacing: 8) {
+                                    if !jm.phone.isBlank {
+                                        Pill(text: "WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
+                                            Outbound.whatsApp(jm.phone, OrganiserLogic.whatsAppGreeting(kind: "event", memberName: jm.name, title: eventTitle))
+                                        }
+                                    }
+                                    SoftDangerPill(text: "Remove") { removing = jm }
+                                }
                                 Note("Updated \(fmtDateTime(r.updatedAt))")
-                                AttendanceToggles(store: att, uid: r.uid)
-                                if let a = feeRows[r.uid] {   // 2.4.1 #84 #85
-                                    Note("Pays " + Pay.aed(a.due) + " for " + V241.payWords(a.payers, a.freeKids) + " · " + (a.status == "received" ? "✓ Received" : a.status == "pending" ? "says paid, to confirm" : "unpaid"))
-                                    FeeDecisionPills(eventId: postId, uid: r.uid, status: a.status) { feeReload += 1 }
+                                if session.state.isAdmin {
+                                    AttendanceToggles(store: att, uid: r.uid)
+                                    if let a = feeRows[r.uid] {   // 2.4.1 #84 #85
+                                        Note("Pays " + Pay.aed(a.due) + " for " + V241.payWords(a.payers, a.freeKids) + " · " + (a.status == "received" ? "✓ Received" : a.status == "pending" ? "says paid, to confirm" : "unpaid"))
+                                        FeeDecisionPills(eventId: postId, uid: r.uid, status: a.status) { feeReload += 1 }
+                                    }
                                 }
                             }
                         }
@@ -269,6 +311,32 @@ struct EventAttendeesScreen: View {
                         }
                     }
                 }
+            }
+        }
+        .task(id: "\(canManage)_\(reloadKey)") {
+            if canManage { enriched = await V289Api.joined(kind: "event", id: postId) }
+        }
+        .sheet(item: $pushTarget) { t in OrganiserPushSheet(target: t) }
+        .confirmationDialog("Remove joiner?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let m = removing {
+                    Task {
+                        let ok = await V289Api.removeJoiner(kind: "event", id: postId, targetUid: m.uid)
+                        if ok {
+                            enriched = enriched?.filter { $0.uid != m.uid }
+                            reloadKey += 1
+                            Toast.show("Removed \(m.name).")
+                        } else {
+                            Toast.show("Could not remove. Please try again.")
+                        }
+                    }
+                }
+                removing = nil
+            }
+            Button("Cancel", role: .cancel) { removing = nil }
+        } message: {
+            if let m = removing {
+                Text("Remove \(m.name) from \"\(eventTitle)\"? They can join again if a spot is open.")
             }
         }
     }
