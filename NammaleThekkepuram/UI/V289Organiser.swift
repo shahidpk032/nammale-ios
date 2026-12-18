@@ -156,7 +156,7 @@ struct OrganiserPushSheet: View {
                 Heading("Notify joined members")
                 Text("Type a custom push notification for all \(target.count) joined member\(target.count == 1 ? "" : "s") of \"\(target.title)\".")
                     .font(.system(size: 13)).foregroundColor(.muted)
-                Field("Custom message", Binding(get: { message }, set: { message = String($0.prefix(OrganiserLogic.maxPushLen)); error = nil }), multiline: true)
+                Field("Custom message", Binding(get: { message }, set: { message = String($0.prefix(OrganiserLogic.maxPushLen)); error = nil }), singleLine: false, minLines: 3)
                 HStack {
                     Spacer()
                     Text("\(message.count) / \(OrganiserLogic.maxPushLen)").font(.system(size: 11)).foregroundColor(.muted)
