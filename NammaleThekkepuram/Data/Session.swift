@@ -135,6 +135,7 @@ final class Session: ObservableObject {
         Task {
             await Poller.pollNow()
             await PrayerAlerts.reschedule()
+            await EventAlerts.syncAll()
             do {
                 if isAdmin && p.status != "approved" {
                     try await Graph.db.collection("users").document(p.uid).updateData([

@@ -142,7 +142,10 @@ struct EventRegistrationCard: View {
                                                         adultsOverride: familyYes ? (p.collectsFee && editFree > 0 ? (editAdults ?? (1 + (family?.hasSpouse == true ? 1 : 0) + (family?.adultKids ?? 0))) : editAdults) : nil,
                                                         kidsOverride: familyYes ? (p.collectsFee ? ((editKids != nil || editFree > 0) ? (editKids ?? family?.childKids ?? 0) + editFree : nil) : editKids) : nil,
                                                         freeKids: p.collectsFee && choice == ATTENDING ? editFree : 0)
-                            editing = false; Toast.show("Thank you. Your reply is saved.")
+                            editing = false
+                            let opted = choice == ATTENDING
+                            Task { await EventAlerts.syncOne(p, optedIn: opted) }
+                            Toast.show("Thank you. Your reply is saved.")
                         } catch { self.error = "Could not save your reply: \(error.localizedDescription)" }
                         busy = false
                     }
@@ -155,6 +158,9 @@ struct EventRegistrationCard: View {
                 Divider().background(Color.line)
                 Pill(text: "Attendee list, totals and log (admin)", filled: false, expand: true, onClick: onAttendees)
             }
+        }
+        .task(id: mine.value?.attending) {
+            await EventAlerts.syncOne(p, optedIn: mine.value?.attending == true)
         }
     }
 }

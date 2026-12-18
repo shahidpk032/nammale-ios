@@ -148,6 +148,7 @@ struct NammaleApp: App {
             Task {
                 await Poller.pollNow()
                 await PrayerAlerts.reschedule()
+                await EventAlerts.syncAll()
             }
         }
     }

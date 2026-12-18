@@ -689,7 +689,7 @@ struct DetailFacts: View {
         case .blood: return [("Blood group", p.xs("bloodGroup")), ("Hospital", p.xs("hospital")), ("Units needed", anyText(p.x["unitsNeeded"]))]
         case .rooms: return [("Type", p.xs("roomType")), ("Rent", anyText(p.x["rent"]).isBlank ? "" : "AED \(anyText(p.x["rent"]))")]
         case .jobs: return [("Role", p.xs("role")), ("Company", p.xs("company")), ("Skills", anyText(p.x["skills"]))]
-        case .events: return [("Date", p.xs("eventDate")), ("Venue", p.xs("venue"))]
+        case .events: return [("Date", p.xs("eventDate")), ("Register by", p.xs("registrationLastDate")), ("Venue", p.xs("venue"))]
         case .demise: return [("Name", p.xs("deceasedName")), ("Masjid", p.xs("masjid")), ("Janaza prayer", p.xs("prayerTime")),
                               ("Family WhatsApp", Phone.display(p.xs("familyContact")))]   // 2.8.2: local form with 0
         case .carpoolOffer, .carpoolRequest:

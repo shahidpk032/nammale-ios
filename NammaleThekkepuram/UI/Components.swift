@@ -269,7 +269,7 @@ func postFacts(_ p: Post) -> String {
     case .blood: parts = [p.xs("bloodGroup"), p.xs("hospital"), opt(p.xs("unitsNeeded")) { "\($0) units" }]
     case .rooms: parts = [p.xs("roomType"), opt(p.xs("rent")) { "AED \($0)" }]
     case .jobs: parts = p.isSeeker ? [p.xs("role"), p.xs("experience")] : [p.xs("role"), p.xs("company")]   // 2.8.4 Job Seekers
-    case .events: parts = [p.xs("eventDate"), p.xs("venue")]
+    case .events: parts = [p.xs("eventDate"), opt(p.xs("registrationLastDate")) { "Register by \($0)" }, p.xs("venue")]
     case .demise: parts = [p.xs("masjid"), p.xs("prayerTime")]
     case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \($0)" }]
     case .schoolBook: parts = [p.xs("school"), opt(p.xs("grade")) { "Grade \($0)" }, p.xs("subject"), p.xs("condition"), p.xs("mode")]

@@ -286,7 +286,7 @@ struct Post: Identifiable {
     static let categoryKeys: [String] = [
         "mapsUrl", "price",   // 2.8.7 Hidden Gems places
         "bloodGroup", "hospital", "unitsNeeded", "rent", "roomType", "filled", "role", "company", "skills",
-        "eventDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
+        "eventDate", "registrationLastDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
         "shop", "offer", "validity", "ladiesCategory",
         "grade", "school", "curriculum", "subject", "condition", "mode", "size",
         "madrasaName", "ages", "timings",   // 2.8.0 Home Tuition / Madrasa

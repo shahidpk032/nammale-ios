@@ -248,6 +248,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             return "Enter the name of the deceased"
         }
         if cat == .events && parseDate(f("eventDate")) == nil { return "Enter the event date as YYYY-MM-DD" }
+        if cat == .events, let err = EventReminderLogic.validateRegistrationLastDate(f("registrationLastDate"), eventDate: f("eventDate")) { return err }
         if cat == .events && f("collectFee") == "yes" {   // 2.4.0 #83
             let fee = Double(f("feeAmount").trimmed)
             if fee == nil || fee! <= 0 || fee! > 100000 { return "Enter the amount per person in AED" }
@@ -301,7 +302,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded"]
         case .rooms: keys = ["rent", "roomType"]
         case .jobs: keys = f("jobType") == JobsLogic.seeker ? ["role", "experience", "profession"] : ["role", "company", "profession"]   // 2.8.4
-        case .events: keys = ["eventDate", "venue"]
+        case .events: keys = ["eventDate", "registrationLastDate", "venue"]
         case .demise: keys = ["deceasedName", "masjid", "prayerTime", "familyContact"]
         case .ladies: keys = ["ladiesCategory"]
         case .ladiesDiscount: keys = ["shop", "offer", "validity"]
@@ -640,7 +641,9 @@ private struct CategoryFields: View {
                 F("contactEmail", "Contact email (optional)", .emailAddress)   // 2.5.0: members can apply by email
             }
         case .events:
-            F("eventDate", "Event date (YYYY-MM-DD)"); F("venue", "Venue")
+            F("eventDate", "Event date (YYYY-MM-DD)")
+            F("registrationLastDate", "Last date to register (YYYY-MM-DD, optional)")
+            F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
             Text("Ask attendees about food?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["Yes", "No"], selected: vm.f("askFood") == "no" ? "No" : "Yes") { v in
