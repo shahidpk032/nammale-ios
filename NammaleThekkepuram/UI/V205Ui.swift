@@ -57,15 +57,21 @@ struct MembersPill: View {
     @Environment(\.scenePhase) private var scenePhase
     private func f(_ n: Int?) -> String {
         guard let n = n else { return "–" }
-        let nf = NumberFormatter(); nf.numberStyle = .decimal; nf.locale = Locale(identifier: "en_US")
-        return nf.string(from: NSNumber(value: n)) ?? "\(n)"
+        if n < 1_000 { return "\(n)" }
+        if n < 10_000 {
+            let tenths = n / 100
+            return tenths % 10 == 0 ? "\(tenths / 10)K" : "\(tenths / 10).\(tenths % 10)K"
+        }
+        if n < 1_000_000 { return "\(n / 1_000)K" }
+        let tenthsM = n / 100_000
+        return tenthsM % 10 == 0 ? "\(tenthsM / 10)M" : "\(tenthsM / 10).\(tenthsM % 10)M"
     }
     var body: some View {
         HStack(spacing: 0) {
             Text("\(f(members))").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
             Rectangle().fill(Color.line).frame(width: 1, height: 14).padding(.horizontal, 8)
             Circle().fill(Color.onlineGreen).frame(width: 7, height: 7)
-            Text(" \(f(online.map { max($0, 1) })) online").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+            Text(" \(f(online.map { max($0, 1) }))").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
         }
         .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
         .onAppear { homeShown = true }
