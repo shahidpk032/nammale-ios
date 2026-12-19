@@ -180,6 +180,7 @@ struct SupermarketScreen: View {
             }
         }
         .task {
+            SmartEngine290.recordVisit("supermarket")
             if let d = await SmRepo.load() { data = d; SmLocal.drops(d) } else { failed = data == nil }
         }
     }

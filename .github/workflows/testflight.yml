@@ -93,6 +93,11 @@ jobs:
           cp ci/Organiser289Tests.swift "$RUNNER_TEMP/main.swift"
           swiftc NammaleThekkepuram/Data/OrganiserLogic289.swift "$RUNNER_TEMP/main.swift" -o /tmp/org289_tests
           /tmp/org289_tests
+      - name: Unit tests - 2.9.0 allowlist, post limit, surprises & smart cap
+        run: |
+          cp ci/V290Tests.swift "$RUNNER_TEMP/main.swift"
+          swiftc NammaleThekkepuram/Data/V290Logic.swift "$RUNNER_TEMP/main.swift" -o /tmp/v290_tests
+          /tmp/v290_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         env:

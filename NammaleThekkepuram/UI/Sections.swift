@@ -311,6 +311,10 @@ struct PrayerScreen: View {
     // 2.0.4: current location (auto, on-device) with a manual override; see Data/Loc.swift
     @ObservedObject private var loc = Loc.shared
     @State private var alertsOn = Graph.local.prayerAlertsOn
+    @State private var starrySky = false
+    @State private var skyTaps = 0
+    @State private var lastSkyTap = Date.distantPast
+    @State private var spiritualTip: AdaptiveTip290? = nil
     @State private var perPrayer: [String: Bool] = Dictionary(uniqueKeysWithValues: PrayerAlerts.PRAYERS.map { ($0, Graph.local.prayerAlert($0)) })
 
     private func reschedule() { Task { await PrayerAlerts.reschedule() } }
@@ -327,12 +331,44 @@ struct PrayerScreen: View {
                 if n == AUTO_LABEL { loc.useAuto() }
                 else if let p = PRAYER_PLACES.first(where: { $0.name == n }) { loc.setManual(p.code); reschedule() }
             }
-            GradientCard {
-                Text("Next prayer").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
-                let h = hijriToday()
-                Text(df.string(from: Date()) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+            Group {
+                if starrySky {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Next prayer").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
+                            Spacer()
+                            Text("✦  ✧  🌙  ✦").font(.system(size: 16)).foregroundColor(Color(argb: 0xFFFFE8A3))
+                        }
+                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
+                        let h = hijriToday()
+                        Text(df.string(from: Date()) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    }
+                    .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LinearGradient(colors: [Color(argb: 0xFF09021F), Color(argb: 0xFF1F0C5A), Color(argb: 0xFF3B1B8C)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                } else {
+                    GradientCard {
+                        Text("Next prayer").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
+                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
+                        let h = hijriToday()
+                        Text(df.string(from: Date()) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    }
+                }
             }
+            .onTapGesture {
+                let now = Date()
+                skyTaps = now.timeIntervalSince(lastSkyTap) < 2.0 ? skyTaps + 1 : 1
+                lastSkyTap = now
+                if skyTaps >= 5 {
+                    skyTaps = 0; starrySky = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { starrySky = false }
+                }
+            }
+            .onAppear {
+                SmartEngine290.recordVisit("prayer")
+                spiritualTip = SmartEngine290.spiritualTip()
+            }
+            if let tip = spiritualTip { AdaptiveTipCard(tip: tip) }
             NtCard {
                 let list = day.list()
                 ForEach(list.indices, id: \.self) { i in

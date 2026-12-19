@@ -40,10 +40,11 @@ extension Outbound {
         case .hajj: body = "I saw your \(p.xs("tripType").ifBlank("Hajj / Umrah")) post \(t) \(app). I am going around the same time, can we connect?"   // 2.8.5
         case .carry: body = "I saw your Carry for me post \(t) \(app). Could you help me carry a small item? Please let me know."
         case .gems: body = "I saw your Hidden Gems place \(t) \(app). Thanks for sharing, I would like to know more."   // 2.8.7
+        case .freebies: body = "I saw your freebie post \(t). Is it still available?"   // 2.9.0
         case .demise: body = ""
         }
         // next build: job applications (Jobs and Job Seekers WhatsApp) never mention the app and carry no app link
-        if p.cat == .jobs { return "Assalamu Alaikum, I'm \(me). \(body)" }
+        if p.cat == .jobs || p.cat == .freebies { return "Assalamu Alaikum, I'm \(me). \(body)" }
         return "Assalamu Alaikum, I'm \(me). \(body)\n\(Links.post(p.id))"
     }
 

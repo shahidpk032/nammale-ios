@@ -84,6 +84,9 @@ struct HomeScreen: View {
     @StateObject private var vm = FeedModel(cats: [], limit: 200, withRates: true)   // sorted by newest on the device
     @ObservedObject private var loc = Loc.shared
     @State private var choosePlace = false
+    @State private var showPlane = false
+    @State private var showDinner = false
+    @State private var whisper: String? = nil
     @ObservedObject private var announcements = AnnouncementFeed.shared   // 2.8.2
     @ObservedObject private var polls = PollFeed.shared   // 2.8.3 admin polls
     @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
@@ -134,7 +137,15 @@ struct HomeScreen: View {
                          "Thekkepuram community updates, support, and local connections across the Emirates."))
                         .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                 }.padding(.horizontal, 16)
-                RatesStrip(rates: vm.rates) { nav.go(.rate($0)) }
+                if let w = whisper {
+                        Text(w).font(.system(size: 12, weight: .semibold)).foregroundColor(.indigo)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .frame(maxWidth: .infinity)
+                            .background(Capsule().fill(Color.lavenderChip))
+                            .padding(.horizontal, 16)
+                    }
+                    RatesStrip(rates: vm.rates, onOpen: { nav.go(.rate($0)) }, onInrLongPress: { showPlane = true })
+                    if showPlane { DxbToCcjPlaneBanner { showPlane = false } }
                 HStack {
                     Button { nav.go(.askai) } label: {
                         HStack(spacing: 0) {
@@ -165,9 +176,9 @@ struct HomeScreen: View {
                 ForEach(polls.ended) { pl in PollCard(p: pl, now: polls.now, pinned: false).padding(.horizontal, 16) }
                 // 2.0.8: News posts (auto and member-written) are shown only inside the News section, never in the Home feed
                 // 2.8.1: every kind of post (posts + podcasts + diaries + history + sports + walking groups + volunteer + member govt + member supermarket prices), newest first
-                if let list = vm.posts?.filter({ ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && !Moderation.hidden($0) && HomeFeedLogic.memberMade($0) && SnapHome.allowed($0) }) {   // 2.3.0 #39 #53 #57   // 2.8.1: members only   // 2.8.5: Carry for me stays inside its tile
+                if let list = vm.posts?.filter({ !Moderation.hidden($0) && HomeAllowlist290.allowedOnHome($0) }) {   // 2.9.0 strict 10-category Home allowlist
                     let feed = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods),
-                                                    HomeFeedLogic.volunteer(needs.items), HomeFeedLogic.govt(gov.items), extraFeed.extra])
+                                                    HomeFeedLogic.volunteer(needs.items)])
                     // 2.8.5: posts that expired since this member last saw them vanish once (same compact Home card)
                     ForEach(homeSnaps) { p in
                         SnapItem(p: p, compact: true) { snaps.remove(p.id) }.padding(.horizontal, 16)
@@ -188,7 +199,9 @@ struct HomeScreen: View {
         }
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
-        .onAppear { opened += 1 }
+        .onAppear { opened += 1; let f = Prayer.times(Date(), lat: loc.place.lat, lng: loc.place.lng).fajr; whisper = SurprisesLogic290.pullWhisper(nowMs: PostLimit290.nowMs(), fajrHour: f) }
+        .onDeviceShake { showDinner = true }
+        .sheet(isPresented: $showDinner) { MalabarDinnerSheet { showDinner = false } }
         .onAppear { extraFeed.startPodcasts() }
         .onAppear { announcements.start(); polls.start() }   // 2.8.2 announcements, 2.8.3 polls
         .onDisappear { extraFeed.stopPodcasts() }
@@ -199,7 +212,7 @@ struct HomeScreen: View {
 
     /// 2.8.5: expired posts to snap on Home, filtered like the Home feed (no News, hidden or automatic posts)
     private var homeSnaps: [Post] {
-        snaps.snaps.filter { ($0.category != Cat.news.rawValue || !$0.isAuto) && ($0.x["hideFromHome"] as? Bool) != true && HomeFeedLogic.memberMade($0) && SnapHome.allowed($0) }
+        snaps.snaps.filter { HomeAllowlist290.allowedOnHome($0) }
     }
 
     private func tiles(canSeeLadies: Bool) -> some View {
@@ -257,6 +270,7 @@ struct TileView: View {
 struct RatesStrip: View {
     let rates: [String: Rate]
     let onOpen: (String) -> Void
+    var onInrLongPress: (() -> Void)? = nil
     var body: some View {
         let gold = rates["gold"], petrol = rates["petrol"], inr = rates["inr"]
         let k22 = gold?.values["k22"] ?? gold.flatMap { $0.value > 0 ? $0.value : nil }
@@ -265,6 +279,7 @@ struct RatesStrip: View {
             RateChip(title: "Gold · AED/g", r: gold, value: k22.map { "22K \(fmt2($0))" } ?? "") { onOpen("gold") }
             RateChip(title: "Petrol · AED/L", r: petrol, value: s95.map { "Sp95 \(fmt2($0))" } ?? "") { onOpen("petrol") }
             RateChip(title: "1 AED in INR", r: inr, value: (inr?.value ?? 0) > 0 ? "₹\(fmt2(inr!.value))" : "") { onOpen("inr") }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in onInrLongPress?() })
         }.padding(.horizontal, 12)
     }
 }
@@ -349,7 +364,7 @@ private struct CategoryList: View {
         [p.title, p.description, p.cleanedText, p.area, postFacts(p), p.extractedSkills.joined(separator: " ")]
     }
     private func base(_ p: Post) -> Bool {
-        (cat != nil || p.category != Cat.news.rawValue) &&   // 2.0.8: "View all" never lists News posts (the News section does)
+        (cat != nil || HomeAllowlist290.allowedOnViewAll(p)) &&   // 2.9.0: "View all" uses exact 10-category allowlist & respects hideFromHome
         (emirate == "All" || emirateName(p.emirate) == emirate) &&
         (cat != .blood || group == "Any" || p.xs("bloodGroup") == group)
     }
@@ -398,6 +413,8 @@ private struct CategoryList: View {
                         if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { Field("Search", $query) }
+                        if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
+                        if let tip = (id == "all" ? nil : SmartEngine290.categoryTip(id)), query.isBlank { AdaptiveTipCard(tip: tip) }
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in
@@ -449,7 +466,7 @@ private struct CategoryList: View {
             .onAppear { scrollToFocus(proxy) }
             }
         }
-        .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) } }
+        .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) }; if id != "all" { SmartEngine290.recordVisit(id) } }
         .task(id: "\(query)|\(vm.posts != nil)") { await runSmartSearch() }
         .task { await Suggest.shared.refresh() }   // 2.7.0 #105 server suggestions
         .onAppear { setQuiet() }

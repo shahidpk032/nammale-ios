@@ -205,12 +205,14 @@ struct KnowledgeTabs: View {
 struct KnowledgeBody: View {
     let tab: Int
     var body: some View {
+        Group {
         switch tab {
         case 0: QuranTab()
         case 1: HadithTab()
         case 3: DykTab()
         default: EmptyView()
         }
+        }.onAppear { if tab == 0 { SmartEngine290.recordVisit("quran") } else if tab == 1 { SmartEngine290.recordVisit("hadith") } }
     }
 }
 

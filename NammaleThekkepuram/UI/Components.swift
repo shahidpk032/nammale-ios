@@ -76,19 +76,28 @@ struct LogoHeader: View {
     var onRing: (() -> Void)? = nil
     /// #91 hidden logo easter egg (Home only): tap the logo to lift it to the centre of the screen
     var easterEgg: Bool = false
-    @ObservedObject private var egg = LogoEgg.shared
+    @State private var tapCount = 0
+    @State private var lastTap = Date.distantPast
+    @State private var rainOpen = false
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Image("LogoFull").resizable().scaledToFit().frame(height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(S.appName)
-                    .background(GeometryReader { g in
-                        Color.clear
-                            .onAppear { if easterEgg { egg.origin = g.frame(in: .global) } }
-                            .onChange(of: g.frame(in: .global)) { f in if easterEgg { egg.origin = f } }
-                    })
-                    .opacity(easterEgg && egg.active ? 0 : 1)
-                    .onTapGesture { if easterEgg { egg.open() } }
+                    .onTapGesture {
+                        guard easterEgg else { return }
+                        let now = Date()
+                        tapCount = now.timeIntervalSince(lastTap) < 1.8 ? tapCount + 1 : 1
+                        lastTap = now
+                        if tapCount >= 7 {
+                            tapCount = 0
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            rainOpen = true
+                        }
+                    }
+                    .fullScreenCover(isPresented: $rainOpen) {
+                        SulaimaniHalwaOverlay { rainOpen = false }
+                    }
                 Text(S.initiatedBy).font(.system(size: 11)).foregroundColor(.muted)
             }
             Spacer()

@@ -128,7 +128,8 @@ enum V280Groups {
     static func children(_ key: String) -> [Tile] {
         switch key {
         case "market": return [Tile(label: "Supermarket", emoji: "🛒", tint: .pink, route: "supermarket"),
-                               Tile(label: Cat.businesses.label, emoji: Cat.businesses.emoji, tint: Cat.businesses.tint, route: "cat/businesses")]
+                               Tile(label: Cat.businesses.label, emoji: Cat.businesses.emoji, tint: Cat.businesses.tint, route: "cat/businesses"),
+                               Tile(label: "Freebies", emoji: "🎁", tint: .sky, route: "cat/freebies")]   // 2.9.0
         case "ourthekkepuram": return [Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
                                        Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
                                        Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast")]
@@ -153,7 +154,7 @@ enum V280Groups {
         switch r {
         case .supermarket, .flyer: return "market"
         case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
-            switch id { case "businesses": return "market"; case "help", "hajj", "carry": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
+            switch id { case "businesses", "freebies": return "market"; case "help", "hajj", "carry": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
         case .history, .diaries, .podcast: return "ourthekkepuram"
         case .volunteer, .uaeGuide: return "helpvol"   // 2.8.6
         case .carpool: return "roomsrides"

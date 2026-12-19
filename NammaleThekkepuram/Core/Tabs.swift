@@ -33,11 +33,12 @@ enum Tabs {
     static let govt = TabDef(key: "govt", label: "UAE Govt Announcements", route: "govt", notifKey: NotifKeys.govt)
     static let walkers = TabDef(key: "walkers", label: "Walkers", route: "walkers", notifKey: NotifKeys.walkers)
     static let gems = TabDef(key: "gems", label: "Hidden Gems", route: "cat/gems", notifKey: nil)   // 2.8.7
+    static let freebies = TabDef(key: "freebies", label: "Freebies", route: "cat/freebies", notifKey: nil)   // 2.9.0
     static let members = TabDef(key: "members", label: "New members", route: "admin/approvals", notifKey: NotifKeys.members, high: true)
     static let yourPosts = TabDef(key: "yourposts", label: "Your posts", route: "myposts", notifKey: nil)
 
     static let all: [TabDef] = [help, blood, rooms, jobs, businesses, events, demise, classifieds, news, innovation, committee,
-                                ladies, school, carpool, volunteer, govt, walkers, gems, members, yourPosts]
+                                ladies, school, carpool, volunteer, govt, walkers, gems, freebies, members, yourPosts]
 
     static func of(_ key: String?) -> TabDef? { all.first { $0.key == key } }
 
@@ -57,6 +58,7 @@ enum Tabs {
         case .ladies, .ladiesDiscount: return ladies
         case .carpoolOffer, .carpoolRequest: return carpool
         case .gems: return gems   // 2.8.7
+        case .freebies: return freebies   // 2.9.0
         default: return c.isSchool ? school : help
         }
     }

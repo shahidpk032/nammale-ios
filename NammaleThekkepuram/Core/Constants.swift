@@ -132,6 +132,7 @@ enum Cat: String, CaseIterable, Identifiable {
     case hajj = "hajj"
     case carry = "carry"
     case gems = "gems"   // 2.8.7 Hidden Gems member places (Fun & Fitness; admin approval, 365 days, never on Home)
+    case freebies = "freebies"   // 2.9.0 Freebies inside Market (hidden from Home)
 
     var id: String { rawValue }
 
@@ -163,6 +164,7 @@ enum Cat: String, CaseIterable, Identifiable {
         case .hajj: return "Hajj & Umrah companions"   // 2.8.5
         case .carry: return "Carry for me"
         case .gems: return "Hidden Gems"
+        case .freebies: return "Freebies"
         }
     }
 
@@ -194,12 +196,13 @@ enum Cat: String, CaseIterable, Identifiable {
         case .hajj: return "🕋"   // 2.8.5
         case .carry: return "🧳"
         case .gems: return "💎"
+        case .freebies: return "🎁"
         }
     }
 
     var tint: Tint {
         switch self {
-        case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer, .schoolTuition, .gems: return .sky
+        case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer, .schoolTuition, .gems, .freebies: return .sky
         case .blood, .events, .classifieds, .ladies, .ladiesDiscount, .schoolRideRequest, .carry: return .pink
         case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest, .schoolMadrasa, .hajj: return .yellow
         case .committee, .support: return .lav
@@ -210,7 +213,7 @@ enum Cat: String, CaseIterable, Identifiable {
         switch self {
         case .help: return 14
         case .blood: return 3
-        case .rooms, .jobs, .classifieds, .news, .carpoolOffer, .carpoolRequest: return 30
+        case .rooms, .jobs, .classifieds, .news, .carpoolOffer, .carpoolRequest, .freebies: return 30
         case .businesses, .ourBusinesses, .gems: return 365
         case .events, .ladiesDiscount, .hajj, .carry: return 0   // 2.8.5: Hajj & Umrah / Carry for me end on the travel date
         case .demise: return 7
@@ -225,7 +228,7 @@ enum Cat: String, CaseIterable, Identifiable {
     var canClose: Bool {
         switch self {
         case .help, .blood, .rooms, .jobs, .classifieds, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer,
-             .carpoolOffer, .carpoolRequest, .schoolTuition, .schoolMadrasa, .hajj, .carry: return true
+             .carpoolOffer, .carpoolRequest, .schoolTuition, .schoolMadrasa, .hajj, .carry, .freebies: return true
         default: return false
         }
     }
@@ -240,7 +243,7 @@ enum Cat: String, CaseIterable, Identifiable {
     /// Categories a member can pick on the general Create Post screen.
     static let postable: [Cat] = [.help, .rooms,   // 2.7.0 #110: Blood removed from the choices
                                    .jobs, .businesses, .events, .demise, .classifieds, .news, .innovation,
-                                  .carpoolOffer, .carpoolRequest, .hajj, .carry]   // 2.8.5
+                                  .carpoolOffer, .carpoolRequest, .hajj, .carry, .freebies]   // 2.8.5, 2.9.0
 }
 
 /// Notification preference keys (Settings + background checks). Locked ones are not listed here.

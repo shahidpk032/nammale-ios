@@ -45,6 +45,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var done = false
     /// 2.0.5: true when the post went live at once (general post)
     @Published var published = false
+    @Published var limitReached = false
 
     private var started = false
     private var recorder: AVAudioRecorder?
@@ -382,6 +383,19 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         busy = true; error = nil
         launch {
             do {
+                // 2.9.0: Regular members capped at 5 posts/day (Dubai day) across all categories; admins exempt
+                if self.editId == nil && !Graph.isAdmin {
+                    let uid = Graph.uid ?? ""
+                    let mine = (try? await Graph.posts.mineOnce()) ?? []
+                    let todayCount = max(
+                        PostLimit290.countToday(posts: mine, uid: uid),
+                        PostLimit290.localTodayCount(uid: uid)
+                    )
+                    if !PostLimitLogic290.canPost(todayCount: todayCount, isAdmin: false) {
+                        self.busy = false; self.limitReached = true
+                        return
+                    }
+                }
                 let title = self.autoTitle().trimmed
                 var x = self.categoryFields()
                 // 2.3.0 #47 optional alternate WhatsApp mobile; #54 school name normalised and remembered
@@ -421,7 +435,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
                 let live = self.editId == nil ? Graph.posts.publishesInstantly(post)
                     : self.existing?.status == "approved" && Graph.posts.publishesInstantly(post)
-                if self.editId == nil { _ = try await Graph.posts.create(post, photo: self.photo) }
+                if self.editId == nil { _ = try await Graph.posts.create(post, photo: self.photo); PostLimit290.recordLocalPost(uid: Graph.uid ?? "") }
                 else { try await Graph.posts.update(post, photo: self.photo, before: self.existing, removePhoto: self.removePhoto) }
                 self.busy = false; self.published = live; self.done = true
             } catch {
@@ -598,6 +612,11 @@ struct CreatePostScreen: View {
             launch { vm.setPhoto(try? await item.loadTransferable(type: Data.self)) }
         }
         .alert(item: $vm.dupAlert) { (d: DupInfo) -> Alert in dupAlertView(d) }
+        .alert(PostLimitLogic290.limitMessage, isPresented: $vm.limitReached) {
+            Button("Got it", role: .cancel) {}
+        } message: {
+            Text("Members can share up to 5 posts per day across all categories. Your next posting slot opens tomorrow.")
+        }
         .sheet(item: $vm.improved) { r in
             ImproveSheet(r: r, onApply: { vm.applyImproved() }, onClose: { vm.improved = nil })
         }
