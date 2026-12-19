@@ -86,7 +86,7 @@ struct MalabarDinnerSheet: View {
                     if next == idx { next = (idx + 1) % SurprisesLogic290.malabarDishes.count }
                     idx = next
                 }
-                Pill(text: "Close", filled: false, expand: true, action: onDismiss)
+                Pill(text: "Close", filled: false, expand: true, onClick: onDismiss)
             }
         }
         .padding(20)
