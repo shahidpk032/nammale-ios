@@ -151,6 +151,7 @@ enum Poller {
 
     static func runAll() async {
         await postAlerts()
+        await PrayerAlerts.reschedule()   // keep the next days of prayer alerts scheduled even if the app is not opened
         let l = Graph.local
         let now = nowMs()
         if now - (UserDefaults.standard.object(forKey: "lastRateCheck") as? NSNumber ?? 0).int64Value > 3 * 3_600_000 {

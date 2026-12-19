@@ -298,13 +298,8 @@ struct LadiesScreen: View {
 // =====================================================================================
 // Prayer times
 // =====================================================================================
-private func hijriToday() -> String {
-    let months = ["Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Akhirah",
-                  "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"]
-    let c = Calendar(identifier: .islamic).dateComponents([.day, .month, .year], from: Date())
-    guard let d = c.day, let m = c.month, let y = c.year, (1...12).contains(m) else { return "" }
-    return "\(d) \(months[m - 1]) \(y) AH"
-}
+// Umm al-Qura Hijri date (same as Android), see Prayer.hijriToday.
+private func hijriToday() -> String { Prayer.hijriToday() }
 
 struct PrayerScreen: View {
     @EnvironmentObject var nav: Nav
@@ -316,14 +311,19 @@ struct PrayerScreen: View {
     @State private var lastSkyTap = Date.distantPast
     @State private var spiritualTip: AdaptiveTip290? = nil
     @State private var perPrayer: [String: Bool] = Dictionary(uniqueKeysWithValues: PrayerAlerts.PRAYERS.map { ($0, Graph.local.prayerAlert($0)) })
+    // Live clock: re-renders every 15 s and when the app comes back to the foreground, so "Next prayer" and the
+    // highlighted row advance as soon as a prayer minute passes (and the day rolls over at midnight).
+    @State private var now = Date()
+    @Environment(\.scenePhase) private var scenePhase
+    private let clock = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
     private func reschedule() { Task { await PrayerAlerts.reschedule() } }
 
     var body: some View {
         let place = loc.place
-        let day = Prayer.times(Date(), lat: place.lat, lng: place.lng)
-        let next = Prayer.next(lat: place.lat, lng: place.lng)
-        let df: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.dateFormat = "EEEE, d MMM yyyy"; return f }()
+        let day = Prayer.times(now, lat: place.lat, lng: place.lng)
+        let next = Prayer.next(lat: place.lat, lng: place.lng, now: now)
+        let df: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.timeZone = Prayer.dubai; f.dateFormat = "EEEE, d MMM yyyy"; return f }()
         Screen("Prayer Times", onBack: nil) {
             RamadanCard(fajr: day.fajr, maghrib: day.maghrib)   // 2.3.1 #74
             Dropdown(label: "Emirate", value: Loc.isAuto && Loc.autoPlace() != nil ? "📍 \(place.name) (current location)" : place.name,
@@ -341,7 +341,7 @@ struct PrayerScreen: View {
                         }
                         Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
                         let h = hijriToday()
-                        Text(df.string(from: Date()) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     .background(LinearGradient(colors: [Color(argb: 0xFF09021F), Color(argb: 0xFF1F0C5A), Color(argb: 0xFF3B1B8C)], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -351,7 +351,7 @@ struct PrayerScreen: View {
                         Text("Next prayer").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
                         Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
                         let h = hijriToday()
-                        Text(df.string(from: Date()) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
                 }
             }
@@ -409,6 +409,8 @@ struct PrayerScreen: View {
         .onChange(of: loc.place) { p in
             if PRAYER_PLACES.contains(where: { $0.code == p.code }) { Graph.local.prayerPlaceResolved = p.code }
         }
+        .onReceive(clock) { t in now = t }
+        .onChange(of: scenePhase) { p in if p == .active { now = Date() } }
     }
 }
 

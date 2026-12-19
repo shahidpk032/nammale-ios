@@ -18,9 +18,23 @@ enum Prayer {
     private static let DEG = 180.0 / Double.pi
     private static func mod(_ a: Double, _ n: Double) -> Double { a - n * (a / n).rounded(.down) }
 
-    /// [date] is read as a calendar day in the device time zone, like java.util.Calendar on Android.
-    static func times(_ date: Date, lat: Double, lng: Double, tz: Double = 4.0, calendar: Calendar = .current) -> PrayerDay {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+    /// UAE time (Asia/Dubai); prayer day and clock are always read in UAE time on both platforms.
+    static let dubai: TimeZone = TimeZone(identifier: "Asia/Dubai") ?? .current
+    static var dubaiCalendar: Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = dubai; return c
+    }
+
+    // UAE (IACAD / Awqaf) minute adjustments, identical on Android and iPhone:
+    // Fajr 0, Sunrise -3, Dhuhr +3, Asr +2 (Shafi'i), Maghrib +4, Isha +1.
+    private static let adjSunrise = -3.0 / 60.0
+    private static let adjDhuhr = 3.0 / 60.0
+    private static let adjAsr = 2.0 / 60.0
+    private static let adjMaghrib = 4.0 / 60.0
+    private static let adjIsha = 1.0 / 60.0
+
+    /// [date]'s calendar day is read in UAE time (Asia/Dubai), like Android Prayer.times. [calendar] is kept for callers.
+    static func times(_ date: Date, lat: Double, lng: Double, tz: Double = 4.0, calendar: Calendar = dubaiCalendar) -> PrayerDay {
+        let c = dubaiCalendar.dateComponents([.year, .month, .day], from: date)
         let y = c.year ?? 2026, m = c.month ?? 1, d = c.day ?? 1
         let a = (14 - m) / 12
         let yy = y + 4800 - a
@@ -42,9 +56,8 @@ enum Prayer {
             acos((-sin(angle * RAD) - sin(decl * RAD) * sin(lat * RAD)) / (cos(decl * RAD) * cos(lat * RAD))) * DEG / 15.0
         }
         let asrAlt = -atan(1.0 / (1.0 + tan(abs(lat - decl) * RAD))) * DEG
-        let mn = 2.0 / 60.0
-        return PrayerDay(fajr: noon - t(18.2), sunrise: noon - t(0.833), dhuhr: noon + mn,
-                         asr: noon + t(asrAlt) + mn, maghrib: noon + t(0.833) + mn, isha: noon + t(18.2) + mn)
+        return PrayerDay(fajr: noon - t(18.2), sunrise: noon - t(0.833) + adjSunrise, dhuhr: noon + adjDhuhr,
+                         asr: noon + t(asrAlt) + adjAsr, maghrib: noon + t(0.833) + adjMaghrib, isha: noon + t(18.2) + adjIsha)
     }
 
     static func hm(_ h: Double) -> String {
@@ -55,15 +68,33 @@ enum Prayer {
         return "\(h12):\(String(format: "%02d", mi)) \(hh >= 12 ? "PM" : "AM")"
     }
 
-    /// name and hour of the next prayer (tomorrow's Fajr after Isha)
+    /// Minute of day (0...1439) exactly as shown by hm (nearest minute), so "next" changes when the displayed minute arrives.
+    static func minuteOf(_ h: Double) -> Int {
+        let m = Int((h * 60).rounded()) % 1440
+        return (m + 1440) % 1440
+    }
+
+    /// name and hour of the next prayer (tomorrow's Fajr after Isha). UAE clock; advances at the displayed prayer minute.
     static func next(lat: Double, lng: Double, now: Date = Date()) -> (String, Double) {
-        let cal = Calendar.current
+        let cal = dubaiCalendar
         let c = cal.dateComponents([.hour, .minute], from: now)
-        let h = Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60.0
+        let cur = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         let p = times(now, lat: lat, lng: lng)
-        for (name, v) in p.list() where name != "Sunrise" && v > h { return (name, v) }
+        for (name, v) in p.list() where name != "Sunrise" && minuteOf(v) > cur { return (name, v) }
         let tomorrow = cal.date(byAdding: .day, value: 1, to: now) ?? now
         return ("Fajr", times(tomorrow, lat: lat, lng: lng).fajr)
+    }
+
+    /// Hijri date shown on the Prayer screen: Umm al-Qura (the UAE / Saudi published calendar), UAE day.
+    /// Same result as Android Prayer.hijriToday (ICU ISLAMIC_UMALQURA, Asia/Dubai). Changes at midnight, not at Maghrib.
+    static func hijriToday(_ now: Date = Date()) -> String {
+        let months = ["Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Akhirah",
+                      "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"]
+        var c = Calendar(identifier: .islamicUmmAlQura)
+        c.timeZone = dubai
+        let d = c.dateComponents([.day, .month, .year], from: now)
+        guard let day = d.day, let m = d.month, let y = d.year, (1...12).contains(m) else { return "" }
+        return "\(day) \(months[m - 1]) \(y) AH"
     }
 }
 
