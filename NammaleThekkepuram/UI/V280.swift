@@ -239,12 +239,14 @@ struct SportsGame: Identifiable, Equatable {
     var fee = "", emirate = "", createdBy = "", createdByName = ""
     var maxPlayers = 0
     var members: [String] = []
+    var createdAt: Int64 = 0   // 19 Dec 2026: sorting only
 
     static func from(_ id: String, _ d: Doc) -> SportsGame {
         SportsGame(id: id, game: d.str("game"), title: d.str("title"), locationText: d.str("locationText"), whenAt: d.ms("whenAt"),
                    lat: d.num("lat"), lng: d.num("lng"), fee: d.str("fee"), emirate: d.str("emirate"),
                    createdBy: d.str("createdBy"), createdByName: d.str("createdByName"),
-                   maxPlayers: Int(d.num("maxPlayers") ?? 0), members: d.strList("members"))
+                   maxPlayers: Int(d.num("maxPlayers") ?? 0), members: d.strList("members"),
+                   createdAt: d.ms("createdAt"))
     }
 }
 
@@ -254,7 +256,8 @@ final class SportsRepo {
     var upcomingQuery: Query {
         db.collection("sportsGames").whereField("whenAt", isGreaterThan: tsOf(nowMs() - 3 * 3_600_000)).order(by: "whenAt").limit(to: 50)
     }
-    static func map(_ s: QuerySnapshot) -> [SportsGame] { s.documents.map { SportsGame.from($0.documentID, $0.data()) } }
+    /// 19 Dec 2026 (Mohamed): newest posted game first.
+    static func map(_ s: QuerySnapshot) -> [SportsGame] { s.documents.map { SportsGame.from($0.documentID, $0.data()) }.sorted { $0.createdAt > $1.createdAt } }
 
     @MainActor func create(_ g: SportsGame) async throws {
         guard let uid = Graph.uid else { return }
@@ -293,9 +296,8 @@ struct SportsScreen: View {
 
     var body: some View {
         let me = Graph.uid ?? ""
-        let mine = V280Emirate.code()
         let shown = list.items.filter { filter == "All" || $0.game == filter.lowercased() }
-            .sorted { a, b in V280Emirate.same(a.emirate, mine) != V280Emirate.same(b.emirate, mine) ? V280Emirate.same(a.emirate, mine) : a.whenAt < b.whenAt }
+            .sorted { $0.createdAt > $1.createdAt }   // 19 Dec 2026 (Mohamed): newest posted first (was same emirate, then game time)
         Screen("Sports", onBack: { nav.back() }) {
             NtCard {
                 Heading("Play together")

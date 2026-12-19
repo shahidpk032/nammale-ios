@@ -387,13 +387,12 @@ private struct CategoryList: View {
     }
 
     private var shown: [Post]? {
-        let myEm = V280Emirate.code()
         return vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
             && (cat != .jobs || JobsLogic.inTab(category: p.category, jobType: p.jobType, tab: jobTab))   // 2.8.4 Jobs | Job Seekers
         }.sorted { a, b in
-            a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant
-                : (cat == .rooms && V280Emirate.same(a.emirate, myEm) != V280Emirate.same(b.emirate, myEm)) ? V280Emirate.same(a.emirate, myEm)   // 2.8.0 same emirate first
-                : a.createdAt > b.createdAt
+            // 19 Dec 2026 (Mohamed): every new post comes to the top in every category and "View all":
+            // strictly newest first; pinned / important / same-emirate never lift an older post above a newer one.
+            a.createdAt > b.createdAt
         }
     }
 

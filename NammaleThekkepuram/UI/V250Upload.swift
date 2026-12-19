@@ -211,6 +211,7 @@ struct RamadanHomeCard: View {
     let onOpen: () -> Void
     @ObservedObject private var loc = Loc.shared
     @State private var now = Date()
+    @Environment(\.scenePhase) private var scenePhase
     init(onOpen: @escaping () -> Void) { self.onOpen = onOpen; RamadanMode.refreshOnce() }
     var body: some View {
         let day = RamadanMode.day()
@@ -231,7 +232,13 @@ struct RamadanHomeCard: View {
                 Text("Juz \(DuaStore.localJuz(RamadanMode.year()).count) of 30 read · today's dua ›").font(.system(size: 12)).foregroundColor(.muted)
             }
             .padding(.horizontal, 16)
-            .task { while !Task.isCancelled { try? await Task.sleep(nanoseconds: 30_000_000_000); now = Date() } }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    now = Date()
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                }
+            }
         }
     }
 }

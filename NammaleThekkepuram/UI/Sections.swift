@@ -311,11 +311,10 @@ struct PrayerScreen: View {
     @State private var lastSkyTap = Date.distantPast
     @State private var spiritualTip: AdaptiveTip290? = nil
     @State private var perPrayer: [String: Bool] = Dictionary(uniqueKeysWithValues: PrayerAlerts.PRAYERS.map { ($0, Graph.local.prayerAlert($0)) })
-    // Live clock: re-renders every 15 s and when the app comes back to the foreground, so "Next prayer" and the
-    // highlighted row advance as soon as a prayer minute passes (and the day rolls over at midnight).
+    // Live clock: re-renders every 15 s ONLY while active in the foreground (zero background wakeups), and
+    // immediately on foreground resume so "Next prayer" and the highlighted row advance on time.
     @State private var now = Date()
     @Environment(\.scenePhase) private var scenePhase
-    private let clock = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
     private func reschedule() { Task { await PrayerAlerts.reschedule() } }
 
@@ -409,8 +408,13 @@ struct PrayerScreen: View {
         .onChange(of: loc.place) { p in
             if PRAYER_PLACES.contains(where: { $0.code == p.code }) { Graph.local.prayerPlaceResolved = p.code }
         }
-        .onReceive(clock) { t in now = t }
-        .onChange(of: scenePhase) { p in if p == .active { now = Date() } }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                now = Date()
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+            }
+        }
     }
 }
 

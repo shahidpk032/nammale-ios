@@ -135,7 +135,7 @@ struct MemberCardScreen: View {
     @State private var failed = false
     @State private var flipped = false
     @State private var now = Date()
-    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         let me = session.state.user ?? UserProfile()
         let active = me.status == "approved" && !me.blocked
@@ -188,7 +188,13 @@ struct MemberCardScreen: View {
                 SecondaryButton("My payments") { nav.go(.payments) }
             }
         }
-        .onReceive(tick) { now = $0 }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                now = Date()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
         .task { if card == nil { if let c = await V240Api.card() { card = c } else { failed = true } } }
     }
 }

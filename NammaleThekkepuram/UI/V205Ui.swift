@@ -54,6 +54,7 @@ struct MembersPill: View {
     @State private var online: Int? = nil
     /// false while Home is covered by another screen (NavigationStack keeps Home alive underneath)
     @State private var homeShown = true
+    @Environment(\.scenePhase) private var scenePhase
     private func f(_ n: Int?) -> String {
         guard let n = n else { return "–" }
         let nf = NumberFormatter(); nf.numberStyle = .decimal; nf.locale = Locale(identifier: "en_US")
@@ -69,14 +70,15 @@ struct MembersPill: View {
         .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
         .onAppear { homeShown = true }
         .onDisappear { homeShown = false }
-        .task {
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
             while !Task.isCancelled {
                 if homeShown {
-                await Graph.community.ping()
-                members = await Graph.community.membersCount() ?? members
-                online = await Graph.community.onlineCount() ?? online
+                    await Graph.community.ping()
+                    members = await Graph.community.membersCount() ?? members
+                    online = await Graph.community.onlineCount() ?? online
                 }
-                try? await Task.sleep(nanoseconds: 60_000_000_000)   // refresh the online count every minute while Home is shown
+                try? await Task.sleep(nanoseconds: 180_000_000_000)   // 2.9.1 battery/data: refresh every 3 min (matches 3-min ping throttle & 5-min online window), paused in background
             }
         }
     }

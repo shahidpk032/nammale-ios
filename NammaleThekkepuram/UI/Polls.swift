@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import FirebaseFirestore
 
 // =====================================================================================
@@ -37,9 +38,15 @@ final class PollFeed: ObservableObject {
                 }
         }
         if timer == nil {
-            timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.now = nowMs() } }
+            timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self = self, !self.items.isEmpty, UIApplication.shared.applicationState == .active else { return }
+                    self.now = nowMs()
+                }
+            }
         }
     }
+    deinit { timer?.invalidate(); reg?.remove() }
 }
 
 /// Live votes of one poll: uid -> option index.

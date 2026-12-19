@@ -285,13 +285,23 @@ final class CommunityRepo {
         return s.count.intValue
     }
 
-    /// approved members: stats/members.count (worker cron); admins fall back to their own count query
+    private var cachedMembersCount: Int? = nil
+    private var cachedMembersAt: Int64 = 0
+
+    /// approved members: stats/members.count (cached 10 min in memory to cut Firestore reads); admins fall back to count query
     @MainActor
     func membersCount() async -> Int? {
-        if let s = try? await db.document("stats/members").getDocument(), let n = s.data()?.num("count"), n > 0 { return Int(n) }
+        let now = nowMs()
+        if let c = cachedMembersCount, now - cachedMembersAt < 10 * 60_000 { return c }
+        if let s = try? await db.document("stats/members").getDocument(), let n = s.data()?.num("count"), n > 0 {
+            let v = Int(n); cachedMembersCount = v; cachedMembersAt = now; return v
+        }
         guard Graph.isAdmin else { return nil }
         let q = db.collection("users").whereField("status", isEqualTo: "approved")
-        return (try? await q.count.getAggregation(source: .server))?.count.intValue
+        if let v = (try? await q.count.getAggregation(source: .server))?.count.intValue {
+            cachedMembersCount = v; cachedMembersAt = now; return v
+        }
+        return nil
     }
 
     /// uid -> top badge key (stats/badges.top)
@@ -371,7 +381,8 @@ final class VolunteerRepo {
     var needsQuery: Query {
         col.whereField("startAt", isGreaterThan: tsOf(nowMs() - 2 * Expiry.DAY)).order(by: "startAt").limit(to: 50)
     }
-    static func map(_ s: QuerySnapshot) -> [VolunteerNeed] { s.documents.compactMap { VolunteerNeed.from(id: $0.documentID, data: $0.data()) } }
+    /// 19 Dec 2026 (Mohamed): newest posted volunteer need first (was ordered by start date).
+    static func map(_ s: QuerySnapshot) -> [VolunteerNeed] { s.documents.compactMap { VolunteerNeed.from(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt } }
 
     func createdSince(_ ms: Int64) async -> [VolunteerNeed] {
         guard let s = try? await col.whereField("createdAt", isGreaterThan: tsOf(ms)).order(by: "createdAt").limit(to: 10).getDocuments()
@@ -528,13 +539,15 @@ struct GovItem: Identifiable, Equatable {
     var status = "approved"
     var auto = true
     var submittedByName = ""
+    var createdAt: Int64 = 0   // 19 Dec 2026: when the item was added to the app (sorting only; the card still shows publishedAt)
 
     static func from(id: String, data d: Doc?) -> GovItem? {
         guard let d = d else { return nil }
         let pub = d.ms("publishedAt")
         return GovItem(id: id, title: d.str("title"), source: d.str("source"), url: d.str("url"), summary: d.str("summary"),
                        publishedAt: pub > 0 ? pub : d.ms("createdAt"), status: d.strOrNil("status") ?? "approved",
-                       auto: d.bool("auto"), submittedByName: d.str("submittedByName"))
+                       auto: d.bool("auto"), submittedByName: d.str("submittedByName"),
+                       createdAt: d.ms("createdAt") > 0 ? d.ms("createdAt") : pub)
     }
 }
 
@@ -547,7 +560,8 @@ final class GovRepo {
     func minePendingQuery() -> Query? {
         Graph.uid.map { col.whereField("submittedBy", isEqualTo: $0).whereField("status", isEqualTo: "pending").limit(to: 20) }
     }
-    static func map(_ s: QuerySnapshot) -> [GovItem] { s.documents.compactMap { GovItem.from(id: $0.documentID, data: $0.data()) } }
+    /// 19 Dec 2026 (Mohamed): newest added first (createdAt), whatever the article's publish date.
+    static func map(_ s: QuerySnapshot) -> [GovItem] { s.documents.compactMap { GovItem.from(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt } }
 
     func approvedSince(_ ms: Int64) async -> [GovItem] {
         guard let s = try? await col.whereField("status", isEqualTo: "approved").whereField("publishedAt", isGreaterThan: tsOf(ms))
