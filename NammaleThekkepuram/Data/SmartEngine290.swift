@@ -183,6 +183,14 @@ enum OffHomeNudge294 {
         d.set(0, forKey: "nt294_ign_" + k)
     }
 
+    private static func canDeliverAlert(sentTimestamps: [Int64], nowMs: Int64, inQuietHours: Bool) -> Bool {
+        if inQuietHours { return false }
+        let last48h = sentTimestamps.filter { nowMs - $0 < cooldownMs }
+        if !last48h.isEmpty { return false }
+        let last7d = sentTimestamps.filter { nowMs - $0 < 7 * 24 * 60 * 60 * 1000 }
+        return last7d.count < 3
+    }
+
     static func pickBest(
         candidates: [Candidate],
         visitsByCat: [String: Int],
@@ -192,7 +200,7 @@ enum OffHomeNudge294 {
         nowMs: Int64,
         inQuietHours: Bool
     ) -> Candidate? {
-        guard SmartAntiSpam290.canDeliverAlert(sentTimestamps: sentTimestamps, nowMs: nowMs, inQuietHours: inQuietHours, ignoredStreak: 0) else { return nil }
+        guard canDeliverAlert(sentTimestamps: sentTimestamps, nowMs: nowMs, inQuietHours: inQuietHours) else { return nil }
         let eligible = candidates.filter { c in
             let ign = ignoredByCat[c.key] ?? 0
             let lastV = lastVisitedByCat[c.key] ?? 0
@@ -213,7 +221,7 @@ enum OffHomeNudge294 {
         let cutoff = nowMs - 14 * 24 * 60 * 60 * 1000
         let sent = (d.string(forKey: "nt294_sent_ts") ?? "")
             .split(separator: ",").compactMap { Int64($0) }.filter { $0 >= cutoff && $0 <= nowMs }
-        guard SmartAntiSpam290.canDeliverAlert(sentTimestamps: sent, nowMs: nowMs, inQuietHours: false, ignoredStreak: 0) else { return }
+        guard canDeliverAlert(sentTimestamps: sent, nowMs: nowMs, inQuietHours: false) else { return }
 
         // Strictly Cloudflare ReadCache only — zero Firestore reads.
         let cachedPosts = await ReadCache.posts() ?? []

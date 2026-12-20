@@ -603,42 +603,7 @@ struct CreatePostScreen: View {
                     Note(session.state.user?.needsApproval == true ? "Your next post will be checked by FCB Dubai before it goes live."
                          : "This kind of post is checked by FCB Dubai before it goes live.")
                 }
-                if session.isAdmin && vm.editId == nil {
-                    NtCard {
-                        Text("Post duration (Admin)").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(["Default", "2 days", "5 days", "10 days", "30 days", "Pick date", "No expiry"], id: \.self) { ch in
-                                    ChoiceChip(text: ch, on: vm.adminExpiryChoice == ch) {
-                                        let now = nowMs()
-                                        let day = Expiry.DAY
-                                        switch ch {
-                                        case "Default": vm.adminExpiryChoice = ch; vm.adminExpiryMs = nil
-                                        case "2 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 2 * day
-                                        case "5 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 5 * day
-                                        case "10 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 10 * day
-                                        case "30 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 30 * day
-                                        case "No expiry": vm.adminExpiryChoice = ch; vm.adminExpiryMs = Expiry.NEVER_MS
-                                        case "Pick date": showAdminExpiryPicker = true
-                                        default: break
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if vm.adminExpiryChoice == "Pick date", let ms = vm.adminExpiryMs {
-                            Note("Shows until: \(fmtDateTime(ms))")
-                        } else if vm.adminExpiryChoice == "No expiry" {
-                            Note("This post will stay live with no expiry.")
-                        }
-                    }
-                    .sheet(isPresented: $showAdminExpiryPicker) {
-                        ShowUntilSheet(current: vm.adminExpiryMs) { ms in
-                            if let ms = ms { vm.adminExpiryChoice = "Pick date"; vm.adminExpiryMs = ms }
-                            else { vm.adminExpiryChoice = "No expiry"; vm.adminExpiryMs = Expiry.NEVER_MS }
-                        }
-                    }
-                }
+                if session.state.isAdmin && vm.editId == nil { CreatePostAdminExpiryCard(vm: vm) }
                 PrimaryButton(goesLive ? (vm.editId != nil ? "Save" : "Post now")
                               : vm.editId != nil ? "Save and send for approval" : "Send for approval",
                               enabled: !vm.aiBusy && !vm.recording, busy: vm.busy) { vm.submit() }
@@ -920,6 +885,52 @@ struct CreatePostContactCard: View {
             Field("Alternate WhatsApp mobile (optional)", vm.bindX("altPhone", 22), keyboard: .phonePad,
                   placeholder: "050 123 4567")
             Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")
+        }
+    }
+}
+
+
+/// 2.9.4: Split out from CreatePostScreen.body to keep Swift type-checking fast.
+private struct CreatePostAdminExpiryCard: View {
+    @ObservedObject var vm: CreatePostModel
+    var body: some View {
+        NtCard {
+            Text("Post duration (Admin)").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(["Default", "2 days", "5 days", "10 days", "30 days", "Pick date", "No expiry"], id: \.self) { ch in
+                        ChoiceChip(text: ch, on: vm.adminExpiryChoice == ch) {
+                            let now = nowMs()
+                            let day = Expiry.DAY
+                            vm.adminExpiryChoice = ch
+                            switch ch {
+                            case "Default": vm.adminExpiryMs = nil
+                            case "2 days": vm.adminExpiryMs = now + 2 * day
+                            case "5 days": vm.adminExpiryMs = now + 5 * day
+                            case "10 days": vm.adminExpiryMs = now + 10 * day
+                            case "30 days": vm.adminExpiryMs = now + 30 * day
+                            case "No expiry": vm.adminExpiryMs = Expiry.NEVER_MS
+                            case "Pick date":
+                                if vm.adminExpiryMs == nil || vm.adminExpiryMs == Expiry.NEVER_MS {
+                                    vm.adminExpiryMs = now + 7 * day
+                                }
+                            default: break
+                            }
+                        }
+                    }
+                }
+            }
+            if vm.adminExpiryChoice == "Pick date" {
+                DatePicker(
+                    "Expires on",
+                    selection: Binding(
+                        get: { Date(timeIntervalSince1970: Double((vm.adminExpiryMs ?? (nowMs() + 7 * Expiry.DAY))) / 1000.0) },
+                        set: { vm.adminExpiryMs = Int64($0.timeIntervalSince1970 * 1000.0) }
+                    ),
+                    in: Date().addingTimeInterval(3600)...,
+                    displayedComponents: .date
+                ).font(.system(size: 13))
+            }
         }
     }
 }

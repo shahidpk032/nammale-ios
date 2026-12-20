@@ -651,7 +651,7 @@ struct PostDetailScreen: View {
                 }
             }
             if p.cat == .demise {
-                JanazahDetailsBlock(p: p, canEdit: mine || session.isAdmin)
+                JanazahDetailsBlock(p: p, canEdit: mine || session.state.isAdmin)
             }
             if p.cat == .memberPicks && p.status == "approved" {
                 Divider().background(Color.line)
