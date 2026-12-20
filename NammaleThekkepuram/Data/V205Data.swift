@@ -270,8 +270,9 @@ final class CommunityRepo {
         Graph.local205.lastPresenceMs = now
         let ref = db.collection("presence").document(uid)
         do { try await ref.setData(["lastActive": FieldValue.serverTimestamp()]) } catch { return }
-        // read our own lastActive back from the server: it is the server's clock at the write
-        if let snap = try? await ref.getDocument(source: .server),
+        // read our own lastActive back from the server: it is the server's clock at the write.
+        // 2.9.2 Firestore reads: only until the offset is known (once per app start), not on every 3-minute ping.
+        if !serverOffsetKnown, let snap = try? await ref.getDocument(source: .server),
            let ts = snap.get("lastActive") as? Timestamp {
             serverOffsetMs = Int64(ts.dateValue().timeIntervalSince1970 * 1000) - nowMs()
             serverOffsetKnown = true
