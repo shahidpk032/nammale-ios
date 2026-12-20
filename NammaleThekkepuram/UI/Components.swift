@@ -354,6 +354,7 @@ struct PostCard: View {
             if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid) }
             if showStatus, let s = statusLabel(p) { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             // 2.0.5: days left, seen by, Ameen (Demise), save
+            if p.cat == .demise { JanazahDetailsBlock(p: p, canEdit: p.posterUid == Graph.uid || Graph.isAdmin) }
             if p.status == "approved" { PostFooterLine(p: p) }
             if p.status == "approved" {
                 if p.cat == .memberPicks { MemberPickRecommendRow(p: p) } else { ReactionBar(p: p) }

@@ -307,7 +307,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .rooms: keys = ["rent", "roomType"]
         case .jobs: keys = f("jobType") == JobsLogic.seeker ? ["role", "experience", "profession"] : ["role", "company", "profession"]   // 2.8.4
         case .events: keys = ["eventDate", "registrationLastDate", "venue"]
-        case .demise: keys = ["deceasedName", "masjid", "prayerTime", "familyContact"]
+        case .demise: keys = ["deceasedName", "masjid", "prayerTime", "janazahLocation", "familyContact"]
         case .ladies: keys = ["ladiesCategory"]
         case .ladiesDiscount: keys = ["shop", "offer", "validity"]
         case .schoolBook: keys = ["grade", "school", "curriculum", "subject", "condition", "mode"]
@@ -725,6 +725,7 @@ private struct CategoryFields: View {
             F("deceasedName", "Name of the deceased")
             F("masjid", "Masjid (optional)")
             F("prayerTime", "Janaza prayer time (optional, e.g. Today after Asr, 3:45 PM)")
+            F("janazahLocation", "Masjid location or Maps link (optional)")
             // 2.0.4: the relative's WhatsApp number with a country picker (UAE, India, Saudi or any country)
             Text("Relative's WhatsApp number (for condolences, optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
             let country = COUNTRIES.first { $0.dial == vm.f("familyCountry") && !$0.dial.isEmpty } ?? COUNTRIES[COUNTRIES.count - 1]

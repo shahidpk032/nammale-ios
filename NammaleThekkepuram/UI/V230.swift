@@ -21,6 +21,7 @@ enum V230Api {
     static func moderateLater(_ postId: String) { Task { await call("/v230/moderate", ["postId": postId]) } }
     static func walkNotify(_ groupId: String) { Task { await call("/v230/walk-notify", ["groupId": groupId]) } }
     static func nudge(_ groupId: String) { Task { await call("/v230/nudge", ["groupId": groupId]) } }
+    static func janazahNotify(postId: String, name: String, time: String, masjid: String, location: String) { Task { _ = await call("/v230/janazah-notify", ["postId": postId, "name": name, "time": time, "masjid": masjid, "location": location]) } }
     static func school(_ name: String, save: Bool) async -> String? { (await call("/v230/school", ["name": name, "save": save]))?["name"] as? String }
     static func phoneCheck(_ phone: String, _ fullName: String) { Task { await call("/v230/phone", ["phone": phone, "fullName": fullName]) } }
     /// #46: (isDuplicate, existingPostId, existingTitle, reason)

@@ -333,6 +333,26 @@ final class PostRepo {
     }
 
     /// Mark filled / resolved / closed: the post leaves the feed at once.
+    /// 2.9.4: Poster or admin adds/updates Janazah prayer time, Masjid, and location later, then notifies members.
+    @MainActor
+    func updateJanazah(_ p: Post, time: String, masjid: String, location: String) async throws {
+        let t = String(time.trimmed.prefix(200))
+        let m = String(masjid.trimmed.prefix(200))
+        let loc = String(location.trimmed.prefix(400))
+        let data: Doc = [
+            "prayerTime": t,
+            "janazahTime": t,
+            "masjid": m,
+            "janazahMasjid": m,
+            "janazahLocation": loc,
+            "janazahUpdatedAt": FieldValue.serverTimestamp(),
+            "updatedAt": FieldValue.serverTimestamp(),
+        ]
+        try await col.document(p.id).updateData(data)
+        ReadCache.noteLocalPostWrite()
+        V230Api.janazahNotify(postId: p.id, name: p.xs("deceasedName").ifBlank(p.title), time: t, masjid: m, location: loc)
+    }
+
     func close(_ p: Post) async throws {
         var m: Doc = ["closed": true, "expiresAt": Timestamp(date: Date()), "updatedAt": FieldValue.serverTimestamp()]
         if p.cat == .rooms { m["filled"] = true }

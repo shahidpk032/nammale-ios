@@ -268,3 +268,85 @@ struct MemberPickRecommendRow: View {
         }
     }
 }
+
+
+// =====================================================================================
+// 2.9.4: Demise News Janazah Details block + Add/Update sheet (poster or admin)
+// =====================================================================================
+struct JanazahDetailsBlock: View {
+    let p: Post
+    let canEdit: Bool
+    @State private var showSheet = false
+    @State private var editTime = ""
+    @State private var editMasjid = ""
+    @State private var editLoc = ""
+    @State private var saving = false
+
+    private var time: String { p.xs("janazahTime").ifBlank(p.xs("prayerTime")).trimmed }
+    private var masjid: String { p.xs("janazahMasjid").ifBlank(p.xs("masjid")).trimmed }
+    private var loc: String { p.xs("janazahLocation").trimmed }
+    private var hasDetails: Bool { !time.isBlank || !masjid.isBlank || !loc.isBlank }
+
+    var body: some View {
+        if p.cat == .demise && (hasDetails || canEdit) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("🕌 Janazah Prayer").font(.system(size: 14, weight: .bold)).foregroundColor(.indigo)
+                if !time.isBlank { Text("Time: \(time)").font(.system(size: 13, weight: .medium)).foregroundColor(.ink) }
+                if !masjid.isBlank { Text("Masjid: \(masjid)").font(.system(size: 13)).foregroundColor(.ink) }
+                if !loc.isBlank {
+                    Pill(text: "Open Masjid Location", icon: "mappin.and.ellipse", filled: false, expand: true) {
+                        if (loc.lowercased().hasPrefix("http://") || loc.lowercased().hasPrefix("https://")), let u = URL(string: loc) {
+                            UIApplication.shared.open(u)
+                        } else {
+                            let q = [masjid, loc].filter { !$0.isBlank }.joined(separator: ", ")
+                            if let u = URL(string: "https://maps.apple.com/?q=" + Links.enc(q)) { UIApplication.shared.open(u) }
+                        }
+                    }
+                } else if !hasDetails {
+                    Text("Janazah prayer details will be updated here once confirmed.").font(.system(size: 12)).foregroundColor(.muted)
+                }
+                if canEdit {
+                    Pill(text: hasDetails ? "Update Janazah Details" : "Add Janazah Details", filled: true, expand: true) {
+                        editTime = time; editMasjid = masjid; editLoc = loc; showSheet = true
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
+            .sheet(isPresented: $showSheet) {
+                NavigationView {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Field("Janazah prayer time (e.g. Monday 9:30 AM)", $editTime)
+                            Field("Masjid name", $editMasjid)
+                            Field("Masjid location or Maps link", $editLoc)
+                            Note("Saving will notify members with the updated Janazah details.")
+                            PrimaryButton(saving ? "Saving…" : "Save & Notify", enabled: !saving, busy: saving) {
+                                saving = true
+                                Task {
+                                    do {
+                                        try await Graph.posts.updateJanazah(p, time: editTime, masjid: editMasjid, location: editLoc)
+                                        saving = false
+                                        showSheet = false
+                                        Toast.show("Janazah details saved and members notified")
+                                    } catch {
+                                        saving = false
+                                        Toast.show("Could not save Janazah details. Please try again.")
+                                    }
+                                }
+                            }
+                        }.padding(16)
+                    }
+                    .navigationTitle(hasDetails ? "Update Janazah Details" : "Add Janazah Details")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { if !saving { showSheet = false } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

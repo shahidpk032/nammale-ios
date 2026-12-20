@@ -650,6 +650,9 @@ struct PostDetailScreen: View {
                     Outbound.openMaps(lat, lng, label: p.cat == .demise ? p.xs("masjid") : p.xs("venue"))
                 }
             }
+            if p.cat == .demise {
+                JanazahDetailsBlock(p: p, canEdit: mine || session.isAdmin)
+            }
             if p.cat == .memberPicks && p.status == "approved" {
                 Divider().background(Color.line)
                 MemberPickRecommendRow(p: p)
