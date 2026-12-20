@@ -12,10 +12,32 @@ final class FeedModel: ObservableObject {
     private var rateList: LiveList<Rate>?
     private var bag: [AnyCancellable] = []
 
+    // 2.9.3: general (non-ladies) feeds read the shared copy first; the Firestore listener only as fallback or right after this phone changes a post
+    private var cacheTask: Task<Void, Never>? = nil
+    private var liveTask: Task<Void, Never>? = nil
+    private var writeObs: NSObjectProtocol? = nil
+    private var blockedObs: NSObjectProtocol? = nil
+    private var cachedAll: [Post]? = nil
+    private let cats: [String]
+    private let limit: Int
+
     init(cats: [String], ladies: Bool = false, limit: Int = 200, withRates: Bool = false) {
-        let f = LiveList<Post>(Graph.posts.feedQuery(cats, ladies: ladies, limit: limit), map: PostRepo.mapFeed)
-        feed = f
-        bag.append(f.$items.combineLatest(f.$loaded).sink { [weak self] items, loaded in self?.posts = loaded ? items : nil })
+        self.cats = cats
+        self.limit = limit
+        if ladies {
+            attachLive(cats: cats, ladies: ladies, limit: limit)
+        } else {
+            cacheTask = Task { [weak self] in await self?.runCache(cats: cats, limit: limit) }
+            writeObs = NotificationCenter.default.addObserver(forName: ReadCache.localPostWrite, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.switchToLive(cats: cats, ladies: ladies, limit: limit) }
+            }
+            blockedObs = NotificationCenter.default.addObserver(forName: .ntBlockedChanged, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self = self, let all = self.cachedAll, self.feed == nil else { return }
+                    self.posts = readCachePickPosts(all, cats: cats, ladies: false, limit: limit)
+                }
+            }
+        }
         if withRates {
             let r = LiveList<Rate>(Graph.rates.query, map: RatesRepo.mapRates)
             rateList = r
@@ -23,6 +45,43 @@ final class FeedModel: ObservableObject {
                 var m: [String: Rate] = [:]; for x in list { m[x.type] = x }; self?.rates = m
             })
         }
+    }
+
+    private func attachLive(cats: [String], ladies: Bool, limit: Int) {
+        let f = LiveList<Post>(Graph.posts.feedQuery(cats, ladies: ladies, limit: limit), map: PostRepo.mapFeed)
+        feed = f
+        bag.append(f.$items.combineLatest(f.$loaded).sink { [weak self] items, loaded in self?.posts = loaded ? items : nil })
+    }
+
+    private func switchToLive(cats: [String], ladies: Bool, limit: Int) {
+        guard feed == nil else { return }
+        cacheTask?.cancel(); cacheTask = nil
+        cachedAll = nil
+        attachLive(cats: cats, ladies: ladies, limit: limit)
+    }
+
+    private func runCache(cats: [String], limit: Int) async {
+        guard let first = await ReadCache.posts() else {
+            if !Task.isCancelled && feed == nil { attachLive(cats: cats, ladies: false, limit: limit) }
+            return
+        }
+        if Task.isCancelled || feed != nil { return }
+        cachedAll = first
+        posts = readCachePickPosts(first, cats: cats, ladies: false, limit: limit)
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: ReadCache.postsRefreshNs)
+            if Task.isCancelled || feed != nil { return }
+            if let next = await ReadCache.posts() {
+                cachedAll = next
+                posts = readCachePickPosts(next, cats: cats, ladies: false, limit: limit)
+            }
+        }
+    }
+
+    deinit {
+        cacheTask?.cancel()
+        if let o = writeObs { NotificationCenter.default.removeObserver(o) }
+        if let o = blockedObs { NotificationCenter.default.removeObserver(o) }
     }
 }
 
@@ -92,7 +151,7 @@ struct HomeScreen: View {
     @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
     // 2.0.5 unread counts: new approved posts since each tab was last opened
     @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
-    @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
+    @StateObject private var gov = GovCacheList()
     @State private var opened = 0
     @State private var welcome: String? = nil   // 2.6.0 #101 welcome-back line (nil = normal header text)
     @StateObject private var funInbox = FunInbox()   // 2.0.7: Funtime challenges / Tic-Tac-Toe turns waiting

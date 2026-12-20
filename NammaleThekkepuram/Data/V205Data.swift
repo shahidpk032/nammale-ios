@@ -281,6 +281,7 @@ final class CommunityRepo {
 
     /// members active in the last 5 minutes (aggregate count query)
     func onlineCount() async -> Int? {
+        if let n = await ReadCache.stats()?.onlineCount { return n }   // 2.9.3 shared copy first
         let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() + serverOffsetMs - 5 * 60_000))
         guard let s = try? await q.count.getAggregation(source: .server) else { return nil }
         return s.count.intValue
@@ -294,6 +295,7 @@ final class CommunityRepo {
     func membersCount() async -> Int? {
         let now = nowMs()
         if let c = cachedMembersCount, now - cachedMembersAt < 10 * 60_000 { return c }
+        if let v = await ReadCache.stats()?.membersCount { cachedMembersCount = v; cachedMembersAt = now; return v }   // 2.9.3 shared copy first
         if let s = try? await db.document("stats/members").getDocument(), let n = s.data()?.num("count"), n > 0 {
             let v = Int(n); cachedMembersCount = v; cachedMembersAt = now; return v
         }

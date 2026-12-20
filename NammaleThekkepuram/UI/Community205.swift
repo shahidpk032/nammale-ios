@@ -199,7 +199,7 @@ private struct VolunteerCreateSheet: View {
 struct GovtScreen: View {
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
-    @StateObject private var items = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
+    @StateObject private var items = GovCacheList()
     @StateObject private var mine = LiveList<GovItem>(Graph.gov.minePendingQuery(), map: GovRepo.map)
     @StateObject private var pending = LiveList<GovItem>(nil, map: GovRepo.map)
     @State private var submitting = false

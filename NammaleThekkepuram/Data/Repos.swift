@@ -280,6 +280,7 @@ final class PostRepo {
         batch.setData(data, forDocument: ref)
         try await batch.commit()
         V230Api.moderateLater(ref.documentID)   // 2.3.0 #57 soft moderation
+        ReadCache.noteLocalPostWrite()
         return ref.documentID
     }
 
@@ -307,6 +308,7 @@ final class PostRepo {
         }
         batch.updateData(data, forDocument: col.document(p.id))
         try await batch.commit()
+        ReadCache.noteLocalPostWrite()
     }
 
     @MainActor
@@ -333,6 +335,7 @@ final class PostRepo {
         var m: Doc = ["closed": true, "expiresAt": Timestamp(date: Date()), "updatedAt": FieldValue.serverTimestamp()]
         if p.cat == .rooms { m["filled"] = true }
         try await col.document(p.id).updateData(m)
+        ReadCache.noteLocalPostWrite()
     }
 
     func delete(_ p: Post) async throws {
@@ -340,6 +343,7 @@ final class PostRepo {
         b.deleteDocument(col.document(p.id))
         b.deleteDocument(db.collection("postPhotos").document(p.id))
         try await b.commit()
+        ReadCache.noteLocalPostWrite()
     }
 
     func report(_ p: Post, reason: String) async throws {
