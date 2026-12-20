@@ -33,7 +33,7 @@ struct VolunteerScreen: View {
     @State private var pushTarget: PushTarget289? = nil
 
     var body: some View {
-        Screen("Volunteer", onBack: { nav.back() }) {
+        Screen("Volunteer", onBack: { nav.back() }, subtitle: sectionSubtitle("volunteer")) {
             GradientCard {
                 Text("Lend a hand").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("Events, iftar distribution, hospital visits and more. Tap \"I'll volunteer\" to join.")
@@ -205,7 +205,7 @@ struct GovtScreen: View {
     @State private var submitting = false
 
     var body: some View {
-        Screen("UAE Govt Announcements", onBack: { nav.back() }) {
+        Screen("UAE Govt Announcements", onBack: { nav.back() }, subtitle: sectionSubtitle("govt")) {
             Note("Updates from official UAE government sources. Each item links to the official page.")
             Pill(text: "Share an official announcement", filled: false, expand: true) { submitting = true }
             if session.state.isAdmin && !pending.items.isEmpty {
@@ -305,7 +305,7 @@ struct WalkersScreen: View {
     }
 
     var body: some View {
-        Screen("Walkers", onBack: { nav.back() }) {
+        Screen("Walkers", onBack: { nav.back() }, subtitle: sectionSubtitle("walkers")) {
             WalkersInterestedPill()   // 2.3.0 #52
             ChipRow(options: ["My steps", "Leaderboard", "Walking groups"], selected: tab) { tab = $0 }
             switch tab {

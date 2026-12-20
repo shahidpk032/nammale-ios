@@ -163,7 +163,8 @@ struct HomeScreen: View {
         var m: [String: Int] = [:]
         for p in vm.posts ?? [] {
             let t = Tabs.forCat(p.cat)
-            if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) && !l5.viewed(p.id) && p.posterUid != Graph.uid { m[t.key, default: 0] += 1 }
+            let isAutomated = p.isAuto || (p.x["adminAdded"] as? Bool) == true || (p.x["source"] as? String) == "job_portal" || (p.x["jobPortal"] as? Bool) == true || (p.x["externalJob"] as? Bool) == true || (p.x["localNews"] as? Bool) == true
+            if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) && !l5.viewed(p.id) && (isAutomated || p.posterUid != Graph.uid) { m[t.key, default: 0] += 1 }
         }
         m["volunteer"] = needs.items.filter { $0.createdAt > l5.lastOpened("volunteer") }.count
         m["govt"] = gov.items.filter { $0.publishedAt > l5.lastOpened("govt") }.count
@@ -264,7 +265,7 @@ struct HomeScreen: View {
         .onAppear { extraFeed.startPodcasts() }
         .onAppear { announcements.start(); polls.start() }   // 2.8.2 announcements, 2.8.3 polls
         .onDisappear { extraFeed.stopPodcasts() }
-        .task { await extraFeed.refresh() }
+        .task { await extraFeed.refresh(); Task { await OffHomeNudge294.maybeNotify() } }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
         .onReceive(vm.$posts) { snaps.update($0, cats: nil) }
     }
@@ -391,6 +392,8 @@ private struct CategoryList: View {
     @StateObject private var vm: FeedModel
     @State private var emirate = "All"
     @State private var group = "Any"
+    @State private var pickTag = "All"   // 2.9.4 Member Picks tag filter
+    @State private var travelDir = "All"   // 2.9.4 Senior Travel route filter
     @State private var jobTab = 0   // 2.8.4 Jobs page: 0 Jobs, 1 Job Seekers
     // 2.8.5 Knowledge (was Innovation): 0 Quran, 1 Hadith, 2 Tips (member posts), 3 Did you know
     @State private var knowTab = -1   // 2.8.7: -1 = Knowledge tiles
@@ -448,6 +451,8 @@ private struct CategoryList: View {
     private var shown: [Post]? {
         return vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
             && (cat != .jobs || JobsLogic.inTab(category: p.category, jobType: p.jobType, tab: jobTab))   // 2.8.4 Jobs | Job Seekers
+            && (cat != .memberPicks || pickTag == "All" || p.xs("pickCategory").caseInsensitiveCompare(pickTag) == .orderedSame)
+            && (cat != .seniorTravel || travelDir == "All" || p.xs("direction").ifBlank(p.xs("travelRoute")) == travelDir)
         }.sorted { a, b in
             // 19 Dec 2026 (Mohamed): every new post comes to the top in every category and "View all":
             // strictly newest first; pinned / important / same-emirate never lift an older post above a newer one.
@@ -463,7 +468,8 @@ private struct CategoryList: View {
 
     var body: some View {
         Screen(knowledge && knowTab >= 0 ? KnowledgeHub.labels[knowTab] : (cat?.label ?? "All posts"),
-               onBack: { if knowledge && knowTab >= 0 { knowTab = -1 } else { nav.back() } }, scroll: false) {   // 2.8.7
+               onBack: { if knowledge && knowTab >= 0 { knowTab = -1 } else { nav.back() } }, scroll: false,
+               subtitle: (knowledge && knowTab >= 0) ? nil : (cat?.subtitle ?? sectionSubtitle("all"))) {   // 2.8.7, 2.9.4
             ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -481,6 +487,18 @@ private struct CategoryList: View {
                             }
                         } }
                         if cat == .blood { ChipRow(options: ["Any"] + BLOOD_GROUPS, selected: group) { group = $0 } }
+                        if cat == .memberPicks {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(["All"] + MEMBER_PICK_TAGS, id: \.self) { tag in
+                                        ChoiceChip(text: tag, on: tag == pickTag) { pickTag = tag }
+                                    }
+                                }
+                            }
+                        }
+                        if cat == .seniorTravel {
+                            ChipRow(options: ["All", "UAE → Kerala", "Kerala → UAE"], selected: travelDir) { travelDir = $0 }
+                        }
                         if cat == .jobs { PillTabs(labels: ["Jobs", "Job Seekers"], index: jobTab) { jobTab = $0 } }   // 2.8.4 existing pill tabs
                         if cat == .jobs { Pill(text: "📄 Make my CV with AI", filled: false, expand: true) { nav.go(.cvMaker) } }   // 2.8.5
                         if cat == .demise {
@@ -632,13 +650,22 @@ struct PostDetailScreen: View {
                     Outbound.openMaps(lat, lng, label: p.cat == .demise ? p.xs("masjid") : p.xs("venue"))
                 }
             }
-            if !p.isAuto {
+            if p.cat == .memberPicks && p.status == "approved" {
+                Divider().background(Color.line)
+                MemberPickRecommendRow(p: p)
+            }
+            let showShare = p.cat == .news || p.cat == .jobs
+            if !p.isAuto || showShare {
                 Divider().background(Color.line)
                 let phone = Outbound.contactFor(p)
-                CallWhatsAppRow(onCall: { Outbound.call(phone) }, onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
-                                waLabel: p.cat == .demise ? "Condolence" : nil)
+                CallWhatsAppRow(
+                    onCall: { Outbound.call(phone) },
+                    onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
+                    waLabel: p.cat == .demise ? "Condolence" : nil,
+                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil
+                )
                 // 2.5.0: job with a contact email: opens Mail with an editable cover letter (nothing is sent automatically)
-                if p.cat == .jobs && Outbound.isEmail(p.xs("contactEmail")) && p.posterUid != Graph.uid {
+                if !p.isAuto && p.cat == .jobs && Outbound.isEmail(p.xs("contactEmail")) && p.posterUid != Graph.uid {
                     ApplyByEmailButton(p: p)   // 2.8.5: attach the app-made CV or a file from the phone
                 }
             }

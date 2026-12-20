@@ -1,3 +1,4 @@
+import UserNotifications
 import Foundation
 import FirebaseMessaging
 
@@ -71,6 +72,7 @@ enum SmartEngine290 {
         let next = Array((loadVisits(k, nowMs: nowMs) + [nowMs]).suffix(40))
         UserDefaults.standard.set(next.map(String.init).joined(separator: ","), forKey: "sm290_v_\(k)")
         syncTopics(nowMs: nowMs)
+        OffHomeNudge294.markCategoryOpened(k, nowMs: nowMs)
     }
 
     static func syncTopics(nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
@@ -139,5 +141,121 @@ enum SmartEngine290 {
         case Cat.businesses.rawValue, Cat.classifieds.rawValue: return bizTip
         default: return nil
         }
+    }
+}
+
+
+/// 2.9.4: Usage-based gentle nudge for off-Home categories.
+/// Strictly uses private on-device signals + Cloudflare ReadCache ONLY (zero Firebase/Firestore reads).
+enum OffHomeNudge294 {
+    struct Candidate {
+        let key: String
+        let route: String
+        let title: String
+        let body: String
+        let latestAt: Int64
+    }
+
+    static let cooldownMs: Int64 = 48 * 60 * 60 * 1000
+    static let offHomeCats: [(String, String, String)] = [
+        ("freebies", "cat/freebies", "Freebies"),
+        ("govt", "govt", "UAE Govt Announcements"),
+        ("member_picks", "cat/member_picks", "Member Picks"),
+        ("senior_travel", "cat/senior_travel", "Senior Travel"),
+        ("gems", "cat/gems", "Hidden Gems"),
+        ("carry", "cat/carry", "Carry for me"),
+        ("classifieds", "cat/classifieds", "Classifieds"),
+        ("innovation", "cat/innovation", "Knowledge"),
+        ("businesses", "cat/businesses", "Offers & Deals"),
+    ]
+
+    static func isQuietHours(nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Dubai") ?? .current
+        let h = cal.component(.hour, from: Date(timeIntervalSince1970: TimeInterval(nowMs) / 1000.0))
+        return h >= 22 || h < 7
+    }
+
+    static func markCategoryOpened(_ key: String, nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
+        let k = key.lowercased()
+        let d = UserDefaults.standard
+        d.set(nowMs, forKey: "nt294_open_" + k)
+        d.set(0, forKey: "nt294_ign_" + k)
+    }
+
+    static func pickBest(
+        candidates: [Candidate],
+        visitsByCat: [String: Int],
+        lastVisitedByCat: [String: Int64],
+        ignoredByCat: [String: Int],
+        sentTimestamps: [Int64],
+        nowMs: Int64,
+        inQuietHours: Bool
+    ) -> Candidate? {
+        guard SmartAntiSpam290.canDeliverAlert(sentTimestamps: sentTimestamps, nowMs: nowMs, inQuietHours: inQuietHours, ignoredStreak: 0) else { return nil }
+        let eligible = candidates.filter { c in
+            let ign = ignoredByCat[c.key] ?? 0
+            let lastV = lastVisitedByCat[c.key] ?? 0
+            return ign < 2 && c.latestAt > lastV && (nowMs - lastV) >= cooldownMs
+        }
+        return eligible.max { a, b in
+            let va = visitsByCat[a.key] ?? 0
+            let vb = visitsByCat[b.key] ?? 0
+            return va != vb ? va < vb : a.latestAt < b.latestAt
+        }
+    }
+
+    /// Checks Cloudflare ReadCache ONLY (0 Firestore reads) and schedules one gentle local nudge if eligible.
+    @MainActor
+    static func maybeNotify(nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) async {
+        if isQuietHours(nowMs: nowMs) { return }
+        let d = UserDefaults.standard
+        let cutoff = nowMs - 14 * 24 * 60 * 60 * 1000
+        let sent = (d.string(forKey: "nt294_sent_ts") ?? "")
+            .split(separator: ",").compactMap { Int64($0) }.filter { $0 >= cutoff && $0 <= nowMs }
+        guard SmartAntiSpam290.canDeliverAlert(sentTimestamps: sent, nowMs: nowMs, inQuietHours: false, ignoredStreak: 0) else { return }
+
+        // Strictly Cloudflare ReadCache only — zero Firestore reads.
+        let cachedPosts = await ReadCache.posts() ?? []
+        let cachedGovt = await ReadCache.govt() ?? []
+        if cachedPosts.isEmpty && cachedGovt.isEmpty { return }
+
+        var visits: [String: Int] = [:]
+        var lastVis: [String: Int64] = [:]
+        var ignored: [String: Int] = [:]
+        var cands: [Candidate] = []
+
+        for (key, route, label) in offHomeCats {
+            let vList = (d.string(forKey: "nt290_v_" + key) ?? "")
+                .split(separator: ",").compactMap { Int64($0) }.filter { $0 >= cutoff && $0 <= nowMs }
+            visits[key] = vList.count
+            let opened = Int64(d.object(forKey: "nt294_open_" + key) as? Int64 ?? 0)
+            lastVis[key] = max(opened, vList.max() ?? 0)
+            ignored[key] = d.integer(forKey: "nt294_ign_" + key)
+
+            if key == "govt" {
+                if let newest = cachedGovt.max(by: { $0.publishedAt < $1.publishedAt }), newest.publishedAt > 0 {
+                    cands.append(Candidate(key: key, route: route, title: "New in UAE Govt Announcements", body: String(newest.title.prefix(90)), latestAt: newest.publishedAt))
+                }
+            } else {
+                if let newest = cachedPosts.filter({ $0.category == key && $0.status == "approved" }).max(by: { $0.createdAt < $1.createdAt }), newest.createdAt > 0 {
+                    cands.append(Candidate(key: key, route: route, title: "Fresh in \(label)", body: String(newest.title.prefix(90)), latestAt: newest.createdAt))
+                }
+            }
+        }
+
+        guard let pick = pickBest(candidates: cands, visitsByCat: visits, lastVisitedByCat: lastVis, ignoredByCat: ignored, sentTimestamps: sent, nowMs: nowMs, inQuietHours: false) else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = pick.title
+        content.body = pick.body
+        content.sound = .default
+        content.userInfo = ["route": pick.route]
+        let req = UNNotificationRequest(identifier: "nt294_nudge_" + pick.key, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false))
+        try? await UNUserNotificationCenter.current().add(req)
+
+        let nextSent = (sent + [nowMs]).suffix(20)
+        d.set(nextSent.map(String.init).joined(separator: ","), forKey: "nt294_sent_ts")
+        d.set((ignored[pick.key] ?? 0) + 1, forKey: "nt294_ign_" + pick.key)
     }
 }

@@ -140,7 +140,7 @@ struct SchoolScreen: View {
     }
 
     var body: some View {
-        Screen("School", onBack: { nav.back() }) {
+        Screen("School", onBack: { nav.back() }, subtitle: sectionSubtitle("school")) {
             PillTabs(labels: ["Books", "Uniforms", "Pick-up & drop"], index: tab) { tab = $0 }
             // 2.8.0: Home Tuition and Madrasa posts (same pill style)
             HStack(spacing: 8) {
@@ -271,7 +271,7 @@ struct LadiesScreen: View {
 
     var body: some View {
         let allowed = Access.canSeeLadies()
-        Screen("Ladies Only", onBack: { nav.back() }) {
+        Screen("Ladies Only", onBack: { nav.back() }, subtitle: sectionSubtitle("ladies")) {
             if !allowed {
                 NtCard {
                     HStack(spacing: 0) {

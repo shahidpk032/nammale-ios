@@ -46,6 +46,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     /// 2.0.5: true when the post went live at once (general post)
     @Published var published = false
     @Published var limitReached = false
+    @Published var adminExpiryChoice = "Default"   // 2.9.4 admin custom expiry on create
+    @Published var adminExpiryMs: Int64? = nil
 
     private var started = false
     private var recorder: AVAudioRecorder?
@@ -291,6 +293,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .carpoolOffer: return "Ride offered: \(f("carpoolFrom").trimmed) to \(f("carpoolTo").trimmed) at \(f("carpoolTime").trimmed)"
         case .hajj: return "\(f("tripType").ifBlank("Umrah")) on \(f("travelDate").trimmed)"   // 2.8.5
         case .carry: return "\(f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) on \(f("travelDate").trimmed)"
+        case .seniorTravel: return "\(f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) \(f("flightNumber").trimmed) on \(f("travelDate").trimmed)"
         case .carpoolRequest: return "Anyone going from \(f("carpoolFrom").trimmed) to \(f("carpoolTo").trimmed) at \(f("carpoolTime").trimmed)?"
         default: return ""
         }
@@ -317,6 +320,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .carpoolRequest: keys = ["carpoolFrom", "carpoolTo", "carpoolTime", "carpoolDays", "carpoolFor", "seatsNeeded"]
         case .hajj: keys = ["tripType", "travelDate", "groupName"]   // 2.8.5
         case .carry: keys = ["direction", "travelDate", "airports", "canCarry"]
+        case .seniorTravel: keys = ["direction", "flightNumber", "airports", "travelDate"]
+        case .memberPicks: keys = ["pickCategory"]
+        case .freebies: keys = ["eventDate"]
         case .gems: keys = ["mapsUrl", "price"]   // 2.8.7
         default: keys = []
         }
@@ -418,18 +424,19 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     }
                 }
 
-                let dateMs: Int64? = self.cat == .events ? parseDate(self.f("eventDate"))
+                let dateMs: Int64? = (self.cat == .events || self.cat == .freebies) ? parseDate(self.f("eventDate"))
                     : self.cat == .ladiesDiscount ? parseDate(self.f("validity"))
-                    : self.cat.isTravel ? parseDate(self.f("travelDate")) : nil   // 2.8.5
+                    : self.cat.isTravel ? parseDate(self.f("travelDate")) : nil   // 2.8.5, 2.9.4
+                let customExp: Int64? = (Graph.isAdmin && self.adminExpiryChoice != "Default") ? self.adminExpiryMs : nil
+                if customExp != nil { x["adminExpiry"] = true }
                 let post = Post(
                     id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.details,
                     area: self.area, emirate: self.emirate, priority: ((self.urgent && Graph.isAdmin) || self.cat == .demise) ? "urgent" : "normal",
                     lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: Phone.normalise(self.phone),
                     aiFlagged: !duplicateOf.isBlank || self.spamScore >= 0.6,
                     aiDuplicateOf: duplicateOf, aiSpamScore: self.spamScore,
-                    // 2.8.4: a Job Seeker post stays until they get a job (the Worker asks every 30 days)
-                    expiresAt: self.cat == .jobs && self.f("jobType") == JobsLogic.seeker ? Expiry.NEVER_MS
-                        : Graph.posts.expiryFor(self.cat, dateMs: dateMs),
+                    // 2.9.4: admin custom expiry overrides default; otherwise 5 days (Committee 2d, Member Picks 30d, Travel/Events/Freebies date)
+                    expiresAt: customExp ?? Graph.posts.expiryFor(self.cat, dateMs: dateMs),
                     x: x, audience: NotifyRules.audienceFor(self.cat, emirate: self.emirate, area: self.area, x: x)
                 )
                 // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
@@ -477,6 +484,7 @@ struct CreatePostScreen: View {
     @EnvironmentObject var session: Session
     @StateObject private var vm = CreatePostModel()
     @State private var photoItem: PhotosPickerItem? = nil
+    @State private var showAdminExpiryPicker = false   // 2.9.4 admin custom expiry on create
 
     /// 2.3.0 #46 duplicate warning
     private func dupAlertView(_ d: DupInfo) -> Alert {
@@ -594,6 +602,42 @@ struct CreatePostScreen: View {
                 if !goesLive && !session.state.isAdmin {
                     Note(session.state.user?.needsApproval == true ? "Your next post will be checked by FCB Dubai before it goes live."
                          : "This kind of post is checked by FCB Dubai before it goes live.")
+                }
+                if session.isAdmin && vm.editId == nil {
+                    NtCard {
+                        Text("Post duration (Admin)").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(["Default", "2 days", "5 days", "10 days", "30 days", "Pick date", "No expiry"], id: \.self) { ch in
+                                    ChoiceChip(text: ch, on: vm.adminExpiryChoice == ch) {
+                                        let now = nowMs()
+                                        let day = Expiry.DAY
+                                        switch ch {
+                                        case "Default": vm.adminExpiryChoice = ch; vm.adminExpiryMs = nil
+                                        case "2 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 2 * day
+                                        case "5 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 5 * day
+                                        case "10 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 10 * day
+                                        case "30 days": vm.adminExpiryChoice = ch; vm.adminExpiryMs = now + 30 * day
+                                        case "No expiry": vm.adminExpiryChoice = ch; vm.adminExpiryMs = Expiry.NEVER_MS
+                                        case "Pick date": showAdminExpiryPicker = true
+                                        default: break
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if vm.adminExpiryChoice == "Pick date", let ms = vm.adminExpiryMs {
+                            Note("Shows until: \(fmtDateTime(ms))")
+                        } else if vm.adminExpiryChoice == "No expiry" {
+                            Note("This post will stay live with no expiry.")
+                        }
+                    }
+                    .sheet(isPresented: $showAdminExpiryPicker) {
+                        ShowUntilSheet(current: vm.adminExpiryMs) { ms in
+                            if let ms = ms { vm.adminExpiryChoice = "Pick date"; vm.adminExpiryMs = ms }
+                            else { vm.adminExpiryChoice = "No expiry"; vm.adminExpiryMs = Expiry.NEVER_MS }
+                        }
+                    }
                 }
                 PrimaryButton(goesLive ? (vm.editId != nil ? "Save" : "Post now")
                               : vm.editId != nil ? "Save and send for approval" : "Send for approval",
@@ -738,6 +782,26 @@ private struct CategoryFields: View {
             F("airports", "Flight route (e.g. DXB to CCJ)")
             F("canCarry", "What you can carry (small parcels, documents…)")
             Note("Free help only, no payments. Members contact you on WhatsApp. This post stays inside Carry for me (not on Home) and disappears on your travel date.")
+        case .memberPicks:   // 2.9.4 Member Picks (30d expiry, hidden from Home)
+            Text("Category").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(MEMBER_PICK_TAGS, id: \.self) { tag in
+                        ChoiceChip(text: tag, on: vm.f("pickCategory").ifBlank("Doctors") == tag) { vm.setX("pickCategory", tag) }
+                    }
+                }
+            }
+            if vm.f("pickCategory") == "Other" { F("pickCategory", "Custom category (e.g. Baker, Plumber, Lawyer)") }
+            Note("Recommend any trusted service, shop, doctor or place in the UAE. Stays live for 30 days inside Help & Volunteer > Member Picks.")
+        case .seniorTravel:   // 2.9.4 Senior Travel (expires on travel date, hidden from Home)
+            ChipRow(options: TravelLogic.CARRY_DIRECTIONS, selected: vm.f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) { vm.setX("direction", $0) }
+            F("flightNumber", "Airline & flight number (e.g. Air India Express IX 344)")
+            F("airports", "Airports (e.g. DXB → CCJ)")
+            F("travelDate", "Travel date (YYYY-MM-DD, required)")
+            Note("Find a fellow member on the same flight to assist elderly parents or first-time travellers. Disappears automatically on the travel date.")
+        case .freebies:   // 2.9.4 Freebies optional end date
+            F("eventDate", "End date (YYYY-MM-DD, optional)")
+            Note("Free items, giveaways or free events. Stays inside Market > Freebies (not on Home).")
         case .gems:   // 2.8.7 Hidden Gems: title = place name, description = what is there; photo optional
             F("price", "Entry price or ticket (e.g. AED 25, or Free)")
             F("mapsUrl", "Google Maps link (optional)")

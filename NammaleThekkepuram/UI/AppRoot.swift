@@ -35,6 +35,7 @@ enum Route: Hashable {
     // 2.8.5 Knowledge reader pages (no ad banner) and the Jobs CV maker
     case knowledgeSurah(Int, Int), knowledgeHadith(String, String), cvMaker
     case uaeGuide   // 2.8.6 New to the UAE starter guide (Help & Volunteer; keeps the bottom banner)
+    case where2Live   // 2.9.4 Where to Live UAE in-app web (no bottom AdMob banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
     var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
@@ -102,6 +103,7 @@ enum Route: Hashable {
         case "carpool": return .carpool
         case "volunteer": return .volunteer
         case "uaeguide": return .uaeGuide   // 2.8.6
+        case "where2live": return .where2Live   // 2.9.4
         case "govt": return .govt
         case "walkers": return .walkers
         case "funtime": return .funtime
@@ -413,6 +415,7 @@ struct RouteView: View {
         case .eventAttendees(let id): EventAttendeesScreen(postId: id)
         case .volunteer: VolunteerScreen()
         case .uaeGuide: UaeGuideScreen()   // 2.8.6
+        case .where2Live: Where2LiveScreen()   // 2.9.4
         case .govt: GovtScreen()
         case .walkers: WalkersScreen()
         case .funtime: FuntimeScreen()

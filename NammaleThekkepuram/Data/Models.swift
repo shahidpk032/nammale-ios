@@ -285,6 +285,7 @@ struct Post: Identifiable {
     /// 2.0.4: add new category keys here (and in Android's Post.CATEGORY_KEYS) so they load and save.
     static let categoryKeys: [String] = [
         "mapsUrl", "price",   // 2.8.7 Hidden Gems places
+        "pickCategory", "flightNumber", "airline", "travelRoute", "adminExpiry",   // 2.9.4
         "bloodGroup", "hospital", "unitsNeeded", "rent", "roomType", "filled", "role", "company", "skills",
         "eventDate", "registrationLastDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
         "shop", "offer", "validity", "ladiesCategory",

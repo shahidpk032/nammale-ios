@@ -259,7 +259,7 @@ struct PostDetail205: View {
             // the poster: resolve, extend (max twice = 30 days), let it go
             // 2.2.1: hidden on Demise News and whenever there is no button to show
             if mine && p.cat != .demise && ["approved", "expired"].contains(p.status) && !p.closed
-                && ((p.cat.canResolve && !p.resolved) || (!p.noExpiry && (p.daysLeft() ?? 0) <= 3) || (p.stillPingAt > 0 && p.stillOpenAt < p.stillPingAt)) {
+                && ((p.cat.canResolve && !p.resolved) || (!p.noExpiry && !p.cat.isTravel) || (p.stillPingAt > 0 && p.stillOpenAt < p.stillPingAt)) {
                 NtCard {
                     Heading("Keep or close")
                     StillAvailableActions(p: p, onGone: onGone)
@@ -270,17 +270,17 @@ struct PostDetail205: View {
                     if p.cat.canResolve && !p.resolved {
                         Pill(text: "Mark as resolved", filled: false, expand: true) { launch { try? await Graph.engage.resolve(p) } }
                     }
-                    if !p.noExpiry && (left ?? 0) <= 3 {
+                    if !p.noExpiry && !p.cat.isTravel {
                         let canExtend = p.extendCount < Expiry.MAX_EXTENDS || isAdmin
                         HStack(spacing: 10) {
-                            Pill(text: "Extend 10 days", filled: true, enabled: canExtend, expand: true) {
+                            Pill(text: "Extend 5 days", filled: true, enabled: canExtend, expand: true) {
                                 launch {
                                     do { try await Graph.engage.extend(p) } catch { Toast.show("Could not extend. Please try again.") }
                                 }
                             }
                             Pill(text: "Let it go", filled: false, expand: true) { launch { try? await Graph.posts.close(p); onGone() } }
                         }
-                        if !canExtend { Note("A post can be extended twice (30 days in all). Ask FCB Dubai if it needs longer.") }
+                        if !canExtend { Note("A post can be extended once (+5 days, 10 days in all). Ask FCB Dubai if it needs longer.") }
                     }
                 }
             }

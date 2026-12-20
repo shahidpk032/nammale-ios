@@ -81,7 +81,7 @@ struct FlightsScreen: View {
     }
 
     var body: some View {
-        Screen("Flights", onBack: { nav.back() }) {
+        Screen("Flights", onBack: { nav.back() }, subtitle: sectionSubtitle("flights")) {
             ChipRow(options: FLIGHT_ORIGINS.map { $0.chip }, selected: FLIGHT_ORIGINS.first { $0.code == from }?.chip) { c in
                 if let o = FLIGHT_ORIGINS.first(where: { $0.chip == c }) {
                     from = o.code; Graph.local.flightOrigin = o.code; vm.watch(o.code)

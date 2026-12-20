@@ -1,3 +1,4 @@
+import WebKit
 import SwiftUI
 import UIKit
 
@@ -146,5 +147,124 @@ struct DeviceShakeModifier: ViewModifier {
 extension View {
     func onDeviceShake(perform action: @escaping () -> Void) -> some View {
         self.modifier(DeviceShakeModifier(action: action))
+    }
+}
+
+
+// =====================================================================================
+// 2.9.4: Where to Live UAE (Rooms & Rides entry card + in-app WKWebView, 0 Firebase reads)
+// =====================================================================================
+struct Where2LiveEntryCard: View {
+    let onClick: () -> Void
+    var body: some View {
+        NtCard(onClick: onClick) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(Color(argb: 0xFF7FDCFD)).frame(width: 48, height: 48)
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundColor(Color(argb: 0xFF20025A))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Where to Live UAE").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                    Text("Find affordable UAE areas by salary & rent").font(.system(size: 12)).foregroundColor(.muted).lineLimit(2)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.muted)
+            }
+        }
+    }
+}
+
+struct Where2LiveScreen: View {
+    @EnvironmentObject var nav: Nav
+    @State private var loading = true
+    @State private var webRef: WKWebView? = nil
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button(action: {
+                    if let w = webRef, w.canGoBack { w.goBack() } else { nav.back() }
+                }) {
+                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.indigo).frame(width: 48, height: 48)
+                }.accessibilityLabel("Back")
+                Text("Where to Live UAE").font(.system(size: 19, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .background(Color(argb: 0xFFF7F4FC))
+            if loading { ProgressView().progressViewStyle(.linear).tint(.indigo) }
+            Where2LiveWebView(loading: $loading, webRef: $webRef)
+        }
+        .background(Color.white)
+        .fab(Route?.none)
+    }
+}
+
+private struct Where2LiveWebView: UIViewRepresentable {
+    @Binding var loading: Bool
+    @Binding var webRef: WKWebView?
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let wv = WKWebView()
+        wv.navigationDelegate = context.coordinator
+        wv.allowsBackForwardNavigationGestures = true
+        if let u = URL(string: "https://where2liveuae.com") { wv.load(URLRequest(url: u)) }
+        DispatchQueue.main.async { self.webRef = wv }
+        return wv
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    class Coordinator: NSObject, WKNavigationDelegate {
+        let parent: Where2LiveWebView
+        init(_ parent: Where2LiveWebView) { self.parent = parent }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            DispatchQueue.main.async { self.parent.loading = false }
+            let js = "(function(){try{var els=document.querySelectorAll('div,section,aside,header');for(var i=0;i<els.length;i++){var t=(els[i].innerText||'').trim();if(t.indexOf('Install Where2Live UAE app')!==-1&&t.length<120){els[i].style.display='none';}}}catch(e){}})();"
+            webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+}
+
+// =====================================================================================
+// 2.9.4: Member Picks Recommend row (uses existing reactions.like — 0 extra reads)
+// =====================================================================================
+struct MemberPickRecommendRow: View {
+    let p: Post
+    @State private var mine: Bool
+    @State private var count: Int
+
+    init(p: Post) {
+        self.p = p
+        _mine = State(initialValue: Reactions.mine(p.id) == "like")
+        _count = State(initialValue: p.reactions["like"] ?? 0)
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(count == 1 ? "👍 Recommended by 1 member" : (count > 1 ? "👍 Recommended by \(count) members" : "👍 Be the first to recommend"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.indigo)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button(action: {
+                let next = !mine
+                mine = next
+                count = max(0, count + (next ? 1 : -1))
+                Task { try? await Reactions.set(p, next ? "like" : nil) }
+            }) {
+                Text(mine ? "✓ Recommended" : "👍 Recommend")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(mine ? .white : .indigo)
+                    .lineLimit(1)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(mine ? Color.indigo : Color.lavenderChip))
+            }.buttonStyle(.plain)
+        }
     }
 }

@@ -41,6 +41,8 @@ extension Outbound {
         case .carry: body = "I saw your Carry for me post \(t) \(app). Could you help me carry a small item? Please let me know."
         case .gems: body = "I saw your Hidden Gems place \(t) \(app). Thanks for sharing, I would like to know more."   // 2.8.7
         case .freebies: body = "I saw your freebie post \(t). Is it still available?"   // 2.9.0
+        case .memberPicks: body = "I saw your Member Picks recommendation \(t) and would like to know more."   // 2.9.4
+        case .seniorTravel: body = "I saw your Senior Travel flight companion post \(t). I may be able to help or connect."   // 2.9.4
         case .demise: body = ""
         }
         // next build: job applications (Jobs and Job Seekers WhatsApp) never mention the app and carry no app link

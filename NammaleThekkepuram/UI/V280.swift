@@ -137,7 +137,9 @@ enum V280Groups {
                                 Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
                                 Tile(label: "Hajj & Umrah", emoji: Cat.hajj.emoji, tint: Cat.hajj.tint, route: "cat/hajj"),   // 2.8.5
                                 Tile(label: Cat.carry.label, emoji: Cat.carry.emoji, tint: Cat.carry.tint, route: "cat/carry"),
-                                Tile(label: "New to the UAE", emoji: "🧭", tint: .sky, route: "uaeguide")]   // 2.8.6
+                                Tile(label: "New to the UAE", emoji: "🧭", tint: .sky, route: "uaeguide"),   // 2.8.6
+                                Tile(label: "Member Picks", emoji: Cat.memberPicks.emoji, tint: Cat.memberPicks.tint, route: "cat/member_picks"),   // 2.9.4
+                                Tile(label: "Senior Travel", emoji: Cat.seniorTravel.emoji, tint: Cat.seniorTravel.tint, route: "cat/senior_travel")]   // 2.9.4
         case "roomsrides": return [Tile(label: "Rooms", emoji: Cat.rooms.emoji, tint: Cat.rooms.tint, route: "cat/rooms"),
                                    Tile(label: "Rides", emoji: Cat.carpoolOffer.emoji, tint: .yellow, route: "carpool")]
         case "funfit": return [Tile(label: "Fun", emoji: "🎯", tint: .yellow, route: "funtime"),
@@ -154,10 +156,10 @@ enum V280Groups {
         switch r {
         case .supermarket, .flyer: return "market"
         case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
-            switch id { case "businesses", "freebies": return "market"; case "help", "hajj", "carry": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
+            switch id { case "businesses", "freebies": return "market"; case "help", "hajj", "carry", "member_picks", "senior_travel": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
         case .history, .diaries, .podcast: return "ourthekkepuram"
         case .volunteer, .uaeGuide: return "helpvol"   // 2.8.6
-        case .carpool: return "roomsrides"
+        case .carpool, .where2Live: return "roomsrides"
         case .funtime, .walkers, .sports: return "funfit"
         default: return nil
         }
@@ -165,15 +167,17 @@ enum V280Groups {
 }
 
 /// Unread counts per tab (same rule as the Home grid).
-@MainActor func v280Unread(posts: [Post], needs: [VolunteerNeed], gov: [GovItem]) -> [String: Int] {
+@MainActor func v280Unread(posts: [Post], needs: [VolunteerNeed], gov: [GovItem], pods: [Episode] = []) -> [String: Int] {
     let l5 = Graph.local205
     var m: [String: Int] = [:]
     for p in posts {
         let t = Tabs.forCat(p.cat)
-        if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) && !l5.viewed(p.id) && p.posterUid != Graph.uid { m[t.key, default: 0] += 1 }
+        let isAutomated = p.isAuto || (p.x["adminAdded"] as? Bool) == true || (p.x["source"] as? String) == "job_portal" || (p.x["jobPortal"] as? Bool) == true || (p.x["externalJob"] as? Bool) == true || (p.x["localNews"] as? Bool) == true
+        if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) && !l5.viewed(p.id) && (isAutomated || p.posterUid != Graph.uid) { m[t.key, default: 0] += 1 }
     }
     m["volunteer"] = needs.filter { $0.createdAt > l5.lastOpened("volunteer") }.count
     m["govt"] = gov.filter { $0.publishedAt > l5.lastOpened("govt") }.count
+    m["podcast"] = pods.filter { $0.createdAt > l5.lastOpened("podcast") }.count
     return m
 }
 
@@ -210,7 +214,7 @@ struct GroupScreen: View {
     var body: some View {
         let tiles = V280Groups.children(key)
         let counts: [String: Int] = { _ = opened; return v280Unread(posts: vm.posts ?? [], needs: needs.items, gov: []) }()
-        Screen(V280Groups.title(key), onBack: { nav.back() }) {
+        Screen(V280Groups.title(key), onBack: { nav.back() }, subtitle: sectionSubtitle(key)) {
             // 2.8.7: more than 5 tiles (Fun & Fitness with Hidden Gems) wrap 4 per row, like the Home grid
             let rows: [[Tile]] = tiles.count > 5 ? stride(from: 0, to: tiles.count, by: 4).map { Array(tiles[$0..<min($0 + 4, tiles.count)]) } : [tiles]
             VStack(spacing: 4) {
@@ -225,6 +229,9 @@ struct GroupScreen: View {
                     }
                 }
             }.padding(.horizontal, -4).padding(.top, 8)
+            if key == "roomsrides" {
+                Where2LiveEntryCard { nav.go("where2live") }
+            }
         }
         .fab(Route?.none)
         .onAppear { opened += 1 }
@@ -298,7 +305,7 @@ struct SportsScreen: View {
         let me = Graph.uid ?? ""
         let shown = list.items.filter { filter == "All" || $0.game == filter.lowercased() }
             .sorted { $0.createdAt > $1.createdAt }   // 19 Dec 2026 (Mohamed): newest posted first (was same emirate, then game time)
-        Screen("Sports", onBack: { nav.back() }) {
+        Screen("Sports", onBack: { nav.back() }, subtitle: sectionSubtitle("sports")) {
             NtCard {
                 Heading("Play together")
                 Note("Cricket, football, badminton and more. Post a game with the time and place, and members can join. A fee, if any, is shown for information only. The app never takes payments.")

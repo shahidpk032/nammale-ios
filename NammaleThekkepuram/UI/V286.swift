@@ -177,7 +177,7 @@ struct UaeGuideScreen: View {
     @EnvironmentObject var nav: Nav
     @State private var done: Set<String> = UaeGuide.done()
     var body: some View {
-        Screen("New to the UAE", onBack: { nav.back() }) {
+        Screen("New to the UAE", onBack: { nav.back() }, subtitle: sectionSubtitle("uaeguide")) {
             GradientCard {
                 Text("New to the UAE").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("യുഎഇയിൽ പുതുതായി എത്തിയവർക്കുള്ള ചെക്ക്‌ലിസ്റ്റ്").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))

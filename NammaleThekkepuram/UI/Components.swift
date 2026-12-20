@@ -125,12 +125,13 @@ struct Screen<Content: View, Actions: View>: View {
     let title: String
     var onBack: (() -> Void)?
     var scroll: Bool = true
+    var subtitle: String? = nil
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
 
-    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true,
+    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil,
          @ViewBuilder actions: @escaping () -> Actions, @ViewBuilder content: @escaping () -> Content) {
-        self.title = title; self.onBack = onBack; self.scroll = scroll; self.actions = actions; self.content = content
+        self.title = title; self.onBack = onBack; self.scroll = scroll; self.subtitle = subtitle; self.actions = actions; self.content = content
     }
 
     var body: some View {
@@ -142,7 +143,12 @@ struct Screen<Content: View, Actions: View>: View {
                         Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.indigo).frame(width: 48, height: 48)
                     }.accessibilityLabel("Back")
                 } else { Spacer().frame(width: 8) }
-                Text(title).font(.system(size: 20, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 20, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
+                    if let sub = subtitle, !sub.isBlank {
+                        Text(sub).font(.system(size: 12)).foregroundColor(.muted).lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 0)
                 actions()
             }.padding(.horizontal, 8)
@@ -178,8 +184,8 @@ struct Screen<Content: View, Actions: View>: View {
 }
 
 extension Screen where Actions == EmptyView {
-    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, @ViewBuilder content: @escaping () -> Content) {
-        self.init(title, onBack: onBack, scroll: scroll, actions: { EmptyView() }, content: content)
+    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, onBack: onBack, scroll: scroll, subtitle: subtitle, actions: { EmptyView() }, content: content)
     }
 }
 
@@ -235,10 +241,20 @@ struct CallWhatsAppRow: View {
     let onWhatsApp: () -> Void
     /// 2.0.4: "Condolence" on Demise News
     var waLabel: String? = nil
+    /// 2.9.4: Equal-width Share pill on News & Job posts
+    var onShare: (() -> Void)? = nil
     var body: some View {
-        HStack(spacing: 10) {
-            Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
-            Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, onClick: onWhatsApp)
+        if let onShare = onShare {
+            HStack(spacing: 8) {
+                Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
+                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, onClick: onWhatsApp)
+                Pill(text: "Share", icon: "square.and.arrow.up", filled: false, expand: true, onClick: onShare)
+            }
+        } else {
+            HStack(spacing: 10) {
+                Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
+                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, onClick: onWhatsApp)
+            }
         }
     }
 }
@@ -285,6 +301,8 @@ func postFacts(_ p: Post) -> String {
     case .schoolUniform: parts = [p.xs("school"), opt(p.xs("size")) { "Size \($0)" }, p.xs("condition"), p.xs("mode")]
     case .hajj: parts = [p.xs("tripType"), opt(p.xs("travelDate")) { "Travel \($0)" }, p.xs("groupName")]   // 2.8.5
     case .gems: parts = [opt(p.xs("price")) { "Entry: \($0)" }, p.xs("mapsUrl")]   // 2.8.7
+    case .seniorTravel: parts = [p.xs("direction").ifBlank(p.xs("travelRoute")), p.xs("flightNumber"), p.xs("airports"), p.xs("travelDate")]   // 2.9.4
+    case .memberPicks: parts = [p.xs("pickCategory")]   // 2.9.4
     case .carry: parts = [p.xs("direction"), opt(p.xs("travelDate")) { "Travel \($0)" }, p.xs("airports"), p.xs("canCarry")]
     case .schoolTuition, .schoolMadrasa: parts = [p.xs("subject"), p.xs("madrasaName"), p.xs("grade"), p.xs("ages"), p.xs("timings")]   // 2.8.0
     case .carpoolOffer, .carpoolRequest:
@@ -337,12 +355,19 @@ struct PostCard: View {
             if showStatus, let s = statusLabel(p) { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             // 2.0.5: days left, seen by, Ameen (Demise), save
             if p.status == "approved" { PostFooterLine(p: p) }
-            if p.status == "approved" { ReactionBar(p: p) }   // 2.2.1 emoji reactions
-            // 2.0.7: auto news has no member contact, so no Call / WhatsApp
-            if !p.isAuto {
+            if p.status == "approved" {
+                if p.cat == .memberPicks { MemberPickRecommendRow(p: p) } else { ReactionBar(p: p) }
+            }
+            let showShare = p.cat == .news || p.cat == .jobs
+            // 2.9.4: News & Job posts always show 3 equal pills (Call, WhatsApp, Share), including automated posts
+            if !p.isAuto || showShare {
                 Divider().background(Color.line)
-                // 2.0.4: on Demise News the WhatsApp button sends the condolence message to the relative
-                CallWhatsAppRow(onCall: onCall, onWhatsApp: onWhatsApp, waLabel: p.cat == .demise ? "Condolence" : nil)
+                CallWhatsAppRow(
+                    onCall: onCall,
+                    onWhatsApp: onWhatsApp,
+                    waLabel: p.cat == .demise ? "Condolence" : nil,
+                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil
+                )
             }
         }
     }

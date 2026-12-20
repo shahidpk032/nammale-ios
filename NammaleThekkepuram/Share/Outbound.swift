@@ -90,6 +90,40 @@ enum Outbound {
         UIApplication.shared.open(u)
     }
 
+    /// 2.9.4: Share message for News & Job posts via WhatsApp, with title, location, details, link and app store links.
+    static func whatsAppShareText(_ p: Post) -> String {
+        var lines: [String] = []
+        let icon = p.cat == .jobs ? "💼" : "📰"
+        lines.append("\(icon) *\(p.title.trimmed)*")
+        if p.cat == .jobs {
+            let co = p.xs("company").trimmed
+            if !co.isBlank { lines.append("🏢 \(co)") }
+        }
+        let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
+        if !place.isBlank { lines.append("📍 \(place)") }
+        let body = p.description.trimmed
+        if !body.isBlank {
+            lines.append("")
+            lines.append(body.count > 600 ? String(body.prefix(597)).trimmed + "..." : body)
+        }
+        let email = p.xs("contactEmail").trimmed
+        if p.cat == .jobs && !email.isBlank { lines.append("Email: \(email)") }
+        let link = p.xs("link").trimmed
+        if !link.isBlank {
+            lines.append("")
+            let src = p.xs("sourceName").trimmed
+            lines.append(src.isBlank ? "More details: \(link)" : "More details (\(src)): \(link)")
+        }
+        lines.append("")
+        lines.append("Shared from NAMMALE THEKKEPURAM")
+        lines.append("Android: \(Links.play)")
+        lines.append("iPhone: \(Graph.config.appStoreUrl.ifBlank(Links.appStore))")
+        return lines.joined(separator: "\n")
+    }
+
+    /// 2.9.4: Opens WhatsApp to share a News or Job post with a friend or group (always active, even without poster phone).
+    static func shareToWhatsApp(_ p: Post) { whatsAppGroup(whatsAppShareText(p)) }
+
     /// Post summary for a WhatsApp group, with the app link.
     static func summaryFor(_ p: Post) -> String {
         var lines = ["*\(p.cat.label)\(p.cat == .demise ? " · IMPORTANT" : (p.isUrgent ? " · URGENT" : ""))*", p.title]

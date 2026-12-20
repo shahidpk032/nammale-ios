@@ -315,7 +315,7 @@ struct BusinessSearchScreen: View {
             (type != "Other" || !BUSINESS_TYPES.contains(b.businessType)) &&
             (query.isBlank || [b.businessName, b.businessType, b.area].contains { $0.localizedCaseInsensitiveContains(query.trimmed) })
         }
-        Screen("Our Businesses", onBack: { nav.back() }) {
+        Screen("Our Businesses", onBack: { nav.back() }, subtitle: sectionSubtitle("biz")) {
             NtCard {
                 Dropdown(label: "Business type", value: type, options: ["All types"] + BUSINESS_TYPES) { type = $0 }
                 Field("Search by name or area", $query)

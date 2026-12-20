@@ -73,6 +73,9 @@ func tileSymbol(_ route: String) -> String {
     case "dua": return "book.fill"   // 2.5.0 #92
     case "podcast": return "mic.fill"   // 2.5.0 #93
     case "uaeguide": return "safari.fill"   // 2.8.6 New to the UAE
+    case "cat/member_picks": return "hand.thumbsup.fill"   // 2.9.4 Member Picks
+    case "cat/senior_travel": return "airplane"   // 2.9.4 Senior Travel
+    case "where2live": return "mappin.and.ellipse"   // 2.9.4 Where to Live UAE
     case "tools": return "wrench.and.screwdriver.fill"   // 2.8.3 Fun & Fitness tiles moved from More
     case "match": return "person.2.fill"
     default: return "star.fill"
@@ -396,7 +399,7 @@ struct HistoryScreen: View {
             return Memory(id: d.documentID, uid: x.str("uid"), name: x.str("name"), title: x.str("title"), story: x.str("story"), year: x.str("year")) }
     }
     var body: some View {
-        Screen("History of Thekkepuram", onBack: { nav.back() }) {
+        Screen("History of Thekkepuram", onBack: { nav.back() }, subtitle: sectionSubtitle("history")) {
             GradientCard {
                 Text("Our Thekkepuram").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("The old Muslim quarter in the south of Kozhikode, around Kuttichira: centuries of trade with Arabia, grand tharavads, mosques and a culture we carry with us across the Emirates.")

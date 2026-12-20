@@ -225,15 +225,17 @@ final class PostRepo {
         return Data(base64Encoded: b64, options: .ignoreUnknownCharacters)
     }
 
-    /// 2.0.5: every post lasts 10 days (Demise News too). Events stay until the day after the event date.
+    /// 2.9.4: all posts default 5 days (+5 extend once), except Committee (2d), Member Picks (30d), Travel (travel date), Events/Freebies (date if set).
     func expiryFor(_ cat: Cat, dateMs: Int64?) -> Int64 {
         let now = nowMs()
-        let ten = now + Expiry.DAYS * DAY
-        if cat == .events, let d = dateMs { return max(d + DAY, now + DAY) }                     // event date + 1
-        if cat == .ladiesDiscount, let d = dateMs { return min(max(d + DAY, now + DAY), ten) }   // validity, max 10 days
-        if cat.isTravel, let d = dateMs { return TravelLogic.expiry(d, now: now) }   // 2.8.5: gone on the travel date
-        if cat == .gems { return now + 365 * DAY }   // 2.8.7: Hidden Gems places stay a year
-        return ten
+        let defaultLife = now + Expiry.DAYS * DAY
+        if cat == .committee { return now + 2 * DAY }
+        if cat == .memberPicks { return now + 30 * DAY }
+        if cat.isTravel, let d = dateMs { return TravelLogic.expiry(d, now: now) }
+        if cat == .events, let d = dateMs { return max(d + DAY, now + DAY) }
+        if cat == .freebies, let d = dateMs { return max(d + DAY, now + DAY) }
+        if cat == .ladiesDiscount, let d = dateMs { return min(max(d + DAY, now + DAY), defaultLife) }
+        return defaultLife
     }
 
     /// 2.0.5: true when this post can go live at once (general post, poster not flagged needsApproval).
@@ -254,7 +256,7 @@ final class PostRepo {
             "aiFlags": ["duplicateOf": p.aiDuplicateOf, "spamScore": p.aiSpamScore],
         ]
         if let la = p.lat, let ln = p.lng { m["location"] = ["lat": la, "lng": ln] } else { m["location"] = NSNull() }
-        if (p.x["hideFromHome"] as? Bool) == true || p.cat == .freebies { m["hideFromHome"] = true }
+        if (p.x["hideFromHome"] as? Bool) == true || p.cat == .freebies || p.cat == .memberPicks || p.cat == .seniorTravel { m["hideFromHome"] = true }
         for (k, v) in p.x where Post.categoryKeys.contains(k) && !(v is NSNull) { m[k] = v }
         return m
     }

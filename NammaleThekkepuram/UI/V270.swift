@@ -168,7 +168,7 @@ struct SupermarketScreen: View {
     @State private var tab = 0
 
     var body: some View {
-        Screen("Supermarket prices", onBack: { nav.back() }) {
+        Screen("Supermarket prices", onBack: { nav.back() }, subtitle: sectionSubtitle("supermarket")) {
             PillTabs(labels: ["Today's prices", "Weekly offers"], index: tab) { tab = $0 }
             SmUpdatedLine(d: data)
             if let d = data {

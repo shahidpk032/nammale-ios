@@ -66,7 +66,7 @@ struct FuntimeScreen: View {
         let local = repo.local
         let day = Fun.dayNum()
         let todayScore = local.quizScoreToday(day)
-        Screen("Funtime", onBack: { nav.back() }) {
+        Screen("Funtime", onBack: { nav.back() }, subtitle: sectionSubtitle("funtime")) {
             GradientCard {
                 Text("Quiz champion (all time)").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
                 let top = champ?.first

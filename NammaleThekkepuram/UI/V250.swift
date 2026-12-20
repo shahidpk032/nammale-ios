@@ -468,7 +468,7 @@ struct PodcastScreen: View {
     var body: some View {
         let admin = session.state.isAdmin
         let list = (feed.approved ?? []).sorted { $0.postedAt > $1.postedAt }
-        Screen("Thekkepuram Podcast", onBack: { nav.back() }, actions: {
+        Screen("Thekkepuram Podcast", onBack: { nav.back() }, subtitle: sectionSubtitle("podcast"), actions: {
             Pill(text: "Upload", icon: "plus", filled: true) { nav.go(.podcastUpload) }.padding(.trailing, 8)
         }) {
             // Admins only: every upload waits here (same card + Reject / Approve pills as Join approvals)

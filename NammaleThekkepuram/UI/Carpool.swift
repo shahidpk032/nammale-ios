@@ -11,7 +11,7 @@ struct CarpoolScreen: View {
     @State private var emirate = "All"   // 2.8.0
 
     var body: some View {
-        Screen("Carpool", onBack: { nav.back() }) {
+        Screen("Carpool", onBack: { nav.back() }, subtitle: sectionSubtitle("carpool")) {
             NtCard {
                 Heading("Going to work or school?")
                 Note("Offer the free seats in your car, or ask if anyone is going your way. Share the fuel cost between you.")

@@ -103,7 +103,7 @@ struct DiariesScreen: View {
     }
 
     var body: some View {
-        Screen("Thekkepuram Diaries", onBack: { nav.back() }) {
+        Screen("Thekkepuram Diaries", onBack: { nav.back() }, subtitle: sectionSubtitle("diaries")) {
             NtCard {
                 Heading("Share a photo")
                 Field("Caption (optional)", $caption)

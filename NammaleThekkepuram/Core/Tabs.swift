@@ -34,11 +34,16 @@ enum Tabs {
     static let walkers = TabDef(key: "walkers", label: "Walkers", route: "walkers", notifKey: NotifKeys.walkers)
     static let gems = TabDef(key: "gems", label: "Hidden Gems", route: "cat/gems", notifKey: nil)   // 2.8.7
     static let freebies = TabDef(key: "freebies", label: "Freebies", route: "cat/freebies", notifKey: nil)   // 2.9.0
+    static let hajj = TabDef(key: "hajj", label: "Hajj & Umrah", route: "cat/hajj", notifKey: nil)   // 2.9.4
+    static let carry = TabDef(key: "carry", label: "Carry for me", route: "cat/carry", notifKey: nil)   // 2.9.4
+    static let podcast = TabDef(key: "podcast", label: "Thekkepuram Podcast", route: "podcast", notifKey: nil)   // 2.9.4
+    static let memberPicks = TabDef(key: "member_picks", label: "Member Picks", route: "cat/member_picks", notifKey: nil)   // 2.9.4
+    static let seniorTravel = TabDef(key: "senior_travel", label: "Senior Travel", route: "cat/senior_travel", notifKey: nil)   // 2.9.4
     static let members = TabDef(key: "members", label: "New members", route: "admin/approvals", notifKey: NotifKeys.members, high: true)
     static let yourPosts = TabDef(key: "yourposts", label: "Your posts", route: "myposts", notifKey: nil)
 
     static let all: [TabDef] = [help, blood, rooms, jobs, businesses, events, demise, classifieds, news, innovation, committee,
-                                ladies, school, carpool, volunteer, govt, walkers, gems, freebies, members, yourPosts]
+                                ladies, school, carpool, volunteer, govt, walkers, gems, freebies, hajj, carry, podcast, memberPicks, seniorTravel, members, yourPosts]
 
     static func of(_ key: String?) -> TabDef? { all.first { $0.key == key } }
 
@@ -59,6 +64,10 @@ enum Tabs {
         case .carpoolOffer, .carpoolRequest: return carpool
         case .gems: return gems   // 2.8.7
         case .freebies: return freebies   // 2.9.0
+        case .hajj: return hajj   // 2.9.4
+        case .carry: return carry   // 2.9.4
+        case .memberPicks: return memberPicks   // 2.9.4
+        case .seniorTravel: return seniorTravel   // 2.9.4
         default: return c.isSchool ? school : help
         }
     }
