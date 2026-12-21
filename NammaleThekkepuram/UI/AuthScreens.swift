@@ -104,7 +104,7 @@ final class OnboardingModel: ObservableObject {
         let email = (Graph.auth.currentUser?.email ?? "").lowercased()
         var base = edit ? Graph.me : (Session.shared.state.user ?? UserProfile())
         let phone = base.phone
-        code = phone.hasPrefix("+91") ? "+91" : "+971"
+        code = "+971"   // 2.9.5: members use a UAE mobile only
         let other = (!base.businessType.isBlank && !BUSINESS_TYPES.contains(base.businessType)) ? base.businessType : ""
         base.email = email
         base.fullName = base.fullName.ifBlank(Graph.auth.currentUser?.displayName ?? "")
@@ -121,6 +121,8 @@ final class OnboardingModel: ObservableObject {
         if p.houseName.isBlank { e["houseName"] = "Enter your Thekkepuram house / family name" }
         if p.profession.isBlank { e["profession"] = "Enter your profession" }
         if number.isBlank || !Phone.isValid(phone) { e["phone"] = "Enter a valid WhatsApp number" }
+        // 2.9.5: sign-up and Profile edit both need a UAE mobile (admins exempt)
+        else if !Graph.isAdmin && !PhoneRules295.isUaeMobile(number, code: code) { e["phone"] = PhoneRules295.uaeOnlyMessage }
         if !EMIRATES.contains(where: { $0.code == p.emirate }) { e["emirate"] = "Choose your emirate" }
         if p.area.isBlank { e["area"] = "Enter your area" }
         if p.workplace.isBlank { e["workplace"] = "Enter your workplace" }
@@ -182,7 +184,7 @@ struct OnboardingScreen: View {
             HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
             Field("Profession", bind(\.profession, 60), error: vm.errors["profession"])
             HStack(alignment: .top, spacing: 8) {
-                Dropdown(label: "Code", value: vm.code, options: ["+971", "+91"]) { vm.code = $0 }.frame(width: 110)
+                Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 110)   // 2.9.5: UAE only
                 Field("WhatsApp number", Binding(get: { vm.number }, set: { vm.number = String($0.filter { $0.isNumber }.prefix(12)) }),
                       error: vm.errors["phone"], keyboard: .phonePad)
             }

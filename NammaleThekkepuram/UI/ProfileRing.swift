@@ -103,6 +103,7 @@ struct FamilyDetailsCard: View {
             if f.hasSpouse {
                 Field("Link spouse: \(who)'s email (optional)",
                       Binding(get: { p.spouseEmail }, set: { p.family = f; p.spouseEmail = String($0.trimmed.prefix(120)) }), keyboard: .emailAddress)
+                SpouseSuggestions295(typed: p.spouseEmail) { e in p.family = f; p.spouseEmail = e }   // 2.9.5
                 switch linkStatus {
                 case .linked?: Note("✓ Linked with your \(who). Your family is counted only once at events.")
                 case .waiting?: Note("Waiting for your \(who) to add your email in their profile.")

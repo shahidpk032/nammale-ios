@@ -245,6 +245,12 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     private func validate() -> String? {
         let ph = Phone.normalise(phone)
         if !Phone.isValid(ph) { return "Enter a valid contact number" }
+        // 2.9.5: post contact number must be a UAE mobile; alternative number may be Indian only on Demise News / Jobs
+        if !Graph.isAdmin && !PhoneRules295.isUaeMobile(phone) { return PhoneRules295.uaeOnlyMessage }
+        let alt295 = f("altPhone")
+        if !alt295.isBlank && !PhoneRules295.alternativeOk(cat.rawValue, alt295) {
+            return PhoneRules295.allowsAlternative(cat.rawValue) ? "Enter a valid alternative contact number, or leave it empty" : PhoneRules295.uaeOnlyMessage
+        }
         if cat == .blood && (f("bloodGroup").isBlank || f("hospital").isBlank) { return "Choose the blood group and enter the hospital" }
         // 2.0.6: only the name is required on Demise News; masjid, janaza prayer time and the relative's number are optional
         if cat == .demise && f("deceasedName").isBlank {
@@ -882,7 +888,7 @@ struct CreatePostContactCard: View {
             Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
             Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(22)) }), keyboard: .phonePad,
                   placeholder: "050 123 4567")   // 2.8.2
-            Field("Alternate WhatsApp mobile (optional)", vm.bindX("altPhone", 22), keyboard: .phonePad,
+            Field((vm.cat == .demise || vm.cat == .jobs) ? "Alternative Contact Number (optional, UAE or Indian)" : "Alternate WhatsApp mobile (optional, UAE)", vm.bindX("altPhone", 22), keyboard: .phonePad,
                   placeholder: "050 123 4567")
             Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")
         }
