@@ -101,6 +101,34 @@ enum Tharavads {
         return l
         #endif
     }
+
+    private static let junk: Set<String> = ["none", "nil", "n/a", "na", "null", "-", "test", "unknown", "same", "uae", "dubai", "sharjah", "ajman", "abudhabi", "abu dhabi", "crescent"]
+
+    static func cleanNewName(_ raw: String) -> String? {
+        let parts = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: { $0.isWhitespace })
+        let t = parts.joined(separator: " ")
+        guard t.count >= 3 && t.count <= 60 else { return nil }
+        guard t.contains(where: { $0.isLetter }) else { return nil }
+        guard !junk.contains(t.lowercased()) else { return nil }
+        return parts.map { w in
+            let low = w.lowercased()
+            return low.prefix(1).uppercased() + low.dropFirst()
+        }.joined(separator: " ")
+    }
+
+    /// 2.9.6: automatically add any newly entered Tharavad Name to the shared list for other members (zero extra reads).
+    static func saveNewIfMissing(_ rawNames: [String]) async {
+        let current = cache ?? bundled
+        let existing = Set(current.map { $0.en.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        var seen = Set<String>()
+        let toAdd = rawNames.compactMap { cleanNewName($0) }.filter { n in
+            let k = n.lowercased()
+            return !existing.contains(k) && seen.insert(k).inserted
+        }
+        guard !toAdd.isEmpty else { return }
+        cache = (current + toAdd.map { TharavadItem(en: $0, ml: "") }).sorted { $0.en.lowercased() < $1.en.lowercased() }
+        _ = await V221Api.post("/v296/tharavads/add", body: ["names": toAdd])
+    }
 }
 
 /// Pure matching (same rules as Android Tharavads.match / merge).

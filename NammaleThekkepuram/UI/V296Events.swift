@@ -267,8 +267,9 @@ struct EventDetails296Card: View {
         self.onAttendees = onAttendees
         self.onCashCollection = onCashCollection
         let uid = Graph.uid ?? "_"
-        _mineDoc = StateObject(wrappedValue: LiveDoc(Graph.db.collection("posts").document(p.id).collection("registrations").document(uid)) { Registration.from($0) })
-        _countObs = StateObject(wrappedValue: LiveList(Graph.db.collection("posts").document(p.id).collection("rsvpCounts").limit(to: 500), map: { RsvpRow.from($0) }))
+        let ref = Graph.events.mineRef(p.id) ?? Graph.events.regs(p.id).document("-")
+        _mineDoc = StateObject(wrappedValue: LiveDoc(ref) { Registration.from(id: $0.documentID, data: $0.data()) })
+        _countObs = StateObject(wrappedValue: LiveList(Graph.family.rowsQuery(p.id), map: FamilyRepo.mapRows))
     }
 
     var body: some View {
@@ -345,10 +346,10 @@ struct EventDetails296Card: View {
             if canCollect || isAdmin {
                 HStack(spacing: 8) {
                     if canCollect, let openCash = onCashCollection {
-                        Pill(text: "Cash Collection", icon: "banknote.fill", filled: true, expand: true, action: openCash)
+                        Pill(text: "Cash Collection", icon: "banknote.fill", filled: true, expand: true, onClick: openCash)
                     }
                     if isAdmin {
-                        Pill(text: "Guest List", filled: false, expand: true, action: onAttendees)
+                        Pill(text: "Guest List", filled: false, expand: true, onClick: onAttendees)
                     }
                 }
             }
@@ -448,7 +449,7 @@ private struct TwoTapRegisterSheet296: View {
                             busy = true; err = nil
                             do {
                                 try await Graph.events.save(
-                                    postId: p.id,
+                                    p.id,
                                     attending: true,
                                     people: seats,
                                     food: p.asksFood ? Food.nonveg : Food.none,
@@ -470,7 +471,7 @@ private struct TwoTapRegisterSheet296: View {
                             Button("Cancel my registration") {
                                 launch {
                                     busy = true
-                                    try? await Graph.events.save(postId: p.id, attending: false, people: 0, food: Food.none, foodNotes: "", isNew: false)
+                                    try? await Graph.events.save(p.id, attending: false, people: 0, food: Food.none, foodNotes: "", isNew: false)
                                     busy = false
                                     dismiss()
                                 }
