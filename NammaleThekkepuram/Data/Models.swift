@@ -130,6 +130,12 @@ struct UserProfile: Equatable, Identifiable {
     var language: String = ""
     /// 2.6.0: app / phone language code written on launch ("ml", "en", "ar"); the server reads it too
     var lang: String = ""
+    // 2.9.5: Family Roots (private; visible only to matched relatives)
+    var fatherName: String = ""
+    var fatherHouseName: String = ""
+    var motherName: String = ""
+    var motherHouseName: String = ""
+    var hideFamilyRoots: Bool = false
 
     var id: String { uid }
     var isFemale: Bool { gender == "female" }
@@ -149,6 +155,9 @@ struct UserProfile: Equatable, Identifiable {
             "businessType": hasBusiness ? businessType.trimmed : "",
             "gender": gender, "bloodGroup": bloodGroup, "skills": skills, "donor": donor,
             "companyLocation": companyLocation, "alerts": alerts, "roomEmirate": roomEmirate, "houseKey": HouseMatch.key(houseName),
+            "fatherName": fatherName.trimmed, "fatherHouseName": fatherHouseName.trimmed,
+            "motherName": motherName.trimmed, "motherHouseName": motherHouseName.trimmed,
+            "hideFamilyRoots": hideFamilyRoots,
             "profileComplete": true, "updatedAt": FieldValue.serverTimestamp(),
         ]
         return base.merging(familyFields()) { a, _ in a }
@@ -181,7 +190,10 @@ struct UserProfile: Equatable, Identifiable {
             family: FamilyInfo.from(d["family"]), spouseEmail: d.str("spouseEmail"), linkedSpouseUid: d.str("linkedSpouseUid"),
             companyLocation: d.str("companyLocation"), alerts: d.sub("alerts").compactMapValues { $0 as? Bool },
             roomEmirate: d.str("roomEmirate"), houseKey: d.str("houseKey"),
-            language: d.str("language"), lang: d.str("lang")
+            language: d.str("language"), lang: d.str("lang"),
+            fatherName: d.str("fatherName"), fatherHouseName: d.str("fatherHouseName"),
+            motherName: d.str("motherName"), motherHouseName: d.str("motherHouseName"),
+            hideFamilyRoots: d.bool("hideFamilyRoots")
         )
     }
 }

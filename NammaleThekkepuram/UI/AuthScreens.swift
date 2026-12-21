@@ -222,6 +222,18 @@ struct OnboardingScreen: View {
         // 2.1.1: optional family details + spouse link
         FamilyDetailsCard(p: $vm.p, linkStatus: vm.p.spouseEmail.trimmed.lowercased() == (session.state.user?.spouseEmail ?? "") ? linkStatus : nil)
             .id("ntShot")
+        // 2.9.5: optional Family Roots (visible only to matched relatives)
+        NtCard {
+            Text("Family Roots (optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Field("Father's Name", bind(\.fatherName, 60))
+            Field("Father's House Name (Tharavad)", bind(\.fatherHouseName, 60))
+            TharavadSuggestionsRow(typed: vm.p.fatherHouseName) { vm.p.fatherHouseName = String($0.prefix(60)) }
+            Field("Mother's Name", bind(\.motherName, 60))
+            Field("Mother's House Name (Tharavad)", bind(\.motherHouseName, 60))
+            TharavadSuggestionsRow(typed: vm.p.motherHouseName) { vm.p.motherHouseName = String($0.prefix(60)) }
+            SwitchRow(label: "Keep my Family Roots hidden", checked: vm.p.hideFamilyRoots, sub: "When on, you will not appear in anyone else's relatives list") { vm.p.hideFamilyRoots = $0 }
+            Note("Shown only to matched relatives — never in public lists.")
+        }
         NtCard {
             Text("Optional, for smart alerts").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
             Dropdown(label: "Blood group", value: vm.p.bloodGroup.ifBlank("Not set"), options: ["Not set"] + BLOOD_GROUPS) { g in

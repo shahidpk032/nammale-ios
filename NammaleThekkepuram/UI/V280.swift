@@ -132,7 +132,8 @@ enum V280Groups {
                                Tile(label: "Freebies", emoji: "🎁", tint: .sky, route: "cat/freebies")]   // 2.9.0
         case "ourthekkepuram": return [Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
                                        Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
-                                       Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast")]
+                                       Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast"),
+                                       Tile(label: "My Relatives", emoji: "👨‍👩‍👧‍👦", tint: .lav, route: "relatives")]   // 2.9.5
         case "helpvol": return [Tile(label: "Help", emoji: Cat.help.emoji, tint: Cat.help.tint, route: "cat/help"),
                                 Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
                                 Tile(label: "Hajj & Umrah", emoji: Cat.hajj.emoji, tint: Cat.hajj.tint, route: "cat/hajj"),   // 2.8.5
@@ -157,7 +158,7 @@ enum V280Groups {
         case .supermarket, .flyer: return "market"
         case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
             switch id { case "businesses", "freebies": return "market"; case "help", "hajj", "carry", "member_picks", "senior_travel": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
-        case .history, .diaries, .podcast: return "ourthekkepuram"
+        case .history, .diaries, .podcast, .relatives: return "ourthekkepuram"
         case .volunteer, .uaeGuide: return "helpvol"   // 2.8.6
         case .carpool, .where2Live: return "roomsrides"
         case .funtime, .walkers, .sports: return "funfit"

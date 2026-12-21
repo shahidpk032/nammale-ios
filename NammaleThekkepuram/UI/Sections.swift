@@ -396,8 +396,10 @@ struct PrayerScreen: View {
                     }
                 }
             }
+            FridaySunnahCard295()   // 2.9.5: Fridays only, private on-device checklist
             V280JumuahCard()   // 2.8.0 Friday reminder
             V280NearbyMasjids()   // 2.8.0 nearest masjids, tap for directions
+            ZakatCalculatorCard295 { nav.go(.zakat) }   // 2.9.5: ad-free Zakat Calculator
             V280DuaCard { nav.go(.dua) }   // 2.8.0: Dua & Adhkar moved here from the Home grid
         }
         .onAppear {

@@ -20,7 +20,7 @@ enum Route: Hashable {
     // 2.0.5
     case volunteer, govt, walkers, saved, rules, blocked, weather
     // 2.2.1
-    case history, adminSpam, diaries, match
+    case history, adminSpam, diaries, match, relatives, zakat   // 2.9.5
     case memberCard, payments, receipt(String), adminPayments, adminRecordPayment, adminDuplicates   // 2.4.0 #29 #80 #82
     case eventCollect(String), eventRecord(String)   // 2.4.0 #83 event fee collection by QR
     case tools, tool(String), adminTopMember   // 2.4.2 #89 phone tools, #90 weekly top member
@@ -75,6 +75,8 @@ enum Route: Hashable {
         case "feedback": return .feedback
         case "askai": return .askai
         case "history": return .history
+        case "relatives": return .relatives   // 2.9.5
+        case "zakat": return .zakat   // 2.9.5
         case "tools": return seg.count > 1 ? .tool(seg[1]) : .tools   // 2.4.2 #89
         case "diaries": return .diaries   // 2.3.0 #43
         case "dua": return .dua   // 2.5.0 #92
@@ -258,7 +260,7 @@ struct MainShell: View {
             // Reserved empty banner slot on every screen except Home (the app is ad-free)
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
             // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
-            if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
+            if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua && nav.current != .zakat { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
@@ -376,6 +378,8 @@ struct RouteView: View {
         case .feedback: FeedbackScreen()
         case .askai: AskAiScreen()
         case .history: HistoryScreen()
+        case .relatives: MyRelativesScreen()   // 2.9.5
+        case .zakat: ZakatScreen295()   // 2.9.5
         case .diaries: DiariesScreen()
         case .dua: DuaScreen()   // 2.5.0 #92
         case .podcast: PodcastScreen()   // 2.5.0 #93

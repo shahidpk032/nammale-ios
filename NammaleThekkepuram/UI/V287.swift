@@ -49,7 +49,7 @@ struct WeeklyGemsBody: View {
         VStack(alignment: .leading, spacing: 12) {
             GradientCard {
                 Text("Hidden Gems in the UAE").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
-                Text("A new lesser-known place every week, with real prices, timings and sources. Share your own good places under Member Places.")
+                Text("Fresh lesser-known UAE places added regularly, with real prices, timings and sources. Share your own good places under Member Places.")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             if let l = gems {

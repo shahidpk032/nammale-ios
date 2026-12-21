@@ -50,8 +50,8 @@ final class V205State: ObservableObject {
 // Header pill: "1,248 members | ● 86 online" (Ask AI pill style, left of the bell)
 // ---------------------------------------------------------------------------------------------
 struct MembersPill: View {
-    @State private var members: Int? = nil
-    @State private var online: Int? = nil
+    @State private var members: Int? = OnlineCache295.members
+    @State private var online: Int? = OnlineCache295.online
     /// false while Home is covered by another screen (NavigationStack keeps Home alive underneath)
     @State private var homeShown = true
     @Environment(\.scenePhase) private var scenePhase
@@ -81,8 +81,8 @@ struct MembersPill: View {
             while !Task.isCancelled {
                 if homeShown {
                     await Graph.community.ping()
-                    members = await Graph.community.membersCount() ?? members
-                    online = await Graph.community.onlineCount() ?? online
+                    if let m = await Graph.community.membersCount() { members = m; OnlineCache295.members = m }
+                    if let o = await Graph.community.onlineCount() { let c = max(o, 1); online = c; OnlineCache295.online = c }
                 }
                 try? await Task.sleep(nanoseconds: 180_000_000_000)   // 2.9.1 battery/data: refresh every 3 min (matches 3-min ping throttle & 5-min online window), paused in background
             }
