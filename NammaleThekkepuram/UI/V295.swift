@@ -333,131 +333,149 @@ struct ZakatScreen295: View {
                 Text("Calculate Gold Zakat and Salary Zakat privately on your phone using live UAE gold and exchange rates.")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
             }
-
             ChipRow(options: ["Gold Zakat", "Salary & Expenses"], selected: tab) { tab = $0 }
-
             if tab == "Gold Zakat" {
-                NtCard {
-                    Heading("Gold Zakat")
-                    Field("24K Gold Rate (AED / gram)", Binding(get: { rate24kStr }, set: { rate24kStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
-                    Note(rateLoaded ? "Pre-filled with today's UAE 24K gold rate. You can adjust it if needed." : "Loading live UAE gold rate…")
-                    Text("Purity").font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
-                    ChipRow(options: ["24K", "22K", "21K", "18K"], selected: karatLabel) { karatLabel = $0 }
-                    Field("Gold weight (grams)", Binding(get: { gramsStr }, set: { gramsStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
-
-                    let grams = Double(gramsStr) ?? 0.0
-                    if grams > 0.0 && rate24k > 0.0 {
-                        let res = ZakatLogic295.calculateGoldZakat(grams: grams, karat: karat, rate24kAedPerGram: rate24k, aedToInr: aedToInr)
-                        Divider().background(Color.line)
-                        KeyValue("Pure 24K equivalent", String(format: "%.2f g", res.pure24kGrams))
-                        KeyValue("Nisab threshold", "85.00 g (AED \(fmtMoney295(res.nisabAed)))")
-                        KeyValue("Total gold value", "AED \(fmtMoney295(res.totalAed)) · ₹\(fmtMoney295(res.totalInr))")
-                        if res.isEligible {
-                            Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
-                                .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                            Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.system(size: 13)).foregroundColor(.muted)
-                        } else {
-                            Text("Below Nisab (85g of 24K gold) — No Zakat due.")
-                                .font(.system(size: 14, weight: .medium)).foregroundColor(.muted)
-                        }
-                    }
-                }
+                goldTabCard
             } else {
-                NtCard {
-                    Heading("Salary & Monthly Expenses Zakat")
-                    Text("Your salary and expenses are not saved anywhere — nobody can see them.")
-                        .font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Tint.lav.color))
-                    Field("Monthly Salary (AED)", Binding(get: { salaryStr }, set: { salaryStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
-                    Field("Monthly Expenses (AED)", Binding(get: { expenseStr }, set: { expenseStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
-                    Field("Existing Cash / Savings (AED, optional)", Binding(get: { savingsStr }, set: { savingsStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
-                    Field("Debts Due (AED, optional)", Binding(get: { debtsStr }, set: { debtsStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
-                    if rate24k <= 0.0 {
-                        Field("24K Gold Rate for Nisab (AED / gram)", Binding(get: { rate24kStr }, set: { rate24kStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
-                    }
-                    let sal = Double(salaryStr) ?? 0.0
-                    let exp = Double(expenseStr) ?? 0.0
-                    let sav = Double(savingsStr) ?? 0.0
-                    let debt = Double(debtsStr) ?? 0.0
-                    if (sal > 0.0 || sav > 0.0) && rate24k > 0.0 {
-                        let res = ZakatLogic295.calculateSalaryZakat(
-                            monthlySalaryAed: sal, monthlyExpensesAed: exp,
-                            existingSavingsAed: sav, debtsDueAed: debt,
-                            rate24kAedPerGram: rate24k, aedToInr: aedToInr
-                        )
-                        Divider().background(Color.line)
-                        KeyValue("Monthly surplus", "AED \(fmtMoney295(res.monthlySurplusAed))")
-                        KeyValue("Yearly net savings", "AED \(fmtMoney295(res.yearlyNetAed))")
-                        KeyValue("Nisab (85g 24K gold)", "AED \(fmtMoney295(res.nisabAed))")
-                        if res.isEligible {
-                            Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
-                                .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                            Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.system(size: 13)).foregroundColor(.muted)
-                        } else {
-                            Text("Below Nisab — No Zakat due.")
-                                .font(.system(size: 14, weight: .medium)).foregroundColor(.muted)
-                        }
-                    }
-                }
+                salaryTabCard
             }
+            reminderCard
+        }
+        .task { await loadRatesIfNeeded() }
+    }
 
-            // Private on-device Yearly Zakat Reminder
-            NtCard {
-                Heading("Yearly Zakat Reminder")
-                SwitchRow(
-                    label: "Remind me every year",
-                    checked: remOn,
-                    sub: remOn ? "Private reminder on \(MONTHS_295[remMonth - 1]) \(remDay) at 9:00 AM" : "Set your yearly Zakat payment date"
-                ) { v in
-                    remOn = v
-                    ZakatReminder295.enabled = v
-                    Task {
-                        if v { _ = await Notifier.requestPermission() }
-                        await ZakatReminder295.sync()
-                    }
-                }
-                if remOn {
-                    let maxDays: Int = (remMonth == 2) ? 28 : ([4, 6, 9, 11].contains(remMonth) ? 30 : 31)
-                    HStack(spacing: 8) {
-                        Dropdown(label: "Month", value: MONTHS_295[remMonth - 1], options: MONTHS_295) { m in
-                            if let idx = MONTHS_295.firstIndex(of: m) {
-                                remMonth = idx + 1
-                                let md = (remMonth == 2) ? 28 : ([4, 6, 9, 11].contains(remMonth) ? 30 : 31)
-                                if remDay > md { remDay = md; ZakatReminder295.day = md }
-                                ZakatReminder295.month = remMonth
-                                Task { await ZakatReminder295.sync() }
-                            }
-                        }
-                        Dropdown(label: "Day", value: "\(min(remDay, maxDays))", options: (1...maxDays).map { "\($0)" }) { d in
-                            let n = Int(d) ?? 1
-                            remDay = n
-                            ZakatReminder295.day = n
-                            Task { await ZakatReminder295.sync() }
-                        }.frame(width: 100)
-                    }
-                }
-                Note("Stored privately on this phone only.")
+    private func loadRatesIfNeeded() async {
+        guard RatesSessionCache295.gold24k == nil || RatesSessionCache295.aedToInr == nil else { return }
+        let all = (try? await Graph.rates.allOnce()) ?? [:]
+        let gold = all["gold"]
+        let k24 = (gold?.values["k24"]).flatMap { $0 > 0 ? $0 : nil }
+            ?? (gold?.values["k22"]).flatMap { $0 > 0 ? $0 * 24.0 / 22.0 : nil }
+            ?? gold.flatMap { $0.value > 0 ? $0.value * 24.0 / 22.0 : nil }
+        let inr = all["inr"].flatMap { $0.value > 0 ? $0.value : nil }
+        if let k24 = k24 {
+            RatesSessionCache295.gold24k = k24
+            if rate24kStr.isBlank { rate24kStr = String(format: "%.2f", k24) }
+        }
+        if let inr = inr {
+            RatesSessionCache295.aedToInr = inr
+            aedToInr = inr
+        }
+        rateLoaded = true
+    }
+
+    @ViewBuilder
+    private var goldTabCard: some View {
+        NtCard {
+            Heading("Gold Zakat")
+            Field("24K Gold Rate (AED / gram)", Binding(get: { rate24kStr }, set: { rate24kStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
+            Note(rateLoaded ? "Pre-filled with today's UAE 24K gold rate. You can adjust it if needed." : "Loading live UAE gold rate…")
+            Text("Purity").font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: ["24K", "22K", "21K", "18K"], selected: karatLabel) { karatLabel = $0 }
+            Field("Gold weight (grams)", Binding(get: { gramsStr }, set: { gramsStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
+            goldResultView
+        }
+    }
+
+    @ViewBuilder
+    private var goldResultView: some View {
+        let grams = Double(gramsStr) ?? 0.0
+        if grams > 0.0 && rate24k > 0.0 {
+            let res = ZakatLogic295.calculateGoldZakat(grams: grams, karat: karat, rate24kAedPerGram: rate24k, aedToInr: aedToInr)
+            Divider().background(Color.line)
+            KeyValue("Pure 24K equivalent", String(format: "%.2f g", res.pure24kGrams))
+            KeyValue("Nisab threshold", "85.00 g (AED \(fmtMoney295(res.nisabAed)))")
+            KeyValue("Total gold value", "AED \(fmtMoney295(res.totalAed)) · ₹\(fmtMoney295(res.totalInr))")
+            if res.isEligible {
+                Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
+                    .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.system(size: 13)).foregroundColor(.muted)
+            } else {
+                Text("Below Nisab (85g of 24K gold) — No Zakat due.")
+                    .font(.system(size: 14, weight: .medium)).foregroundColor(.muted)
             }
         }
-        .task {
-            if RatesSessionCache295.gold24k == nil || RatesSessionCache295.aedToInr == nil {
-                let all = (try? await Graph.rates.allOnce()) ?? [:]
-                let gold = all["gold"]
-                let k24 = (gold?.values["k24"]).flatMap { $0 > 0 ? $0 : nil }
-                    ?? (gold?.values["k22"]).flatMap { $0 > 0 ? $0 * 24.0 / 22.0 : nil }
-                    ?? gold.flatMap { $0.value > 0 ? $0.value * 24.0 / 22.0 : nil }
-                let inr = all["inr"].flatMap { $0.value > 0 ? $0.value : nil }
-                if let k24 = k24 {
-                    RatesSessionCache295.gold24k = k24
-                    if rate24kStr.isBlank { rate24kStr = String(format: "%.2f", k24) }
-                }
-                if let inr = inr {
-                    RatesSessionCache295.aedToInr = inr
-                    aedToInr = inr
-                }
-                rateLoaded = true
+    }
+
+    @ViewBuilder
+    private var salaryTabCard: some View {
+        NtCard {
+            Heading("Salary & Monthly Expenses Zakat")
+            Text("Your salary and expenses are not saved anywhere — nobody can see them.")
+                .font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Tint.lav.color))
+            Field("Monthly Salary (AED)", Binding(get: { salaryStr }, set: { salaryStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
+            Field("Monthly Expenses (AED)", Binding(get: { expenseStr }, set: { expenseStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
+            Field("Existing Cash / Savings (AED, optional)", Binding(get: { savingsStr }, set: { savingsStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
+            Field("Debts Due (AED, optional)", Binding(get: { debtsStr }, set: { debtsStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
+            if rate24k <= 0.0 {
+                Field("24K Gold Rate for Nisab (AED / gram)", Binding(get: { rate24kStr }, set: { rate24kStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
             }
+            salaryResultView
+        }
+    }
+
+    @ViewBuilder
+    private var salaryResultView: some View {
+        let sal = Double(salaryStr) ?? 0.0
+        let exp = Double(expenseStr) ?? 0.0
+        let sav = Double(savingsStr) ?? 0.0
+        let debt = Double(debtsStr) ?? 0.0
+        if (sal > 0.0 || sav > 0.0) && rate24k > 0.0 {
+            let res = ZakatLogic295.calculateSalaryZakat(
+                monthlySalaryAed: sal, monthlyExpensesAed: exp,
+                existingSavingsAed: sav, debtsDueAed: debt,
+                rate24kAedPerGram: rate24k, aedToInr: aedToInr
+            )
+            Divider().background(Color.line)
+            KeyValue("Monthly surplus", "AED \(fmtMoney295(res.monthlySurplusAed))")
+            KeyValue("Yearly net savings", "AED \(fmtMoney295(res.yearlyNetAed))")
+            KeyValue("Nisab (85g 24K gold)", "AED \(fmtMoney295(res.nisabAed))")
+            if res.isEligible {
+                Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
+                    .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.system(size: 13)).foregroundColor(.muted)
+            } else {
+                Text("Below Nisab — No Zakat due.")
+                    .font(.system(size: 14, weight: .medium)).foregroundColor(.muted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var reminderCard: some View {
+        let maxDays: Int = (remMonth == 2) ? 28 : ([4, 6, 9, 11].contains(remMonth) ? 30 : 31)
+        let subText = remOn ? "Private reminder on \(MONTHS_295[remMonth - 1]) \(remDay) at 9:00 AM" : "Set your yearly Zakat payment date"
+        NtCard {
+            Heading("Yearly Zakat Reminder")
+            SwitchRow(label: "Remind me every year", checked: remOn, sub: subText) { v in
+                remOn = v
+                ZakatReminder295.enabled = v
+                Task {
+                    if v { _ = await Notifier.requestPermission() }
+                    await ZakatReminder295.sync()
+                }
+            }
+            if remOn {
+                HStack(spacing: 8) {
+                    Dropdown(label: "Month", value: MONTHS_295[remMonth - 1], options: MONTHS_295) { m in
+                        if let idx = MONTHS_295.firstIndex(of: m) {
+                            remMonth = idx + 1
+                            let md = (remMonth == 2) ? 28 : ([4, 6, 9, 11].contains(remMonth) ? 30 : 31)
+                            if remDay > md { remDay = md; ZakatReminder295.day = md }
+                            ZakatReminder295.month = remMonth
+                            Task { await ZakatReminder295.sync() }
+                        }
+                    }
+                    Dropdown(label: "Day", value: "\(min(remDay, maxDays))", options: (1...maxDays).map { "\($0)" }) { d in
+                        let n = Int(d) ?? 1
+                        remDay = n
+                        ZakatReminder295.day = n
+                        Task { await ZakatReminder295.sync() }
+                    }.frame(width: 100)
+                }
+            }
+            Note("Stored privately on this phone only.")
         }
     }
 }
