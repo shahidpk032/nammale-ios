@@ -146,6 +146,8 @@ struct HomeScreen: View {
     @State private var showPlane = false
     @State private var showDinner = false
     @State private var whisper: String? = nil
+    @State private var homeRoutes296: [String] = HomeTilesPrefs296.load() ?? HomeTilesLogic296.defaultHomeRoutes
+    @State private var showMoreTiles296 = false
     @ObservedObject private var announcements = AnnouncementFeed.shared   // 2.8.2
     @ObservedObject private var polls = PollFeed.shared   // 2.8.3 admin polls
     @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
@@ -177,7 +179,7 @@ struct HomeScreen: View {
             LazyVStack(spacing: 8) {
                 LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true,
                            profilePercent: me?.profilePercent ?? 0, onRing: { nav.go(.profile) },
-                           easterEgg: true)   // #91
+                           easterEgg: true, eventDay: UpcomingEventsLogic296.isEventDayToday(posts: vm.posts))
                     .background(HomePopupsHost())   // 2.2.1 occasion wishes (no birthdays) + fuel popup
                 GradientCard {
                     HStack(alignment: .center) {
@@ -222,6 +224,7 @@ struct HomeScreen: View {
                 }.padding(.horizontal, 12)
                 RamadanHomeCard { nav.go(.ramadan) }   // 2.5.0 #96 shown only during Ramadan
                 tiles(canSeeLadies: Access.canSeeLadies())
+                UpcomingEventsStrip296(posts: vm.posts) { ev in nav.go(.post(ev.id)) }
                 TopMemberCard()   // 2.4.2 #90 weekly top member (hidden when there is none)
                 // 2.8.2: newest active admin announcement, pinned at the top of Latest posts
                 // 2.8.3: open admin polls, pinned at the very top of Latest posts until they end
@@ -262,6 +265,34 @@ struct HomeScreen: View {
         .onAppear { opened += 1; let f = Prayer.times(Date(), lat: loc.place.lat, lng: loc.place.lng).fajr; whisper = SurprisesLogic290.pullWhisper(nowMs: PostLimit290.nowMs(), fajrHour: f) }
         .onDeviceShake { showDinner = true }
         .sheet(isPresented: $showDinner) { MalabarDinnerSheet { showDinner = false } }
+        .sheet(isPresented: $showMoreTiles296) {
+            let all16 = homeTiles(canSeeLadies: Access.canSeeLadies())
+            let resolved = HomeTilesLogic296.resolveRoutes(allRoutes: all16.map { $0.route }, saved: homeRoutes296)
+            let byRoute = Dictionary(uniqueKeysWithValues: all16.map { ($0.route, $0) })
+            let home7 = resolved.compactMap { byRoute[$0] }
+            let set = Set(resolved)
+            let more9 = all16.filter { !set.contains($0.route) }
+            let counts = unread
+            MoreCategoriesSheet296(
+                homeTilesList: home7,
+                moreTilesList: more9,
+                tileCount: { t in badgeCountForTile(t, counts: counts) },
+                isCustomized: HomeTilesPrefs296.isCustomized(resolved),
+                onOpenTile: { t in
+                    showMoreTiles296 = false
+                    openHomeTile(t)
+                },
+                onSwap: { incoming, slot in
+                    let updated = HomeTilesLogic296.swapRoute(currentHome: resolved, incomingRoute: incoming, replaceSlot: slot)
+                    homeRoutes296 = updated
+                    HomeTilesPrefs296.save(updated)
+                },
+                onResetDefault: {
+                    HomeTilesPrefs296.reset()
+                    homeRoutes296 = HomeTilesLogic296.defaultHomeRoutes
+                }
+            )
+        }
         .onAppear { extraFeed.startPodcasts() }
         .onAppear { announcements.start(); polls.start() }   // 2.8.2 announcements, 2.8.3 polls
         .onDisappear { extraFeed.stopPodcasts() }
@@ -275,22 +306,43 @@ struct HomeScreen: View {
         snaps.snaps.filter { HomeAllowlist290.allowedOnHome($0) }
     }
 
+    private func badgeCountForTile(_ t: Tile, counts: [String: Int]) -> Int {
+        let tab = Tabs.all.first { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }
+        return tab == nil && !t.route.hasPrefix("group/") && t.route != "funtime" ? 0 : v280TileCount(t, counts: counts, fun: funInbox.count)
+    }
+
+    private func openHomeTile(_ t: Tile) {
+        switch t.route {
+        case "carpool": Graph.local205.markOpened("carpool")
+        case "school": Graph.local205.markOpened("school")
+        case "ladies": Graph.local205.markOpened("ladies")
+        case "biz": Graph.local205.markOpened("businesses")
+        default: break
+        }
+        opened += 1
+        TileUse.tap(t.route)
+        nav.go(t.route)
+    }
+
     private func tiles(canSeeLadies: Bool) -> some View {
-        let all = homeTiles(canSeeLadies: canSeeLadies)   // 2.8.0: fixed order (2.3.0 #59 reordering off)
+        let all16 = homeTiles(canSeeLadies: canSeeLadies)
+        let resolved = HomeTilesLogic296.resolveRoutes(allRoutes: all16.map { $0.route }, saved: homeRoutes296)
+        let byRoute = Dictionary(uniqueKeysWithValues: all16.map { ($0.route, $0) })
+        let home7 = resolved.compactMap { byRoute[$0] }
+        let set = Set(resolved)
+        let more9 = all16.filter { !set.contains($0.route) }
         let counts = unread
-        let rows = stride(from: 0, to: all.count, by: 4).map { Array(all[$0..<min($0 + 4, all.count)]) }
+        let moreBadge = more9.reduce(0) { $0 + badgeCountForTile($1, counts: counts) }
+        let display8 = home7 + [moreTile296()]
+        let rows = stride(from: 0, to: display8.count, by: 4).map { Array(display8[$0..<min($0 + 4, display8.count)]) }
         return VStack(spacing: 10) {
             ForEach(rows.indices, id: \.self) { i in
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(rows[i]) { t in
-                        let tab = Tabs.all.first { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }
-                        TileView(t: t, count: tab == nil && !t.route.hasPrefix("group/") && t.route != "funtime" ? 0 : v280TileCount(t, counts: counts, fun: funInbox.count)) {   // 2.8.0 group badge = sum of children
-                            // 2.2.0: opening Carpool, School, Ladies Only or Our Businesses clears its tile badge
-                            switch t.route { case "carpool": Graph.local205.markOpened("carpool"); case "school": Graph.local205.markOpened("school")
-                            case "ladies": Graph.local205.markOpened("ladies"); case "biz": Graph.local205.markOpened("businesses"); default: break }
-                            opened += 1
-                            TileUse.tap(t.route)
-                            nav.go(t.route) }.frame(maxWidth: .infinity)
+                        let isMore = t.route == HomeTilesLogic296.moreRoute
+                        TileView(t: t, count: isMore ? moreBadge : badgeCountForTile(t, counts: counts)) {
+                            if isMore { showMoreTiles296 = true } else { openHomeTile(t) }
+                        }.frame(maxWidth: .infinity)
                     }
                     ForEach(0..<(4 - rows[i].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
                 }
@@ -679,7 +731,7 @@ struct PostDetailScreen: View {
 
         // 2.0.4 Events registration (members) + attendee list (admins)
         if p.cat == .events && p.status == "approved" {
-            EventRegistrationCard(p: p, isAdmin: session.state.isAdmin) { nav.go(.eventAttendees(p.id)) }
+            EventDetails296Card(p: p, isAdmin: session.state.isAdmin, onAttendees: { nav.go(.eventAttendees(p.id)) }, onCashCollection: { nav.go(.eventCollect(p.id)) })
                 .id("ntShot")
         }
         // 2.4.0 #83 event fee: "Fee · Paid · total", the event QR, and Collect for the organiser and admins

@@ -281,6 +281,14 @@ struct Post: Identifiable {
     func xs(_ k: String) -> String { x.str(k) }
     /// 2.0.7: news posted automatically by the server (no member contact)
     var isAuto: Bool { (x["auto"] as? Bool) == true }
+
+    /// 2.9.6: admin-pinned Upcoming Event shown in the 2-card Home strip (zero extra reads)
+    var pinnedHomeEvent: Bool { (x["pinnedHomeEvent"] as? Bool) == true }
+    var pinnedHomeEventAt: Int64 {
+        if let ts = x["pinnedHomeEventAt"] as? Timestamp { return Int64(ts.dateValue().timeIntervalSince1970 * 1000) }
+        if let n = x["pinnedHomeEventAt"] as? NSNumber { return n.int64Value }
+        return 0
+    }
     /// 2.3.2 #77: events ask about food unless the poster turned it off (old events: on)
     var asksFood: Bool { (x["askFood"] as? Bool) != false }
     /// 2.4.0 #83: the organiser collects a fee per person at this event (cash, recorded with the attendee's Member Card QR)
@@ -298,6 +306,7 @@ struct Post: Identifiable {
     static let categoryKeys: [String] = [
         "mapsUrl", "price",   // 2.8.7 Hidden Gems places
         "pickCategory", "flightNumber", "airline", "travelRoute", "adminExpiry", "janazahTime", "janazahMasjid", "janazahLocation", "janazahUpdatedAt",   // 2.9.4
+        "pinnedHomeEvent", "pinnedHomeEventAt",   // 2.9.6
         "bloodGroup", "hospital", "unitsNeeded", "rent", "roomType", "filled", "role", "company", "skills",
         "eventDate", "registrationLastDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
         "shop", "offer", "validity", "ladiesCategory",

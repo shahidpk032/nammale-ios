@@ -55,14 +55,22 @@ enum Moderation {
 // MARK: - Image compression (#42: maximum compression)
 enum DiaryImg {
     static func compress(_ img: UIImage, maxSide: CGFloat, maxBytes: Int) -> Data? {
-        let s = min(1, maxSide / max(img.size.width, img.size.height))
-        let size = CGSize(width: max(1, img.size.width * s), height: max(1, img.size.height * s))
-        let r = UIGraphicsImageRenderer(size: size)
-        let small = r.image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
-        var q: CGFloat = 0.55
-        var out = small.jpegData(compressionQuality: q)
-        while let o = out, o.count > maxBytes, q > 0.2 { q -= 0.1; out = small.jpegData(compressionQuality: q) }
-        return out
+        // 2.9.6: render at exact pixel size (scale 1). The default format used the 3x screen scale,
+        // so photos came out 3x larger than intended and were rejected by the size limit.
+        let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1
+        var side = maxSide
+        var out: Data? = nil
+        for _ in 0..<6 {
+            let s = min(1, side / max(img.size.width, img.size.height))
+            let size = CGSize(width: max(1, (img.size.width * s).rounded()), height: max(1, (img.size.height * s).rounded()))
+            let small = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+            var q: CGFloat = 0.55
+            out = small.jpegData(compressionQuality: q)
+            while let o = out, o.count > maxBytes, q > 0.15 { q = max(0.15, q - 0.1); out = small.jpegData(compressionQuality: q) }
+            if let o = out, o.count <= maxBytes { return o }
+            side *= 0.8   // still too big at lowest quality: shrink a little and try again
+        }
+        return (out?.count ?? Int.max) <= maxBytes ? out : nil
     }
     static func decode(_ b64: String) -> UIImage? { Data(base64Encoded: b64).flatMap { UIImage(data: $0) } }
 }
@@ -79,6 +87,7 @@ struct DiariesScreen: View {
     @State private var open: DiaryPhoto? = nil
     @State private var full: UIImage? = nil
     @State private var seenBy: [String: Int] = [:]   // diaries/{photoId}/views/{uid}: one marker doc per member
+    @State private var uploadError: String? = nil   // 2.9.6: shown when a photo could not be shared (was silent before)
 
     func load() async {
         let snap = try? await Graph.db.collection("diaries").order(by: "createdAt", descending: true).limit(to: 60).getDocuments()
@@ -90,15 +99,26 @@ struct DiariesScreen: View {
     }
     func upload(_ item: PhotosPickerItem) async {
         busy = true; defer { busy = false }
-        guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data),
-              let fullData = DiaryImg.compress(img, maxSide: 1024, maxBytes: 180_000),
-              let thumbData = DiaryImg.compress(img, maxSide: 240, maxBytes: 30_000), let me = Graph.uid else { return }
+        uploadError = nil
+        guard let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) else {
+            uploadError = "This photo could not be opened. Please choose another photo."; return
+        }
+        guard let fullData = DiaryImg.compress(img, maxSide: 1024, maxBytes: 180_000),
+              let thumbData = DiaryImg.compress(img, maxSide: 240, maxBytes: 30_000) else {
+            uploadError = "This photo could not be prepared. Please try another photo."; return
+        }
+        guard let me = Graph.uid else { uploadError = "Please sign in again, then add your photo."; return }
         let ref = Graph.db.collection("diaries").document()
         let b = Graph.db.batch()
         b.setData(["uid": me, "b64": fullData.base64EncodedString()], forDocument: Graph.db.collection("diaryPhotos").document(ref.documentID))
         b.setData(["uid": me, "name": String(Graph.me.fullName.prefix(60)), "caption": String(caption.trimmed.prefix(200)),
                    "thumb": thumbData.base64EncodedString(), "w": 0, "h": 0, "createdAt": FieldValue.serverTimestamp()], forDocument: ref)
-        try? await b.commit()
+        do {
+            try await b.commit()
+        } catch {
+            uploadError = "Your photo could not be shared. Please check your internet connection and try again."
+            return
+        }
         caption = ""
         await load()
     }
@@ -113,6 +133,9 @@ struct DiariesScreen: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 12).background(Color.indigo).clipShape(Capsule())
                 }.disabled(busy)
                 Note("Photos are compressed to save data. Family and community moments only.")
+                if let e = uploadError {
+                    Text(e).font(.system(size: 13, weight: .semibold)).foregroundColor(.red).fixedSize(horizontal: false, vertical: true)
+                }
             }
             if let l = list {
                 if l.isEmpty { Note("No photos yet. Be the first to add a Thekkepuram memory.") }

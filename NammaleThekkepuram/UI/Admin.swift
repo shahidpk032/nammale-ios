@@ -75,7 +75,7 @@ struct AdminPanelScreen: View {
 private struct ProfileBlock: View {
     let u: UserProfile
     var body: some View {
-        KeyValue("House name", u.houseName)
+        KeyValue("Tharavad Name", u.houseName)
         KeyValue("Profession", u.profession)
         KeyValue("Phone", u.phone)
         KeyValue("Email", u.email)

@@ -10,8 +10,10 @@ check(!HomeAllowlistLogic290.allowed(category: "news", hideFromHome: false, isAu
 check(HomeAllowlistLogic290.allowed(category: "blood", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "blood allowed")
 check(HomeAllowlistLogic290.allowed(category: "committee", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: false), "committee announcement allowed")
 check(!HomeAllowlistLogic290.allowed(category: "committee", hideFromHome: false, isAuto: false, isRuleAlert: true, isLocalNews: false, isExternalJob: false, isMemberMade: false), "rule alert excluded")
-check(!HomeAllowlistLogic290.allowed(category: "freebies", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "freebies excluded from Home")
-check(!HomeAllowlistLogic290.allowed(category: "school_book", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "school excluded")
+check(HomeAllowlistLogic290.allowed(category: "freebies", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "member freebies allowed on Home in 2.9.6")
+check(HomeAllowlistLogic290.allowed(category: "school_book", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "member school book allowed on Home in 2.9.6")
+check(!HomeAllowlistLogic290.allowed(category: "ladies", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "ladies only kept off Home")
+check(!HomeAllowlistLogic290.allowed(category: "help", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true, isLadiesOnly: true), "ladiesOnly flag kept off Home")
 check(!HomeAllowlistLogic290.allowed(category: "help", hideFromHome: true, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "hideFromHome respected")
 
 // 2. 5-posts/day member limit

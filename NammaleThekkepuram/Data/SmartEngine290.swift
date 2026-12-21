@@ -22,7 +22,8 @@ enum HomeAllowlist290 {
             isRuleAlert: ruleAlert,
             isLocalNews: localNews,
             isExternalJob: extJob,
-            isMemberMade: HomeFeedLogic.memberMade(p)
+            isMemberMade: HomeFeedLogic.memberMade(p),
+            isLadiesOnly: p.ladiesOnly || p.category == "ladies" || p.category == "ladiesDiscount"
         )
     }
 

@@ -292,6 +292,11 @@ struct PostDetail205: View {
                     SwitchRow(label: "Pin to the top of \(Tabs.forCat(p.cat).label)", checked: p.pinned, sub: "One pinned post per tab") { on in
                         launch { try? await Graph.engage.pin(p, on) }
                     }
+                    if p.cat == .events {
+                        SwitchRow(label: "Pin to Upcoming Events on Home", checked: p.pinnedHomeEvent, sub: "Featured in the 2-card Home strip") { on in
+                            launch { try? await Graph.engage.pinHomeEvent(p, on) }
+                        }
+                    }
                     HStack {
                         Text(p.noExpiry ? "Show until: No expiry" : "Show until: \(fmtDateTime(p.expiresAt))")
                             .font(.system(size: 13)).foregroundColor(.muted)

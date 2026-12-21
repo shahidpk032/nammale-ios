@@ -104,12 +104,15 @@ struct MyRelativesScreen: View {
 
     private func runSearch(save: Bool) {
         if fatherHouse.isBlank && motherHouse.isBlank {
-            statusMsg = "Enter your Father's House Name or Mother's House Name to find relatives."
+            statusMsg = "Enter your Father's Tharavad Name or Mother's Tharavad Name to find relatives."
             return
         }
         Task {
             busy = true; statusMsg = nil
-            if save { await saveIfChanged() }
+            if save {
+                await saveIfChanged()
+                Task { await Tharavads.saveNewIfMissing([fatherHouse, motherHouse]) }
+            }
             result = await RelativesApi295.search(fatherHouse: fatherHouse, motherHouse: motherHouse)
             searched = true
             busy = false
@@ -120,17 +123,17 @@ struct MyRelativesScreen: View {
         Screen("My Relatives", onBack: { nav.back() }) {
             GradientCard {
                 Text("My Relatives").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
-                Text("Enter your Father's and Mother's house names to discover matched relatives in the community. Only matched relatives can see each other.")
+                Text("Enter your Father's and Mother's Tharavad names to discover matched relatives in the community. Only matched relatives can see each other.")
                     .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
             }
 
             NtCard {
                 Heading("Family Roots")
                 Field("Father's Name", Binding(get: { fatherName }, set: { fatherName = String($0.prefix(60)) }))
-                Field("Father's House Name (Tharavad)", Binding(get: { fatherHouse }, set: { fatherHouse = String($0.prefix(60)) }))
+                Field("Father's Tharavad Name", Binding(get: { fatherHouse }, set: { fatherHouse = String($0.prefix(60)) }))
                 TharavadSuggestionsRow(typed: fatherHouse) { fatherHouse = String($0.prefix(60)) }
                 Field("Mother's Name", Binding(get: { motherName }, set: { motherName = String($0.prefix(60)) }))
-                Field("Mother's House Name (Tharavad)", Binding(get: { motherHouse }, set: { motherHouse = String($0.prefix(60)) }))
+                Field("Mother's Tharavad Name", Binding(get: { motherHouse }, set: { motherHouse = String($0.prefix(60)) }))
                 TharavadSuggestionsRow(typed: motherHouse) { motherHouse = String($0.prefix(60)) }
                 SwitchRow(
                     label: "Keep my Family Roots hidden",

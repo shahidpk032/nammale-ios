@@ -34,6 +34,7 @@ struct FirstAchievementRow: View {
 /// #10 Indigo vector icons (SF Symbols) inside the same pastel tile circles.
 func tileSymbol(_ route: String) -> String {
     switch route {
+    case "more_tiles": return "square.grid.2x2.fill"   // 2.9.6
     case "supermarket": return "cart.fill"   // 2.7.0 #109
     // 2.8.0 group tiles and Sports
     case "group/funfit": return "figure.walk"
@@ -175,6 +176,20 @@ enum V221Api {
         var req = URLRequest(url: url); req.timeoutInterval = 20
         req.setValue("Bearer " + token, forHTTPHeaderField: "authorization")
         guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+    static func post(_ path: String, body: [String: Any]) async -> [String: Any]? {
+        guard let user = Auth.auth().currentUser, let token = try? await user.getIDToken(),
+              let url = URL(string: base + path),
+              let payload = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        req.setValue("Bearer " + token, forHTTPHeaderField: "authorization")
+        req.setValue("application/json", forHTTPHeaderField: "content-type")
+        req.httpBody = payload
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              let code = (resp as? HTTPURLResponse)?.statusCode, (200...299).contains(code) else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
     static func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+?"))) ?? "" }

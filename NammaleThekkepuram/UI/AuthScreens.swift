@@ -118,7 +118,7 @@ final class OnboardingModel: ObservableObject {
         var e: [String: String] = [:]
         let phone = Phone.normalise(number, defaultCode: code)
         if !(2...60).contains(p.fullName.trimmed.count) { e["fullName"] = "Enter your full name (2 to 60 characters)" }
-        if p.houseName.isBlank { e["houseName"] = "Enter your Thekkepuram house / family name" }
+        if p.houseName.isBlank { e["houseName"] = "Enter your Tharavad Name" }
         if p.profession.isBlank { e["profession"] = "Enter your profession" }
         if number.isBlank || !Phone.isValid(phone) { e["phone"] = "Enter a valid WhatsApp number" }
         // 2.9.5: sign-up and Profile edit both need a UAE mobile (admins exempt)
@@ -143,6 +143,7 @@ final class OnboardingModel: ObservableObject {
         launch {
             do {
                 if edit { try await Graph.users.updateProfile(profile) } else { try await Graph.users.submitOnboarding(profile) }
+                Task { await Tharavads.saveNewIfMissing([profile.houseName, profile.fatherHouseName, profile.motherHouseName]) }
                 self.busy = false
                 onDone()
             } catch {
@@ -179,7 +180,7 @@ struct OnboardingScreen: View {
         }
         NtCard {
             Field("Full name", bind(\.fullName, 60), error: vm.errors["fullName"])
-            Field("House name (Thekkepuram family / house)", bind(\.houseName, 60), error: vm.errors["houseName"])
+            Field("Tharavad Name", bind(\.houseName, 60), error: vm.errors["houseName"])
             // 2.2.1: shared house list + "Did you mean ...?" spelling matcher
             HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
             Field("Profession", bind(\.profession, 60), error: vm.errors["profession"])
@@ -228,10 +229,10 @@ struct OnboardingScreen: View {
         NtCard {
             Text("Family Roots (optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
             Field("Father's Name", bind(\.fatherName, 60))
-            Field("Father's House Name (Tharavad)", bind(\.fatherHouseName, 60))
+            Field("Father's Tharavad Name", bind(\.fatherHouseName, 60))
             TharavadSuggestionsRow(typed: vm.p.fatherHouseName) { vm.p.fatherHouseName = String($0.prefix(60)) }
             Field("Mother's Name", bind(\.motherName, 60))
-            Field("Mother's House Name (Tharavad)", bind(\.motherHouseName, 60))
+            Field("Mother's Tharavad Name", bind(\.motherHouseName, 60))
             TharavadSuggestionsRow(typed: vm.p.motherHouseName) { vm.p.motherHouseName = String($0.prefix(60)) }
             SwitchRow(label: "Keep my Family Roots hidden", checked: vm.p.hideFamilyRoots, sub: "When on, you will not appear in anyone else's relatives list") { vm.p.hideFamilyRoots = $0 }
             Note("Shown only to matched relatives — never in public lists.")

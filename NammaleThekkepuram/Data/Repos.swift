@@ -256,7 +256,7 @@ final class PostRepo {
             "aiFlags": ["duplicateOf": p.aiDuplicateOf, "spamScore": p.aiSpamScore],
         ]
         if let la = p.lat, let ln = p.lng { m["location"] = ["lat": la, "lng": ln] } else { m["location"] = NSNull() }
-        if (p.x["hideFromHome"] as? Bool) == true || p.cat == .freebies || p.cat == .memberPicks || p.cat == .seniorTravel { m["hideFromHome"] = true }
+        if (p.x["hideFromHome"] as? Bool) == true { m["hideFromHome"] = true }   // 2.9.6: member posts in all public categories appear on Home
         for (k, v) in p.x where Post.categoryKeys.contains(k) && !(v is NSNull) { m[k] = v }
         return m
     }

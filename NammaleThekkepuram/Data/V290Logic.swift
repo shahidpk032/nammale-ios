@@ -14,13 +14,15 @@ public enum HomeAllowlistLogic290 {
         isRuleAlert: Bool,
         isLocalNews: Bool,
         isExternalJob: Bool,
-        isMemberMade: Bool
+        isMemberMade: Bool,
+        isLadiesOnly: Bool = false
     ) -> Bool {
+        // 2.9.6: all public member posts appear on Home newest-first; Ladies Only stays strictly private
         if hideFromHome { return false }
-        if !allowedPostCats.contains(category) { return false }
+        if isLadiesOnly || category == "ladies" || category == "ladiesDiscount" { return false }
         if isRuleAlert { return false }
         if category == "news" && (isAuto || isLocalNews) { return false }
-        if category == "jobs" && isExternalJob { return false }
+        if category == "jobs" && (isAuto || isExternalJob) { return false }
         if category == "committee" { return true }
         return isMemberMade
     }

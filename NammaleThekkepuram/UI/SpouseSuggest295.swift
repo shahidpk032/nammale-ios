@@ -43,7 +43,7 @@ struct SpouseSuggestions295: View {
                 ForEach(items) { s in
                     Pill(text: label(s), filled: s.addedYou) { picked = s; onPick(s.email) }
                 }
-                Note("Type your spouse's name or house name to see more matches.")
+                Note("Type your spouse's name or Tharavad Name to see more matches.")
             }
         }
         .task(id: q) {

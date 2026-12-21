@@ -106,7 +106,8 @@ extension Local205 {
                        "a": p.area, "m": p.emirate, "n": p.posterName, "ap": NSNumber(value: p.approvedAt)]
             // iPhone: the Home feed only shows member-made posts, so keep what that check needs
             j["u"] = p.posterUid
-            for k in ["auto", "localNews", "jobPortal", "externalJob", "adminAdded", "hideFromHome"] { if let b = p.x[k] as? Bool { j[k] = b } }
+            for k in ["auto", "localNews", "jobPortal", "externalJob", "adminAdded", "hideFromHome", "pinnedHomeEvent"] { if let b = p.x[k] as? Bool { j[k] = b } }
+        if p.pinnedHomeEventAt > 0 { j["pinnedHomeEventAt"] = p.pinnedHomeEventAt }
             if let src = p.x["source"] as? String { j["source"] = src }
             if let ab = p.x["addedBy"] as? String { j["addedBy"] = ab }
             o[p.id] = j
@@ -131,7 +132,7 @@ extension Local205 {
             p.approvedAt = num(j, "ap")
             p.expiresAt = e
             p.posterUid = j["u"] as? String ?? ""
-            for k in ["auto", "localNews", "jobPortal", "externalJob", "adminAdded", "hideFromHome", "source", "addedBy"] { if let v = j[k] { p.x[k] = v } }
+            for k in ["auto", "localNews", "jobPortal", "externalJob", "adminAdded", "hideFromHome", "pinnedHomeEvent", "pinnedHomeEventAt", "source", "addedBy"] { if let v = j[k] { p.x[k] = v } }
             out.append(p)
         }
         return out.sorted { $0.expiresAt > $1.expiresAt }

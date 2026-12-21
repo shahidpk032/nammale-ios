@@ -149,6 +149,33 @@ final class EngageRepo {
         try await b.commit()
     }
 
+    // ---- 2.9.6 admin: pin up to 2 event posts to the Upcoming Events Home strip ----
+    func pinHomeEvent(_ p: Post, _ on: Bool) async throws {
+        let b = db.batch()
+        if on {
+            let snap = try await db.collection("posts")
+                .whereField("category", isEqualTo: Cat.events.id)
+                .whereField("pinnedHomeEvent", isEqualTo: true)
+                .limit(to: 10).getDocuments()
+            let others = snap.documents
+                .filter { $0.documentID != p.id }
+                .sorted { a, c in
+                    let ta = (a.data()["pinnedHomeEventAt"] as? Timestamp)?.dateValue().timeIntervalSince1970 ?? 0
+                    let tc = (c.data()["pinnedHomeEventAt"] as? Timestamp)?.dateValue().timeIntervalSince1970 ?? 0
+                    return ta < tc
+                }
+            let excess = max(0, others.count - 1)
+            for d in others.prefix(excess) {
+                b.updateData(["pinnedHomeEvent": false, "pinnedHomeEventAt": NSNull()], forDocument: d.reference)
+            }
+        }
+        b.updateData([
+            "pinnedHomeEvent": on,
+            "pinnedHomeEventAt": on ? FieldValue.serverTimestamp() : NSNull(),
+        ], forDocument: post(p.id))
+        try await b.commit()
+    }
+
     /// Mark as resolved: the post stays with a "Resolved ✓" label until it expires.
     func resolve(_ p: Post) async throws {
         try await post(p.id).updateData(["resolved": true, "resolvedAt": FieldValue.serverTimestamp(),

@@ -74,29 +74,26 @@ struct LogoHeader: View {
     /// 2.1.1: profile completion ring, left of the bell (Home only)
     var profilePercent: Int? = nil
     var onRing: (() -> Void)? = nil
-    /// #91 hidden logo easter egg (Home only): tap the logo to lift it to the centre of the screen
+    /// #91 Home logo 1-tap zoom-in (with Event Day fireworks when today has an event)
     var easterEgg: Bool = false
-    @State private var tapCount = 0
-    @State private var lastTap = Date.distantPast
-    @State private var rainOpen = false
+    var eventDay: Bool = false
+    @ObservedObject private var egg = LogoEgg.shared
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Image("LogoFull").resizable().scaledToFit().frame(height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(S.appName)
+                    .opacity(easterEgg && egg.active ? 0 : 1)
+                    .background(
+                        GeometryReader { g in
+                            Color.clear
+                                .onAppear { if easterEgg { egg.origin = g.frame(in: .global) } }
+                                .onChange(of: g.frame(in: .global)) { f in if easterEgg { egg.origin = f } }
+                        }
+                    )
                     .onTapGesture {
                         guard easterEgg else { return }
-                        let now = Date()
-                        tapCount = now.timeIntervalSince(lastTap) < 1.8 ? tapCount + 1 : 1
-                        lastTap = now
-                        if tapCount >= 7 {
-                            tapCount = 0
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            rainOpen = true
-                        }
-                    }
-                    .fullScreenCover(isPresented: $rainOpen) {
-                        SulaimaniHalwaOverlay { rainOpen = false }
+                        egg.open(fireworks: eventDay)
                     }
                 Text(S.initiatedBy).font(.system(size: 11)).foregroundColor(.muted)
             }
@@ -648,13 +645,17 @@ final class LogoEgg: ObservableObject {
     @Published var active = false      // overlay is on screen (the header logo is hidden meanwhile)
     @Published var shown = false       // logo is at the centre
     @Published var textShown = false
+    @Published var fireworks = false   // 2.9.6: true on Event Day
+    var openedAt: Date = Date()
     var origin: CGRect = .zero         // header logo frame in global coordinates
     private var run = 0
 
-    func open() {
+    func open(fireworks: Bool = false) {
         guard !active else { return }
         run += 1
         let id = run
+        self.fireworks = fireworks
+        self.openedAt = Date()
         active = true
         withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) { shown = true }
         Task {
@@ -697,6 +698,11 @@ struct LogoEasterEggOverlay: View {
                 let shown = egg.shown
                 ZStack(alignment: .topLeading) {
                     Color.black.opacity(shown ? 0.6 : 0)
+                    if egg.fireworks {
+                        EventDayFireworksCanvasIOS(startDate: egg.openedAt)
+                            .frame(width: g.size.width, height: g.size.height)
+                            .allowsHitTesting(false)
+                    }
                     Image("LogoFull").resizable().scaledToFit()
                         .frame(width: w0, height: h0)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -716,5 +722,68 @@ struct LogoEasterEggOverlay: View {
         }
         .ignoresSafeArea()
         .allowsHitTesting(egg.active)
+    }
+}
+
+
+/// 2.9.6: Festive Event Day fireworks burst animation behind the zoomed-in Home logo (parity with Android).
+private struct EventDayFireworksCanvasIOS: View {
+    let startDate: Date
+    private let bursts: [(CGFloat, CGFloat, Double)] = [
+        (0.22, 0.28, 0.00),
+        (0.78, 0.25, 0.12),
+        (0.50, 0.20, 0.24),
+        (0.20, 0.66, 0.36),
+        (0.80, 0.64, 0.48),
+        (0.52, 0.74, 0.60),
+    ]
+    private let palette: [Color] = [
+        Color(argb: 0xFFFDD95E), // gold
+        Color(argb: 0xFF7FDCFD), // sky
+        Color(argb: 0xFFFAB8DC), // pink
+        Color(argb: 0xFFEDE6FA), // lavender
+        Color(argb: 0xFFFF7A59), // coral
+        Color(argb: 0xFF5CE1A8), // emerald
+    ]
+
+    var body: some View {
+        TimelineView(.animation) { tl in
+            let t = min(1.0, max(0.0, tl.date.timeIntervalSince(startDate) / 3.6))
+            Canvas { ctx, size in
+                let maxR = min(size.width, size.height) * 0.22
+                for (bi, b) in bursts.enumerated() {
+                    let local = min(1.0, max(0.0, (t - b.2) / 0.45))
+                    if local <= 0 || local >= 1 { continue }
+                    let cx = size.width * b.0
+                    let cy = size.height * b.1
+                    let fade = max(0.0, 1.0 - local)
+                    let ease = 1.0 - (1.0 - local) * (1.0 - local)
+                    let sparks = 18
+                    for s in 0..<sparks {
+                        let angle = (Double(s) / Double(sparks)) * Double.pi * 2.0 + Double(bi) * 0.35
+                        let speed = 0.65 + Double(s % 3) * 0.2
+                        let dist = maxR * CGFloat(ease * speed)
+                        let gravity = CGFloat(46.0 * local * local)
+                        let px = cx + CGFloat(cos(angle)) * dist
+                        let py = cy + CGFloat(sin(angle)) * dist + gravity
+                        let trailDist = dist * 0.72
+                        let tx = cx + CGFloat(cos(angle)) * trailDist
+                        let ty = cy + CGFloat(sin(angle)) * trailDist + gravity * 0.6
+                        let col = palette[(bi + s) % palette.count]
+                        var line = Path()
+                        line.move(to: CGPoint(x: tx, y: ty))
+                        line.addLine(to: CGPoint(x: px, y: py))
+                        ctx.stroke(line, with: .color(col.opacity(fade * 0.55)), lineWidth: 2.5)
+                        let r = max(1.5, CGFloat(5.5 * fade))
+                        ctx.fill(Path(ellipseIn: CGRect(x: px - r, y: py - r, width: r * 2, height: r * 2)), with: .color(col.opacity(fade)))
+                    }
+                    if local < 0.25 {
+                        let flash = (1.0 - local / 0.25) * 0.5
+                        let fr = maxR * 0.16 * CGFloat(local)
+                        ctx.fill(Path(ellipseIn: CGRect(x: cx - fr, y: cy - fr, width: fr * 2, height: fr * 2)), with: .color(Color.white.opacity(flash)))
+                    }
+                }
+            }
+        }
     }
 }

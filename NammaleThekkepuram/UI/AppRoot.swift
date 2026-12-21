@@ -402,7 +402,7 @@ struct RouteView: View {
         case .receipt(let id): ReceiptScreen(id: id)
         case .adminPayments: AdminPaymentsScreen()
         case .adminRecordPayment: RecordPaymentScreen()
-        case .eventCollect(let id): EventCollectScreen(postId: id)   // 2.4.0 #83
+        case .eventCollect(let id): EventCashCollectionScreen296(postId: id)   // 2.9.6
         case .eventRecord(let id): RecordPaymentScreen(eventId: id)
         case .adminDuplicates: AdminDuplicatesScreen()
         case .tools: ToolsScreen()   // 2.4.2 #89
