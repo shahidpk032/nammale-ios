@@ -347,18 +347,23 @@ struct ZakatScreen295: View {
     private func loadRatesIfNeeded() async {
         guard RatesSessionCache295.gold24k == nil || RatesSessionCache295.aedToInr == nil else { return }
         let all = (try? await Graph.rates.allOnce()) ?? [:]
-        let gold = all["gold"]
-        let k24 = (gold?.values["k24"]).flatMap { $0 > 0 ? $0 : nil }
-            ?? (gold?.values["k22"]).flatMap { $0 > 0 ? $0 * 24.0 / 22.0 : nil }
-            ?? gold.flatMap { $0.value > 0 ? $0.value * 24.0 / 22.0 : nil }
-        let inr = all["inr"].flatMap { $0.value > 0 ? $0.value : nil }
-        if let k24 = k24 {
+        var resolvedK24: Double? = nil
+        if let gold = all["gold"] {
+            if let v24 = gold.values["k24"], v24 > 0 {
+                resolvedK24 = v24
+            } else if let v22 = gold.values["k22"], v22 > 0 {
+                resolvedK24 = v22 * 24.0 / 22.0
+            } else if gold.value > 0 {
+                resolvedK24 = gold.value * 24.0 / 22.0
+            }
+        }
+        if let k24 = resolvedK24 {
             RatesSessionCache295.gold24k = k24
             if rate24kStr.isBlank { rate24kStr = String(format: "%.2f", k24) }
         }
-        if let inr = inr {
-            RatesSessionCache295.aedToInr = inr
-            aedToInr = inr
+        if let inrRate = all["inr"], inrRate.value > 0 {
+            RatesSessionCache295.aedToInr = inrRate.value
+            aedToInr = inrRate.value
         }
         rateLoaded = true
     }
