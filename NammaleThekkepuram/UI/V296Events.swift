@@ -281,75 +281,172 @@ struct EventDetails296Card: View {
         let venueRaw = (p.x["venue"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let venue = venueRaw.isEmpty ? emirateName(p.emirate) : venueRaw
 
-        NtCard {
-            HStack(spacing: 8) {
-                Image(systemName: "calendar").font(.system(size: 16, weight: .semibold)).foregroundColor(.indigo)
-                    .frame(width: 34, height: 34).background(Circle().fill(Tint.yellow.color))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Event Registration").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                    let parts = [
-                        dateStr.isEmpty ? nil : dateStr,
-                        p.collectsFee ? "\(EventWhatsApp296.fmtAed(p.feeAmount)) / person" : "Free entry",
-                        goingTotal > 0 ? "\(goingTotal) going" : nil,
-                    ].compactMap { $0 }
-                    if !parts.isEmpty {
-                        Text(parts.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(.muted)
-                    }
-                }
-                Spacer()
-            }
+        let fmtDate = formatEventDate296(dateStr, fallback: "Upcoming")
 
-            if !venue.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "mappin.and.ellipse").font(.system(size: 13)).foregroundColor(.violet)
-                    Text(venue).font(.system(size: 13)).foregroundColor(.ink).lineLimit(2)
-                }
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            // Purple Hero Banner matching approved Event Details design
+            ZStack(alignment: .topTrailing) {
+                Circle()
+                    .fill(Color(argb: 0xFFFDD95E).opacity(0.28))
+                    .frame(width: 120, height: 120)
+                    .blur(radius: 18)
+                    .offset(x: 24, y: -24)
 
-            if let r = mine, r.attending {
-                let isPaid = (myRec?.paid == true) && (myRec?.receipt != nil)
-                let due = p.collectsFee ? ((myRec?.due ?? 0) > 0 ? (myRec?.due ?? 0) : Double(max(1, r.people)) * p.feeAmount) : 0
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: isPaid ? "checkmark.circle.fill" : "calendar")
-                            .font(.system(size: 14)).foregroundColor(isPaid ? Color(argb: 0xFF1E7E45) : .indigo)
-                        Text(
-                            isPaid ? "Paid ✓ · \(myRec?.receipt?.receiptNo ?? "")"
-                            : (p.collectsFee ? "Registered — Pay Cash at Counter (\(EventWhatsApp296.fmtAed(due)))" : "Registered ✓ (\(r.people) seat\(r.people == 1 ? "" : "s"))")
-                        )
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(isPaid ? Color(argb: 0xFF1E7E45) : .indigo)
-                    }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(p.collectsFee ? "COMMUNITY EVENT · \(EventWhatsApp296.fmtAed(p.feeAmount))" : "COMMUNITY EVENT")
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(0.5)
+                        .foregroundColor(Color(argb: 0xFF20025A))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color(argb: 0xFFFDD95E)))
+
+                    Text(p.title)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+
                     HStack(spacing: 8) {
-                        if isPaid, let rec = myRec?.receipt {
-                            Pill(text: "View Receipt", icon: "doc.text.fill", filled: true, expand: true) { showReceipt = rec }
-                        } else {
-                            Pill(text: "Update Seats", filled: false, expand: true) { showRegSheet = true }
+                        HStack(spacing: 5) {
+                            Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+                            Text(fmtDate).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill(Color.white.opacity(0.18)))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+
+                        if !venue.isEmpty {
+                            HStack(spacing: 5) {
+                                Image(systemName: "mappin.and.ellipse").font(.system(size: 11, weight: .semibold))
+                                Text(venue).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Capsule().fill(Color.white.opacity(0.18)))
+                            .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(argb: 0xFF20025A), Color(argb: 0xFF5E17EB)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+            NtCard {
+                // Status + Going + Fee pills
+                HStack(spacing: 8) {
+                    Text("● Upcoming")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundColor(Color(argb: 0xFF1E7E45))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Capsule().fill(Color(argb: 0xFFE8F7EE)))
+
+                    if goingTotal > 0 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "person.2.fill").font(.system(size: 10.5))
+                            Text("\(goingTotal) going").font(.system(size: 11.5, weight: .bold))
+                        }
+                        .foregroundColor(Color(argb: 0xFF20025A))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Capsule().fill(Color(argb: 0xFFEDE6FA)))
+                    }
+
+                    Text(p.collectsFee ? "\(EventWhatsApp296.fmtAed(p.feeAmount)) / seat" : "Free entry")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.muted)
+                    Spacer(minLength: 0)
+                }
+
+                // Date & Venue info rows
+                if !dateStr.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "calendar").font(.system(size: 15, weight: .semibold)).foregroundColor(Color(argb: 0xFF20025A))
+                            .frame(width: 34, height: 34)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFEDE6FA)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(fmtDate).font(.system(size: 14, weight: .bold)).foregroundColor(.ink)
+                            Text("Community Event").font(.system(size: 11.5)).foregroundColor(.muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+
+                if !venue.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: 15, weight: .semibold)).foregroundColor(Color(argb: 0xFF20025A))
+                            .frame(width: 34, height: 34)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFEDE6FA)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(venue).font(.system(size: 14, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                            Text("Tap View Map for directions").font(.system(size: 11.5)).foregroundColor(.muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+
+                if let r = mine, r.attending {
+                    let isPaid = (myRec?.paid == true) && (myRec?.receipt != nil)
+                    let due = p.collectsFee ? ((myRec?.due ?? 0) > 0 ? (myRec?.due ?? 0) : Double(max(1, r.people)) * p.feeAmount) : 0
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Image(systemName: isPaid ? "checkmark.circle.fill" : "calendar")
+                                .font(.system(size: 14)).foregroundColor(isPaid ? Color(argb: 0xFF1E7E45) : .indigo)
+                            Text(
+                                isPaid ? "Paid ✓ · \(myRec?.receipt?.receiptNo ?? "")"
+                                : (p.collectsFee ? "Registered — Pay Cash at Counter (\(EventWhatsApp296.fmtAed(due)))" : "Registered ✓ (\(r.people) seat\(r.people == 1 ? "" : "s"))")
+                            )
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(isPaid ? Color(argb: 0xFF1E7E45) : .indigo)
+                        }
+                        HStack(spacing: 8) {
+                            if isPaid, let rec = myRec?.receipt {
+                                Pill(text: "View Receipt", icon: "doc.text.fill", filled: true, expand: true) { showReceipt = rec }
+                            } else {
+                                Pill(text: "Update Seats", filled: false, expand: true) { showRegSheet = true }
+                            }
+                            if !venue.isEmpty {
+                                Pill(text: "View Map", icon: "map.fill", filled: false, expand: true) { Outbound.openAddress(venue) }
+                            }
                         }
                         Pill(text: "Share Invite", icon: "square.and.arrow.up", filled: false, expand: true) {
                             Outbound.whatsAppGroup(EventWhatsApp296.inviteText(p))
                         }
                     }
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14).fill(isPaid ? Color(argb: 0xFFE8F7EE) : (p.collectsFee ? Color(argb: 0xFFFFF7DC) : Color(argb: 0xFFE8F7EE))))
-            } else {
-                HStack(spacing: 8) {
-                    Pill(text: "Register Now", icon: "calendar.badge.plus", filled: true, expand: true) { showRegSheet = true }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(isPaid ? Color(argb: 0xFFE8F7EE) : (p.collectsFee ? Color(argb: 0xFFFFF7DC) : Color(argb: 0xFFE8F7EE))))
+                } else {
+                    HStack(spacing: 8) {
+                        Pill(text: "Register", icon: "person.badge.plus", filled: true, expand: true) { showRegSheet = true }
+                        if !venue.isEmpty {
+                            Pill(text: "View Map", icon: "map.fill", filled: false, expand: true) { Outbound.openAddress(venue) }
+                        }
+                    }
                     Pill(text: "Share Invite", icon: "square.and.arrow.up", filled: false, expand: true) {
                         Outbound.whatsAppGroup(EventWhatsApp296.inviteText(p))
                     }
                 }
-            }
 
-            if canCollect || isAdmin {
-                HStack(spacing: 8) {
-                    if canCollect, let openCash = onCashCollection {
-                        Pill(text: "Cash Collection", icon: "banknote.fill", filled: true, expand: true, onClick: openCash)
-                    }
-                    if isAdmin {
-                        Pill(text: "Guest List", filled: false, expand: true, onClick: onAttendees)
+                if canCollect || isAdmin {
+                    HStack(spacing: 8) {
+                        if canCollect, let openCash = onCashCollection {
+                            Pill(text: "Cash Collection", icon: "banknote.fill", filled: true, expand: true, onClick: openCash)
+                        }
+                        if isAdmin {
+                            Pill(text: "Guest List", filled: false, expand: true, onClick: onAttendees)
+                        }
                     }
                 }
             }

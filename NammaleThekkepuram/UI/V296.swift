@@ -149,50 +149,168 @@ struct MoreCategoriesSheet296: View {
     }
 }
 
+/// Formats "yyyy-MM-dd" (e.g. "2027-03-09") into "9 Mar 2027"; falls back to raw or "Community".
+func formatEventDate296(_ raw: String, fallback: String = "Community") -> String {
+    let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if s.isEmpty { return fallback }
+    let parts = s.split(separator: "-")
+    if parts.count == 3, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]), m >= 1, m <= 12 {
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(d) \(months[m - 1]) \(y)"
+    }
+    return s
+}
+
 /// 2.9.6: Upcoming Events 2-card featured strip placed directly below the 2 rows of Home tiles
 /// and above Latest posts. Reads from already-cached posts (zero extra reads). Hidden when 0 pinned.
 struct UpcomingEventsStrip296: View {
     let posts: [Post]?
     let onOpen: (Post) -> Void
+    var onSeeAll: (() -> Void)? = nil
 
     var body: some View {
         let pinned = UpcomingEventsLogic296.selectPinned(posts: posts)
         if !pinned.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "calendar").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                    Text("Upcoming Events").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center) {
+                    Text("Upcoming Events")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.ink)
+                    Spacer()
+                    if let onSeeAll = onSeeAll {
+                        Button("See all", action: onSeeAll)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.violet)
+                            .padding(.vertical, 2)
+                    }
                 }
-                HStack(spacing: 10) {
-                    ForEach(pinned) { ev in
-                        let dateStr = (ev.x["eventDate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        let venueRaw = (ev.x["venue"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        let venue = venueRaw.isEmpty ? emirateName(ev.emirate) : venueRaw
-                        Button { onOpen(ev) } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "calendar").font(.system(size: 11, weight: .semibold)).foregroundColor(.indigo)
-                                        .frame(width: 26, height: 26).background(Circle().fill(Tint.sky.color))
-                                    if !dateStr.isEmpty {
-                                        Text(dateStr).font(.system(size: 11, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                Text(ev.title).font(.system(size: 14, weight: .bold)).foregroundColor(.ink)
-                                    .lineLimit(2).multilineTextAlignment(.leading)
-                                if !venue.isEmpty {
-                                    Text(venue).font(.system(size: 11)).foregroundColor(.muted).lineLimit(1)
-                                }
-                            }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
+                if pinned.count == 1, let ev = pinned.first {
+                    primaryEventCard(ev, fullWidth: true)
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        if let first = pinned.first {
+                            primaryEventCard(first, fullWidth: false)
                         }
-                        .buttonStyle(.plain)
+                        if pinned.count > 1 {
+                            secondaryEventCard(pinned[1])
+                        }
                     }
                 }
             }
             .padding(.horizontal, 16)
         }
+    }
+
+    private func primaryEventCard(_ ev: Post, fullWidth: Bool) -> some View {
+        let dateRaw = (ev.x["eventDate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let pillLabel = formatEventDate296(dateRaw)
+        let venueRaw = (ev.x["venue"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let venue = venueRaw.isEmpty ? emirateName(ev.emirate) : venueRaw
+
+        return Button { onOpen(ev) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(pillLabel)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.white.opacity(0.20)))
+
+                Text(ev.title)
+                    .font(.system(size: fullWidth ? 16 : 15, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                Spacer(minLength: 4)
+
+                if fullWidth {
+                    HStack(alignment: .center, spacing: 8) {
+                        if !venue.isEmpty {
+                            Text(venue)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.85))
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Text("Register now →")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(Color(argb: 0xFF20025A))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color(argb: 0xFFFDD95E)))
+                    }
+                } else {
+                    Text(venue.isEmpty ? "Register now" : "\(venue) · Register now")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.85))
+                        .lineLimit(1)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(argb: 0xFF20025A), Color(argb: 0xFF5E17EB)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .shadow(color: Color(argb: 0xFF20025A).opacity(0.16), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func secondaryEventCard(_ ev: Post) -> some View {
+        let dateRaw = (ev.x["eventDate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let pillLabel = formatEventDate296(dateRaw)
+        let venueRaw = (ev.x["venue"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let venue = venueRaw.isEmpty ? emirateName(ev.emirate) : venueRaw
+
+        return Button { onOpen(ev) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(pillLabel)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color(argb: 0xFF20025A)))
+
+                Text(ev.title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(Color(argb: 0xFF20025A))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                Spacer(minLength: 4)
+
+                Text(venue.isEmpty ? "Save the date" : "\(venue) · Save the date")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Color(argb: 0xFF5B4B7A))
+                    .lineLimit(1)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(argb: 0xFFEDE6FA), Color(argb: 0xFFE0F4FE)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color(argb: 0xFFD5C8F5), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 }

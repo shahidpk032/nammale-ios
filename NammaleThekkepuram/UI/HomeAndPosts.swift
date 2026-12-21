@@ -224,7 +224,7 @@ struct HomeScreen: View {
                 }.padding(.horizontal, 12)
                 RamadanHomeCard { nav.go(.ramadan) }   // 2.5.0 #96 shown only during Ramadan
                 tiles(canSeeLadies: Access.canSeeLadies())
-                UpcomingEventsStrip296(posts: vm.posts) { ev in nav.go(.post(ev.id)) }
+                UpcomingEventsStrip296(posts: vm.posts, onOpen: { ev in nav.go(.post(ev.id)) }, onSeeAll: { nav.go(.cat("events")) })
                 TopMemberCard()   // 2.4.2 #90 weekly top member (hidden when there is none)
                 // 2.8.2: newest active admin announcement, pinned at the top of Latest posts
                 // 2.8.3: open admin polls, pinned at the very top of Latest posts until they end
@@ -260,6 +260,7 @@ struct HomeScreen: View {
                 }
             }.padding(.bottom, session.state.isAdmin ? 140 : 96)   // 2.8.2: admins also have the Announce button above Post
         }
+        .clipped()
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
         .onAppear { opened += 1; let f = Prayer.times(Date(), lat: loc.place.lat, lng: loc.place.lng).fajr; whisper = SurprisesLogic290.pullWhisper(nowMs: PostLimit290.nowMs(), fajrHour: f) }
