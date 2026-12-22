@@ -46,11 +46,11 @@ enum TopMemberApi {
     }
 }
 
-/// Home: small card above "Latest posts", shown for 8 days after the pick goes live (hidden when there is none).
+/// Home: small card above "Latest posts", shown for 2 days after the pick goes live (hidden when there is none).
 struct TopMemberCard: View {
     @StateObject private var doc = LiveDoc<TopPick>(Graph.db.document("weeklyTop/live")) { TopPick.from($0.data()) }
     var body: some View {
-        if let t = doc.value, t.status == "live", Date().timeIntervalSince(t.publishedAt ?? Date()) < 8 * 86400 {
+        if let t = doc.value, t.status == "live", Date().timeIntervalSince(t.publishedAt ?? Date()) < 2 * 86400 {
             TopMemberCardBody(t: t).padding(.horizontal, 16)
         }
     }
