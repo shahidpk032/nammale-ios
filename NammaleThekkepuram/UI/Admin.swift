@@ -67,6 +67,7 @@ struct AdminPanelScreen: View {
             AdminRow(emoji: "💬", label: "Feedback inbox") { nav.go(.adminFeedback) }
             AdminRow(emoji: "📈", label: "Rates editor") { nav.go(.adminRates) }
             AdminRow(emoji: "✉️", label: "Invite log") { nav.go(.adminInvites) }
+            AdminAppVersionsSection()   // next update: app versions breakdown (admins only)
             Note("To block a member or mark a verified parent, open Members. To mark a notification important, open the post.")
         }
     }

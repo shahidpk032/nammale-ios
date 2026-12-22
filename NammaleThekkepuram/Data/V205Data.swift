@@ -288,7 +288,7 @@ final class CommunityRepo {
     private(set) var serverOffsetMs: Int64 = 0
     private var serverOffsetKnown = false
 
-    /// lastActive, written at most every 3 minutes while the app is open. presence/{uid} holds nothing else.
+    /// lastActive (+ appVersion/platform, same write), written at most every 3 minutes while the app is open.
     func ping(force: Bool = false) async {
         guard let uid = Graph.uid else { return }
         let now = nowMs()
@@ -296,7 +296,7 @@ final class CommunityRepo {
         if !force && serverOffsetKnown && now - Graph.local205.lastPresenceMs < 3 * 60_000 { return }
         Graph.local205.lastPresenceMs = now
         let ref = db.collection("presence").document(uid)
-        do { try await ref.setData(["lastActive": FieldValue.serverTimestamp()]) } catch { return }
+        do { try await ref.setData(["lastActive": FieldValue.serverTimestamp(), "appVersion": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""), "platform": "ios"]) } catch { return }
         // read our own lastActive back from the server: it is the server's clock at the write.
         // 2.9.2 Firestore reads: only until the offset is known (once per app start), not on every 3-minute ping.
         if !serverOffsetKnown, let snap = try? await ref.getDocument(source: .server),
