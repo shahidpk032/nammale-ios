@@ -60,6 +60,7 @@ enum NotifRoute {
         "support", "invite", "feedback", "askai", "history", "tools", "diaries", "dua", "podcast", "ramadan",
         "supermarket", "match", "group", "flyer", "sports", "card", "payments", "receipt", "settings", "notifications",
         "profile", "flights", "carpool", "volunteer", "govt", "walkers", "funtime", "fun", "saved", "blocked", "weather",
+        "update",   // next update: update reminder opens the App Store
         "rules", "welcome", "event", "admin", "topmember", "aimod", "where2live",
     ]
 

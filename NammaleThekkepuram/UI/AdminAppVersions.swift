@@ -31,6 +31,16 @@ enum AppVersions {
         return false
     }
 
+    /// newest version among this app's own version and every reported member version
+    static func latest(_ rows: [AppVersionRow]) -> String {
+        var best = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+        for r in rows where r.version != notReported {
+            if ordered(AppVersionRow(version: r.version, total: 0, android: 0, ios: 0),
+                       AppVersionRow(version: best, total: 0, android: 0, ios: 0)) { best = r.version }
+        }
+        return best
+    }
+
     /// one read of the recent-activity records; nil if it could not be loaded
     static func load() async -> [AppVersionRow]? {
         guard let snap = try? await Graph.db.collection("presence").getDocuments(source: .server) else { return nil }
@@ -86,6 +96,7 @@ struct AdminAppVersionsSection: View {
                             if list.contains(where: { $0.version == AppVersions.notReported }) {
                                 Note("\"Earlier version\" means members whose app has not yet reported its version.")
                             }
+                            NudgeOlderVersions(list: list)
                         }
                     } else {
                         Text("Could not load right now. Please try again later.").font(.system(size: 13)).foregroundColor(.muted)
@@ -95,5 +106,64 @@ struct AdminAppVersionsSection: View {
             }
         }
         .task { rows = await AppVersions.load(); loading = false }
+    }
+}
+
+// Next update (Mohamed: "put option to nudge users to update"): friendly reminder to members on older versions.
+private struct NudgeOlderVersions: View {
+    let list: [AppVersionRow]
+    @State private var confirm = false
+    @State private var sending = false
+    @State private var result: String? = nil
+    private var latest: String { AppVersions.latest(list) }
+    private var older: Int {
+        let top = AppVersionRow(version: latest, total: 0, android: 0, ios: 0)
+        return list.filter { r in
+            r.version == AppVersions.notReported || AppVersions.ordered(top, AppVersionRow(version: r.version, total: 0, android: 0, ios: 0))
+        }.reduce(0) { $0 + $1.total }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                confirm = true
+            } label: {
+                Text(sending ? "Sending…" : "🔔 Nudge older versions")
+                    .font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(older > 0 && !sending ? Color.indigo : Color.muted))
+            }
+            .buttonStyle(.plain)
+            .disabled(older == 0 || sending)
+            if older == 0 { Note("Everyone is on the latest version (\(latest)).") }
+            if let r = result { Note(r) }
+        }
+        .alert("Nudge older versions?", isPresented: $confirm) {
+            Button("Send reminder") { send() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(older) \(older == 1 ? "member" : "members") on a version older than \(latest) will get a friendly reminder to update NAMMALE THEKKEPURAM.")
+        }
+    }
+    private func send() {
+        sending = true; result = nil
+        let v = latest
+        Task {
+            let res = await V250Api.post("/v297/nudge-update", ["latestVersion": v])
+            await MainActor.run {
+                if (res["ok"] as? Bool) == true {
+                    let n = (res["nudged"] as? NSNumber)?.intValue ?? 0
+                    let none = (res["noNotifications"] as? NSNumber)?.intValue ?? 0
+                    var msg = "Reminder sent to \(n) \(n == 1 ? "member" : "members")."
+                    if none > 0 { msg += " \(none) could not be reached because notifications are off for them." }
+                    result = msg
+                } else if (res["cooldown"] as? Bool) == true {
+                    result = "A reminder was already sent in the last 12 hours. Please wait before sending another one."
+                } else {
+                    let e = (res["error"] as? String) ?? ""
+                    result = e.isEmpty ? "Could not send the reminder right now. Please try again later." : e
+                }
+                sending = false
+            }
+        }
     }
 }

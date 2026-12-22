@@ -81,6 +81,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Task { @MainActor in
             if let pid = info["postId"] as? String, !pid.isEmpty { _ = Graph.local.markNotified(pid) }   // 2.4.0 #81
             if var r = Notifier.route(from: info) {
+                // next update: an update reminder opens the App Store so the member can update in one tap
+                if r == "update" || (info["route"] as? String) == "update" {
+                    Outbound.openUrl(Links.appStore)
+                    completionHandler()
+                    return
+                }
                 if r == "welcome" { r = "rules" }
                 if r.hasPrefix("post/") { Graph.local.pendingPostId = String(r.dropFirst(5)) }
                 NavBus.shared.go(r)
