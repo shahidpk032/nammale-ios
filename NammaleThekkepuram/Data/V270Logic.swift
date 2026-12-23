@@ -7,7 +7,7 @@ import Foundation
 // =====================================================================================
 
 /// #109: one essential item and its standard pack used for the basket.
-struct SmEssential { let key: String, name: String, unit: String, qty: Double, kind: String, category: String = "Pantry" }
+struct SmEssential { let key: String, name: String, unit: String, qty: Double, kind: String, category: String }
 
 /// A member-posted price for one item at one store.
 struct SmPrice {
