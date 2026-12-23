@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import UserNotifications
 import FirebaseMessaging
 
 /// 2.0.5 server push (port of notify/Notify.kt Topics + FcmService).
@@ -19,6 +20,18 @@ final class Push: NSObject, MessagingDelegate {
 
     nonisolated static func setApnsToken(_ token: Data) {
         Task { @MainActor in Messaging.messaging().apnsToken = token }
+    }
+
+    /// 2.9.7: Request notification permission and save push token right at sign-up while pending approval
+    static func registerForPending() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in
+            DispatchQueue.main.async {
+                UIApplication.shared.registerForRemoteNotifications()
+                Messaging.messaging().token { tok, _ in
+                    if let tok = tok, !tok.isEmpty { Task { await Graph.community.saveToken(tok) } }
+                }
+            }
+        }
     }
 
     /// After the member is in the app: register with APNs, follow the tab switches, save the token.

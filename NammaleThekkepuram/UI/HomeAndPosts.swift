@@ -144,7 +144,6 @@ struct HomeScreen: View {
     @ObservedObject private var loc = Loc.shared
     @State private var choosePlace = false
     @State private var showPlane = false
-    @State private var showDinner = false
     @State private var whisper: String? = nil
     @State private var homeRoutes296: [String] = HomeTilesPrefs296.load() ?? HomeTilesLogic296.defaultHomeRoutes
     @State private var showMoreTiles296 = false
@@ -264,8 +263,6 @@ struct HomeScreen: View {
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
         .onAppear { opened += 1; let f = Prayer.times(Date(), lat: loc.place.lat, lng: loc.place.lng).fajr; whisper = SurprisesLogic290.pullWhisper(nowMs: PostLimit290.nowMs(), fajrHour: f) }
-        .onDeviceShake { showDinner = true }
-        .sheet(isPresented: $showDinner) { MalabarDinnerSheet { showDinner = false } }
         .sheet(isPresented: $showMoreTiles296) {
             let all16 = homeTiles(canSeeLadies: Access.canSeeLadies())
             let resolved = HomeTilesLogic296.resolveRoutes(allRoutes: all16.map { $0.route }, saved: homeRoutes296)
@@ -710,7 +707,7 @@ struct PostDetailScreen: View {
                 Divider().background(Color.line)
                 MemberPickRecommendRow(p: p)
             }
-            let showShare = p.cat == .news || p.cat == .jobs
+            let showShare = p.cat != .ladies && p.cat != .ladiesDiscount
             if !p.isAuto || showShare {
                 Divider().background(Color.line)
                 let phone = Outbound.contactFor(p)

@@ -53,6 +53,9 @@ final class UserRepo {
         if let inv = invite, !inv.invitedBy.isBlank {
             data["invitedBy"] = inv.invitedBy
             data["invitedByName"] = inv.invitedByName
+        } else if !Graph.local.pendingInviteByUid.isBlank && Graph.local.pendingInviteByUid != u.uid {
+            data["invitedBy"] = Graph.local.pendingInviteByUid
+            if !Graph.local.pendingInviteBy.isBlank { data["invitedByName"] = Graph.local.pendingInviteBy }
         }
         try await db.collection("users").document(u.uid).setData(data)
         if invite != nil {
@@ -61,6 +64,9 @@ final class UserRepo {
             ])
         }
         Graph.local.pendingInviteEmail = ""
+        Graph.local.pendingInviteByUid = ""
+        Graph.local.pendingInviteBy = ""
+        await MainActor.run { Push.registerForPending() }
         await Graph.family.indexMyEmail()
         if q.family != nil { await Graph.family.saveLink(q.linkedSpouseUid) }
     }

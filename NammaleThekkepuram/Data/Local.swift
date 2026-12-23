@@ -82,6 +82,7 @@ final class Local {
     /// the last email this device sent an invite link to (used if the link is opened on the same device)
     var lastInviteSentEmail: String { get { s("lastInviteSent") } set { sp.set(newValue, forKey: "lastInviteSent") } }
     var pendingInviteBy: String { get { s("pendingInviteBy") } set { sp.set(newValue, forKey: "pendingInviteBy") } }
+    var pendingInviteByUid: String { get { s("pendingInviteByUid") } set { sp.set(newValue, forKey: "pendingInviteByUid") } }
 
     // ---- 2.0.4: current-location finder. Stays on this device only (never written to Firestore). ----
     /// "auto" = follow the device location (default); "manual" = the place in `prayerPlace`.

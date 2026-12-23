@@ -349,5 +349,6 @@ struct WaitingScreen: View {
             }
             SecondaryButton("Sign out") { auth.signOut() }
         }
+        .task { if !rejected { Push.registerForPending() } }
     }
 }

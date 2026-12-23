@@ -145,7 +145,32 @@ struct InviteScreen: View {
     }
 
     var body: some View {
+        let myUid = Graph.uid ?? ""
+        let myName = Graph.me.fullName.trimmed
+        let encUid = myUid.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? myUid
+        let encName = myName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? myName
+        let personalLink = "https://nammale-live-rates.mshahid.workers.dev/invite?ref=\(encUid)&by=\(encName)"
+        let personalShareText = "Assalamu Alaikum! Join me on NAMMALE THEKKEPURAM — our Thekkepuram community app in the UAE.\n\nTap my invite link to join:\n\(personalLink)"
         Screen("Invite", onBack: { nav.back() }) {
+            NtCard(bg: .lavenderChip) {
+                Heading("Your personal invite link")
+                Text("Share your link directly on WhatsApp — no email needed. When someone joins through your link, you are recorded as their inviter.")
+                    .font(.system(size: 13)).foregroundColor(.muted)
+                Text(personalLink).font(.system(size: 12, weight: .medium)).foregroundColor(.indigo)
+                PrimaryButton("Share on WhatsApp") { Outbound.whatsAppGroup(personalShareText) }
+                HStack(spacing: 8) {
+                    Pill(text: "Copy link", filled: false, expand: true) {
+                        UIPasteboard.general.string = personalLink
+                        Toast.show("Invite link copied")
+                    }
+                    Pill(text: "More apps", filled: false, expand: true) {
+                        let av = UIActivityViewController(activityItems: [personalShareText], applicationActivities: nil)
+                        UIApplication.shared.connectedScenes
+                            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+                            .first?.present(av, animated: true)
+                    }
+                }
+            }
             NtCard {
                 Heading("Invite by email")
                 Field("Invitee's email", Binding(get: { email }, set: { email = $0.trimmed }), keyboard: .emailAddress)
@@ -295,6 +320,7 @@ struct BusinessSearchScreen: View {
     @EnvironmentObject var nav: Nav
     @State private var type = "All types"
     @State private var query = ""
+    @State private var mapTab = 0
     @StateObject private var entries = LiveList<BusinessEntry>(Graph.users.directoryQuery(type: nil)) { s in
         s.documents.compactMap { BusinessEntry.from(id: $0.documentID, data: $0.data()) }
     }
@@ -315,7 +341,15 @@ struct BusinessSearchScreen: View {
             (type != "Other" || !BUSINESS_TYPES.contains(b.businessType)) &&
             (query.isBlank || [b.businessName, b.businessType, b.area].contains { $0.localizedCaseInsensitiveContains(query.trimmed) })
         }
-        Screen("Our Businesses", onBack: { nav.back() }, subtitle: sectionSubtitle("biz")) {
+        Screen("Our Businesses", onBack: { nav.back() }, subtitle: "Directory, live traffic & member spots") {
+            PillTabs(labels: ["📋 Directory List", "🗺️ Live Map"], index: mapTab) { mapTab = $0 }
+            if mapTab == 1 {
+                CommunityMapSection(
+                    businesses: entries.items,
+                    onCallBusiness: { contact($0, whatsApp: false) },
+                    onWhatsAppBusiness: { contact($0, whatsApp: true) }
+                )
+            } else {
             NtCard {
                 Dropdown(label: "Business type", value: type, options: ["All types"] + BUSINESS_TYPES) { type = $0 }
                 Field("Search by name or area", $query)
@@ -335,6 +369,7 @@ struct BusinessSearchScreen: View {
             ForEach(list) { p in
                 PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
                          onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+            }
             }
         }
         .fab("create?cat=\(Cat.ourBusinesses.rawValue)")

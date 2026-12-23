@@ -65,36 +65,6 @@ struct DxbToCcjPlaneBanner: View {
     }
 }
 
-/// Malabar dinner wheel modal (triggered silently by shaking the phone on Home).
-struct MalabarDinnerSheet: View {
-    let onDismiss: () -> Void
-    @State private var idx: Int = Int.random(in: 0..<SurprisesLogic290.malabarDishes.count)
-
-    var body: some View {
-        let dish = SurprisesLogic290.malabarDishes[idx]
-        VStack(spacing: 14) {
-            Text("What to eat tonight?").font(.system(size: 19, weight: .bold)).foregroundColor(.indigo)
-            VStack(spacing: 6) {
-                Text(dish.emoji).font(.system(size: 38))
-                Text(dish.name).font(.system(size: 17, weight: .bold)).foregroundColor(.indigo).multilineTextAlignment(.center)
-                Text(dish.note).font(.system(size: 12)).foregroundColor(.muted).multilineTextAlignment(.center)
-            }
-            .padding(16).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color(argb: 0xFFF5F1FC)))
-            HStack(spacing: 10) {
-                Pill(text: "Spin again", filled: true, expand: true) {
-                    var next = Int.random(in: 0..<SurprisesLogic290.malabarDishes.count)
-                    if next == idx { next = (idx + 1) % SurprisesLogic290.malabarDishes.count }
-                    idx = next
-                }
-                Pill(text: "Close", filled: false, expand: true, onClick: onDismiss)
-            }
-        }
-        .padding(20)
-        .presentationDetents([.height(290)])
-    }
-}
-
 /// Subtle Kozhikode / Kuttichira heritage memory card (shown when searching "Thekkepuram" or "Kuttichira").
 struct HeritageMemoryCard: View {
     let query: String
@@ -122,34 +92,6 @@ struct AdaptiveTipCard: View {
         }
     }
 }
-
-// MARK: - Device Shake Notification Helper (Home only)
-extension UIDevice {
-    static let deviceDidShakeNotification = Notification.Name("nammaleDeviceDidShake290")
-}
-
-extension UIWindow {
-    open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
-        super.motionEnded(motion, with: event)
-        if motion == .motionShake {
-            NotificationCenter.default.post(name: UIDevice.deviceDidShakeNotification, object: nil)
-        }
-    }
-}
-
-struct DeviceShakeModifier: ViewModifier {
-    let action: () -> Void
-    func body(content: Content) -> some View {
-        content.onReceive(NotificationCenter.default.publisher(for: UIDevice.deviceDidShakeNotification)) { _ in action() }
-    }
-}
-
-extension View {
-    func onDeviceShake(perform action: @escaping () -> Void) -> some View {
-        self.modifier(DeviceShakeModifier(action: action))
-    }
-}
-
 
 // =====================================================================================
 // 2.9.4: Where to Live UAE (Rooms & Rides entry card + in-app WKWebView, 0 Firebase reads)

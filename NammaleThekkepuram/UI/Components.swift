@@ -217,15 +217,16 @@ struct Pill: View {
     var filled: Bool
     var enabled: Bool = true
     var expand: Bool = false
+    var compact: Bool = false
     let onClick: () -> Void
     var body: some View {
         let fg: Color = filled ? .white : .indigo
         Button(action: onClick) {
-            HStack(spacing: 6) {
-                if let i = icon { Image(systemName: i).font(.system(size: 15)).foregroundColor(fg) }
-                Text(text).font(.system(size: 14, weight: .semibold)).foregroundColor(fg).lineLimit(1)
+            HStack(spacing: compact ? 4 : 6) {
+                if let i = icon { Image(systemName: i).font(.system(size: compact ? 13 : 15)).foregroundColor(fg) }
+                Text(text).font(.system(size: compact ? 12.5 : 14, weight: .semibold)).foregroundColor(fg).lineLimit(1).minimumScaleFactor(0.72)
             }
-            .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 40)
+            .padding(.horizontal, compact ? 10 : 14).padding(.vertical, 9).frame(minHeight: 40)
             .frame(maxWidth: expand ? .infinity : nil)
             .background(Capsule().fill(enabled ? (filled ? Color.indigo : Color.lavenderChip) : Color.line))
         }.buttonStyle(.plain).disabled(!enabled)
@@ -242,10 +243,13 @@ struct CallWhatsAppRow: View {
     var onShare: (() -> Void)? = nil
     var body: some View {
         if let onShare = onShare {
-            HStack(spacing: 8) {
-                Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
-                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, onClick: onWhatsApp)
-                Pill(text: "Share", icon: "square.and.arrow.up", filled: false, expand: true, onClick: onShare)
+            HStack(spacing: 6) {
+                Pill(text: "Call", icon: "phone.fill", filled: false, expand: false, compact: true, onClick: onCall)
+                    .fixedSize(horizontal: true, vertical: false)
+                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, compact: true, onClick: onWhatsApp)
+                    .layoutPriority(1)
+                Pill(text: "Share", icon: "square.and.arrow.up", filled: false, expand: false, compact: true, onClick: onShare)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         } else {
             HStack(spacing: 10) {
@@ -356,7 +360,7 @@ struct PostCard: View {
             if p.status == "approved" {
                 if p.cat == .memberPicks { MemberPickRecommendRow(p: p) } else { ReactionBar(p: p) }
             }
-            let showShare = p.cat == .news || p.cat == .jobs
+            let showShare = p.cat != .ladies && p.cat != .ladiesDiscount
             // 2.9.4: News & Job posts always show 3 equal pills (Call, WhatsApp, Share), including automated posts
             if !p.isAuto || showShare {
                 Divider().background(Color.line)
@@ -531,6 +535,7 @@ struct PrimaryButton: View {
 struct SecondaryButton: View {
     let text: String
     var enabled = true
+    var compact = false
     let onClick: () -> Void
     init(_ text: String, enabled: Bool = true, onClick: @escaping () -> Void) { self.text = text; self.enabled = enabled; self.onClick = onClick }
     var body: some View {

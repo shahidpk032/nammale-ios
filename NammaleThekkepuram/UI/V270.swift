@@ -165,6 +165,7 @@ struct SupermarketScreen: View {
     @State private var data: SmData? = SmRepo.cache
     @State private var failed = false
     @State private var store = "All stores"
+    @State private var cat = "All"
     @State private var tab = 0
 
     var body: some View {
@@ -221,8 +222,41 @@ struct SupermarketScreen: View {
             if let b = SmLogic.monthlyBudget(latest) {
                 Note("Family budget: essentials for a 4-person home cost about AED " + aed2(b) + " a month at the cheapest store.")
             }
+            ChipRow(options: SmLogic.categories, selected: cat) { cat = $0 }
+            let liveDiscounts = d.offers.filter { o in
+                guard o.kind != "flyer", o.was > o.now, o.now > 0 else { return false }
+                let storeOk = store == "All stores" || o.store.caseInsensitiveCompare(store) == .orderedSame
+                guard storeOk else { return false }
+                if cat == "All" { return true }
+                let u = o.until.lowercased(), nm = o.item.lowercased()
+                switch cat {
+                case "Vegetables": return u.contains("veg")
+                case "Fruits": return u.contains("fruit")
+                case "Dairy & Eggs": return u.contains("dairy") || nm.contains("milk") || nm.contains("egg") || nm.contains("cheese") || nm.contains("yogurt") || nm.contains("butter")
+                case "Meat & Fish": return u.contains("meat") || nm.contains("chicken") || nm.contains("mutton") || nm.contains("beef") || nm.contains("fish") || nm.contains("prawn")
+                case "Pulses": return nm.contains("dal") || nm.contains("lentil") || nm.contains("chickpea") || nm.contains("bean")
+                default: return u.contains(cat.lowercased())
+                }
+            }.sorted { (($0.was - $0.now) / $0.was) > (($1.was - $1.now) / $1.was) }.prefix(12)
+            if !liveDiscounts.isEmpty {
+                Heading("Today's live discounts")
+                ForEach(Array(liveDiscounts.enumerated()), id: \.offset) { _, o in
+                    let pct = max(1, min(95, Int(((o.was - o.now) / o.was) * 100.0)))
+                    NtCard(onClick: o.url.hasPrefix("https://") ? { Outbound.openUrl(o.url) } : nil) {
+                        HStack(spacing: 8) {
+                            TagChip(o.store, bg: .lavenderChip)
+                            TagChip("-\(pct)% OFF", bg: Color(argb: 0xFFDCFCE7))
+                            Spacer()
+                            Text("AED " + aed2(o.was)).font(.system(size: 12)).foregroundColor(.muted).strikethrough()
+                            Text("AED " + aed2(o.now)).font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                        }
+                        Text(o.item).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
+                        if !o.until.isBlank { Text(o.until).font(.system(size: 11)).foregroundColor(.muted) }
+                    }
+                }
+            }
             Heading("Daily essentials")
-            ForEach(Array(SmLogic.essentials.enumerated()), id: \.element.key) { i, e in
+            ForEach(Array(SmLogic.essentials.filter { cat == "All" || $0.category == cat }.enumerated()), id: \.element.key) { i, e in
                 if let m = latest[e.key] {
                     let shown = store == "All stores" ? m : m.filter { $0.key == store }
                     if !shown.isEmpty {

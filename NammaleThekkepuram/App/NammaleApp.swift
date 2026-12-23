@@ -115,9 +115,10 @@ enum AppLinks {
             // kept until the member is signed in and approved; MainShell opens it
             Graph.local.pendingPostId = id
             if Session.shared.state.gate == .approved { NavBus.shared.go("post/\(id)") }
-        case let .inviteInfo(email, by):
+        case let .inviteInfo(email, by, refUid):
             if !email.isBlank { Graph.local.pendingInviteEmail = email }
             if !by.isBlank { Graph.local.pendingInviteBy = by }
+            if !refUid.isBlank { Graph.local.pendingInviteByUid = refUid }
         case .none:
             break
         }

@@ -7,7 +7,7 @@ import Foundation
 // =====================================================================================
 
 /// #109: one essential item and its standard pack used for the basket.
-struct SmEssential { let key: String, name: String, unit: String, qty: Double, kind: String }
+struct SmEssential { let key: String, name: String, unit: String, qty: Double, kind: String, category: String = "Pantry" }
 
 /// A member-posted price for one item at one store.
 struct SmPrice {
@@ -26,19 +26,49 @@ struct SmPrice {
 enum SmLogic {
     static let stores = ["Carrefour", "LuLu", "Union Coop", "Nesto", "Grandiose", "Spinneys", "Choithrams"]
 
+    static let categories = ["All", "Vegetables", "Fruits", "Dairy & Eggs", "Meat & Fish", "Pulses", "Pantry"]
+
     static let essentials: [SmEssential] = [
-        SmEssential(key: "rice", name: "Rice", unit: "5 kg", qty: 5, kind: "kg"),
-        SmEssential(key: "oil", name: "Sunflower oil", unit: "1.8 L", qty: 1.8, kind: "L"),
-        SmEssential(key: "milk", name: "Milk", unit: "1 L", qty: 1, kind: "L"),
-        SmEssential(key: "eggs", name: "Eggs", unit: "30 pcs", qty: 30, kind: "pcs"),
-        SmEssential(key: "sugar", name: "Sugar", unit: "2 kg", qty: 2, kind: "kg"),
-        SmEssential(key: "atta", name: "Atta (wheat flour)", unit: "5 kg", qty: 5, kind: "kg"),
-        SmEssential(key: "onion", name: "Onion", unit: "1 kg", qty: 1, kind: "kg"),
-        SmEssential(key: "tomato", name: "Tomato", unit: "1 kg", qty: 1, kind: "kg"),
-        SmEssential(key: "chicken", name: "Chicken (fresh)", unit: "1 kg", qty: 1, kind: "kg"),
-        SmEssential(key: "bread", name: "Bread (sliced)", unit: "1 loaf", qty: 1, kind: "pcs"),
-        SmEssential(key: "dal", name: "Toor dal", unit: "1 kg", qty: 1, kind: "kg"),
-        SmEssential(key: "tea", name: "Tea powder", unit: "450 g", qty: 0.45, kind: "kg"),
+        SmEssential(key: "rice", name: "Rice", unit: "5 kg", qty: 5, kind: "kg", category: "Pantry"),
+        SmEssential(key: "atta", name: "Atta (wheat flour)", unit: "5 kg", qty: 5, kind: "kg", category: "Pantry"),
+        SmEssential(key: "oil", name: "Sunflower oil", unit: "1.8 L", qty: 1.8, kind: "L", category: "Pantry"),
+        SmEssential(key: "coconut_oil", name: "Coconut oil", unit: "1 L", qty: 1, kind: "L", category: "Pantry"),
+        SmEssential(key: "sugar", name: "Sugar", unit: "2 kg", qty: 2, kind: "kg", category: "Pantry"),
+        SmEssential(key: "bread", name: "Bread (sliced)", unit: "1 loaf", qty: 1, kind: "pcs", category: "Pantry"),
+        SmEssential(key: "tea", name: "Tea powder", unit: "450 g", qty: 0.45, kind: "kg", category: "Pantry"),
+        SmEssential(key: "coffee", name: "Coffee powder", unit: "200 g", qty: 0.2, kind: "kg", category: "Pantry"),
+        SmEssential(key: "dal", name: "Toor dal", unit: "1 kg", qty: 1, kind: "kg", category: "Pulses"),
+        SmEssential(key: "moong_dal", name: "Moong dal", unit: "1 kg", qty: 1, kind: "kg", category: "Pulses"),
+        SmEssential(key: "masoor_dal", name: "Masoor dal", unit: "1 kg", qty: 1, kind: "kg", category: "Pulses"),
+        SmEssential(key: "chana_dal", name: "Chana dal", unit: "1 kg", qty: 1, kind: "kg", category: "Pulses"),
+        SmEssential(key: "chickpeas", name: "Chickpeas (Kadala)", unit: "1 kg", qty: 1, kind: "kg", category: "Pulses"),
+        SmEssential(key: "chicken", name: "Chicken (fresh)", unit: "1 kg", qty: 1, kind: "kg", category: "Meat & Fish"),
+        SmEssential(key: "mutton", name: "Mutton / Lamb", unit: "1 kg", qty: 1, kind: "kg", category: "Meat & Fish"),
+        SmEssential(key: "beef", name: "Beef", unit: "1 kg", qty: 1, kind: "kg", category: "Meat & Fish"),
+        SmEssential(key: "fish", name: "Fresh fish", unit: "1 kg", qty: 1, kind: "kg", category: "Meat & Fish"),
+        SmEssential(key: "prawns", name: "Prawns", unit: "1 kg", qty: 1, kind: "kg", category: "Meat & Fish"),
+        SmEssential(key: "milk", name: "Milk", unit: "1 L", qty: 1, kind: "L", category: "Dairy & Eggs"),
+        SmEssential(key: "eggs", name: "Eggs", unit: "30 pcs", qty: 30, kind: "pcs", category: "Dairy & Eggs"),
+        SmEssential(key: "yogurt", name: "Yogurt / Curd", unit: "1 kg", qty: 1, kind: "kg", category: "Dairy & Eggs"),
+        SmEssential(key: "butter", name: "Butter", unit: "200 g", qty: 0.2, kind: "kg", category: "Dairy & Eggs"),
+        SmEssential(key: "cheese", name: "Cheese", unit: "200 g", qty: 0.2, kind: "kg", category: "Dairy & Eggs"),
+        SmEssential(key: "ghee", name: "Ghee", unit: "500 ml", qty: 0.5, kind: "L", category: "Dairy & Eggs"),
+        SmEssential(key: "laban", name: "Laban", unit: "1 L", qty: 1, kind: "L", category: "Dairy & Eggs"),
+        SmEssential(key: "onion", name: "Onion", unit: "1 kg", qty: 1, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "tomato", name: "Tomato", unit: "1 kg", qty: 1, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "potato", name: "Potato", unit: "1 kg", qty: 1, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "carrot", name: "Carrot", unit: "1 kg", qty: 1, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "cucumber", name: "Cucumber", unit: "1 kg", qty: 1, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "green_chilli", name: "Green chilli", unit: "500 g", qty: 0.5, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "ginger", name: "Ginger", unit: "500 g", qty: 0.5, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "garlic", name: "Garlic", unit: "500 g", qty: 0.5, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "cabbage", name: "Cabbage", unit: "1 kg", qty: 1, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "okra", name: "Okra (Ladies finger)", unit: "500 g", qty: 0.5, kind: "kg", category: "Vegetables"),
+        SmEssential(key: "banana", name: "Banana", unit: "1 kg", qty: 1, kind: "kg", category: "Fruits"),
+        SmEssential(key: "apple", name: "Apple", unit: "1 kg", qty: 1, kind: "kg", category: "Fruits"),
+        SmEssential(key: "orange", name: "Orange", unit: "1 kg", qty: 1, kind: "kg", category: "Fruits"),
+        SmEssential(key: "grapes", name: "Grapes", unit: "1 kg", qty: 1, kind: "kg", category: "Fruits"),
+        SmEssential(key: "lemon", name: "Lemon", unit: "500 g", qty: 0.5, kind: "kg", category: "Fruits"),
     ]
 
     static func essential(_ key: String) -> SmEssential? { essentials.first { $0.key == key } }
