@@ -452,7 +452,7 @@ private struct AddMapPinSheet: View {
                     Dropdown(label: "Area", value: uaePinAreas[areaIdx].0, options: uaePinAreas.map { $0.0 }) { chosen in
                         if let i = uaePinAreas.firstIndex(where: { $0.0 == chosen }) { areaIdx = i }
                     }
-                    Field(tab == 0 ? "Short note (optional)" : "Why members will like this spot", $desc, multiline: true)
+                    Field(tab == 0 ? "Short note (optional)" : "Why members will like this spot", $desc, singleLine: false, minLines: 2)
                     if let e = err { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
                     PrimaryButton(busy ? "Saving…" : "Pin on map", enabled: !title.isBlank && !busy, busy: busy) {
                         busy = true; err = nil
