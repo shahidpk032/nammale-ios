@@ -154,44 +154,44 @@ private func buildLeafletHTML(_ pinsJson: String) -> String {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
     html,body,#map{margin:0;padding:0;width:100%;height:100%;background:#eef2f7;font-family:-apple-system,Roboto,sans-serif}
-.nt-ico{background:transparent;border:none}
-.nt-dot{position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;border:2.5px solid #fff;box-sizing:border-box;box-shadow:0 3px 8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);transition:transform .15s ease}
-.nt-biz{background:#5B21B6}.nt-trf{background:#DC2626}.nt-spt{background:#059669}
-.nt-dot.nt-sel{transform:translate(-50%,-50%) scale(1.18);box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(91,33,182,.38),0 4px 10px rgba(0,0,0,.35)}
-.nt-trf.nt-sel{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(220,38,38,.38),0 4px 10px rgba(0,0,0,.35)}
-.nt-spt.nt-sel{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(5,150,105,.38),0 4px 10px rgba(0,0,0,.35)}
-.nt-cluster{position:absolute;left:0;top:0;border-radius:50%;background:#5B21B6;color:#fff;font-weight:800;font-size:15px;border:2.5px solid #fff;box-sizing:border-box;box-shadow:0 0 0 5px rgba(91,33,182,.22),0 3px 8px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%)}
-.nt-sel-cluster{box-shadow:0 0 0 5px rgba(91,33,182,.45),0 3px 8px rgba(0,0,0,.28)}
-.nt-cdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#DC2626;border:2px solid #fff;box-sizing:content-box}
-</style></head><body><div id="map"></div><script>
-function notifySelect(id){ window.webkit && window.webkit.messageHandlers.nammaleMap.postMessage({ type: 'select', id: id }); }
-function notifyTap(lat, lng){ window.webkit && window.webkit.messageHandlers.nammaleMap.postMessage({ type: 'tap', lat: lat, lng: lng }); }
-var map = L.map('map', { zoomControl: false }).setView([25.252, 55.310], 11);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
-var layer = L.layerGroup().addTo(map);
-var currentPins = [];
-var selectedId = null;
-var forcedSpider = {};
-var spiderZoom = null;
-var CLUSTER_PX = 44;
-var SVG_BIZ = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="#fff" d="M4 21V4.8c0-.4.3-.8.8-.8h8.4c.4 0 .8.4.8.8V9h5.2c.4 0 .8.3.8.8V21h-5v-3.2h-2V21H4zm2.6-13.2h2v-2h-2v2zm4 0h2v-2h-2v2zm-4 4h2v-2h-2v2zm4 0h2v-2h-2v2zm-4 4h2v-2h-2v2zm4 0h2v-2h-2v2zm5.4 0h2v-2h-2v2zm0-4h2v-2h-2v2z"/></svg>';
-var SVG_TRF = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M12 3.1 22.4 20.6c.3.5-.1 1.1-.7 1.1H2.3c-.6 0-1-.6-.7-1.1L12 3.1zm-1 6.2v5.2c0 .6.4 1 1 1s1-.4 1-1V9.3c0-.6-.4-1-1-1s-1 .4-1 1zm1 9.3a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>';
-var SVG_SPT = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="#fff" d="M12 2.2a6.9 6.9 0 0 0-6.9 6.9c0 5.1 6.1 12 6.4 12.3.3.3.7.3 1 0 .3-.3 6.4-7.2 6.4-12.3A6.9 6.9 0 0 0 12 2.2zm0 9.6a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4z"/></svg>';
-function kindClass(k){ return k === 'traffic' ? 'nt-trf' : (k === 'spot' ? 'nt-spt' : 'nt-biz'); }
-function kindSvg(k){ return k === 'traffic' ? SVG_TRF : (k === 'spot' ? SVG_SPT : SVG_BIZ); }
-function dist(a, b){ var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
-function groupKey(g){ return g.map(function(it){ return String(it.p.id); }).sort().join('|'); }
-function diameter(g){ var d = 0; for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) d = Math.max(d, dist(g[i], g[j])); return d; }
-function buildGroups(){
-  var items = [];
-  currentPins.forEach(function(p){
+    .nt-ico{background:transparent;border:none}
+    .nt-dot{position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;border:2.5px solid #fff;box-sizing:border-box;box-shadow:0 3px 8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);transition:transform .15s ease}
+    .nt-biz{background:#5B21B6}.nt-trf{background:#DC2626}.nt-spt{background:#059669}
+    .nt-dot.nt-sel{transform:translate(-50%,-50%) scale(1.18);box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(91,33,182,.38),0 4px 10px rgba(0,0,0,.35)}
+    .nt-trf.nt-sel{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(220,38,38,.38),0 4px 10px rgba(0,0,0,.35)}
+    .nt-spt.nt-sel{box-shadow:0 0 0 4px #fff,0 0 0 9px rgba(5,150,105,.38),0 4px 10px rgba(0,0,0,.35)}
+    .nt-cluster{position:absolute;left:0;top:0;border-radius:50%;background:#5B21B6;color:#fff;font-weight:800;font-size:15px;border:2.5px solid #fff;box-sizing:border-box;box-shadow:0 0 0 5px rgba(91,33,182,.22),0 3px 8px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%)}
+    .nt-sel-cluster{box-shadow:0 0 0 5px rgba(91,33,182,.45),0 3px 8px rgba(0,0,0,.28)}
+    .nt-cdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#DC2626;border:2px solid #fff;box-sizing:content-box}
+    </style></head><body><div id="map"></div><script>
+    function notifySelect(id){ window.webkit && window.webkit.messageHandlers.nammaleMap.postMessage({ type: 'select', id: id }); }
+    function notifyTap(lat, lng){ window.webkit && window.webkit.messageHandlers.nammaleMap.postMessage({ type: 'tap', lat: lat, lng: lng }); }
+    var map = L.map('map', { zoomControl: false }).setView([25.252, 55.310], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    var layer = L.layerGroup().addTo(map);
+    var currentPins = [];
+    var selectedId = null;
+    var forcedSpider = {};
+    var spiderZoom = null;
+    var CLUSTER_PX = 44;
+    var SVG_BIZ = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="#fff" d="M4 21V4.8c0-.4.3-.8.8-.8h8.4c.4 0 .8.4.8.8V9h5.2c.4 0 .8.3.8.8V21h-5v-3.2h-2V21H4zm2.6-13.2h2v-2h-2v2zm4 0h2v-2h-2v2zm-4 4h2v-2h-2v2zm4 0h2v-2h-2v2zm-4 4h2v-2h-2v2zm4 0h2v-2h-2v2zm5.4 0h2v-2h-2v2zm0-4h2v-2h-2v2z"/></svg>';
+    var SVG_TRF = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M12 3.1 22.4 20.6c.3.5-.1 1.1-.7 1.1H2.3c-.6 0-1-.6-.7-1.1L12 3.1zm-1 6.2v5.2c0 .6.4 1 1 1s1-.4 1-1V9.3c0-.6-.4-1-1-1s-1 .4-1 1zm1 9.3a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>';
+    var SVG_SPT = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="#fff" d="M12 2.2a6.9 6.9 0 0 0-6.9 6.9c0 5.1 6.1 12 6.4 12.3.3.3.7.3 1 0 .3-.3 6.4-7.2 6.4-12.3A6.9 6.9 0 0 0 12 2.2zm0 9.6a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4z"/></svg>';
+    function kindClass(k){ return k === 'traffic' ? 'nt-trf' : (k === 'spot' ? 'nt-spt' : 'nt-biz'); }
+    function kindSvg(k){ return k === 'traffic' ? SVG_TRF : (k === 'spot' ? SVG_SPT : SVG_BIZ); }
+    function dist(a, b){ var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+    function groupKey(g){ return g.map(function(it){ return String(it.p.id); }).sort().join('|'); }
+    function diameter(g){ var d = 0; for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) d = Math.max(d, dist(g[i], g[j])); return d; }
+    function buildGroups(){
+      var items = [];
+      currentPins.forEach(function(p){
     var lat = Number(p.lat), lng = Number(p.lng);
     if (!isFinite(lat) || !isFinite(lng)) return;
     var pt = map.latLngToLayerPoint(L.latLng(lat, lng));
     items.push({ p: p, x: pt.x, y: pt.y });
-  });
-  var used = [], groups = [];
-  for (var i = 0; i < items.length; i++) {
+      });
+      var used = [], groups = [];
+      for (var i = 0; i < items.length; i++) {
     if (used[i]) continue;
     var g = [items[i]]; used[i] = true;
     var grew = true;
@@ -205,53 +205,53 @@ function buildGroups(){
       }
     }
     groups.push(g);
-  }
-  return groups;
-}
-function shouldSpider(g){
-  if (g.length < 2) return false;
-  var z = map.getZoom();
-  if (forcedSpider[groupKey(g)]) return true;
-  if (z >= 16 && diameter(g) < 50) return true;
-  if (z >= 17.5) return true;
-  return false;
-}
-function addPinMarker(it, latlng, spidered){
-  var p = it.p;
-  var sel = selectedId !== null && String(p.id) === String(selectedId);
-  var html = '<div class="nt-dot ' + kindClass(p.kind) + (sel ? ' nt-sel' : '') + (spidered ? ' nt-spider' : '') + '">' + kindSvg(p.kind) + '</div>';
-  var icon = L.divIcon({ className: 'nt-ico', html: html, iconSize: [0, 0], iconAnchor: [0, 0] });
-  var m = L.marker(latlng, { icon: icon, zIndexOffset: sel ? 1000 : (p.kind === 'traffic' ? 200 : 0), keyboard: false }).addTo(layer);
-  m.on('click', function(){ selectedId = String(p.id); drawPins(); notifySelect(String(p.id)); });
-}
-function addClusterMarker(g){
-  var cx = 0, cy = 0, hasTraffic = false;
-  g.forEach(function(it){ cx += it.x; cy += it.y; if (it.p.kind === 'traffic') hasTraffic = true; });
-  cx /= g.length; cy /= g.length;
-  var ll = map.layerPointToLatLng(L.point(cx, cy));
-  var hasSel = selectedId !== null && g.some(function(it){ return String(it.p.id) === String(selectedId); });
-  var size = g.length >= 25 ? 46 : (g.length >= 10 ? 42 : 38);
-  var html = '<div class="nt-cluster' + (hasSel ? ' nt-sel-cluster' : '') + '" style="width:' + size + 'px;height:' + size + 'px">' + g.length + (hasTraffic ? '<span class="nt-cdot"></span>' : '') + '</div>';
-  var icon = L.divIcon({ className: 'nt-ico', html: html, iconSize: [0, 0], iconAnchor: [0, 0] });
-  var m = L.marker(ll, { icon: icon, zIndexOffset: 400, keyboard: false }).addTo(layer);
-  m.on('click', function(){ onClusterTap(g); });
-}
-function onClusterTap(g){
-  var z = map.getZoom();
-  var b = L.latLngBounds(g.map(function(it){ return [Number(it.p.lat), Number(it.p.lng)]; }));
-  if (z >= 16 || diameter(g) < 3) {
+      }
+      return groups;
+    }
+    function shouldSpider(g){
+      if (g.length < 2) return false;
+      var z = map.getZoom();
+      if (forcedSpider[groupKey(g)]) return true;
+      if (z >= 16 && diameter(g) < 50) return true;
+      if (z >= 17.5) return true;
+      return false;
+    }
+    function addPinMarker(it, latlng, spidered){
+      var p = it.p;
+      var sel = selectedId !== null && String(p.id) === String(selectedId);
+      var html = '<div class="nt-dot ' + kindClass(p.kind) + (sel ? ' nt-sel' : '') + (spidered ? ' nt-spider' : '') + '">' + kindSvg(p.kind) + '</div>';
+      var icon = L.divIcon({ className: 'nt-ico', html: html, iconSize: [0, 0], iconAnchor: [0, 0] });
+      var m = L.marker(latlng, { icon: icon, zIndexOffset: sel ? 1000 : (p.kind === 'traffic' ? 200 : 0), keyboard: false }).addTo(layer);
+      m.on('click', function(){ selectedId = String(p.id); drawPins(); notifySelect(String(p.id)); });
+    }
+    function addClusterMarker(g){
+      var cx = 0, cy = 0, hasTraffic = false;
+      g.forEach(function(it){ cx += it.x; cy += it.y; if (it.p.kind === 'traffic') hasTraffic = true; });
+      cx /= g.length; cy /= g.length;
+      var ll = map.layerPointToLatLng(L.point(cx, cy));
+      var hasSel = selectedId !== null && g.some(function(it){ return String(it.p.id) === String(selectedId); });
+      var size = g.length >= 25 ? 46 : (g.length >= 10 ? 42 : 38);
+      var html = '<div class="nt-cluster' + (hasSel ? ' nt-sel-cluster' : '') + '" style="width:' + size + 'px;height:' + size + 'px">' + g.length + (hasTraffic ? '<span class="nt-cdot"></span>' : '') + '</div>';
+      var icon = L.divIcon({ className: 'nt-ico', html: html, iconSize: [0, 0], iconAnchor: [0, 0] });
+      var m = L.marker(ll, { icon: icon, zIndexOffset: 400, keyboard: false }).addTo(layer);
+      m.on('click', function(){ onClusterTap(g); });
+    }
+    function onClusterTap(g){
+      var z = map.getZoom();
+      var b = L.latLngBounds(g.map(function(it){ return [Number(it.p.lat), Number(it.p.lng)]; }));
+      if (z >= 16 || diameter(g) < 3) {
     if (z >= 16) { forcedSpider[groupKey(g)] = true; spiderZoom = z; drawPins(); return; }
     map.setView(b.getCenter(), Math.min(z + 2, 17), { animate: true });
     return;
-  }
-  var before = z;
-  map.fitBounds(b, { padding: [50, 50], maxZoom: 16, animate: true });
-  setTimeout(function(){ if (Math.abs(map.getZoom() - before) < 0.01 && map.getZoom() >= 15) { forcedSpider[groupKey(g)] = true; spiderZoom = map.getZoom(); drawPins(); } }, 450);
-}
-function drawPins(){
-  layer.clearLayers();
-  var groups = buildGroups();
-  groups.forEach(function(g){
+      }
+      var before = z;
+      map.fitBounds(b, { padding: [50, 50], maxZoom: 16, animate: true });
+      setTimeout(function(){ if (Math.abs(map.getZoom() - before) < 0.01 && map.getZoom() >= 15) { forcedSpider[groupKey(g)] = true; spiderZoom = map.getZoom(); drawPins(); } }, 450);
+    }
+    function drawPins(){
+      layer.clearLayers();
+      var groups = buildGroups();
+      groups.forEach(function(g){
     if (g.length === 1) { addPinMarker(g[0], [Number(g[0].p.lat), Number(g[0].p.lng)], false); return; }
     if (shouldSpider(g)) {
       var cx = 0, cy = 0;
@@ -273,27 +273,27 @@ function drawPins(){
       return;
     }
     addClusterMarker(g);
-  });
-}
-function renderPins(list){
-  currentPins = (list || []).filter(function(p){ return p && p.id !== undefined; });
-  forcedSpider = {};
-  var bounds = currentPins.map(function(p){ return [Number(p.lat), Number(p.lng)]; }).filter(function(b){ return isFinite(b[0]) && isFinite(b[1]); });
-  if (bounds.length === 1) map.setView(bounds[0], 13, { animate: false });
-  else if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13, animate: false });
-  drawPins();
-}
-function setSelected(id){
-  selectedId = (id === null || id === undefined || id === '') ? null : String(id);
-  drawPins();
-}
-map.on('zoomend moveend', function(){
-  if (spiderZoom !== null && Math.abs(map.getZoom() - spiderZoom) > 0.01) { forcedSpider = {}; spiderZoom = null; }
-  drawPins();
-});
-map.on('click', function(e){ notifyTap(e.latlng.lat, e.latlng.lng); });
-renderPins(\(pinsJson));
-</script></body></html>
+      });
+    }
+    function renderPins(list){
+      currentPins = (list || []).filter(function(p){ return p && p.id !== undefined; });
+      forcedSpider = {};
+      var bounds = currentPins.map(function(p){ return [Number(p.lat), Number(p.lng)]; }).filter(function(b){ return isFinite(b[0]) && isFinite(b[1]); });
+      if (bounds.length === 1) map.setView(bounds[0], 13, { animate: false });
+      else if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13, animate: false });
+      drawPins();
+    }
+    function setSelected(id){
+      selectedId = (id === null || id === undefined || id === '') ? null : String(id);
+      drawPins();
+    }
+    map.on('zoomend moveend', function(){
+      if (spiderZoom !== null && Math.abs(map.getZoom() - spiderZoom) > 0.01) { forcedSpider = {}; spiderZoom = null; }
+      drawPins();
+    });
+    map.on('click', function(e){ notifyTap(e.latlng.lat, e.latlng.lng); });
+    renderPins(\(pinsJson));
+    </script></body></html>
     """
 }
 
