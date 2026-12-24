@@ -84,7 +84,7 @@ final class ShareViewController: UIViewController {
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 self.finish()
             } else {
-                self.show("Saved. Open NAMMALE THEKKEPURAM to check the AI draft and post it.")
+                self.show("Saved. Open NAMMALE THEKKEPURAM to check the draft and post it.")
             }
         }
     }

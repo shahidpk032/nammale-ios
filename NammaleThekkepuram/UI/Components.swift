@@ -27,7 +27,7 @@ enum S {
     static let managedBy = "Managed by FCB Dubai"
     static let waitingTitle = "Waiting for FCB Dubai approval"
     static let waitingBody = "Your details have been sent to the FCB Dubai admins. You can use the app as soon as they approve your request."
-    static let aiFreeTierNote = "Powered by Google Gemini"
+    static let aiFreeTierNote = ""
     static let feedbackNote = "Only FCB Dubai can read feedback. An official feedback email will be added later."
     static let rideSafetyNote = "Coordination is between parents; verify before sharing transport."
     static let googleUnavailable = "Google sign-in isn't available right now, please use email"

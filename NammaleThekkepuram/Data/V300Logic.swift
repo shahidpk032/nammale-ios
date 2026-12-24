@@ -31,6 +31,25 @@ struct Rx {
         guard let re = re else { return s }
         return re.stringByReplacingMatches(in: s, options: [], range: NSRange(location: 0, length: (s as NSString).length), withTemplate: NSRegularExpression.escapedTemplate(for: t))
     }
+    /// 3.0.0 build 47: range of the first match
+    func range(_ s: String) -> Range<String.Index>? {
+        let n = s as NSString
+        guard let r = re?.firstMatch(in: s, options: [], range: NSRange(location: 0, length: n.length)), let rr = Range(r.range, in: s) else { return nil }
+        return rr
+    }
+    /// first match with its first capture group
+    func rangeWithGroups(_ s: String) -> (Range<String.Index>, String)? {
+        let n = s as NSString
+        guard let r = re?.firstMatch(in: s, options: [], range: NSRange(location: 0, length: n.length)), let rr = Range(r.range, in: s) else { return nil }
+        let g = r.numberOfRanges > 1 && r.range(at: 1).location != NSNotFound ? n.substring(with: r.range(at: 1)) : ""
+        return (rr, g)
+    }
+    /// ranges of every match
+    func ranges(_ s: String) -> [Range<String.Index>] {
+        let n = s as NSString
+        guard let re = re else { return [] }
+        return re.matches(in: s, options: [], range: NSRange(location: 0, length: n.length)).compactMap { Range($0.range, in: s) }
+    }
     /// the text before the first match (the whole text when there is none)
     func head(_ s: String) -> String {
         let n = s as NSString
@@ -89,10 +108,13 @@ struct WaMessage: Equatable {
 enum WaReader {
     private static let W = #"[\p{L}\p{M}\u200c\u200d.'’&()\-]"#
     private static let demiseRx = Rx(#"inn?a ?lill?ah|passed away|expired|demise|jana(za|zah|sa)|mayy?ath?|marhoom|marhum|returned to (allah|his mercy)|death (news|of)|"# +
-        "ഇന്നാലില്ലാഹി|ഇന്നാ ലില്ലാഹി|മരണപ്പെട്ടു|മരിച്ചു|നിര്യാത|മയ്യിത്ത്|ജനാസ|മർഹൂം|വഫാത്ത്")
+        "ഇന്നാലില്ലാഹി|ഇന്നാ ലില്ലാഹി|മരണപ്പെട്ടു|മരിച്ചു|നിര്യാത|മയ്യിത്ത്|ജനാസ|മർഹൂം|വഫാത്ത്|അന്തരിച്ചു|ഇഹലോകവാസം")
     private static let bloodRx = Rx(#"\b(blood|donor)\b.*\b(need|urgent|require|wanted)|\b(need|urgent|require)\w*\b.*\bblood\b|രക്തം"#, dot: true)
     private static let roomRx = Rx(#"\b(bed ?space|partition|room (for rent|available)|flat for rent|studio)\b|റൂം"#)
-    private static let jobRx = Rx(#"\b(vacancy|hiring|job opening|wanted|walk.?in interview|urgently required)\b|ജോലി ഒഴിവ്"#)
+    private static let jobRx = Rx(#"\b(vacancy|hiring|job opening|wanted|walk.?in interview|urgently required)\b|ജോലി ഒഴിവ്|ഒഴിവുകൾ|ഒഴിവ്|ജോലി അവസരം"#)
+    // 3.0.0 build 47: Malayalam / English event invitations and help requests are recognised too
+    private static let eventRx = Rx(#"\b(invitation|invite to|cordially invite|get.?together|annual (meet|day)|iftar (meet|party))\b|ക്ഷണം|സംഗമം|സ്നേഹസംഗമം|ഒത്തുചേരൽ"#)
+    private static let helpRx = Rx(#"\b(help needed|need help|your help|support needed)\b|സഹായം ആവശ്യ|സഹായം വേണം|സഹായിക്കണ|സഹായം അഭ്യർത്ഥി"#)
     private static let rideRx = Rx(#"\b(carpool|car lift|seats? available)\b"#)
     private static let saleRx = Rx(#"\b(for sale|selling|sell)\b|വിൽപ്പന"#)
     private static let itemRx = Rx(#"\b(for sale|selling)\b|വിൽപ്പന"#)
@@ -119,9 +141,11 @@ enum WaReader {
         var kind = "news"
         if demiseRx.has(t) { kind = "demise" } else if bloodRx.has(t) { kind = "blood" } else if roomRx.has(t) { kind = "rooms" }
         else if jobRx.has(t) { kind = "jobs" } else if rideRx.has(t) { kind = "carpool_offer" } else if itemRx.has(t) { kind = "classifieds" }
+        else if eventRx.has(t) { kind = "events" } else if helpRx.has(t) { kind = "help" }
 
-        if let m = Rx(#"(?:\+|00)?(?:971|91)[\s-]?\d[\d\s-]{6,12}\d|\b0?5\d[\s-]?\d{3}[\s-]?\d{4}\b"#).find(t) {
+        if let m = Rx(#"(?:\+|00)?(?:971|91)[\s-]?\d[\d\s-]{6,12}\d|\b0?5\d[\s-]?\d{3}[\s-]?\d{4}\b"#).find(t) ?? Rx(#"(?<![\d+])[6-9]\d{4}[\s-]?\d{5}(?!\d)"#).find(t) {
             var d = m[0].filter { ($0.isASCII && $0.isNumber) || $0 == "+" }
+            if Rx(#"^[6-9]\d{9}$"#).has(d) { d = "+91" + d }   // 3.0.0 build 47: Indian mobile written without +91
             if d.hasPrefix("00") { d = "+" + d.dropFirst(2) }
             if Rx(#"^0?5\d{8}$"#).has(d) { d = "+971" + (d.hasPrefix("0") ? String(d.dropFirst()) : d) } else if !d.hasPrefix("+") { d = "+" + d }
             f["phone"] = d
@@ -133,9 +157,13 @@ enum WaReader {
                 f["bloodGroup"] = m[1].uppercased() + (m[2].hasPrefix("+") || m[2].lowercased().hasPrefix("p") ? "+" : "-")
             }
             if let m = Rx("((?:\(W)+ ){0,4}(?:hospital|medical cent(?:er|re)|clinic))").find(t) { f["hospital"] = tidy(Rx(#"^.*\b(?:at|in|for|the)\s+"#).drop(m[1])) }
-            if let m = Rx(#"(\d+)\s*units?"#).find(t) { f["unitsNeeded"] = m[1] }
+            if (f["hospital"] ?? "").isEmpty, let m = Rx(#"(\S+(?:[^\S\n]+\S+){0,3}[^\S\n]+(?:ആശുപത്രി|ഹോസ്പിറ്റൽ|ഹോസ്പിറ്റലിൽ|ആശുപത്രിയിൽ|മെഡിക്കൽ കോളേജ്))"#).find(t) {
+                f["hospital"] = tidy(m[1].replacingOccurrences(of: "ഹോസ്പിറ്റലിൽ", with: "ഹോസ്പിറ്റൽ").replacingOccurrences(of: "ആശുപത്രിയിൽ", with: "ആശുപത്രി"))
+            }
+            if let m = Rx(#"(\d+)\s*(?:units?|യൂണിറ്റ്)"#).find(t) { f["unitsNeeded"] = m[1] }
         }
-        if ["rooms", "jobs", "classifieds"].contains(kind), let m = Rx(#"(?:aed|dhs?\.?)\s*([\d,]{2,7})|\b([\d,]{3,7})\s*(?:aed|dhs?|/-)"#).find(t) { f["price"] = firstOf(m, 1, 2) }
+        if ["rooms", "jobs", "classifieds"].contains(kind), let m = Rx(#"(?:aed|dhs?\.?)\s*([\d,]{2,7})|\b([\d,]{2,7})\s*(?:aed|dhs?|/-|dirhams?|ദിർഹം|ദിർഹംസ്)"#).find(t) { f["price"] = firstOf(m, 1, 2) }
+        if kind == "events" { event(t, &f) }
         if kind == "demise" { f["title"] = f["name"].map { "Demise of " + $0 } ?? "" }
         else { f["title"] = String((lines.first { $0.count > 8 && !$0.lowercased().hasPrefix("assalam") } ?? lines.first ?? "").prefix(80)) }
         if (kind == "news" || kind == "classifieds") && car(t, &f) { kind = "car" }
@@ -152,6 +180,95 @@ enum WaReader {
     private static func ok(_ s: String?) -> Bool {
         guard let s = s else { return false }
         return (3...59).contains(s.count) && Rx(#"\p{L}"#).has(s) && !stop.has(s)
+    }
+
+    // ---------- 3.0.0 build 47: Malayalam demise notices (Mohamed, 24 Dec 2026) ----------
+    // The person who died is the one before നിര്യാതയായി / നിര്യാതനായി / വഫാത്തായി / അന്തരിച്ചു / മരണപ്പെട്ടു ...,
+    // with the age in brackets. A late husband / father named after പരേതനായ / മർഹൂം (before ഭാര്യ / മകൻ / മകൾ ...) is never the deceased.
+    private static let mlDeath = Rx("നിര്യാത(?:യായി|നായി|രായി)|വഫാത്തായി|വഫാത്ത് ആയി|അന്തരിച്ചു|മരണപ്പെട്ടു|മരണമടഞ്ഞു|ഇഹലോകവാസം\\s*വെടിഞ്ഞു")
+    private static let mlRel = Rx(#"(?:^|\s)(?:ഭാര്യ|ഭർത്താവ്|മകൻ|മകൾ|സഹോദരൻ|സഹോദരി|മാതാവ്|പിതാവ്|അമ്മ|അച്ഛൻ|പുത്രൻ|പുത്രി)(?=\s|$)"#)
+    private static let mlHouse = Rx(#"(?:^|\s)\S*(?:വീട്ടിൽ|വീട്|വീട്ടിലെ|മനയിൽ|ഹൗസിൽ|ഇല്ലത്ത്|വീട്ടുകാരി|വീട്ടുകാരൻ)(?=\s|$)"#)
+    private static let mlAge = Rx(#"\(\s*(?:age\s*)?([0-9\u0D66-\u0D6F]{1,3})\s*(?:വയസ്സ്|വയസ്|years?)?\s*\)"#)
+    private static let mlLate = Rx(#"^\s*(?:പരേതനായ|പരേതയായ|പരേതരായ|മർഹൂം|മർഹൂമ|മർഹൂമയായ)\s+"#)
+    private static func mlDigits(_ s: String) -> String {
+        String(s.map { c -> Character in
+            if let v = c.unicodeScalars.first?.value, c.unicodeScalars.count == 1, (0x0D66...0x0D6F).contains(v) { return Character(String(v - 0x0D66)) }
+            return c
+        })
+    }
+    private static func mlTrim(_ s: String) -> String {
+        var c = CharacterSet.whitespacesAndNewlines; c.formUnion(.punctuationCharacters); c.insert(charactersIn: "\"“”")
+        return s.trimmingCharacters(in: c).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+    }
+
+    /// Name (with age when written) of the person who passed away in a Malayalam notice, or nil.
+    static func mlDeceased(_ t: String) -> String? {
+        for line in t.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n") {
+            guard let m = mlDeath.range(line) else { continue }
+            var before = String(line[..<m.lowerBound])
+            if let last = mlRel.ranges(before).last { before = String(before[last.upperBound...]) } else { before = mlLate.drop(before) }
+            let a = mlAge.rangeWithGroups(before)
+            var name = a != nil ? String(before[..<a!.0.lowerBound]) : String(before.prefix { $0 != "," })
+            if let h = mlHouse.ranges(name).last { name = String(name[h.upperBound...]) }
+            name = mlTrim(name.replacingOccurrences(of: "[\"“”]", with: "", options: .regularExpression))
+            if name.isEmpty || name.range(of: #"\p{L}"#, options: .regularExpression) == nil { continue }
+            let age = a != nil ? mlDigits(a!.1) : ""
+            return age.isEmpty ? name : name + " (" + age + ")"
+        }
+        return nil
+    }
+
+    private static let mjLead = Rx(#"^(?:\S*മണിക്ക്|രാവിലെ|രാത്രി|വൈകിട്ട്|വൈകുന്നേരം|ഉച്ചയ്ക്ക്|ഉച്ചക്ക്|മഗ്‌രിബ്|മഗ്രിബ്|ഇശാ|അസർ|സുബഹി|സുബ്ഹി|ളുഹർ|ജുമുഅ|നമസ്കാരത്തിന്|നിസ്കാരത്തിന്|ശേഷം|മുമ്പ്|കൃത്യം|ഇന്ന്|നാളെ|[0-9\u0D66-\u0D6F:.]+|am|pm|at|after|today|tomorrow)\s+"#)
+    /// Drops time words in front of a masjid name ("മണിക്ക് കണ്ണും പറമ്പ് പള്ളി" -> "കണ്ണും പറമ്പ് പള്ളി").
+    static func cleanMasjid(_ s: String) -> String {
+        var v = s
+        while true { let n = mjLead.drop(v); if n == v { break }; v = n }
+        return v.trimmingCharacters(in: .whitespaces).isEmpty ? s : mlTrim(v)
+    }
+
+    private static let mlPart = "രാവിലെ|രാത്രി|വൈകിട്ട്|വൈകുന്നേരം|ഉച്ചയ്ക്ക്|ഉച്ചക്ക്|പുലർച്ചെ"
+    /// Janaza time written in Malayalam, e.g. "ഇന്ന് രാത്രി 10 മണിക്ക്" -> "ഇന്ന് രാത്രി 10 മണി"; "" when not written that way.
+    static func mlJanazaTime(_ t: String) -> String {
+        let lines = t.components(separatedBy: "\n")
+        let about = Rx("നമസ്കാര|നിസ്കാര|ജനാസ|മയ്യിത്ത്|ഖബ|മറവ്")
+        for l in lines.filter({ about.has($0) }) + lines {
+            let day = Rx("ഇന്ന്|നാളെ|മറ്റന്നാൾ").find(l)?[0] ?? ""
+            if let m = Rx(#"([0-9\u0D66-\u0D6F]{1,2})(?:[:.]([0-9\u0D66-\u0D6F]{2}))?\s*മണി"#).find(l) {
+                let part = Rx(mlPart).find(l)?[0] ?? ""
+                let h = mlDigits(m[1]), mi = mlDigits(m[2])
+                return [day, part, h + (!mi.isEmpty && mi != "00" ? ":" + mi : "") + " മണി"].filter { !$0.isEmpty }.joined(separator: " ")
+            }
+            if let m = Rx("(" + mlPart + #")\s*([0-9\u0D66-\u0D6F]{1,2})(?:[:.]([0-9\u0D66-\u0D6F]{2}))?\s*(am|pm)?"#).find(l) {
+                let mi = mlDigits(m[3])
+                return [day, m[1], mlDigits(m[2]) + (!mi.isEmpty ? ":" + mi : "") + (!m[4].isEmpty ? " " + m[4].uppercased() : "")].filter { !$0.isEmpty }.joined(separator: " ")
+            }
+        }
+        return ""
+    }
+
+    /// Fixes a Demise draft (from the WhatsApp reader or the smart draft) using the original notice text. Returns [name, title, masjid, time].
+    static func fixDemise(_ text: String, name: String, title: String, masjid: String, time: String) -> [String] {
+        let ml = mlDeceased(text)
+        let n = ml ?? name
+        let ti = ml != nil ? "Demise of " + ml! : title
+        let mj = cleanMasjid(masjid)
+        let mt = mlJanazaTime(text)
+        return [n, ti, mj, mt.isEmpty ? time : mt]
+    }
+
+    private static let months: [(String, Int)] = [("jan", 1), ("feb", 2), ("mar", 3), ("apr", 4), ("may", 5), ("jun", 6), ("jul", 7), ("aug", 8), ("sep", 9), ("oct", 10), ("nov", 11), ("dec", 12),
+        ("ജനുവരി", 1), ("ഫെബ്രുവരി", 2), ("മാർച്ച്", 3), ("ഏപ്രിൽ", 4), ("മെയ്", 5), ("ജൂൺ", 6), ("ജൂലൈ", 7), ("ഓഗസ്റ്റ്", 8), ("സെപ്റ്റംബർ", 9), ("ഒക്ടോബർ", 10), ("നവംബർ", 11), ("ഡിസംബർ", 12)]
+    /// 3.0.0 build 47: event date (yyyy-MM-dd) from "15 January 2027", "January 15, 2027", "15/01/2027" or "2027 ജനുവരി 15".
+    private static func event(_ t: String, _ f: inout [String: String]) {
+        func put(_ y: String, _ mo: Int, _ d: String) { guard let dd = Int(d), let yy = Int(y), (1...12).contains(mo), (1...31).contains(dd) else { return }; f["eventDate"] = String(format: "%04d-%02d-%02d", yy, mo, dd) }
+        let mon = months.map { $0.0 }.joined(separator: "|")
+        func num(_ w: String) -> Int { months.first { w.hasPrefix($0.0) }?.1 ?? 0 }
+        let low = t.lowercased()
+        if let m = Rx(#"\b(\d{1,2})(?:st|nd|rd|th)?\s+("# + mon + #")[a-z]*\.?,?\s+(\d{4})"#).find(low) { put(m[3], num(m[2]), m[1]) }
+        if f["eventDate"] == nil, let m = Rx(#"\b("# + mon + #")[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})"#).find(low) { put(m[3], num(m[1]), m[2]) }
+        if f["eventDate"] == nil, let m = Rx(#"(\d{4})\s+("# + mon + #")\s+(\d{1,2})"#).find(low) { put(m[1], num(m[2]), m[3]) }
+        if f["eventDate"] == nil, let m = Rx(#"\b(\d{1,2})\s+("# + mon + #")\s+(\d{4})"#).find(low) { put(m[3], num(m[2]), m[1]) }
+        if f["eventDate"] == nil, let m = Rx(#"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b"#).find(low) { put(m[3], Int(m[2]) ?? 0, m[1]) }
     }
 
     private static func demise(_ t: String, _ lines: [String], _ f: inout [String: String]) {
@@ -204,6 +321,10 @@ enum WaReader {
         let time = [cap([cap(day), prayer].filter { !$0.isEmpty }.joined(separator: " ")), clock].filter { !$0.isEmpty }.joined(separator: ", ")
         if !time.isEmpty { f["time"] = time }
         if let m = Rx(#"https?://(?:maps\.app\.goo\.gl|goo\.gl/maps|(?:www\.)?google\.[a-z.]+/maps|maps\.google\.[a-z.]+)\S*"#).find(t) { f["map"] = m[0] }
+        // 3.0.0 build 47: Malayalam notices - the deceased (with age), a clean masjid name, the janaza time as written
+        if let n = mlDeceased(t) { f["name"] = n }
+        if let mj = f["masjid"] { f["masjid"] = cleanMasjid(mj) }
+        let mt = mlJanazaTime(t); if !mt.isEmpty { f["time"] = mt }
     }
 
     /// A car for sale: a known make beside a year, kilometres or "for sale". Fills make, model, year, km and price.

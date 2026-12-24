@@ -45,7 +45,7 @@ do {   // demiseForwardedHeader
 }
 do {   // demiseMalayalam
     let m = wa("ഇന്നാലില്ലാഹി വഇന്നാ ഇലൈഹി റാജിഊൻ\nപരേതനായ കുഞ്ഞഹമ്മദ് ഹാജി (68) മരണപ്പെട്ടു.\nമയ്യിത്ത് നമസ്കാരം ഇന്ന് അസർ നമസ്കാരത്തിന് ശേഷം കുറ്റിച്ചിറ ജുമുഅത്ത് പള്ളിയിൽ\n+91 98470 12345")
-    eq("demise", m.kind); eq("കുഞ്ഞഹമ്മദ് ഹാജി", m.f("name")); eq("കുറ്റിച്ചിറ ജുമുഅത്ത് പള്ളി", m.f("masjid")); eq("+919847012345", m.f("phone"))
+    eq("demise", m.kind); eq("കുഞ്ഞഹമ്മദ് ഹാജി (68)", m.f("name")); eq("കുറ്റിച്ചിറ ജുമുഅത്ത് പള്ളി", m.f("masjid")); eq("+919847012345", m.f("phone"))
 }
 do {   // demiseOtherWordings
     eq("Kunhalavi", wa("It is with deep sorrow we inform that Kunhalavi, Cheriya Veedu, father of Sample Shameer, passed away. Janazah prayer after Maghrib at Muhaisnah Grand Masjid near Lulu").f("name"))
@@ -97,6 +97,48 @@ let spec = EventCardSpec(style: "Pattern", color: 5, own: "", centre: true, icon
 eq(spec, EventCardSpec.decode(spec.encode())); eq(EventCardSpec(), EventCardSpec.decode("")); eq(EventCardSpec(), EventCardSpec.decode("X|99|red||zzz|"))
 for c in EventCardSpec.colors { ok(EventCardSpec.contrast(c.back, EventCardSpec.ink(c.back)) >= 4.5, c.name) }
 eq(UInt32(0xFF123456), EventCardSpec(own: "#123456").background)
+
+
+// ---------- 3.0.0 build 47: WhatsApp share reading, Malayalam + English (Mohamed, 24 Dec 2026) ----------
+do {
+    let notice = """
+ഇന്നാലില്ലാഹി വ ഇന്നാ ഇലൈഹി റാജിഊൻ.....
+
+പരേതനായ തൂപ്പട്ടി വീട് മാളിയക്കൽ ( അവാനി വീട് ) എഞ്ചിനീയർ കോയട്ടിയുടെ ഭാര്യ കൊശാനി വീട്ടിൽ എൻ.കെ.വി. ആയിശബി ( 84 ) കല്ലായ് ഫിഷ് മാർക്കറ്റിന് സമീപം " ഹസീനാസിൽ " നിര്യാതയായി.
+
+മക്കൾ : എൻ.കെ.വി. സാജിദ് ( യു.എസ്. മെഡി സിസ്റ്റം - കല്ലായ് റോഡ് ), ജമീല.
+"""
+    let m = wa(notice + "\n\nമയ്യിത്ത് നിസ്കാരം ഇന്ന് രാത്രി 10 മണിക്ക് കണ്ണും പറമ്പ് പള്ളിയിൽ")
+    eq("demise", m.kind); eq("എൻ.കെ.വി. ആയിശബി (84)", m.f("name")); eq("Demise of എൻ.കെ.വി. ആയിശബി (84)", m.f("title"))
+    eq("കണ്ണും പറമ്പ് പള്ളി", m.f("masjid")); eq("ഇന്ന് രാത്രി 10 മണി", m.f("time"))
+    let d = wa(notice); eq("എൻ.കെ.വി. ആയിശബി (84)", d.f("name")); eq("Demise of എൻ.കെ.വി. ആയിശബി (84)", d.f("title"))
+    eq("അബ്ദുള്ള (45)", wa("പരേതനായ കെ. കോയക്കുട്ടിയുടെ മകൻ അബ്ദുള്ള (45) നിര്യാതനായി.").f("name"))
+    let f = wa("മർഹൂം കുഞ്ഞഹമ്മദ് ഹാജിയുടെ ഭാര്യ ഫാത്തിമ (70) ഇന്ന് വഫാത്തായി.\nമയ്യിത്ത് നമസ്കാരം നാളെ രാവിലെ 9 മണിക്ക്")
+    eq("ഫാത്തിമ (70)", f.f("name")); eq("നാളെ രാവിലെ 9 മണി", f.f("time"))
+    eq("അബ്ദുറഹ്മാൻ (65)", wa("അബ്ദുറഹ്മാൻ (65) നിര്യാതനായി").f("name"))
+    eq("മറിയുമ്മ", wa("പരേതയായ ആയിശയുടെ മകൾ മറിയുമ്മ അന്തരിച്ചു.").f("name"))
+    eq("കണ്ണും പറമ്പ് പള്ളി", WaReader.cleanMasjid("മണിക്ക് കണ്ണും പറമ്പ് പള്ളി"))
+    eq("കണ്ണും പറമ്പ് പള്ളി", WaReader.cleanMasjid("രാത്രി കണ്ണും പറമ്പ് പള്ളി"))
+    let fx = WaReader.fixDemise(notice, name: "തൂപ്പട്ടി വീട് മാളിയക്കൽ", title: "Demise of തൂപ്പട്ടി വീട് മാളിയക്കൽ", masjid: "മണിക്ക് കണ്ണും പറമ്പ് പള്ളി", time: "ഇന്ന്, 22:12")
+    eq(["എൻ.കെ.വി. ആയിശബി (84)", "Demise of എൻ.കെ.വി. ആയിശബി (84)", "കണ്ണും പറമ്പ് പള്ളി"], Array(fx.prefix(3)))
+    let e = wa("*Inna lillahi wa inna ilayhi raji'un*\nSample Koya (72), Cheriyakam, father of Sample Faisal, passed away this morning.\nJanaza prayer today after Asr at Al Qusais Masjid, 3:45 PM.")
+    eq("Sample Koya", e.f("name")); eq("Al Qusais Masjid", e.f("masjid")); eq("Today after Asr, 3:45 PM", e.f("time"))
+    print("NOTICE:", m.kind, "|", m.f("name"), "|", m.f("title"), "|", m.f("masjid"), "|", m.f("time"))
+}
+do {   // other categories, Malayalam + English
+    let b = wa("അടിയന്തര രക്തം ആവശ്യമുണ്ട്\nB+ രക്തം വേണം\nകല്ലായി, കോഴിക്കോട്\nആസ്റ്റർ മിംസ് ആശുപത്രി\n2 യൂണിറ്റ്\nബന്ധപ്പെടുക 9847012345")
+    eq("blood", b.kind); eq("B+", b.f("bloodGroup")); eq("ആസ്റ്റർ മിംസ് ആശുപത്രി", b.f("hospital")); eq("2", b.f("unitsNeeded")); eq("+919847012345", b.f("phone"))
+    let r = wa("അൽ നഹ്ദ ദുബായിൽ ഫാമിലി റൂം വാടകയ്ക്ക്. മാസ വാടക 2500 ദിർഹം. ഫോൺ 0501234567")
+    eq("rooms", r.kind); eq("2500", r.f("price"))
+    eq("jobs", wa("ദുബായിൽ ഡ്രൈവർ ഒഴിവ്. ശമ്പളം 2500 AED. ബന്ധപ്പെടുക 0559876543").kind)
+    let e1 = wa("തെക്കേപ്പുറം കുടുംബസംഗമം 2027 ജനുവരി 15 ന് വെള്ളിയാഴ്ച വൈകിട്ട് 6 മണിക്ക് ശാർജ കൾച്ചറൽ കോംപ്ലക്സിൽ നടക്കും.")
+    eq("events", e1.kind); eq("2027-01-15", e1.f("eventDate"))
+    let e2 = wa("Invitation: Thekkepuram Family Meet on Friday 15 January 2027 at 6 PM, Al Majaz, Sharjah. All are welcome.")
+    eq("events", e2.kind); eq("2027-01-15", e2.f("eventDate"))
+    let c = wa("ഫ്രിഡ്ജ് വിൽപ്പനയ്ക്ക്. നല്ല കണ്ടീഷൻ. 400 ദിർഹം. ദുബായ്. 0561234567")
+    eq("classifieds", c.kind); eq("400", c.f("price"))
+    eq("help", wa("ഒരു സഹോദരന് അടിയന്തര സഹായം ആവശ്യമാണ്. ചികിത്സയ്ക്ക് പണം വേണം. സഹായിക്കുക.").kind)
+}
 
 print(failed == 0 ? "all 3.0.0 checks passed" : "\(failed) checks failed")
 exit(failed == 0 ? 0 : 1)

@@ -81,7 +81,14 @@ enum AI {
         "You turn WhatsApp content from a Kerala (Thekkepuram, Calicut) community in the UAE into one app post. " +
         "Reply in JSON only. Title under 80 characters, description under 400 characters, in English. " +
         "Fill only fields that are clearly stated. Emirate codes: AUH, DXB, SHJ, AJM, UAQ, RAK, FUJ. " +
-        "Phone in +971 or +91 format. Category 'demise' is a death / janaza notice; 'blood' is a blood request."
+        "Phone in +971 or +91 format. Category 'demise' is a death / janaza notice; 'blood' is a blood request. " +
+        "Read Malayalam and English WhatsApp forwards carefully and copy names, numbers, dates and places exactly as written. " +
+        "DEMISE: deceasedName is ONLY the person who died, the one whose death is told by നിര്യാതയായി / നിര്യാതനായി / വഫാത്തായി / അന്തരിച്ചു / മരണപ്പെട്ടു / passed away, " +
+        "together with their age in brackets when written, e.g. 'എൻ.കെ.വി. ആയിശബി (84)'. Malayalam notices often first name a late husband or father after പരേതനായ / പരേതയായ / മർഹൂം " +
+        "and then say ഭാര്യ (wife), മകൻ (son), മകൾ (daughter), സഹോദരൻ, സഹോദരി; that late relative and their house name are NOT the deceased. " +
+        "Keep initials such as എൻ.കെ.വി. with the name. title = 'Demise of ' + deceasedName. " +
+        "masjid = only the masjid / palli name, never a time word before it (drop മണിക്ക്, രാവിലെ, രാത്രി, വൈകിട്ട്, ഉച്ചയ്ക്ക്, ശേഷം, at, after). " +
+        "prayerTime = the janaza time exactly as written (day, part of day and hour), never changed to a 24-hour clock."
     private static let SYS_VOICE =
         "The audio is a member speaking Malayalam. Write transcriptMl (Malayalam script, short), then the post: " +
         "title and description in English, descriptionMl in Malayalam. Reply in JSON only, keep it brief."
@@ -298,7 +305,7 @@ enum AI {
             return .ok(o, cached: false)
         } catch {
             print("NT AI call failed: \(type(of: error))")
-            return .error("The AI draft could not be made. You can still post manually.")
+            return .error("The draft could not be made. You can still post manually.")
         }
     }
 

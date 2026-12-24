@@ -260,7 +260,6 @@ struct AskAiScreen: View {
                 Field("Ask the community", Binding(get: { question }, set: { question = String($0.prefix(300)) }), singleLine: false, minLines: 2,
                       placeholder: "e.g. Is there a bed space near Al Nahda? Who does typing services in Sharjah?")
                 PrimaryButton("Ask", enabled: question.trimmed.count >= 3, busy: busy) { ask() }
-                Note(S.aiFreeTierNote)
             }
             if let n = notice { Note(n) }
             if let a = answer {

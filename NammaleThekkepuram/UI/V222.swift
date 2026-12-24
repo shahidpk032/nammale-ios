@@ -166,7 +166,7 @@ struct ImproveSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Improved with AI").font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+                Text("Improved text").font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
                 NtCard {
                     if !r.title.isBlank {
                         Text("Title").font(.nt(size: 12)).foregroundColor(.muted)

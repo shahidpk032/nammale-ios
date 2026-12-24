@@ -90,6 +90,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             if !w.f("phone").isBlank { for (k, v) in Family.split(w.f("phone"), "") { x[k] = v } }
         case .blood: put("bloodGroup", w.f("bloodGroup")); put("hospital", w.f("hospital")); put("unitsNeeded", w.f("unitsNeeded"))
         case .rooms: put("rent", w.f("price"))
+        case .events: put("eventDate", w.f("eventDate"))
+        case .classifieds: put("price", w.f("price"))
         default: break
         }
         if !catLocked { cat = c }
@@ -161,13 +163,14 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     // ---------- AI: Malayalam voice ----------
     private func applyOutcome(_ r: AiOutcome<AiDraft>, keepText: String = "", voice: Bool = false) {
         switch r {
-        case let .ok(d, _): applyDraft(d, voice: voice)
+        case let .ok(d, _): applyDraft(d, voice: voice, keepText: keepText)
         case let .limit(m), let .error(m):
             aiBusy = false; aiMessage = m; details = details.ifBlank(keepText)
+            if !keepText.isBlank { applyMessage(WaReader.read(keepText)) }   // 3.0.0 build 47: keep what the phone read
         }
     }
 
-    private func applyDraft(_ d: AiDraft, voice: Bool = false) {
+    private func applyDraft(_ d: AiDraft, voice: Bool = false, keepText: String = "") {
         if !catLocked, let c = Cat.postable.first(where: { $0.rawValue == d.category }) { cat = c }
         for (k, v) in d.fields { x[k] = anyText(v) }
         if !d.descriptionMl.isBlank { x["descriptionMl"] = d.descriptionMl }
@@ -178,11 +181,33 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             if !raw.isBlank { x["rawText"] = raw.take(4000) }
         }
         aiBusy = false; aiDraft = true; spamScore = d.spamScore
-        title = d.title.ifBlank(title); details = d.description.ifBlank(details)
+        // 3.0.0 build 47: a WhatsApp message shared in is read on the phone; what the phone read wins over the smart draft,
+        // so the deceased (with age), masjid, janaza time and the other fields stay exactly as written in the message.
+        var draftTitle = d.title
+        if !keepText.isBlank {
+            let w = WaReader.read(keepText)
+            if !catLocked && w.kind != "news", let wc = Cat.postable.first(where: { $0.rawValue == (w.kind == "car" ? "classifieds" : w.kind) }) { cat = wc }
+            func keep(_ k: String, _ v: String) { if !v.isBlank { x[k] = v } }
+            switch cat {
+            case .demise:
+                keep("deceasedName", w.f("name")); keep("masjid", w.f("masjid")); keep("prayerTime", w.f("time")); keep("janazahLocation", w.f("map"))
+                if !w.f("name").isBlank { draftTitle = w.f("title") }
+                else {   // no name read on the phone: still clean the smart draft
+                    let fx = WaReader.fixDemise(keepText, name: x["deceasedName"] ?? "", title: d.title, masjid: x["masjid"] ?? "", time: x["prayerTime"] ?? "")
+                    x["deceasedName"] = fx[0]; draftTitle = fx[1]; x["masjid"] = fx[2]; x["prayerTime"] = fx[3]
+                }
+            case .blood: keep("bloodGroup", w.f("bloodGroup")); keep("hospital", w.f("hospital")); keep("unitsNeeded", w.f("unitsNeeded"))
+            case .rooms: keep("rent", w.f("price"))
+            case .events: keep("eventDate", w.f("eventDate"))
+            case .classifieds: keep("price", w.f("price"))
+            default: break
+            }
+        }
+        title = draftTitle.ifBlank(title); details = !keepText.isBlank ? keepText.take(4000) : d.description.ifBlank(details)
         area = d.area.ifBlank(area)
         if EMIRATES.contains(where: { $0.code == d.emirate }) { emirate = d.emirate }
         urgent = (d.priority == "urgent" || urgent) && Graph.isAdmin
-        aiMessage = "AI draft ready. Check every field before you post."
+        aiMessage = "Draft ready. Check every field before you post."
     }
 
     func toggleRecording() {
@@ -571,7 +596,7 @@ struct CreatePostScreen: View {
 
     var body: some View {
         let cat = vm.cat
-        Screen(vm.editId != nil ? "Edit post" : share ? "Review AI draft" : "Create post", onBack: { nav.back() }) {
+        Screen(vm.editId != nil ? "Edit post" : share ? "Review draft" : "Create post", onBack: { nav.back() }) {
             if vm.loading {
                 ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
             } else {
@@ -586,7 +611,6 @@ struct CreatePostScreen: View {
                             if vm.aiBusy { ProgressView().tint(.violet) }
                         }
                         if let m = vm.aiMessage { Text(m).font(.nt(size: 13)).foregroundColor(vm.aiDraft ? .indigo : .muted) }
-                        Note(S.aiFreeTierNote)
                     }
                 }
 
@@ -613,7 +637,7 @@ struct CreatePostScreen: View {
                     Field("Details (English or Malayalam)", Binding(get: { vm.details }, set: { vm.details = String($0.prefix(4000)); V280Quiet.fill(vm) }),
                           singleLine: false, minLines: 3)
                     // 2.2.2 #35: Improve with AI (New Post + Edit Post)
-                    Pill(text: vm.improving ? "Improving…" : "Improve with AI", filled: false, enabled: !vm.improving, expand: true) { vm.improve() }
+                    Pill(text: vm.improving ? "Improving…" : "Improve text", filled: false, enabled: !vm.improving, expand: true) { vm.improve() }
                     if cat == .help {
                         Text("Does this involve money or charity?").font(.nt(size: 13)).foregroundColor(.muted)
                         ChipRow(options: ["No", "Yes"], selected: vm.f("moneyHelp") == "yes" ? "Yes" : "No") { v in
@@ -660,6 +684,7 @@ struct CreatePostScreen: View {
                               : vm.editId != nil ? "Save and send for approval" : "Send for approval",
                               enabled: !vm.aiBusy && !vm.recording, busy: vm.busy) { vm.submit() }
                 Note("Every post is checked by FCB Dubai admins before it becomes public.")
+                Spacer().frame(height: 32)   // 3.0.0 build 47: the last button stays fully visible above the bottom bar
             }
         }
         .onAppear { vm.start(catId: catId, share: share, editId: editId, urgent: urgent, jobType: jobType) }
