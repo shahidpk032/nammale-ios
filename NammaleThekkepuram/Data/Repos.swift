@@ -98,10 +98,16 @@ final class UserRepo {
         let contact = db.collection("businessContact").document(uid)
         do {
             if p.hasBusiness && !p.businessName.isBlank {
-                try await dir.setData([
+                let parsed = GoogleMapsLinkParser.parseCoords(p.businessMapUrl)
+                let lat = p.businessLat ?? parsed?.0
+                let lng = p.businessLng ?? parsed?.1
+                var dirData: Doc = [
                     "displayName": p.fullName, "businessName": p.businessName,
-                    "businessType": p.businessType, "emirate": p.emirate, "area": p.area,
-                ])
+                    "businessType": p.businessType, "emirate": p.businessEmirate.ifBlank(p.emirate), "area": p.area,
+                    "mapUrl": p.businessMapUrl.trimmed,
+                ]
+                if let lat = lat, let lng = lng { dirData["lat"] = lat; dirData["lng"] = lng }
+                try await dir.setData(dirData)
                 try await contact.setData(["phone": p.phone])
             } else {
                 try await dir.delete(); try await contact.delete()
@@ -247,9 +253,10 @@ final class PostRepo {
 
     /// 2.0.5: true when this post can go live at once (general post, poster not flagged needsApproval).
     @MainActor
-    func publishesInstantly(_ p: Post) -> Bool {
+    func publishesInstantly(_ p: Post, dailyDirectCount: Int = 0) -> Bool {
         Approval.instant(p.cat, priority: p.priority, moneyHelp: (p.x["moneyHelp"] as? Bool) != false,
-                         needsApproval: Graph.me.needsApproval, aiFlagged: p.aiFlagged, admin: Graph.isAdmin, bloodInstant: Graph.config.bloodInstant)
+                         needsApproval: Graph.me.needsApproval, aiFlagged: p.aiFlagged, admin: Graph.isAdmin,
+                         dailyDirectCount: dailyDirectCount)
     }
 
     private func contentMap(_ p: Post) -> Doc {
@@ -270,13 +277,13 @@ final class PostRepo {
 
     /// 2.0.5: general posts publish at once; important posts (and repeat offenders) wait for an admin. Returns the new id.
     @MainActor
-    func create(_ p: Post, photo: Data?) async throws -> String {
+    func create(_ p: Post, photo: Data?, dailyDirectCount: Int = 0) async throws -> String {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
         let ref = col.document()
         var data = contentMap(p)
         data["posterUid"] = uid
         data["posterName"] = Graph.me.fullName
-        let instant = publishesInstantly(p)
+        let instant = publishesInstantly(p, dailyDirectCount: dailyDirectCount)
         data["status"] = instant ? "approved" : "pending"
         if instant { data["approvedAt"] = FieldValue.serverTimestamp() }
         data["important"] = false

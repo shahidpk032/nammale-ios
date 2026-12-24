@@ -66,92 +66,338 @@ private struct RateCell300: View {
     var body: some View {
         Button(action: onClick) {
             VStack(spacing: 2) {
-                Text(title).font(.nt(size: 12)).foregroundColor(.onDark).lineLimit(1)
-                Text(value.ifBlank("Not set") + (change > 0 ? " ▲" : change < 0 ? " ▼" : "")).font(.head(15)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title)
+                    .font(.nt(size: 11.5))
+                    .foregroundColor(Color(argb: 0xFFD9CCF6))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                Text(value.ifBlank("--") + (change > 0 ? " ▲" : change < 0 ? " ▼" : ""))
+                    .font(.head(14))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
             }
-            .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }
 
 private struct RatesBar300: View {
     let rates: [String: Rate]
+    let weatherCity: String
+    let weatherTemp: String
     let onOpen: (String) -> Void
+    let onWeather: () -> Void
     let onPlane: () -> Void
+
     private func num(_ r: Rate?, _ key: String) -> String {
         guard let r = r else { return "" }
         if let v = r.values[key] { return fmt2(v) }
         return r.value > 0 ? fmt2(r.value) : ""
     }
+
+    private var divider: some View {
+        Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1, height: 28)
+    }
+
     var body: some View {
         let inr = rates["inr"]
         let rupee: String = (inr?.value ?? 0) > 0 ? "₹" + fmt2(inr?.value ?? 0) : ""
         HStack(spacing: 0) {
             RateCell300(title: "Gold 22K", value: num(rates["gold"], "k22"), change: rates["gold"]?.change ?? 0) { onOpen("gold") }
+            divider
             RateCell300(title: "Petrol 95", value: num(rates["petrol"], "special95"), change: rates["petrol"]?.change ?? 0) { onOpen("petrol") }
+            divider
             RateCell300(title: "1 AED", value: rupee, change: inr?.change ?? 0) { onOpen("inr") }
                 .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in onPlane() })
+            divider
+            RateCell300(title: weatherCity, value: weatherTemp, change: 0, onClick: onWeather)
         }
-        .padding(4)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color(argb: 0xFF170044)))
+        .padding(.vertical, 3)
+        .padding(.horizontal, 2)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.24)))
     }
 }
 
-/// Greeting, place, weather, next prayer and the rates, on an indigo block.
+/// Indigo header background with the curved violet ring arc accent from the 3.0.0 design.
+private struct HomeHeaderBg300: View {
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.indigo
+            Circle()
+                .stroke(Color.violet.opacity(0.75), lineWidth: 56)
+                .frame(width: 420, height: 420)
+                .offset(x: 110, y: 12)
+        }
+        .clipped()
+    }
+}
+
+/// Translucent dark-purple members & online pill for the indigo Home header.
+private struct HomeMembersPillDark: View {
+    @State private var members: Int? = OnlineCache295.members
+    @State private var online: Int? = OnlineCache295.online
+    @State private var homeShown = true
+    @Environment(\.scenePhase) private var scenePhase
+
+    private func f(_ n: Int?) -> String {
+        guard let n = n else { return "–" }
+        if n < 1_000 { return "\(n)" }
+        if n < 10_000 {
+            let tenths = n / 100
+            return tenths % 10 == 0 ? "\(tenths / 10)K" : "\(tenths / 10).\(tenths % 10)K"
+        }
+        if n < 1_000_000 { return "\(n / 1_000)K" }
+        let tenthsM = n / 100_000
+        return tenthsM % 10 == 0 ? "\(tenthsM / 10)M" : "\(tenthsM / 10).\(tenthsM % 10)M"
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(Color(argb: 0xFF5CE1A8)).frame(width: 7, height: 7)
+            Text("\(f(members)) · \(f(online.map { max($0, 1) })) online")
+                .font(.nt(size: 12.5, weight: .semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(Capsule().fill(Color.white.opacity(0.14)))
+        .onAppear { homeShown = true }
+        .onDisappear { homeShown = false }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                if homeShown {
+                    await Graph.community.ping()
+                    if let m = await Graph.community.membersCount() { members = m; OnlineCache295.members = m }
+                    if let o = await Graph.community.onlineCount() { let c = max(o, 1); online = c; OnlineCache295.online = c }
+                }
+                try? await Task.sleep(nanoseconds: 180_000_000_000)
+            }
+        }
+    }
+}
+
+/// Translucent dark-purple badges count pill for the indigo Home header.
+private struct HomeBadgesPillDark: View {
+    let uid: String
+    @State private var count = 0
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "rosette")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(Color(argb: V3.yellow))
+                Text("\(count)")
+                    .font(.nt(size: 12.5, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Capsule().fill(Color.white.opacity(0.14)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(count) badges")
+        .task(id: uid) {
+            if !uid.isEmpty {
+                count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (FirstMember.isFirst(uid) ? 1 : 0)
+            }
+        }
+        .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }
+    }
+}
+
+/// Dark-theme circular avatar + yellow profile progress ring for the indigo Home header.
+private struct HomeAvatarRing300: View {
+    let initial: String
+    let pct: Int
+    let onTap: () -> Void
+    @State private var shown: Double = 0
+
+    var body: some View {
+        Button(action: onTap) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.22), lineWidth: 3).frame(width: 40, height: 40)
+                Circle()
+                    .trim(from: 0, to: shown)
+                    .stroke(Color(argb: V3.yellow), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 40, height: 40)
+                Circle().fill(Color.indigo).frame(width: 33, height: 33)
+                Text(initial.ifBlank("M"))
+                    .font(.head(14))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+            }
+            .frame(width: 42, height: 42)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(pct >= 100 ? "Profile complete" : "Profile \(pct)% done")
+        .onAppear { withAnimation(.easeOut(duration: 0.6)) { shown = Double(min(max(pct, 0), 100)) / 100 } }
+        .onChange(of: pct) { v in withAnimation(.easeOut(duration: 0.6)) { shown = Double(min(max(v, 0), 100)) / 100 } }
+    }
+}
+
+/// Curved-ring indigo header: white logo + bell + avatar ring, greeting, translucent info pills, next prayer with countdown, and 4-column rates + weather bar.
 private struct HomeTop300: View {
     let rates: [String: Rate]
     let welcome: String?
+    let eventDay: Bool
     let onPlace: () -> Void
     let onPlane: () -> Void
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     @ObservedObject private var loc = Loc.shared
+    @ObservedObject private var egg = LogoEgg.shared
+    @State private var weather: Weather.Report? = Weather.cached()
 
     private var first: String { (session.state.user?.fullName ?? "").trimmed.components(separatedBy: " ").first ?? "" }
+    private var initial: String { String(first.prefix(1)).uppercased() }
+    private var cityLabel: String { loc.place.name.ifBlank(emirateName(session.state.user?.emirate).ifBlank("Dubai")) }
+    private var weatherTemp: String { weather.map { "\(Int($0.temp.rounded()))°C" } ?? "--°C" }
+
+    private func countdown(to hour: Double, now: Date = Date()) -> String {
+        let c = Prayer.dubaiCalendar.dateComponents([.hour, .minute], from: now)
+        let cur = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        var diff = Prayer.minuteOf(hour) - cur
+        if diff <= 0 { diff += 1440 }
+        let h = diff / 60, m = diff % 60
+        if h > 0 && m > 0 { return "in \(h) h \(m) min" }
+        if h > 0 { return "in \(h) h" }
+        return "in \(m) min"
+    }
 
     var body: some View {
         let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Assalamu Alaikum" + (first.isBlank ? "" : ", " + first)).font(.head(24)).foregroundColor(.white)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                if let w = welcome { Text(w).font(.nt(size: 14)).foregroundColor(.onDark) }
+        VStack(alignment: .leading, spacing: 9) {
+            // Top bar: white transparent logo + translucent bell + avatar progress ring
+            HStack(alignment: .center, spacing: 8) {
+                Image("LogoWhite")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 34)
+                    .accessibilityLabel(S.appName)
+                    .opacity(egg.active ? 0 : 1)
+                    .background(
+                        GeometryReader { g in
+                            Color.clear
+                                .onAppear { egg.origin = g.frame(in: .global) }
+                                .onChange(of: g.frame(in: .global)) { f in egg.origin = f }
+                        }
+                    )
+                    .onTapGesture { egg.open(fireworks: eventDay) }
+                Spacer(minLength: 8)
+                Button { nav.go(.notifications) } label: {
+                    Image(systemName: "bell")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Color.white.opacity(0.16)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Notification settings")
+                HomeAvatarRing300(initial: initial, pct: session.state.user?.profilePercent ?? 0) { nav.go(.profile) }
             }
             .padding(.horizontal, 16)
-            pills
-            Button { nav.go(.prayer) } label: {
-                HStack(spacing: 12) {
-                    NtIcon("mosque", 34, white: true)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(next.0 + " at " + Prayer.hm(next.1)).font(.head(17)).foregroundColor(.white)
-                        Text("Next prayer in " + loc.place.name.ifBlank("the UAE")).font(.nt(size: 13)).foregroundColor(.onDark)
-                    }
-                    Spacer(minLength: 0)
-                }.padding(.horizontal, 16).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            RatesBar300(rates: rates, onOpen: { nav.go(.rate($0)) }, onPlane: onPlane).padding(.horizontal, 16)
-        }
-        .padding(.top, 18).padding(.bottom, 44)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.indigo)
-    }
 
-    private var pills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            // Greeting
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Assalamu Alaikum" + (first.isBlank ? "" : ", " + first))
+                    .font(.head(22))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if let w = welcome, !w.isBlank {
+                    Text(w).font(.nt(size: 13)).foregroundColor(.onDark).lineLimit(2)
+                }
+            }
+            .padding(.horizontal, 16)
+
+            // Translucent purple info pills in ONE clean row
+            HStack(spacing: 6) {
                 Button(action: onPlace) {
                     HStack(spacing: 4) {
-                        Image(systemName: "mappin.and.ellipse").font(.system(size: 13)).foregroundColor(.indigo)
-                        Text(loc.place.name.ifBlank(emirateName(session.state.user?.emirate).ifBlank("UAE"))).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                        Image(systemName: "mappin.and.ellipse")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.9))
+                        Text(cityLabel)
+                            .font(.nt(size: 12.5, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
-                    .padding(.horizontal, 12).frame(height: 36).background(Capsule().fill(Color.white))
-                }.buttonStyle(.plain)
-                HomeWeatherPill { nav.go(.weather) }
-                MembersPill()
-                HomeBadgesPill(uid: session.state.user?.uid ?? "")
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .background(Capsule().fill(Color.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                HomeMembersPillDark()
+                HomeBadgesPillDark(uid: session.state.user?.uid ?? "")
+                Spacer(minLength: 0)
             }
-            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 16)
+
+            // Prayer row: two-colour mosque icon, next prayer + countdown, right arrow
+            Button { nav.go(.prayer) } label: {
+                HStack(spacing: 10) {
+                    Image("ntd_mosque")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 30, height: 30)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(next.0 + " at " + Prayer.hm(next.1))
+                            .font(.head(15.5))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text(countdown(to: next.1))
+                            .font(.nt(size: 12.5))
+                            .foregroundColor(.onDark)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.onDark)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            // 4-column divided rates & weather bar
+            RatesBar300(
+                rates: rates,
+                weatherCity: cityLabel,
+                weatherTemp: weatherTemp,
+                onOpen: { nav.go(.rate($0)) },
+                onWeather: { nav.go(.weather) },
+                onPlane: onPlane
+            )
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 34)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HomeHeaderBg300().ignoresSafeArea(edges: .top))
+        .background(HomePopupsHost())
+        .task(id: loc.place.code + String(loc.place.lat)) {
+            if let c = Weather.cached() { weather = c }
+            if let r = await Weather.load() { weather = r }
         }
     }
 }
@@ -172,29 +418,41 @@ struct HomeScreen: View {
     @StateObject private var top = LiveDoc<TopPick>(Graph.db.document("weeklyTop/live")) { TopPick.from($0.data()) }
     @State private var choosePlace = false
     @State private var showPlane = false
-    @State private var whisper: String? = nil
     @State private var welcome: String? = nil
     @State private var keys: [String] = Home300.load()
 
+    private var screenW: CGFloat { UIScreen.main.bounds.width }
+    private var eventCardW: CGFloat { min(max(screenW - 56, 286), 328) }
+    private var todayCardW: CGFloat { min(max(screenW - 56, 286), 312) }
+    private var feedCardW: CGFloat { min(max(screenW * 0.62, 224), 252) }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                LogoHeader(onBell: { nav.go(.notifications) }, profilePercent: session.state.user?.profilePercent ?? 0, onRing: { nav.go(.profile) },
-                           easterEgg: true, eventDay: UpcomingEventsLogic296.isEventDayToday(posts: vm.posts))
-                    .background(HomePopupsHost())
-                HomeTop300(rates: vm.rates, welcome: welcome, onPlace: { choosePlace = true }, onPlane: { showPlane = true })
-                VStack(alignment: .leading, spacing: 10) {
-                    categories.padding(.horizontal, 16)
-                    upcoming
-                    today
-                    latest
+        ZStack {
+            VStack(spacing: 0) { Color.indigo; Color.white }.ignoresSafeArea()
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    HomeTop300(
+                        rates: vm.rates,
+                        welcome: welcome,
+                        eventDay: UpcomingEventsLogic296.isEventDayToday(posts: vm.posts),
+                        onPlace: { choosePlace = true },
+                        onPlane: { showPlane = true }
+                    )
+                    VStack(alignment: .leading, spacing: 6) {
+                        searchBar.padding(.horizontal, 16)
+                        upcoming
+                        latest
+                        today
+                        categoriesGrid.padding(.horizontal, 16)
+                    }
+                    .padding(.top, 14)
+                    .padding(.bottom, 84)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(TopRound300(radius: 24).fill(Color.white))
+                    .padding(.top, -22)
                 }
-                .padding(.top, 18).padding(.bottom, session.state.isAdmin ? 160 : 112)
-                .background(TopRound300(radius: 26).fill(Color.white))
-                .padding(.top, -26)
             }
         }
-        .background(Color.white)
         .clipped()
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
@@ -222,29 +480,30 @@ struct HomeScreen: View {
         share()
         extraFeed.startPodcasts()
         announcements.start(); polls.start()
-        if whisper == nil {
-            let fajr = Prayer.times(Date(), lat: loc.place.lat, lng: loc.place.lng).fajr
-            whisper = SurprisesLogic290.pullWhisper(nowMs: PostLimit290.nowMs(), fajrHour: fajr)
-        }
     }
 
-    // ---------------------------------------------------------------- search and the 9 categories
-    private var categories: some View {
+    // ---------------------------------------------------------------- search bar
+    private var searchBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { nav.go(.find) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundColor(.indigo)
-                    Text("Search pages, posts or ask").font(.nt(size: 15)).foregroundColor(.muted)
+                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundColor(.indigo)
+                    Text("Search pages, posts or ask").font(.nt(size: 14.5)).foregroundColor(.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16).frame(height: 52).background(Capsule().fill(Color.soft)).contentShape(Capsule())
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(Capsule().fill(Color.soft))
+                .contentShape(Capsule())
             }.buttonStyle(.plain)
             if showPlane { DxbToCcjPlaneBanner { showPlane = false } }
-            if let w = whisper {
-                Text(w).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
-                    .padding(.horizontal, 14).padding(.vertical, 7).background(RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip))
-            }
             RamadanHomeCard { nav.go(.ramadan) }
+        }
+    }
+
+    // ---------------------------------------------------------------- categories (3x3 at bottom)
+    private var categoriesGrid: some View {
+        VStack(alignment: .leading, spacing: 6) {
             SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
             TileGrid300(pages: keys.map { V3.page($0) }, per: 3) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
@@ -260,10 +519,10 @@ struct HomeScreen: View {
             SectionHead("Upcoming events", action: "See all") { nav.go(.cat("events")) }.padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
-                    ForEach(events) { e in EventTile300(p: e) { nav.go(.post(e.id)) } }
+                    ForEach(events) { e in EventTile300(p: e, cardWidth: eventCardW) { nav.go(.post(e.id)) } }
                 }.padding(.horizontal, 16)
             }
-            .frame(height: 192)
+            .frame(height: 170)
         }
     }
 
@@ -279,10 +538,10 @@ struct HomeScreen: View {
             SectionHead("Community today").padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
-                    if let a = announcements.pinned { AnnouncementCard(a: a).frame(width: 306) }
-                    ForEach(polls.pinned) { pl in PollCard(p: pl, now: polls.now, pinned: true).frame(width: 306) }
-                    if let m = t { TopMemberCard300(t: m).frame(width: 306) }
-                    ForEach(polls.ended) { pl in PollCard(p: pl, now: polls.now, pinned: false).frame(width: 306) }
+                    if let m = t { TopMemberCard300(t: m).frame(width: todayCardW) }
+                    ForEach(polls.pinned) { pl in PollCard(p: pl, now: polls.now, pinned: true, compact: true).frame(width: todayCardW) }
+                    if let a = announcements.pinned { AnnouncementCard(a: a, compact: true).frame(width: todayCardW) }
+                    ForEach(polls.ended) { pl in PollCard(p: pl, now: polls.now, pinned: false, compact: true).frame(width: todayCardW) }
                 }.padding(.horizontal, 16).padding(.vertical, 1)
             }
         }
@@ -305,25 +564,25 @@ struct HomeScreen: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
-                        ForEach(gone) { p in SnapItem(p: p, compact: true) { snaps.remove(p.id) }.frame(width: 290) }
-                        ForEach(feed) { r in FeedTile300(r: r) { ReadPosts.shared.mark(r.key); nav.go(r.route) } }
+                        ForEach(gone) { p in SnapItem(p: p, compact: true) { snaps.remove(p.id) }.frame(width: min(screenW - 56, 286)) }
+                        ForEach(feed) { r in FeedTile300(r: r, cardWidth: feedCardW) { ReadPosts.shared.mark(r.key); nav.go(r.route) } }
                         allTile
                     }.padding(.horizontal, 16)
                 }
-                .frame(height: 256)
+                .frame(height: 230)
             }
         } else {
-            ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+            ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(20)
         }
     }
 
     private var allTile: some View {
         Button { nav.go(.cat("all")) } label: {
             VStack(spacing: 8) {
-                NtIcon("bulk", 40)
-                Text("View all posts").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                NtIcon("bulk", 38)
+                Text("View all posts").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.indigo)
             }
-            .frame(width: 150, height: 252).background(RoundedRectangle(cornerRadius: 20).fill(Color.soft))
+            .frame(width: 142, height: 226).background(RoundedRectangle(cornerRadius: 20).fill(Color.soft))
         }.buttonStyle(.plain)
     }
 }
@@ -339,23 +598,27 @@ struct TopRound300: Shape {
 /// Upcoming event: its card on the left, always shown whole; date, title and place beside it.
 private struct EventTile300: View {
     let p: Post
+    let cardWidth: CGFloat
     let onOpen: () -> Void
     var body: some View {
         let d = Upcoming300.label(p)
         let place = p.xs("venue").ifBlank(emirateName(p.emirate))
+        let thumbW = round(cardWidth * 0.42)
         Button(action: onOpen) {
             HStack(spacing: 0) {
-                Thumb300(p: p, whole: true).frame(width: 144, height: 190)
-                VStack(alignment: .leading, spacing: 5) {
+                Thumb300(p: p, whole: true).frame(width: thumbW, height: 168)
+                VStack(alignment: .leading, spacing: 4) {
                     if !d.isBlank { TagChip(d, bg: Color(argb: V3.yellow)) }
-                    Text(p.title).font(.head(15)).foregroundColor(.ink).lineLimit(3)
-                    if !place.isBlank { Text(place).font(.nt(size: 13)).foregroundColor(.muted).lineLimit(2) }
+                    Text(p.title).font(.head(14.5)).foregroundColor(.ink).lineLimit(3).minimumScaleFactor(0.88)
+                    if !place.isBlank { Text(place).font(.nt(size: 12.5)).foregroundColor(.muted).lineLimit(2) }
                     Spacer(minLength: 0)
-                    Text("Open and register").font(.nt(size: 14, weight: .semibold)).foregroundColor(.violet)
+                    Text("Open and register").font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.violet).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .multilineTextAlignment(.leading)
-                .padding(12).frame(width: 174, height: 190, alignment: .topLeading)
+                .padding(11)
+                .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .topLeading)
             }
+            .frame(width: cardWidth, height: 168)
             .background(Color.white)
             .clipShape(RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
@@ -366,12 +629,13 @@ private struct EventTile300: View {
 /// One latest post in the swipe row (posts, podcasts and volunteer needs).
 private struct FeedTile300: View {
     let r: HomeFeedRow
+    let cardWidth: CGFloat
     let onOpen: () -> Void
     var body: some View {
         ReadStateCard(postId: r.post?.id ?? r.key) {
             Button(action: onOpen) { card }.buttonStyle(.plain)
         }
-        .frame(width: 250)
+        .frame(width: cardWidth)
     }
 
     private var facts: String { r.post.map { postFacts($0) } ?? "" }
@@ -381,21 +645,21 @@ private struct FeedTile300: View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let p = r.post { Thumb300(p: p, whole: p.cat == .events) }
-                else { ZStack { r.tint.color.opacity(0.55); NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 52, white: true) } }
+                else { ZStack { r.tint.color.opacity(0.55); NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 48, white: true) } }
             }
-            .frame(width: 250, height: 122).clipped()
-            VStack(alignment: .leading, spacing: 5) {
+            .frame(width: cardWidth, height: 108).clipped()
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     TagChip(label)
                     if let p = r.post, p.isUrgent { UrgentBadge(p: p) }
                 }
-                Text(r.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
-                if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.violet).lineLimit(1) }
-                Text(timeAgo(r.at)).font(.nt(size: 12)).foregroundColor(.muted)
+                Text(r.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.violet).lineLimit(1) }
+                Text(timeAgo(r.at)).font(.nt(size: 11.5)).foregroundColor(.muted)
             }
-            .multilineTextAlignment(.leading).padding(12)
+            .multilineTextAlignment(.leading).padding(10)
         }
-        .frame(width: 250, height: 252, alignment: .topLeading)
+        .frame(width: cardWidth, height: 226, alignment: .topLeading)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
@@ -405,14 +669,29 @@ private struct FeedTile300: View {
 struct TopMemberCard300: View {
     let t: TopPick
     var body: some View {
-        NtCard(bg: Color(argb: V3.yellow).opacity(0.55)) {
-            HStack(spacing: 12) {
-                IconBox(id: "top", bg: .white)
-                Text("Top member this week").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: "trophy.fill")
+                .font(.system(size: 32))
+                .foregroundColor(Color.indigo.opacity(0.10))
+                .padding(.top, 10).padding(.trailing, 12)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    TagChip("Top Member", bg: .white, fg: .indigo)
+                    Text("This week").font(.nt(size: 11.5, weight: .semibold)).foregroundColor(.indigo.opacity(0.75))
+                    Spacer(minLength: 28)
+                }
+                NameWithBadge(prefix: "", name: t.name, uid: t.uid, size: 15.5)
+                Text(t.reason)
+                    .font(.nt(size: 12.5))
+                    .foregroundColor(.ink.opacity(0.88))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            NameWithBadge(prefix: "", name: t.name, uid: t.uid, size: 18)
-            Text(t.reason).font(.nt(size: 14)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 13).padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         }
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color(argb: V3.yellow).opacity(0.55)))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.indigo.opacity(0.10), lineWidth: 1))
     }
 }
 

@@ -112,6 +112,16 @@ private struct ProfileBlock: View {
         KeyValue("Business", u.hasBusiness ? "\(u.businessName) (\(u.businessType))" : "No")
         KeyValue("Gender", u.gender.capitalizedFirst)
         KeyValue("Blood group", u.bloodGroup + (u.donor ? " · donor" : ""))
+        if !u.maritalStatus.isBlank { KeyValue("Marital status", u.maritalStatus) }
+        if !u.emergencyContactName.isBlank || !u.emergencyContactPhone.isBlank {
+            let ecText = [[u.emergencyContactName, u.emergencyContactRelation.isBlank ? "" : "(\(u.emergencyContactRelation))"].filter { !$0.isBlank }.joined(separator: " "), u.emergencyContactPhone].filter { !$0.isBlank }.joined(separator: " · ")
+            HStack(alignment: .center, spacing: 8) {
+                KeyValue("Emergency contact", ecText)
+                if !u.emergencyContactPhone.isBlank {
+                    Pill(text: "Call", icon: "phone.fill", filled: true) { Outbound.call(u.emergencyContactPhone) }
+                }
+            }
+        }
         KeyValue("Skills", u.skills.joined(separator: ", "))
         KeyValue("Invited by", u.invitedByName.ifBlank(u.invitedBy.isBlank ? "Nobody (signed up directly)" : u.invitedBy))
         KeyValue("Joined", fmtDate(u.createdAt))

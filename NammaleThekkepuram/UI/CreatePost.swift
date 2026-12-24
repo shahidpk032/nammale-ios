@@ -419,18 +419,15 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         busy = true; error = nil
         launch {
             do {
-                // 2.9.0: Regular members capped at 5 posts/day (Dubai day) across all categories; admins exempt
+                // 3.0.0: Regular members get 4 direct posts/day; from the 5th post onwards any category requires admin approval.
+                var todayCount = 0
                 if self.editId == nil && !Graph.isAdmin {
                     let uid = Graph.uid ?? ""
                     let mine = (try? await Graph.posts.mineOnce()) ?? []
-                    let todayCount = max(
+                    todayCount = max(
                         PostLimit290.countToday(posts: mine, uid: uid),
                         PostLimit290.localTodayCount(uid: uid)
                     )
-                    if !PostLimitLogic290.canPost(todayCount: todayCount, isAdmin: false) {
-                        self.busy = false; self.limitReached = true
-                        return
-                    }
                 }
                 let title = self.autoTitle().trimmed
                 var x = self.categoryFields()
@@ -470,8 +467,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     x: x, audience: NotifyRules.audienceFor(self.cat, emirate: self.emirate, area: self.area, x: x)
                 )
                 // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
-                let live = self.editId == nil ? Graph.posts.publishesInstantly(post)
-                    : self.existing?.status == "approved" && Graph.posts.publishesInstantly(post)
+                let live = self.editId == nil ? Graph.posts.publishesInstantly(post, dailyDirectCount: todayCount)
+                    : self.existing?.status == "approved" && Graph.posts.publishesInstantly(post, dailyDirectCount: todayCount)
                 // 3.0.0: a designed event card is drawn on the phone and saved as the post's photo, so every app version shows it
                 let designed = self.cat == .events && (x["cardKind"] as? String) == "design"
                 var picture = self.photo
@@ -484,7 +481,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     try await Graph.posts.update(post, photo: picture, before: self.existing, removePhoto: self.removePhoto && !designed)
                     savedId = id
                 } else {
-                    savedId = try await Graph.posts.create(post, photo: picture)
+                    savedId = try await Graph.posts.create(post, photo: picture, dailyDirectCount: todayCount)
                     PostLimit290.recordLocalPost(uid: Graph.uid ?? "")
                 }
                 // the logo and background are kept so the card can be changed later; the card itself is already saved

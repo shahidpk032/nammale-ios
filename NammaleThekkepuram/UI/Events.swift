@@ -107,8 +107,29 @@ struct EventAttendeesScreen: View {
                             let em = phoneMap[r.uid]
                             let jm = JoinedMember(uid: r.uid, name: r.name.ifBlank(em?.name ?? "Member"), phone: em?.phone ?? "", tharavad: em?.tharavad ?? "")
                             NtCard {
-                                Text(jm.name).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
-                                Text("\(r.people) \(r.people == 1 ? "person" : "people")" + (askFood ? " · \(Food.label(r.food))" : "")).font(.nt(size: 13)).foregroundColor(.violet)
+                                HStack(spacing: 8) {
+                                    if !r.regNumberLabel.isEmpty {
+                                        Text(r.regNumberLabel)
+                                            .font(.nt(size: 13, weight: .heavy))
+                                            .foregroundColor(.white)
+                                            .padding(.horizontal, 8).padding(.vertical, 3)
+                                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.indigo))
+                                    }
+                                    Text(jm.name).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+                                    Spacer()
+                                }
+                                let aN = max(r.adults > 0 ? r.adults : max(r.people - r.kids, 1), 1)
+                                let kN = max(r.kids, r.kidDetails.count)
+                                let vegN = r.coupons.filter { $0.isVeg }.count
+                                let nonVegN = r.coupons.count - vegN
+                                let foodSummary = !r.coupons.isEmpty
+                                    ? "\(nonVegN) Non-Veg · \(vegN) Veg"
+                                    : Food.label(r.food)
+                                Text("\(aN) Adult\(aN == 1 ? "" : "s")\(kN > 0 ? ", \(kN) Kid\(kN == 1 ? "" : "s")" : "")" + (askFood ? " · \(foodSummary)" : ""))
+                                    .font(.nt(size: 13)).foregroundColor(.violet)
+                                if !r.kidDetails.isEmpty {
+                                    Note("Kids: " + r.kidDetails.map { "\($0.relation) (\($0.ageGroup), \($0.food == Food.veg ? "Veg" : "Non-Veg"))" }.joined(separator: ", "))
+                                }
                                 if r.familyComing {
                                     Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
                                 }

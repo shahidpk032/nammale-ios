@@ -489,6 +489,60 @@ struct MultiChipRow: View {
     }
 }
 
+/// 3.0.0: Compact rectangular small option card (replaces oval pills in registration & event forms).
+struct RectOptionCard: View {
+    let text: String
+    let on: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(text)
+                .font(.nt(size: 13, weight: .semibold))
+                .foregroundColor(on ? .white : .indigo)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.84)
+                .frame(maxWidth: .infinity, minHeight: 38, alignment: .center)
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.indigo : Color.lavenderChip.opacity(0.65)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? Color.indigo : Color.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 3.0.0: Single-select grid of compact rectangular cards.
+struct RectOptionGrid: View {
+    let options: [String]
+    let selected: String?
+    var columns: Int = 2
+    let onPick: (String) -> Void
+    var body: some View {
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: max(columns, 1))
+        LazyVGrid(columns: cols, spacing: 8) {
+            ForEach(options, id: \.self) { o in
+                RectOptionCard(text: o, on: o == selected) { onPick(o) }
+            }
+        }
+    }
+}
+
+/// 3.0.0: Multi-select grid of compact rectangular cards.
+struct MultiRectOptionGrid: View {
+    let options: [String]
+    let selected: [String]
+    var columns: Int = 2
+    let onToggle: (String) -> Void
+    var body: some View {
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: max(columns, 1))
+        LazyVGrid(columns: cols, spacing: 8) {
+            ForEach(options, id: \.self) { o in
+                RectOptionCard(text: o, on: selected.contains(o)) { onToggle(o) }
+            }
+        }
+    }
+}
+
 struct PrimaryButton: View {
     let text: String
     var enabled = true

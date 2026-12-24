@@ -379,14 +379,15 @@ struct Tile300: View {
 
     var body: some View {
         Button(action: onClick) {
-            VStack(spacing: 7) {
-                NtIcon(page.icon, 34).frame(width: 62, height: 62)
-                    .background(RoundedRectangle(cornerRadius: 21).fill(Color.soft))
-                    .overlay(alignment: .topTrailing) { badge.offset(x: 7, y: -5) }
-                Text(page.label).font(.nt(size: 13, weight: .medium)).foregroundColor(.ink)
-                    .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 5) {
+                NtIcon(page.icon, 30).frame(width: 56, height: 56)
+                    .background(RoundedRectangle(cornerRadius: 19).fill(Color.soft))
+                    .overlay(alignment: .topTrailing) { badge.offset(x: 6, y: -5) }
+                Text(page.label).font(.nt(size: 12.5, weight: .medium)).foregroundColor(.ink)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 6).padding(.horizontal, 2)
+            .padding(.vertical, 4).padding(.horizontal, 2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
@@ -435,15 +436,15 @@ struct SectionHead: View {
     init(_ title: String, action: String? = nil, onAction: @escaping () -> Void = {}) { self.title = title; self.action = action; self.onAction = onAction }
     var body: some View {
         HStack {
-            Text(title).font(.head(18)).foregroundColor(.indigo).accessibilityAddTraits(.isHeader)
+            Text(title).font(.head(17)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.85).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if let a = action {
                 Button(action: onAction) {
-                    Text(a).font(.nt(size: 14, weight: .semibold)).foregroundColor(.violet).padding(.horizontal, 8).frame(minHeight: 40).contentShape(Rectangle())
+                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.violet).padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         }
-        .padding(.top, 10)
+        .padding(.top, 6)
     }
 }
 

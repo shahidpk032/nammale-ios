@@ -13,6 +13,112 @@ enum Food {
     static func label(_ k: String) -> String { labels.first { $0.0 == k }?.1 ?? "Not given" }
 }
 
+/// 3.0.0: Per-kid event registration details (Son/Daughter, age group, Veg/Non-Veg).
+struct EventKidDetail: Codable, Equatable, Identifiable {
+    var id: String = UUID().uuidString
+    var relation: String = "Son"        // "Son" or "Daughter"
+    var ageGroup: String = "5–10"       // "Under 5", "5–10", "11–16"
+    var food: String = Food.nonveg      // Food.nonveg or Food.veg
+
+    static let relations = ["Son", "Daughter"]
+    static let ageGroups = ["Under 5", "5–10", "11–16"]
+
+    func toMap() -> Doc {
+        ["id": id, "relation": relation, "ageGroup": ageGroup, "food": food]
+    }
+
+    static func from(_ raw: Any?) -> EventKidDetail? {
+        guard let m = raw as? Doc else { return nil }
+        return EventKidDetail(
+            id: m.str("id").ifBlank(UUID().uuidString),
+            relation: m.str("relation").ifBlank("Son"),
+            ageGroup: m.str("ageGroup").ifBlank("5–10"),
+            food: m.str("food").ifBlank(Food.nonveg)
+        )
+    }
+}
+
+/// 3.0.0: Individual one-time scratch-to-redeem food coupon per registered family member.
+struct EventFoodCoupon: Codable, Equatable, Identifiable {
+    var id: String
+    var holderLabel: String
+    var food: String
+    var redeemedAt: Int64 = 0
+
+    var isRedeemed: Bool { redeemedAt > 0 }
+    var isVeg: Bool { food == Food.veg }
+
+    func toMap() -> Doc {
+        ["id": id, "holderLabel": holderLabel, "food": food, "redeemedAt": NSNumber(value: redeemedAt)]
+    }
+
+    static func from(_ raw: Any?) -> EventFoodCoupon? {
+        guard let m = raw as? Doc else { return nil }
+        let cid = m.str("id")
+        guard !cid.isBlank else { return nil }
+        return EventFoodCoupon(
+            id: cid,
+            holderLabel: m.str("holderLabel").ifBlank("Member"),
+            food: m.str("food").ifBlank(Food.nonveg),
+            redeemedAt: Int64(m.num("redeemedAt") ?? 0)
+        )
+    }
+}
+
+/// 3.0.0: Permanent on-device lock for scratched food coupons + local registration pass metadata fallback.
+enum EventCouponLocalStore {
+    private static func redeemKey(_ postId: String, _ uid: String, _ couponId: String) -> String {
+        "nt3_coupon_redeemed_\(postId)_\(uid)_\(couponId)"
+    }
+    private static func regNoKey(_ postId: String, _ uid: String) -> String {
+        "nt3_event_regno_\(postId)_\(uid)"
+    }
+    private static func metaKey(_ postId: String, _ uid: String) -> String {
+        "nt3_event_meta_\(postId)_\(uid)"
+    }
+
+    struct LocalMeta: Codable {
+        var regNumber: Int
+        var adultFoods: [String]
+        var kidDetails: [EventKidDetail]
+    }
+
+    static func redeemedAt(postId: String, uid: String, couponId: String) -> Int64 {
+        Int64(UserDefaults.standard.integer(forKey: redeemKey(postId, uid, couponId)))
+    }
+
+    static func lockRedeemed(postId: String, uid: String, couponId: String, at ms: Int64) {
+        let k = redeemKey(postId, uid, couponId)
+        let existing = UserDefaults.standard.object(forKey: k) as? Int64 ?? 0
+        if existing <= 0 {
+            UserDefaults.standard.set(ms, forKey: k)
+        }
+    }
+
+    static func redeemedMs(postId: String, uid: String, couponId: String) -> Int64 {
+        let k = redeemKey(postId, uid, couponId)
+        if let v = UserDefaults.standard.object(forKey: k) as? Int64, v > 0 { return v }
+        if let v = UserDefaults.standard.object(forKey: k) as? NSNumber, v.int64Value > 0 { return v.int64Value }
+        return 0
+    }
+
+    static func saveMeta(postId: String, uid: String, regNumber: Int, adultFoods: [String], kidDetails: [EventKidDetail]) {
+        if regNumber > 0 { UserDefaults.standard.set(regNumber, forKey: regNoKey(postId, uid)) }
+        if let d = try? JSONEncoder().encode(LocalMeta(regNumber: regNumber, adultFoods: adultFoods, kidDetails: kidDetails)) {
+            UserDefaults.standard.set(d, forKey: metaKey(postId, uid))
+        }
+    }
+
+    static func loadMeta(postId: String, uid: String) -> LocalMeta? {
+        guard let d = UserDefaults.standard.data(forKey: metaKey(postId, uid)) else { return nil }
+        return try? JSONDecoder().decode(LocalMeta.self, from: d)
+    }
+
+    static func loadRegNo(postId: String, uid: String) -> Int {
+        UserDefaults.standard.integer(forKey: regNoKey(postId, uid))
+    }
+}
+
 struct Registration: Identifiable {
     var uid = "", name = ""
     var attending = true
@@ -28,7 +134,63 @@ struct Registration: Identifiable {
     var adultKids = 0, childKids = 0
     /// 2.4.1 #84: small kids who are free (absent on older replies = every kid pays)
     var freeKids = 0
+    /// 3.0.0: Unique registration number (#01, #02...) for envelope & counter, per-person food choices, kids details, and one-time scratch coupons.
+    var regNumber: Int = 0
+    var adultFoods: [String] = []
+    var kidDetails: [EventKidDetail] = []
+    var coupons: [EventFoodCoupon] = []
     var id: String { uid }
+
+    var regNumberLabel: String {
+        regNumber > 0 ? String(format: "#%02d", regNumber) : ""
+    }
+
+    /// Builds individual food coupons for Member, each Adult companion, and each Kid, preserving any already-redeemed lock timestamps.
+    static func buildCoupons(memberName: String, adultFoods: [String], kidDetails: [EventKidDetail], existing: [EventFoodCoupon], postId: String, uid: String) -> [EventFoodCoupon] {
+        var existingById: [String: Int64] = [:]
+        for c in existing where c.redeemedAt > 0 { existingById[c.id] = c.redeemedAt }
+        var out: [EventFoodCoupon] = []
+        let first = memberName.trimmed.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "Member"
+        for (idx, af) in adultFoods.enumerated() {
+            let cid = "adult_\(idx + 1)"
+            let label = idx == 0 ? "\(first) (Member)" : "Adult \(idx + 1)"
+            let lock = max(existingById[cid] ?? 0, EventCouponLocalStore.redeemedMs(postId: postId, uid: uid, couponId: cid))
+            out.append(EventFoodCoupon(id: cid, holderLabel: label, food: af == Food.veg ? Food.veg : Food.nonveg, redeemedAt: lock))
+        }
+        for (idx, k) in kidDetails.enumerated() {
+            let cid = "kid_\(idx + 1)"
+            let label = "\(k.relation) (\(k.ageGroup))"
+            let lock = max(existingById[cid] ?? 0, EventCouponLocalStore.redeemedMs(postId: postId, uid: uid, couponId: cid))
+            out.append(EventFoodCoupon(id: cid, holderLabel: label, food: k.food == Food.veg ? Food.veg : Food.nonveg, redeemedAt: lock))
+        }
+        return out
+    }
+
+    /// Returns resolved coupons (Firestore + local permanent lock fallback, or synthesized for older registrations).
+    func resolvedCoupons(postId: String) -> [EventFoodCoupon] {
+        let local = EventCouponLocalStore.loadMeta(postId: postId, uid: uid)
+        let aFoods: [String]
+        let kDetails: [EventKidDetail]
+        if !coupons.isEmpty {
+            return coupons.map { c in
+                let lock = max(c.redeemedAt, EventCouponLocalStore.redeemedMs(postId: postId, uid: uid, couponId: c.id))
+                return EventFoodCoupon(id: c.id, holderLabel: c.holderLabel, food: c.food, redeemedAt: lock)
+            }
+        }
+        if !adultFoods.isEmpty || !kidDetails.isEmpty {
+            aFoods = adultFoods
+            kDetails = kidDetails
+        } else if let l = local, (!l.adultFoods.isEmpty || !l.kidDetails.isEmpty) {
+            aFoods = l.adultFoods
+            kDetails = l.kidDetails
+        } else {
+            let aCount = max(adults > 0 ? adults : max(people - kids, 1), 1)
+            let defFood = food == Food.veg ? Food.veg : Food.nonveg
+            aFoods = Array(repeating: defFood, count: aCount)
+            kDetails = (0..<max(kids, 0)).map { i in EventKidDetail(id: "k_\(i)", relation: "Son", ageGroup: "5–10", food: defFood) }
+        }
+        return Registration.buildCoupons(memberName: name, adultFoods: aFoods, kidDetails: kDetails, existing: coupons, postId: postId, uid: uid)
+    }
 
     /// The reply as the headcount sees it. Older replies: the member + (people - 1) extra adults.
     func row() -> RsvpRow {
@@ -38,11 +200,15 @@ struct Registration: Identifiable {
 
     static func from(id: String, data d: Doc?) -> Registration? {
         guard let d = d else { return nil }
+        let aFoods = d.strList("adultFoods")
+        let kDetails = (d["kidDetails"] as? [Any])?.compactMap { EventKidDetail.from($0) } ?? []
+        let coups = (d["coupons"] as? [Any])?.compactMap { EventFoodCoupon.from($0) } ?? []
         return Registration(uid: id, name: d.str("name"), attending: d.bool("attending", true), people: Int(d.num("people") ?? 0),
                             food: d.str("food"), foodNotes: d.str("foodNotes"), createdAt: d.ms("createdAt"), updatedAt: d.ms("updatedAt"),
                             familyComing: d.bool("familyComing"), adults: Int(d.num("adults") ?? -1), kids: Int(d.num("kids") ?? 0),
                             coupleKey: d.str("coupleKey"), spouse: d.bool("spouse"),
-                            adultKids: Int(d.num("adultKids") ?? 0), childKids: Int(d.num("childKids") ?? 0), freeKids: Int(d.num("freeKids") ?? 0))
+                            adultKids: Int(d.num("adultKids") ?? 0), childKids: Int(d.num("childKids") ?? 0), freeKids: Int(d.num("freeKids") ?? 0),
+                            regNumber: Int(d.num("regNumber") ?? 0), adultFoods: aFoods, kidDetails: kDetails, coupons: coups)
     }
 }
 
@@ -65,7 +231,9 @@ final class EventsRepo {
     /// familyComing = the family from the member's profile comes too; it is added to the count at this moment.
     @MainActor
     func save(_ postId: String, attending: Bool, people: Int, food: String, foodNotes: String, isNew: Bool,
-              familyComing: Bool = false, adultsOverride: Int? = nil, kidsOverride: Int? = nil, freeKids: Int = 0) async throws {
+              familyComing: Bool = false, adultsOverride: Int? = nil, kidsOverride: Int? = nil, freeKids: Int = 0,
+              adultFoods: [String] = [], kidDetails: [EventKidDetail] = [],
+              existingRegNumber: Int = 0, existingCoupons: [EventFoodCoupon] = []) async throws {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
         let me = Graph.me
         let name = me.fullName
@@ -78,11 +246,25 @@ final class EventsRepo {
         // 2.3.0 (5) #63: the member can edit the adults / kids actually coming (defaults come from the profile)
         var spouseFlag = fam?.hasSpouse == true
         var adultKidsN = fam?.adultKids ?? 0
-        if fam != nil, let a = adultsOverride, let k = kidsOverride {
+        if let a = adultsOverride, let k = kidsOverride {
             adults = min(max(a, 1), 30); kids = min(max(k, 0), 30)
             if adults < 2 { spouseFlag = false }
             adultKidsN = max(0, adults - 1 - (spouseFlag ? 1 : 0))
             p = min(adults + kids, 50)
+        }
+        // 3.0.0: Assign unique sequential registration number (#01, #02...) on first registration
+        var assignedRegNo = existingRegNumber > 0 ? existingRegNumber : EventCouponLocalStore.loadRegNo(postId: postId, uid: uid)
+        if attending && assignedRegNo <= 0 {
+            let countSnap = try? await Graph.family.counts(postId).getDocuments()
+            let existingCount = countSnap?.documents.filter { ($0.data()["attending"] as? Bool) == true && $0.documentID != uid }.count ?? 0
+            assignedRegNo = max(existingCount + 1, 1)
+        }
+        let resolvedAdultFoods = adultFoods.isEmpty ? Array(repeating: (food == Food.veg ? Food.veg : Food.nonveg), count: max(adults, 1)) : adultFoods
+        let generatedCoupons = attending
+            ? Registration.buildCoupons(memberName: name, adultFoods: resolvedAdultFoods, kidDetails: kidDetails, existing: existingCoupons, postId: postId, uid: uid)
+            : []
+        if attending {
+            EventCouponLocalStore.saveMeta(postId: postId, uid: uid, regNumber: assignedRegNo, adultFoods: resolvedAdultFoods, kidDetails: kidDetails)
         }
         let fk = !attending ? 0 : min(max(freeKids, 0), min(max(p - 1, 0), fam != nil ? kids : p))   // 2.4.1 #84
         let f = attending ? food : Food.none
@@ -94,6 +276,10 @@ final class EventsRepo {
             "familyComing": fam != nil, "adults": n(adults), "kids": n(kids), "coupleKey": coupleKey,
             "spouse": spouseFlag, "adultKids": n(adultKidsN), "childKids": n(kids),
             "freeKids": n(fk),
+            "regNumber": n(assignedRegNo),
+            "adultFoods": resolvedAdultFoods,
+            "kidDetails": kidDetails.map { $0.toMap() },
+            "coupons": generatedCoupons.map { $0.toMap() },
         ]
         if isNew { data["createdAt"] = FieldValue.serverTimestamp() }
         let ref = regs(postId).document(uid)
@@ -121,6 +307,24 @@ final class EventsRepo {
             b2.setData(logEntry, forDocument: log(postId).document())
             try await b2.commit()
         }
+    }
+
+    /// 3.0.0: Permanently redeems a single food coupon (locks locally + persists to Firestore). Cannot be un-scratched.
+    @MainActor
+    func redeemCoupon(_ postId: String, couponId: String, coupons: [EventFoodCoupon]) async -> Int64 {
+        guard let uid = Graph.uid else { return 0 }
+        let existingLocal = EventCouponLocalStore.redeemedMs(postId: postId, uid: uid, couponId: couponId)
+        if existingLocal > 0 { return existingLocal }
+        let ts = nowMs()
+        EventCouponLocalStore.lockRedeemed(postId: postId, uid: uid, couponId: couponId, at: ts)
+        let updated = coupons.map { c -> EventFoodCoupon in
+            if c.id == couponId && c.redeemedAt <= 0 {
+                var copy = c; copy.redeemedAt = ts; return copy
+            }
+            return c
+        }
+        try? await regs(postId).document(uid).updateData(["coupons": updated.map { $0.toMap() }])
+        return ts
     }
 
     /// Admins only (rules).

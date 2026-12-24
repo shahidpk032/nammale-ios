@@ -65,13 +65,17 @@ private func emirateFallback(_ em: String) -> (Double, Double) {
 }
 
 private func businessToPin(_ b: BusinessEntry) -> MapPinItem {
+    let exactLat = b.lat
+    let exactLng = b.lng
     let hay = (b.area + " " + emirateName(b.emirate)).lowercased()
     let found = uaeAreaCoords.first { hay.contains($0.0) }
     let base = found.map { ($0.1, $0.2) } ?? emirateFallback(b.emirate)
     var h = 0
     for c in (b.uid + b.businessName).unicodeScalars { h = (h &* 31 &+ Int(c.value)) & 0x7fffffff }
-    let dLat = Double((h % 19) - 9) * 0.0014
-    let dLng = Double(((h / 19) % 19) - 9) * 0.0014
+    let dLat = exactLat == nil ? Double((h % 19) - 9) * 0.0014 : 0
+    let dLng = exactLng == nil ? Double(((h / 19) % 19) - 9) * 0.0014 : 0
+    let finalLat = exactLat ?? (base.0 + dLat)
+    let finalLng = exactLng ?? (base.1 + dLng)
     return MapPinItem(
         id: "biz_" + b.uid,
         kind: "business",
@@ -81,8 +85,8 @@ private func businessToPin(_ b: BusinessEntry) -> MapPinItem {
         emirate: b.emirate,
         category: b.businessType.ifBlank("Our Business"),
         icon: "🏢",
-        lat: base.0 + dLat,
-        lng: base.1 + dLng,
+        lat: finalLat,
+        lng: finalLng,
         byUid: b.uid,
         byName: b.displayName,
         business: b
@@ -285,6 +289,12 @@ private func buildLeafletHTML(_ pinsJson: String) -> String {
     }
     function setSelected(id){
       selectedId = (id === null || id === undefined || id === '') ? null : String(id);
+      if (selectedId) {
+        var hit = currentPins.find(function(p){ return String(p.id) === selectedId; });
+        if (hit && isFinite(Number(hit.lat)) && isFinite(Number(hit.lng))) {
+          map.flyTo([Number(hit.lat), Number(hit.lng)], Math.max(map.getZoom(), 15), { duration: 0.45 });
+        }
+      }
       drawPins();
     }
     map.on('zoomend moveend', function(){
@@ -364,6 +374,7 @@ struct CommunityMapSection: View {
     @State private var loading = true
     @State private var selected: MapPinItem? = nil
     @State private var showAdd = false
+    @State private var bizSearch = ""
     @State private var tappedCoords: (Double, Double)? = nil
 
     private var bizPins: [MapPinItem] { businesses.map(businessToPin) }
@@ -448,7 +459,7 @@ struct CommunityMapSection: View {
                 .background(RoundedRectangle(cornerRadius: 16).fill(Color.white).overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(argb: 0xFFFECACA), lineWidth: 1)))
             }
 
-            ZStack(alignment: .bottomTrailing) {
+            ZStack(alignment: .bottomLeading) {
                 LeafletMapView(
                     pinsJson: pinsJson,
                     selectedId: selected?.id,
@@ -524,6 +535,45 @@ struct CommunityMapSection: View {
                                     Task { _ = await CommunityMapApi.vote(id: pin.id, action: "delete"); selected = nil; Toast.show("Pin removed."); reload() }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            // 3.0.0: Search bar + all businesses below the map; tapping zooms to the pin & opens its detail card
+            let bizPins = allPins.filter { $0.kind == "business" }.filter { p in
+                bizSearch.isBlank || [p.title, p.category, p.area, p.byName].contains { $0.localizedCaseInsensitiveContains(bizSearch.trimmed) }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Heading("Our Businesses on Map (\(bizPins.count))")
+                Field("Search businesses by name, type or area", $bizSearch)
+                if bizPins.isEmpty {
+                    Note("No businesses match your search.")
+                } else {
+                    LazyVStack(spacing: 8) {
+                        ForEach(bizPins) { bp in
+                            let isSel = selected?.id == bp.id
+                            Button {
+                                selected = bp
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text("🏢").font(.system(size: 20))
+                                        .frame(width: 38, height: 38)
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(isSel ? Color.indigo : Color.lavenderChip))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(bp.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.ink).lineLimit(1)
+                                        Text([bp.category, bp.area].filter { !$0.isBlank }.joined(separator: " · "))
+                                            .font(.nt(size: 12)).foregroundColor(.muted).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "mappin.and.ellipse")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundColor(isSel ? .indigo : .violet)
+                                }
+                                .padding(10)
+                                .background(RoundedRectangle(cornerRadius: 14).fill(isSel ? Color.lavenderChip.opacity(0.45) : Color.white))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(isSel ? Color.indigo : Color.line, lineWidth: isSel ? 1.5 : 1))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }

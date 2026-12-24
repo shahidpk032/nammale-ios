@@ -64,12 +64,10 @@ enum V3 {
         Page("podcast", "Podcast", "podcast", "podcast", pink, "Stories and talks from our Thekkepuram family", "podcast"),
         Page("relatives", "My Relatives", "relatives", "relatives", pink, "Find family in the UAE by tharavad name"),
         Page("fun", "Funtime", "fun", "funtime", yellow, "Light games, quizzes and community fun", "funtime"),
-        Page("quiz", "Daily Quiz", "quiz", "fun/quiz", yellow, "5 questions a day"),
         Page("fitness", "Walkers", "fitness", "walkers", yellow, "Daily step goals and friendly walking challenges", "walkers"),
         Page("sports", "Sports", "sports", "sports", yellow, "Join friendly cricket, football and badminton games"),
         Page("match", "Member Match", "match", "match", yellow, "Same school, same interests"),
         Page("gems", "Hidden Gems", "gems", "cat/gems", yellow, "Favourite places shared by members", "gems"),
-        Page("boards", "Leaderboards", "top", "fun/boards", yellow, "All-time and Daily Quiz scores"),
         Page("tools", "Phone tools", "tools", "tools", yellow, "Ten offline tools that use your phone sensors"),
         Page("ladies", "Ladies Only", "ladies", "ladies", pink, "Safe community space exclusively for our sisters", "ladies"),
         Page("g_news", "News & Events", "bulk", "group/news", pink, "News, events, janaza notices and UAE rules"),
@@ -91,7 +89,7 @@ enum V3 {
         (key: "g_uae", kids: ["market", "weather", "w2l", "uae", "flights", "carry", "senior"]),
         (key: "g_faith", kids: ["quran", "hadith", "dua", "zakat", "hajj", "ramadan", "qibla", "tips", "dyk"]),
         (key: "g_ourt", kids: ["history", "diaries", "podcast", "relatives"]),
-        (key: "g_fun", kids: ["fun", "quiz", "fitness", "sports", "match", "gems", "boards", "tools"]),
+        (key: "g_fun", kids: ["fun", "fitness", "sports", "match", "gems", "tools"]),
         (key: "ladies", kids: []),
     ]
     static let home: [String] = groups.map { $0.key }

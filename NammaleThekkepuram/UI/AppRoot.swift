@@ -117,6 +117,13 @@ enum Route: Hashable {
         case "govt": return .govt
         case "walkers": return .walkers
         case "funtime": return .funtime
+        case "fun":
+            switch seg.count > 1 ? seg[1] : "" {
+            case "quiz": return .funQuiz(seed: Int(q["seed"] ?? "") ?? 0, ch: q["ch"] ?? "")
+            case "boards": return .funBoards
+            case "wq": return .funWq(seg.count > 2 ? seg[2] : "")
+            default: return .funtime
+            }
         case "saved": return .saved
         case "blocked": return .blocked
         case "weather": return .weather
@@ -253,21 +260,20 @@ struct MainShell: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if let target = nav.fabs[nav.current] {
-                    // 2.8.2: about 18% smaller than the old 56 pt button (same colour, shape, shadow, font)
-                    VStack(alignment: .trailing, spacing: 10) {
-                        // 2.8.2: admin-only Announce button directly above "+ Post" on Home (admins only)
+                    // 3.0.0: compact white circular Announce button side-by-side left of "+ Post"
+                    HStack(spacing: 10) {
                         if nav.current == .home { AdminAnnounceFab() }
                         Button { nav.go(target) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                                Text(fabLabel300(target) ?? "Post").font(.nt(size: 12, weight: .semibold))   // 2.8.4 Jobs page labels
+                                Text(fabLabel300(target) ?? "Post").font(.nt(size: 13, weight: .semibold))   // 2.8.4 Jobs page labels
                             }
                             .foregroundColor(.white).padding(.horizontal, 18).frame(height: 48)
                             .background(Capsule().fill(Color.indigo))
-                            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+                            .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
                         }
                     }
-                    .padding(.trailing, 16).padding(.bottom, 16)
+                    .padding(.trailing, 16).padding(.bottom, 12)
                 }
             }
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
@@ -381,7 +387,8 @@ struct RouteView: View {
         content
             .environment(\.screenRoute, route)
             .toolbar(.hidden, for: .navigationBar)
-            .background(Color.white.ignoresSafeArea())
+            .toolbarColorScheme(route == .home ? .dark : .light, for: .navigationBar)
+            .background((route == .home ? Color.indigo : Color.white).ignoresSafeArea())
     }
 
     @ViewBuilder private var content: some View {

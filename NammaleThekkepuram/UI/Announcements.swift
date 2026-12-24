@@ -106,14 +106,15 @@ struct AdminAnnounceFab: View {
     var body: some View {
         if session.state.isAdmin {
             Button { open = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "megaphone.fill").font(.system(size: 15, weight: .semibold))
-                    Text("Announce").font(.nt(size: 12, weight: .semibold))
-                }
-                .foregroundColor(.white).padding(.horizontal, 16).frame(height: 46)
-                .background(RoundedRectangle(cornerRadius: 13).fill(Color.indigo))
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+                Image(systemName: "megaphone.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(.indigo)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Color.white))
+                    .overlay(Circle().stroke(Color.line, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Post announcement")
             .sheet(isPresented: $open) { AnnouncementSheet() }
         }
@@ -187,6 +188,7 @@ struct AnnouncementSheet: View {
 /// Pinned announcement card: the existing post card (NtCard, TagChip, fonts) with a small speaker emblem.
 struct AnnouncementCard: View {
     let a: Announcement
+    var compact: Bool = false
     @EnvironmentObject var session: Session
     @State private var spec: ConfirmSpec? = nil
     var body: some View {
@@ -214,8 +216,8 @@ struct AnnouncementCard: View {
                     .confirm($spec)
                 }
             }
-            Text(a.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
-            if !a.body.isBlank { Text(a.body).font(.nt(size: 14)).foregroundColor(.ink) }
+            Text(a.title).font(.nt(size: compact ? 14.5 : 16, weight: .bold)).foregroundColor(.ink).lineLimit(compact ? 1 : nil)
+            if !a.body.isBlank { Text(a.body).font(.nt(size: compact ? 12.5 : 14)).foregroundColor(.ink).lineLimit(compact ? 2 : nil) }
             if !a.link.isBlank {
                 Text(a.link).font(.nt(size: 13)).foregroundColor(.indigo).underline()
                     .onTapGesture { Outbound.openUrl(a.link) }

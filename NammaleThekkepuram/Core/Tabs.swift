@@ -91,10 +91,17 @@ enum Approval {
             || cat == .gems   // 2.8.7: every Hidden Gems place waits for an admin
     }
 
+    /// 3.0.0: Regular members get up to 4 direct posts per day; 5th+ post in any category requires admin approval.
+    static let maxDirectPerDay = 4
+
     /// true = the post may go live at once.
-    static func instant(_ cat: Cat, priority: String, moneyHelp: Bool, needsApproval: Bool, aiFlagged: Bool, admin: Bool, bloodInstant: Bool = false) -> Bool {
-        // 3.0.0: bloodInstant = the admins' switch "Blood requests go live at once"
-        admin || (!needsApproval && !aiFlagged && ((bloodInstant && cat == .blood && priority != "urgent") || !isImportant(cat, priority: priority, important: false, moneyHelp: moneyHelp)))
+    /// Only admins can post directly to Demise, Blood, and Emergency (urgent).
+    /// Regular members require admin approval for Demise, Blood, Emergency, and from their 5th post of the day onwards.
+    static func instant(_ cat: Cat, priority: String, moneyHelp: Bool, needsApproval: Bool, aiFlagged: Bool, admin: Bool, bloodInstant: Bool = false, dailyDirectCount: Int = 0) -> Bool {
+        if admin { return true }
+        if cat == .demise || cat == .blood || priority == "urgent" { return false }
+        if dailyDirectCount >= maxDirectPerDay { return false }
+        return !needsApproval && !aiFlagged && !isImportant(cat, priority: priority, important: false, moneyHelp: moneyHelp)
     }
 }
 

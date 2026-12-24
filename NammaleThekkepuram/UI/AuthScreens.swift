@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 import AuthenticationServices
 
 // Port of ui/AuthScreens.kt: Welcome / sign-in, mandatory onboarding (also "My profile"), waiting for approval.
@@ -114,7 +115,7 @@ final class OnboardingModel: ObservableObject {
         businessTypeOther = other
     }
 
-    private func validate() -> (UserProfile, [String: String]) {
+    private func validate(edit: Bool) -> (UserProfile, [String: String]) {
         var e: [String: String] = [:]
         let phone = Phone.normalise(number, defaultCode: code)
         if !(2...60).contains(p.fullName.trimmed.count) { e["fullName"] = "Enter your full name (2 to 60 characters)" }
@@ -124,20 +125,29 @@ final class OnboardingModel: ObservableObject {
         // 2.9.5: sign-up and Profile edit both need a UAE mobile (admins exempt)
         else if !Graph.isAdmin && !PhoneRules295.isUaeMobile(number, code: code) { e["phone"] = PhoneRules295.uaeOnlyMessage }
         if !EMIRATES.contains(where: { $0.code == p.emirate }) { e["emirate"] = "Choose your emirate" }
-        if p.area.isBlank { e["area"] = "Enter your area" }
-        if p.workplace.isBlank { e["workplace"] = "Enter your workplace" }
         if p.gender != "female" && p.gender != "male" { e["gender"] = "Choose one" }
+        if !edit && p.maritalStatus.isBlank { e["maritalStatus"] = "Choose your marital status" }
+        if !edit && p.bloodGroup.isBlank { e["bloodGroup"] = "Choose your blood group" }
+        if !edit && p.skills.isEmpty { e["skills"] = "Select at least one skill" }
         let type = p.businessType == "Other" ? businessTypeOther.trimmed : p.businessType
-        if p.hasBusiness {
-            if p.businessName.isBlank { e["businessName"] = "Enter the business name" }
-            if type.isBlank { e["businessType"] = "Choose the business type" }
+        var out = p
+        if let parsed = GoogleMapsLinkParser.parseCoords(out.businessMapUrl) {
+            out.businessLat = parsed.0
+            out.businessLng = parsed.1
         }
-        var out = p; out.phone = phone; out.businessType = type
+        if out.hasBusiness {
+            if out.businessName.isBlank { e["businessName"] = "Enter the business name" }
+            if type.isBlank { e["businessType"] = "Choose the business category" }
+            let hasLoc = !out.businessMapUrl.isBlank || (out.businessLat != nil && out.businessLng != nil)
+            if !hasLoc { e["businessLocation"] = "Add your Google Maps link, drop a pin, or use your current location" }
+            if out.businessEmirate.isBlank { out.businessEmirate = out.emirate }
+        }
+        out.phone = phone; out.businessType = type
         return (out, e)
     }
 
     func submit(edit: Bool, onDone: @escaping () -> Void) {
-        let (profile, errs) = validate()
+        let (profile, errs) = validate(edit: edit)
         if !errs.isEmpty { errors = errs; failure = "Please fill in the marked fields."; return }
         errors = [:]; busy = true; failure = nil
         launch {
@@ -162,6 +172,12 @@ struct OnboardingScreen: View {
     // 2.1.1: spouse link status from the saved profile
     @EnvironmentObject var session: Session
     @State private var linkStatus: SpouseLink? = nil
+    @State private var showBizPinPicker = false
+    @State private var locatingBiz = false
+    @State private var openOptional: Set<String> = []
+
+    private let professionPicks = ["Engineer", "IT / Software", "Accounts / Finance", "Sales / Marketing", "Healthcare", "Business Owner", "Teacher", "Driver / Logistics"]
+    private let interestPicks = ["Cricket", "Football", "Badminton", "Walking / Fitness", "Business Networking", "Volunteering", "Food & Cooking", "Travel"]
 
     private func bind(_ kp: WritableKeyPath<UserProfile, String>, _ max: Int) -> Binding<String> {
         Binding(get: { vm.p[keyPath: kp] }, set: { vm.p[keyPath: kp] = String($0.prefix(max)) })
@@ -169,7 +185,6 @@ struct OnboardingScreen: View {
 
     @ViewBuilder private var form: some View {
         let inviteLocked = !edit && !Graph.local.pendingInviteEmail.isBlank
-        // 2.1.1: profile completion bar (green fill) at the top of My profile
         if edit { ProfileCompletionCard(pct: vm.p.profilePercent) }
         if !edit {
             GradientCard {
@@ -178,54 +193,184 @@ struct OnboardingScreen: View {
                     .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
         }
+
+        // ---------- 1. Required details (10 items) ----------
         NtCard {
-            Field("Full name", bind(\.fullName, 60), error: vm.errors["fullName"])
-            Field("Tharavad Name", bind(\.houseName, 60), error: vm.errors["houseName"])
-            // 2.2.1: shared house list + "Did you mean ...?" spelling matcher
-            HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
-            Field("Profession", bind(\.profession, 60), error: vm.errors["profession"])
+            Text("Required details").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Field("Full name *", bind(\.fullName, 60), error: vm.errors["fullName"])
             HStack(alignment: .top, spacing: 8) {
-                Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 110)   // 2.9.5: UAE only
-                Field("WhatsApp number", Binding(get: { vm.number }, set: { vm.number = String($0.filter { $0.isNumber }.prefix(12)) }),
+                Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 96)
+                Field("Mobile / WhatsApp *", Binding(get: { vm.number }, set: { vm.number = String($0.filter { $0.isNumber }.prefix(12)) }),
                       error: vm.errors["phone"], keyboard: .phonePad)
             }
             Field(inviteLocked ? "Email (from your invite)" : vm.p.email.hasSuffix("privaterelay.appleid.com") ? "Email (hidden by Apple)" : "Email",
                   .constant(vm.p.email), enabled: false)
-            Dropdown(label: "UAE emirate", value: EMIRATES.first { $0.code == vm.p.emirate }?.name ?? "",
-                     options: EMIRATES.map { $0.name }, error: vm.errors["emirate"]) { n in
-                vm.p.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.p.emirate
-            }
-            Field("Area (e.g. Deira, Al Nahda)", bind(\.area, 60), error: vm.errors["area"])
-            Field("Company", bind(\.workplace, 80), error: vm.errors["workplace"])
-            // 2.2.1: Company Location quick-pick (feeds car lift route matching)
-            Dropdown(label: "Company Location", value: vm.p.companyLocation.ifBlank("Not set"), options: ["Not set"] + COMPANY_LOCATIONS) { c in vm.p.companyLocation = c == "Not set" ? "" : c }
+            Field("Tharavad Name *", bind(\.houseName, 60), error: vm.errors["houseName"])
+            HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
         }
+
+        // Gender & Marital Status (compact rectangular cards)
         NtCard {
-            Text("Gender").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Gender *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             if edit {
                 Note("Gender cannot be changed after joining. Contact FCB Dubai if it is wrong.")
-                Text(vm.p.gender.capitalizedFirst).foregroundColor(.ink)
+                Text(vm.p.gender.capitalizedFirst).font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
             } else {
-                ChipRow(options: ["Female", "Male"], selected: vm.p.gender.isBlank ? nil : vm.p.gender.capitalizedFirst) { vm.p.gender = $0.lowercased() }
+                RectOptionGrid(options: ["Female", "Male"], selected: vm.p.gender.isBlank ? nil : vm.p.gender.capitalizedFirst, columns: 2) {
+                    vm.p.gender = $0.lowercased()
+                }
             }
             if let e = vm.errors["gender"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
-            Note("Used only for access to the Ladies Only section.")
+
+            Divider().padding(.vertical, 2)
+            Text("Marital status *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            RectOptionGrid(options: ["Single", "Married"], selected: vm.p.maritalStatus.isBlank ? nil : vm.p.maritalStatus, columns: 2) {
+                vm.p.maritalStatus = $0
+            }
+            if let e = vm.errors["maritalStatus"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
         }
+
+        // UAE Emirate & Area (compact rectangular cards)
         NtCard {
-            SwitchRow(label: "Do you run a business?", checked: vm.p.hasBusiness) { vm.p.hasBusiness = $0 }
+            Text("UAE Emirate *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            RectOptionGrid(options: EMIRATES.map { $0.name }, selected: emirateName(vm.p.emirate), columns: 2) { name in
+                if let em = EMIRATES.first(where: { $0.name == name }) { vm.p.emirate = em.code }
+            }
+            if let e = vm.errors["emirate"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
+            Field("Area / Neighbourhood (optional)", bind(\.area, 60))
+            Field("Workplace / Company (optional)", bind(\.workplace, 60))
+            Dropdown(label: "Company Location", value: vm.p.companyLocation.ifBlank("Not set"), options: ["Not set"] + COMPANY_LOCATIONS) { c in vm.p.companyLocation = c == "Not set" ? "" : c }
+        }
+
+        // Blood Group (compact rectangular cards)
+        NtCard {
+            Text("Blood group *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            RectOptionGrid(options: BLOOD_GROUPS, selected: vm.p.bloodGroup.isBlank ? nil : vm.p.bloodGroup, columns: 4) { g in
+                vm.p.bloodGroup = g
+            }
+            if let e = vm.errors["bloodGroup"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
+        }
+
+        // Profession & Skills (compact rectangular cards)
+        NtCard {
+            Text("Profession *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            Field("Your profession", bind(\.profession, 60), error: vm.errors["profession"])
+            RectOptionGrid(options: professionPicks, selected: professionPicks.contains(vm.p.profession) ? vm.p.profession : nil, columns: 2) {
+                vm.p.profession = $0
+            }
+
+            Divider().padding(.vertical, 2)
+            Text("Skills *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            MultiRectOptionGrid(options: unique(SKILL_SUGGESTIONS + vm.p.skills), selected: vm.p.skills, columns: 2) { s in
+                if vm.p.skills.contains(s) { vm.p.skills.removeAll { $0 == s } } else { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)) }
+            }
+            if let e = vm.errors["skills"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
+            HStack(alignment: .bottom, spacing: 8) {
+                Field("Add another skill", Binding(get: { vm.customSkill }, set: { vm.customSkill = String($0.prefix(40)) }))
+                Pill(text: "Add", filled: false) {
+                    let s = vm.customSkill.trimmed
+                    if !s.isBlank && !vm.p.skills.contains(s) { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)); vm.customSkill = "" }
+                }
+            }
+        }
+
+        // Business ("I own a business in UAE" — defaults to OFF; when ON, name, category, emirate, and exact Google Maps location are required)
+        NtCard {
+            SwitchRow(label: "I own a business in UAE", checked: vm.p.hasBusiness, sub: "List your business on Our Businesses & Live Map") { on in
+                vm.p.hasBusiness = on
+                if on && vm.p.businessEmirate.isBlank { vm.p.businessEmirate = vm.p.emirate }
+            }
             if vm.p.hasBusiness {
-                Field("Business name", bind(\.businessName, 80), error: vm.errors["businessName"])
-                Dropdown(label: "Business type", value: vm.p.businessType, options: BUSINESS_TYPES, error: vm.errors["businessType"]) { vm.p.businessType = $0 }
+                Field("Business name *", bind(\.businessName, 80), error: vm.errors["businessName"])
+                Text("Business category *").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+                RectOptionGrid(options: BUSINESS_TYPES, selected: vm.p.businessType.isBlank ? nil : vm.p.businessType, columns: 2) {
+                    vm.p.businessType = $0
+                }
+                if let e = vm.errors["businessType"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
                 if vm.p.businessType == "Other" {
                     Field("Type of business", Binding(get: { vm.businessTypeOther }, set: { vm.businessTypeOther = String($0.prefix(40)) }))
                 }
-                Note("Members can find your business by its type. Only the business name, type, emirate and area are shown; contact is through the WhatsApp and Call buttons.")
+
+                Text("Business Emirate *").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+                RectOptionGrid(options: EMIRATES.map { $0.name }, selected: emirateName(vm.p.businessEmirate.ifBlank(vm.p.emirate)), columns: 2) { name in
+                    if let em = EMIRATES.first(where: { $0.name == name }) { vm.p.businessEmirate = em.code }
+                }
+
+                Text("Exact business location (Google Maps) *").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+                Field("Paste Google Maps link", Binding(get: { vm.p.businessMapUrl }, set: { val in
+                    vm.p.businessMapUrl = String(val.prefix(300))
+                    if let c = GoogleMapsLinkParser.parseCoords(val) {
+                        vm.p.businessLat = c.0; vm.p.businessLng = c.1
+                    }
+                }), error: vm.errors["businessLocation"])
+                HStack(spacing: 8) {
+                    Pill(text: locatingBiz ? "Locating…" : "Use my location", icon: "location.fill", filled: false, enabled: !locatingBiz, expand: true) {
+                        locatingBiz = true
+                        Task {
+                            _ = await Loc.shared.refresh()
+                            await MainActor.run {
+                                locatingBiz = false
+                                if let cur = Loc.autoPlace() {
+                                    vm.p.businessLat = cur.lat; vm.p.businessLng = cur.lng
+                                    vm.p.businessMapUrl = String(format: "https://maps.google.com/?q=%.6f,%.6f", cur.lat, cur.lng)
+                                    Toast.show("Business pin set to your current location.")
+                                } else {
+                                    Toast.show("Allow location access or drop a pin on the map.")
+                                }
+                            }
+                        }
+                    }
+                    Pill(text: "Drop map pin", icon: "mappin.and.ellipse", filled: true, expand: true) {
+                        showBizPinPicker = true
+                    }
+                }
+                if let lat = vm.p.businessLat, let lng = vm.p.businessLng {
+                    Text(String(format: "✓ Exact map pin saved (%.4f, %.4f)", lat, lng))
+                        .font(.nt(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFF15803D))
+                }
+                Note("Your business will appear at this exact spot on the Our Businesses Live Map.")
             }
         }
-        // 2.1.1: optional family details + spouse link
+
+        // ---------- 2. Optional one-tap sections ----------
+        NtCard {
+            Text("Optional details").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Note("Quick one-tap options you can fill in now or anytime later.")
+
+            // Emergency Contact (shown on Emergency side of Member Card + Admins only)
+            Text("Emergency Contact (private)").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.ink)
+            Field("Contact name (e.g. Spouse, Brother)", bind(\.emergencyContactName, 60))
+            HStack(spacing: 8) {
+                Field("Relation", bind(\.emergencyContactRelation, 30))
+                Field("Phone number", bind(\.emergencyContactPhone, 24), keyboard: .phonePad)
+            }
+            Note("Shown on the Emergency side of your Member Card and to FCB Dubai admins only.")
+
+            Divider().padding(.vertical, 2)
+            SwitchRow(label: "Blood donor", checked: vm.p.donor, sub: "Receive high-priority alerts when your blood group is needed") {
+                vm.p.donor = $0; vm.p.alerts["blood"] = $0
+            }
+            SwitchRow(label: "Emergency help volunteer", checked: vm.p.emergencyHelp, sub: "Available to help community members in urgent situations") {
+                vm.p.emergencyHelp = $0
+            }
+            SwitchRow(label: "Carpool / Ride sharing", checked: vm.p.carpool, sub: "Open to sharing daily commute rides") {
+                vm.p.carpool = $0; vm.p.alerts["carGive"] = $0
+            }
+
+            Divider().padding(.vertical, 2)
+            Field("Native area in Thekkepuram / Kozhikode (optional)", bind(\.nativeArea, 60))
+
+            Text("Interests (optional)").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.ink)
+            MultiRectOptionGrid(options: interestPicks, selected: vm.p.interests, columns: 2) { item in
+                if vm.p.interests.contains(item) { vm.p.interests.removeAll { $0 == item } } else { vm.p.interests.append(item) }
+            }
+        }
+
+        // Kids & Family details
         FamilyDetailsCard(p: $vm.p, linkStatus: vm.p.spouseEmail.trimmed.lowercased() == (session.state.user?.spouseEmail ?? "") ? linkStatus : nil)
             .id("ntShot")
-        // 2.9.5: optional Family Roots (visible only to matched relatives)
+
+        // Family Roots (optional)
         NtCard {
             Text("Family Roots (optional)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             Field("Father's Name", bind(\.fatherName, 60))
@@ -237,31 +382,13 @@ struct OnboardingScreen: View {
             SwitchRow(label: "Keep my Family Roots hidden", checked: vm.p.hideFamilyRoots, sub: "When on, you will not appear in anyone else's relatives list") { vm.p.hideFamilyRoots = $0 }
             Note("Shown only to matched relatives — never in public lists.")
         }
+
+        // Smart Alerts (optional)
         NtCard {
-            Text("Optional, for smart alerts").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
-            Dropdown(label: "Blood group", value: vm.p.bloodGroup.ifBlank("Not set"), options: ["Not set"] + BLOOD_GROUPS) { g in
-                vm.p.bloodGroup = g == "Not set" ? "" : g
-            }
-            SwitchRow(label: "Blood Alert (willing to donate)", checked: vm.p.donor, sub: "High-priority alert when your blood group is needed") { vm.p.donor = $0; vm.p.alerts["blood"] = $0 }
-            Text("Skills").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
-            MultiChipRow(options: unique(SKILL_SUGGESTIONS + vm.p.skills), selected: vm.p.skills) { s in
-                if vm.p.skills.contains(s) { vm.p.skills.removeAll { $0 == s } } else { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)) }
-            }
-            HStack(alignment: .bottom, spacing: 8) {
-                Field("Add another skill", Binding(get: { vm.customSkill }, set: { vm.customSkill = String($0.prefix(30)) }))
-                Pill(text: "Add", filled: false) {
-                    let s = vm.customSkill.trimmed
-                    if !s.isBlank { vm.p.skills = Array(unique(vm.p.skills + [s]).prefix(12)); vm.customSkill = "" }
-                }.padding(.bottom, 6)
-            }
-        }
-        // 2.2.1: smart alerts (1-tap switches, no typing)
-        NtCard {
-            Text("Smart alerts").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
-            SwitchRow(label: "Looking for Job", checked: vm.p.alert("job"), sub: "Jobs matching your profession and skills") { vm.p.alerts["job"] = $0 }
-            SwitchRow(label: "Looking for Room / Flat", checked: vm.p.alert("room")) { vm.p.alerts["room"] = $0 }
-            if vm.p.alert("room") {
-                Dropdown(label: "Preferred emirate", value: EMIRATES.first { $0.code == vm.p.roomEmirate }?.name ?? "Same as my emirate",
+            Text("Smart alerts (optional)").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            SwitchRow(label: "Room & Bedspace alerts", checked: vm.p.alert("rooms")) { vm.p.alerts["rooms"] = $0 }
+            if vm.p.alert("rooms") {
+                Dropdown(label: "Room emirate", value: vm.p.roomEmirate.isBlank ? "Same as my emirate" : emirateName(vm.p.roomEmirate),
                          options: ["Same as my emirate"] + EMIRATES.map { $0.name }) { n in vm.p.roomEmirate = EMIRATES.first { $0.name == n }?.code ?? "" }
             }
             SwitchRow(label: "Willing to Give Car Lift", checked: vm.p.alert("carGive"), sub: "Home area ↔ Company Location") { vm.p.alerts["carGive"] = $0 }
@@ -292,6 +419,18 @@ struct OnboardingScreen: View {
             }
         }
         .onAppear { vm.load(edit: edit) }
+        .sheet(isPresented: $showBizPinPicker) {
+            BusinessMapPinSheet300(
+                initialLat: vm.p.businessLat ?? 25.2520,
+                initialLng: vm.p.businessLng ?? 55.3100
+            ) { lat, lng in
+                vm.p.businessLat = lat
+                vm.p.businessLng = lng
+                vm.p.businessMapUrl = String(format: "https://maps.google.com/?q=%.6f,%.6f", lat, lng)
+                showBizPinPicker = false
+                Toast.show("Business map pin saved.")
+            }
+        }
         .task(id: (session.state.user?.spouseEmail ?? "") + "|" + (session.state.user?.linkedSpouseUid ?? "")) {
             #if SCREENSHOTS
             if !(session.state.user?.spouseEmail ?? "").isEmpty { linkStatus = .linked }
@@ -350,5 +489,53 @@ struct WaitingScreen: View {
             SecondaryButton("Sign out") { auth.signOut() }
         }
         .task { if !rejected { Push.registerForPending() } }
+    }
+}
+
+
+/// 3.0.0: Simple iOS 16-compatible map pin dropper for exact business location during registration/profile edit.
+private struct BusinessMapPinSheet300: View {
+    let onPick: (Double, Double) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var region: MKCoordinateRegion
+
+    init(initialLat: Double, initialLng: Double, onPick: @escaping (Double, Double) -> Void) {
+        self.onPick = onPick
+        _region = State(initialValue: MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: initialLat, longitude: initialLng),
+            span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
+        ))
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 12) {
+                Note("Drag and zoom the map so the purple pin sits right on your business location.")
+                    .padding(.horizontal, 16)
+                ZStack {
+                    Map(coordinateRegion: $region)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                    Image(systemName: "mappin.circle.fill")
+                        .font(.system(size: 36))
+                        .foregroundColor(.indigo)
+                        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                        .offset(y: -16)
+                }
+                .padding(.horizontal, 16)
+                Text(String(format: "Selected: %.5f, %.5f", region.center.latitude, region.center.longitude))
+                    .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
+                PrimaryButton("Use this exact location") {
+                    onPick(region.center.latitude, region.center.longitude)
+                }
+                .padding(.horizontal, 16).padding(.bottom, 16)
+            }
+            .navigationTitle("Business location")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Close") { dismiss() }.foregroundColor(.indigo)
+                }
+            }
+        }
     }
 }

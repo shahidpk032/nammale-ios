@@ -138,6 +138,19 @@ struct UserProfile: Equatable, Identifiable {
     var motherName: String = ""
     var motherHouseName: String = ""
     var hideFamilyRoots: Bool = false
+    // 3.0.0: marital status, exact business location, emergency contact, optional profile tags
+    var maritalStatus: String = ""
+    var businessEmirate: String = ""
+    var businessMapUrl: String = ""
+    var businessLat: Double? = nil
+    var businessLng: Double? = nil
+    var emergencyContactName: String = ""
+    var emergencyContactRelation: String = ""
+    var emergencyContactPhone: String = ""
+    var emergencyHelp: Bool = false
+    var nativeArea: String = ""
+    var interests: [String] = []
+    var carpool: Bool = false
 
     var id: String { uid }
     var isFemale: Bool { gender == "female" }
@@ -160,6 +173,18 @@ struct UserProfile: Equatable, Identifiable {
             "fatherName": fatherName.trimmed, "fatherHouseName": fatherHouseName.trimmed,
             "motherName": motherName.trimmed, "motherHouseName": motherHouseName.trimmed,
             "hideFamilyRoots": hideFamilyRoots,
+            "maritalStatus": maritalStatus.trimmed,
+            "businessEmirate": hasBusiness ? businessEmirate.ifBlank(emirate) : "",
+            "businessMapUrl": hasBusiness ? businessMapUrl.trimmed : "",
+            "businessLat": hasBusiness ? (businessLat as Any) : NSNull(),
+            "businessLng": hasBusiness ? (businessLng as Any) : NSNull(),
+            "emergencyContactName": emergencyContactName.trimmed,
+            "emergencyContactRelation": emergencyContactRelation.trimmed,
+            "emergencyContactPhone": emergencyContactPhone.trimmed,
+            "emergencyHelp": emergencyHelp,
+            "nativeArea": nativeArea.trimmed,
+            "interests": interests,
+            "carpool": carpool,
             "profileComplete": true, "updatedAt": FieldValue.serverTimestamp(),
         ]
         return base.merging(familyFields()) { a, _ in a }
@@ -195,7 +220,19 @@ struct UserProfile: Equatable, Identifiable {
             language: d.str("language"), lang: d.str("lang"),
             fatherName: d.str("fatherName"), fatherHouseName: d.str("fatherHouseName"),
             motherName: d.str("motherName"), motherHouseName: d.str("motherHouseName"),
-            hideFamilyRoots: d.bool("hideFamilyRoots")
+            hideFamilyRoots: d.bool("hideFamilyRoots"),
+            maritalStatus: d.str("maritalStatus"),
+            businessEmirate: d.str("businessEmirate"),
+            businessMapUrl: d.str("businessMapUrl"),
+            businessLat: (d["businessLat"] as? NSNumber)?.doubleValue,
+            businessLng: (d["businessLng"] as? NSNumber)?.doubleValue,
+            emergencyContactName: d.str("emergencyContactName"),
+            emergencyContactRelation: d.str("emergencyContactRelation"),
+            emergencyContactPhone: d.str("emergencyContactPhone"),
+            emergencyHelp: d.bool("emergencyHelp"),
+            nativeArea: d.str("nativeArea"),
+            interests: d.strList("interests"),
+            carpool: d.bool("carpool")
         )
     }
 }
@@ -403,11 +440,44 @@ struct Invite: Identifiable {
 // ---------- businessDirectory/{uid} (public projection, no phone) ----------
 struct BusinessEntry: Identifiable {
     var uid = "", displayName = "", businessName = "", businessType = "", emirate = "", area = ""
+    var mapUrl: String = ""
+    var lat: Double? = nil
+    var lng: Double? = nil
     var id: String { uid }
     static func from(id: String, data d: Doc?) -> BusinessEntry? {
         guard let d = d else { return nil }
+        let url = d.str("mapUrl")
+        let parsed = GoogleMapsLinkParser.parseCoords(url)
+        let lat = (d["lat"] as? NSNumber)?.doubleValue ?? parsed?.0
+        let lng = (d["lng"] as? NSNumber)?.doubleValue ?? parsed?.1
         return BusinessEntry(uid: id, displayName: d.str("displayName"), businessName: d.str("businessName"),
-                             businessType: d.str("businessType"), emirate: d.str("emirate"), area: d.str("area"))
+                             businessType: d.str("businessType"), emirate: d.str("emirate"), area: d.str("area"),
+                             mapUrl: url, lat: lat, lng: lng)
+    }
+}
+
+/// 3.0.0: Extracts latitude & longitude from Google Maps links or plain "lat, lng" text.
+enum GoogleMapsLinkParser {
+    static func parseCoords(_ raw: String) -> (Double, Double)? {
+        let s = raw.trimmed
+        guard !s.isEmpty else { return nil }
+        let patterns = [
+            #"@(-?d{1,2}.d+),s*(-?d{1,3}.d+)"#,
+            #"[?&](?:q|ll|query|center)=(-?d{1,2}.d+),s*(-?d{1,3}.d+)"#,
+            #"!3d(-?d{1,2}.d+)!4d(-?d{1,3}.d+)"#,
+            #"^s*(-?d{1,2}.d+),s*(-?d{1,3}.d+)s*$"#,
+        ]
+        for pat in patterns {
+            if let rx = try? NSRegularExpression(pattern: pat, options: [.caseInsensitive]),
+               let m = rx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+               let r1 = Range(m.range(at: 1), in: s),
+               let r2 = Range(m.range(at: 2), in: s),
+               let lat = Double(s[r1]), let lng = Double(s[r2]),
+               lat >= -90, lat <= 90, lng >= -180, lng <= 180 {
+                return (lat, lng)
+            }
+        }
+        return nil
     }
 }
 

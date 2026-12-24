@@ -105,6 +105,26 @@ struct MemberCardScreen: View {
                 } else {
                     CardLine(k: "BLOOD GROUP", v: me.bloodGroup.isBlank ? "Not set in your profile" : me.bloodGroup)
                     CardLine(k: "MOBILE", v: me.phone.isBlank ? "-" : me.phone)
+                    let ecLabel: String = {
+                        let nameRel = [me.emergencyContactName, me.emergencyContactRelation.isBlank ? "" : "(\(me.emergencyContactRelation))"].filter { !$0.isBlank }.joined(separator: " ")
+                        let all = [nameRel, me.emergencyContactPhone].filter { !$0.isBlank }.joined(separator: " · ")
+                        return all.isBlank ? "Not set — add in My Profile" : all
+                    }()
+                    HStack(alignment: .center, spacing: 8) {
+                        CardLine(k: "EMERGENCY CONTACT", v: ecLabel)
+                        Spacer(minLength: 4)
+                        if !me.emergencyContactPhone.isBlank {
+                            Button { Outbound.call(me.emergencyContactPhone) } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "phone.fill").font(.system(size: 11, weight: .bold))
+                                    Text("Call").font(.nt(size: 12, weight: .bold))
+                                }
+                                .foregroundColor(.indigo)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Capsule().fill(Color.white))
+                            }.buttonStyle(.plain)
+                        }
+                    }
                     CardLine(k: "UAE EMERGENCY", v: "Police 999 · Ambulance 998 · Fire 997")
                     Text("Tap the card to flip back.").font(.nt(size: 12)).foregroundColor(.white.opacity(0.85)).frame(maxWidth: .infinity)
                 }

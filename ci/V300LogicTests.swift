@@ -16,6 +16,10 @@ let kids = V3.groups.flatMap { $0.kids }
 eq(kids.count, Set(kids).count, "a page sits in one category only")
 eq(["knowledge"], V3.pages.map { $0.key }.filter { !kids.contains($0) && !V3.home.contains($0) })
 ok(V3.children("g_uae").allSatisfy { !$0.route.hasPrefix("rate/") }, "no gold rates in UAE & Travel")
+ok(!V3.children("g_fun").contains { $0.key == "quiz" || $0.key == "boards" }, "no duplicate Daily Quiz or Leaderboards in Fun & Fitness")
+ok(!V3.pages.contains { $0.key == "quiz" || $0.key == "boards" }, "Daily Quiz and Leaderboards live inside Funtime only")
+let validRouteRoots: Set<String> = ["home","prayer","emergency","more","categories","find","cars","paste","committee","cat","post","create","myposts","rate","school","ladies","biz","support","invite","feedback","askai","history","relatives","zakat","tools","diaries","dua","podcast","ramadan","supermarket","match","group","flyer","sports","card","knowledge","jobs","payments","receipt","settings","notifications","profile","flights","carpool","volunteer","uaeguide","where2live","govt","walkers","funtime","fun","saved","blocked","weather","rules","welcome","event","admin"]
+ok(V3.pages.allSatisfy { p in let root = p.route.components(separatedBy: "?")[0].components(separatedBy: "/")[0]; return validRouteRoots.contains(root) }, "every catalog route resolves in Route.parse")
 eq("rooms", V3.byRoute("cat/rooms?focus=x1")?.key ?? ""); eq("quran", V3.byRoute("cat/innovation?focus=quran")?.key ?? "")
 eq("map", V3.byRoute("biz?map=1")?.key ?? ""); eq("biz", V3.byRoute("biz")?.key ?? "")
 eq("group/uae", V3.parentRoute("supermarket") ?? ""); eq("cat/classifieds", V3.parentRoute("cat/rooms") ?? ""); eq("cat/jobs", V3.parentRoute("jobs/cv") ?? "")

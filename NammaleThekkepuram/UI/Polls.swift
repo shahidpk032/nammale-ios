@@ -124,6 +124,7 @@ struct PollCard: View {
     let p: Poll
     let now: Int64
     let pinned: Bool
+    var compact: Bool = false
     @EnvironmentObject var session: Session
     @StateObject private var live = PollVotes()
     @State private var sending: Int? = nil
@@ -167,10 +168,10 @@ struct PollCard: View {
                 }
             }
             Text(p.question).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
-                    if !showResults {
-                        // Same look as the ChipRow chips (lavender, indigo semibold), full width
+            if compact && !showResults {
+                let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: min(max(p.options.count, 1), 2))
+                LazyVGrid(columns: cols, spacing: 6) {
+                    ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
                         Button {
                             guard sending == nil, Graph.uid != nil else { return }
                             sending = i
@@ -180,27 +181,55 @@ struct PollCard: View {
                                 catch { sending = nil; Toast.show("Could not vote: \(error.localizedDescription)") }
                             }
                         } label: {
-                            Text(o).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 14).padding(.vertical, 9)
-                                .background(Capsule().fill(Color.lavenderChip))
+                            Text(o).font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.indigo)
+                                .lineLimit(1).minimumScaleFactor(0.85)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.lavenderChip))
                         }.buttonStyle(.plain)
-                    } else {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Text((myVote == i ? "✓ " : "") + o).font(.nt(size: 14, weight: myVote == i ? .semibold : .regular))
-                                    .foregroundColor(myVote == i ? .indigo : .ink)
-                                Spacer()
-                                Text("\(i < pct.count ? pct[i] : 0)%").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+                    ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
+                        if !showResults {
+                            Button {
+                                guard sending == nil, Graph.uid != nil else { return }
+                                sending = i
+                                let id = p.id
+                                launch {
+                                    do { try await PollRepo.vote(id, option: i) }
+                                    catch { sending = nil; Toast.show("Could not vote: \(error.localizedDescription)") }
+                                }
+                            } label: {
+                                Text(o).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .background(Capsule().fill(Color.lavenderChip))
+                            }.buttonStyle(.plain)
+                        } else {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text((myVote == i ? "✓ " : "") + o).font(.nt(size: compact ? 12.5 : 14, weight: myVote == i ? .semibold : .regular))
+                                        .foregroundColor(myVote == i ? .indigo : .ink).lineLimit(1)
+                                    Spacer()
+                                    Text("\(i < pct.count ? pct[i] : 0)%").font(.nt(size: compact ? 12 : 13, weight: .semibold)).foregroundColor(.violet)
+                                }
+                                ProgressView(value: Double(i < pct.count ? pct[i] : 0) / 100).tint(.violet)
                             }
-                            ProgressView(value: Double(i < pct.count ? pct[i] : 0) / 100).tint(.violet)
                         }
                     }
                 }
             }
-            Note(!open ? "Final results · \(total) \(total == 1 ? "vote" : "votes")"
-                 : (myVote != nil ? "Thank you for voting · \(total) \(total == 1 ? "vote" : "votes")"
-                    : "Tap an option to vote. One vote per member. Results show after you vote."))
+            if compact {
+                Text(!open ? "Final · \(total) \(total == 1 ? "vote" : "votes")"
+                     : (myVote != nil ? "Voted · \(total) \(total == 1 ? "vote" : "votes")" : "Tap to vote"))
+                    .font(.nt(size: 11)).foregroundColor(.muted)
+            } else {
+                Note(!open ? "Final results · \(total) \(total == 1 ? "vote" : "votes")"
+                     : (myVote != nil ? "Thank you for voting · \(total) \(total == 1 ? "vote" : "votes")"
+                        : "Tap an option to vote. One vote per member. Results show after you vote."))
+            }
         }
         .onAppear { live.start(p.id) }
     }
