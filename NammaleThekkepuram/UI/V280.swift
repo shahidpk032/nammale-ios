@@ -113,131 +113,10 @@ enum V280Quiet {
     }
 }
 
-// MARK: - Groups
-enum V280Groups {
-    static func title(_ key: String) -> String {
-        switch key {
-        case "market": return "Market"
-        case "ourthekkepuram": return "Our Thekkepuram"
-        case "helpvol": return "Help & Volunteer"
-        case "roomsrides": return "Rooms & Rides"
-        case "funfit": return "Fun & Fitness"
-        default: return ""
-        }
-    }
-    static func children(_ key: String) -> [Tile] {
-        switch key {
-        case "market": return [Tile(label: "Supermarket", emoji: "🛒", tint: .pink, route: "supermarket"),
-                               Tile(label: Cat.businesses.label, emoji: Cat.businesses.emoji, tint: Cat.businesses.tint, route: "cat/businesses"),
-                               Tile(label: "Freebies", emoji: "🎁", tint: .sky, route: "cat/freebies")]   // 2.9.0
-        case "ourthekkepuram": return [Tile(label: "History of Thekkepuram", emoji: "📜", tint: .sky, route: "history"),
-                                       Tile(label: "Thekkepuram Diaries", emoji: "📷", tint: .pink, route: "diaries"),
-                                       Tile(label: "Thekkepuram Podcast", emoji: "🎙️", tint: .sky, route: "podcast"),
-                                       Tile(label: "My Relatives", emoji: "👨‍👩‍👧‍👦", tint: .lav, route: "relatives")]   // 2.9.5
-        case "helpvol": return [Tile(label: "Help", emoji: Cat.help.emoji, tint: Cat.help.tint, route: "cat/help"),
-                                Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
-                                Tile(label: "Hajj & Umrah", emoji: Cat.hajj.emoji, tint: Cat.hajj.tint, route: "cat/hajj"),   // 2.8.5
-                                Tile(label: Cat.carry.label, emoji: Cat.carry.emoji, tint: Cat.carry.tint, route: "cat/carry"),
-                                Tile(label: "New to the UAE", emoji: "🧭", tint: .sky, route: "uaeguide"),   // 2.8.6
-                                Tile(label: "Member Picks", emoji: Cat.memberPicks.emoji, tint: Cat.memberPicks.tint, route: "cat/member_picks"),   // 2.9.4
-                                Tile(label: "Senior Travel", emoji: Cat.seniorTravel.emoji, tint: Cat.seniorTravel.tint, route: "cat/senior_travel")]   // 2.9.4
-        case "roomsrides": return [Tile(label: "Rooms", emoji: Cat.rooms.emoji, tint: Cat.rooms.tint, route: "cat/rooms"),
-                                   Tile(label: "Rides", emoji: Cat.carpoolOffer.emoji, tint: .yellow, route: "carpool")]
-        case "funfit": return [Tile(label: "Fun", emoji: "🎯", tint: .yellow, route: "funtime"),
-                               Tile(label: "Fitness", emoji: "🚶", tint: .yellow, route: "walkers"),
-                               Tile(label: "Sports", emoji: "🏏", tint: .pink, route: "sports"),
-                               Tile(label: "Tools", emoji: "🧰", tint: .sky, route: "tools"),          // 2.8.3: moved from More
-                               Tile(label: "Member Match", emoji: "🤝", tint: .pink, route: "match"),
-                               Tile(label: "Hidden Gems", emoji: "💎", tint: .sky, route: "cat/gems")]   // 2.8.7
-        default: return []
-        }
-    }
-    /// The group page a moved screen lives under (deep links and pushes open it underneath).
-    static func parent(_ r: Route) -> String? {
-        switch r {
-        case .supermarket, .flyer: return "market"
-        case .cat(let id), .catFocus(let id, _), .catSearch(let id, _):
-            switch id { case "businesses", "freebies": return "market"; case "help", "hajj", "carry", "member_picks", "senior_travel": return "helpvol"; case "gems": return "funfit"; case "rooms": return "roomsrides"; default: return nil }
-        case .history, .diaries, .podcast, .relatives: return "ourthekkepuram"
-        case .volunteer, .uaeGuide: return "helpvol"   // 2.8.6
-        case .carpool, .where2Live: return "roomsrides"
-        case .funtime, .walkers, .sports: return "funfit"
-        default: return nil
-        }
-    }
-}
 
-/// Unread counts per tab (same rule as the Home grid).
-@MainActor func v280Unread(posts: [Post], needs: [VolunteerNeed], gov: [GovItem], pods: [Episode] = []) -> [String: Int] {
-    let l5 = Graph.local205
-    var m: [String: Int] = [:]
-    for p in posts {
-        let t = Tabs.forCat(p.cat)
-        let isAutomated = p.isAuto || (p.x["adminAdded"] as? Bool) == true || (p.x["source"] as? String) == "job_portal" || (p.x["jobPortal"] as? Bool) == true || (p.x["externalJob"] as? Bool) == true || (p.x["localNews"] as? Bool) == true
-        if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) && !l5.viewed(p.id) && (isAutomated || p.posterUid != Graph.uid) { m[t.key, default: 0] += 1 }
-    }
-    m["volunteer"] = needs.filter { $0.createdAt > l5.lastOpened("volunteer") }.count
-    m["govt"] = gov.filter { $0.publishedAt > l5.lastOpened("govt") }.count
-    m["podcast"] = pods.filter { $0.createdAt > l5.lastOpened("podcast") }.count
-    return m
-}
 
-/// A tile's badge; a group tile shows the sum of its children's badges.
-func v280TileCount(_ t: Tile, counts: [String: Int], fun: Int) -> Int {
-    if t.locked { return 0 }
-    if t.route == "funtime" { return fun }
-    if t.route.hasPrefix("group/") {
-        return V280Groups.children(String(t.route.dropFirst(6))).reduce(0) { $0 + v280TileCount($1, counts: counts, fun: fun) }
-    }
-    guard let tab = Tabs.all.first(where: { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }) else { return 0 }
-    return counts[tab.key] ?? 0
-}
 
-/// Opening Carpool, School, Ladies Only or Our Businesses clears its badge (as on Home).
-@MainActor func v280TileTapped(_ route: String) {
-    switch route {
-    case "carpool": Graph.local205.markOpened("carpool")
-    case "school": Graph.local205.markOpened("school")
-    case "ladies": Graph.local205.markOpened("ladies")
-    case "biz": Graph.local205.markOpened("businesses")
-    default: break
-    }
-}
 
-struct GroupScreen: View {
-    let key: String
-    @EnvironmentObject var nav: Nav
-    @StateObject private var vm = FeedModel(cats: [], limit: 200)
-    @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
-    @StateObject private var funInbox = FunInbox()
-    @State private var opened = 0
-
-    var body: some View {
-        let tiles = V280Groups.children(key)
-        let counts: [String: Int] = { _ = opened; return v280Unread(posts: vm.posts ?? [], needs: needs.items, gov: []) }()
-        Screen(V280Groups.title(key), onBack: { nav.back() }, subtitle: sectionSubtitle(key)) {
-            // 2.8.7: more than 5 tiles (Fun & Fitness with Hidden Gems) wrap 4 per row, like the Home grid
-            let rows: [[Tile]] = tiles.count > 5 ? stride(from: 0, to: tiles.count, by: 4).map { Array(tiles[$0..<min($0 + 4, tiles.count)]) } : [tiles]
-            VStack(spacing: 4) {
-                ForEach(rows.indices, id: \.self) { ri in
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(rows[ri]) { t in
-                            TileView(t: t, count: v280TileCount(t, counts: counts, fun: funInbox.count)) {
-                                v280TileTapped(t.route); opened += 1; nav.go(t.route)
-                            }.frame(maxWidth: .infinity)
-                        }
-                        ForEach(0..<max(0, 4 - rows[ri].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
-                    }
-                }
-            }.padding(.horizontal, -4).padding(.top, 8)
-            if key == "roomsrides" {
-                Where2LiveEntryCard { nav.go("where2live") }
-            }
-        }
-        .fab(Route?.none)
-        .onAppear { opened += 1 }
-    }
-}
 
 // MARK: - Sports (sportsGames)
 struct SportsGame: Identifiable, Equatable {
@@ -326,9 +205,9 @@ struct SportsScreen: View {
                         TagChip(gameLabel(g.game), bg: Tint.pink.color.opacity(0.45))
                         if !g.emirate.isEmpty { TagChip(emirateName(V280Emirate.norm(g.emirate))) }
                         Spacer()
-                        Text(fmtDateTime(g.whenAt)).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(fmtDateTime(g.whenAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
-                    Text(g.title.ifBlank(gameLabel(g.game))).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text(g.title.ifBlank(gameLabel(g.game))).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     KeyValue("Where", g.locationText, onTap: g.lat == nil ? nil : { Outbound.openMaps(g.lat ?? 0, g.lng ?? 0, label: g.locationText) })
                     KeyValue("Fee", g.fee.isBlank ? "Free" : g.fee + " (info only)")
                     KeyValue("Players", "\(g.members.count) joined" + (g.maxPlayers > 0 ? " of \(g.maxPlayers)" : ""))
@@ -442,21 +321,21 @@ struct SportsPostScreen: View {
     var body: some View {
         Screen("Post a game", onBack: { nav.back() }) {
             NtCard {
-                Text("Game").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                Text("Game").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                 ChipRow(options: ["Cricket", "Football", "Badminton", "Other"], selected: game) { game = $0; gameTouched = true }
                 Field("Title (e.g. Friday evening cricket)", Binding(get: { title }, set: { v in
                     title = String(v.prefix(80))
                     if !gameTouched, let g = V280Quiet.guessGame(v) { game = g }   // quiet auto-fill
                 }))
                 DatePicker("Date and time", selection: $when, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+                    .font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
                 Field("Location (ground, park or court)", $place)
                 LocationPicker(label: "Location pin", value: pin) { pin = $0 }
                 Field("Fee per person (optional)", $fee, placeholder: "e.g. AED 20 for the court")
                 Field("Max players (optional)", $maxPlayers, keyboard: .numberPad)
                 Note("The fee is only information for players. Payments are never made in the app.")
             }
-            if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+            if let e = error { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
             PrimaryButton("Post game", enabled: !place.isBlank, busy: busy) { submit() }
         }
         .fab(Route?.none)
@@ -492,12 +371,12 @@ struct V280SchoolPosts: View {
                     HStack(spacing: 6) {
                         TagChip(p.xs("mode") == "need" ? "Looking for" : (cat == .schoolTuition ? "Offering" : "Classes"), bg: cat.tint.color.opacity(0.45))
                         Spacer()
-                        Text(timeAgo(p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(timeAgo(p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
-                    Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     let facts = [p.xs("subject"), p.xs("madrasaName"), p.xs("grade"), p.xs("ages"), p.xs("timings"), p.area].filter { !$0.isBlank }.joined(separator: " · ")
-                    if !facts.isBlank { Text(facts).font(.system(size: 13)).foregroundColor(.violet) }
-                    if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.system(size: 12)).foregroundColor(.muted) }
+                    if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.violet) }
+                    if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
                     HStack(spacing: 10) {
                         Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(p.contactPhone) }
                         Pill(text: "WhatsApp", icon: "paperplane.fill", filled: true, expand: true) { Outbound.whatsApp(p.contactPhone, Outbound.introFor(p)) }
@@ -516,7 +395,7 @@ struct V280DuaCard: View {
             HStack(spacing: 14) {
                 Image(systemName: "book.fill").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo)
                     .frame(width: 44, height: 44).background(Circle().fill(Tint.yellow.color))
-                Text("Dua & Adhkar").font(.system(size: 17, weight: .semibold)).foregroundColor(.ink)
+                Text("Dua & Adhkar").font(.nt(size: 17, weight: .semibold)).foregroundColor(.ink)
                 Spacer()
                 Image(systemName: "chevron.right").foregroundColor(.muted)
             }

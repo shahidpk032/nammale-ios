@@ -11,7 +11,7 @@ struct LinkText: View {
     let text: String
     var size: CGFloat = 15
     var color: Color = Color(argb: 0xFF3A3350)
-    var body: some View { Text(LinkText.attributed(text, color: color)).font(.system(size: size)).tint(.violet) }
+    var body: some View { Text(LinkText.attributed(text, color: color)).font(.nt(size: size)).tint(.violet) }
     static func attributed(_ s: String, color: Color) -> AttributedString {
         var a = AttributedString(s)
         a.foregroundColor = color
@@ -106,7 +106,7 @@ struct MemberMatchScreen: View {
                 SwitchRow(label: "Show me in Member Match", checked: optIn) { optIn = $0 }
                 Field("School I studied in", $school)
                 Field("Grade / batch year (e.g. Class 10, 2008)", $grade)
-                Text("Interests").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                Text("Interests").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], alignment: .leading, spacing: 6) {
                     ForEach(MATCH_INTERESTS, id: \.self) { t in
                         let on = interests.contains(t)
@@ -145,12 +145,12 @@ struct MemberMatchScreen: View {
                     ForEach(0..<list.count, id: \.self) { i in
                         let m = list[i]
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(m["name"] as? String ?? "").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                            Text(m["name"] as? String ?? "").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
                             Text([m["common"] as? String ?? "", m["emirate"] as? String ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 13)).foregroundColor(.muted)
+                                .font(.nt(size: 13)).foregroundColor(.muted)
                             let wa = Phone.digits(m["phone"] as? String ?? "")   // 2.8.2: normalised, trunk 0 removed
                             if !wa.isEmpty, let u = URL(string: "https://wa.me/" + wa) {
-                                Link("Say salaam on WhatsApp", destination: u).font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
+                                Link("Say salaam on WhatsApp", destination: u).font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -190,7 +190,7 @@ struct RamadanCard: View {
             if active || soon {
                 NtCard {
                     HStack {
-                        Heading(active ? "🌙 Ramadan Mubarak" : "🌙 Ramadan is coming")
+                        Heading(active ? "Ramadan Mubarak" : "Ramadan is coming")
                         Spacer()
                         if (cfg?["confirmed"] as? Bool) == true { TagChip("Moon sighted") }
                     }
@@ -211,8 +211,8 @@ struct RamadanCard: View {
     }
     private func box(_ t: String, _ v: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(t).font(.system(size: 12)).foregroundColor(.muted)
-            Text(v).font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
+            Text(t).font(.nt(size: 12)).foregroundColor(.muted)
+            Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
     }
 }

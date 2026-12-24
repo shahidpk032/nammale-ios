@@ -141,29 +141,29 @@ private struct FlightCard: View {
         NtCard {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to)) (\(r.to))").font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text("\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to)) (\(r.to))").font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     if let rf = range {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Text("\(rf.currency) \(Int(rf.price))").font(.system(size: 20, weight: .bold)).foregroundColor(.indigo)
-                            Text(isReturn ? " return" : " one-way").font(.system(size: 12)).foregroundColor(.muted)
+                            Text("\(rf.currency) \(Int(rf.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.indigo)
+                            Text(isReturn ? " return" : " one-way").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         let back = isReturn && !FlightsRepo.fmtDay(rf.returnAt).isBlank ? "back \(FlightsRepo.fmtDay(rf.returnAt))" : ""
                         Text([Airlines.name(rf.airline), FlightsRepo.stops(rf.transfers), FlightsRepo.fmtDay(rf.departAt), back]
                                 .filter { !$0.isBlank }.joined(separator: " · "))
-                            .font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
+                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.violet)
                     } else if searched {
-                        Text("No fare found for these dates").font(.system(size: 14)).foregroundColor(.muted)
+                        Text("No fare found for these dates").font(.nt(size: 14)).foregroundColor(.muted)
                     } else if let f = r.best {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Text("\(r.currency) \(Int(f.price))").font(.system(size: 20, weight: .bold)).foregroundColor(.indigo)
-                            Text(" one-way").font(.system(size: 12)).foregroundColor(.muted)
+                            Text("\(r.currency) \(Int(f.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.indigo)
+                            Text(" one-way").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Text([Airlines.name(f.airline), FlightsRepo.stops(f.transfers), FlightsRepo.fmtDay(f.departAt)]
                                 .filter { !$0.isBlank }.joined(separator: " · "))
-                            .font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
-                        if r.updatedAt > 0 { Text("Updated \(timeAgo(r.updatedAt))").font(.system(size: 12)).foregroundColor(.muted) }
+                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.violet)
+                        if r.updatedAt > 0 { Text("Updated \(timeAgo(r.updatedAt))").font(.nt(size: 12)).foregroundColor(.muted) }
                     } else {
-                        Text("Fare not available yet").font(.system(size: 14)).foregroundColor(.muted)
+                        Text("Fare not available yet").font(.nt(size: 14)).foregroundColor(.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -202,7 +202,7 @@ private struct FlightAlertSheet: View {
                         }
                     }
                     if !existing.isEmpty { Divider().background(Color.line) }
-                    Text("New alert").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                    Text("New alert").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                     ChipRow(options: ["Any price drop", "Below a price"], selected: below ? "Below a price" : "Any price drop") { below = $0 == "Below a price" }
                     if below {
                         Field("Alert me below (AED)", Binding(get: { target }, set: { target = String($0.filter { $0.isNumber }.prefix(5)) }), keyboard: .numberPad)

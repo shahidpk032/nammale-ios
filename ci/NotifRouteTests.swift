@@ -29,7 +29,7 @@ expect(NotifRoute.resolve(postId: nil, route: "govt"), "govt", "govt tab")
 expect(NotifRoute.resolve(postId: nil, route: "flights", kind: "holiday", type: "smart"), "flights", "holiday opens Flights")
 expect(NotifRoute.resolve(postId: nil, route: "welcome", type: "welcome"), "rules", "welcome opens rules")
 expect(NotifRoute.resolve(postId: nil, route: "admin/approvals", type: "newMember"), "admin/approvals", "new member opens approvals")
-expect(NotifRoute.resolve(postId: nil, route: "payments", kind: "payment", type: "smart"), "payments", "payment opens Payments")
+expect(NotifRoute.resolve(postId: nil, route: "payments", kind: "payment", type: "smart"), nil, "3.0.0: money pages removed, an old payment alert only opens the app")
 expect(NotifRoute.resolve(postId: nil, route: nil), nil, "nothing to open")
 
 // Next build: tolerant notification tap mapping
@@ -42,7 +42,7 @@ expect(NotifRoute.resolve(postId: nil, route: "jobs"), "cat/jobs", "bare categor
 expect(NotifRoute.normalizeRoute("cat/job"), "cat/jobs", "cat/job alias")
 expect(NotifRoute.route(from: ["post_id": "p1", "category": "jobs"]), "post/p1", "post_id key")
 expect(NotifRoute.route(from: ["data": ["postId": "p2", "category": "demise"]]), "post/p2", "nested data postId")
-expect(NotifRoute.route(from: ["data": ["route": "cat/committee"]]), "cat/committee", "nested data route")
+expect(NotifRoute.route(from: ["data": ["route": "cat/committee"]]), "govt", "3.0.0: rule alerts open UAE Govt")
 expect(NotifRoute.route(from: ["gcm.notification.route": "govt"]), "govt", "gcm.notification key")
 expect(NotifRoute.route(from: ["route": "walkers", "kind": "sports", "ntype": "smart"]), "sports", "sports still Sports")
 expect(NotifRoute.route(from: ["aps": ["alert": "x"]]), nil, "alert without target stays")

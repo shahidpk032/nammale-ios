@@ -4,7 +4,7 @@ import Foundation
 public enum HomeAllowlistLogic290 {
     /// 8 Post-collection categories allowed on Home & "View all" (plus Volunteer and Podcast collections = 10 total).
     public static let allowedPostCats: Set<String> = [
-        "news", "demise", "jobs", "committee", "events", "rooms", "help", "blood"
+        "news", "demise", "jobs", "events", "rooms", "help", "blood"
     ]
 
     public static func allowed(
@@ -19,11 +19,11 @@ public enum HomeAllowlistLogic290 {
     ) -> Bool {
         // 2.9.6: all public member posts appear on Home newest-first; Ladies Only stays strictly private
         if hideFromHome { return false }
+        if category == "committee" { return false }   // 3.0.0: committee notes are private; rule alerts show in UAE Govt
         if isLadiesOnly || category == "ladies" || category == "ladiesDiscount" { return false }
         if isRuleAlert { return false }
         if category == "news" && (isAuto || isLocalNews) { return false }
         if category == "jobs" && (isAuto || isExternalJob) { return false }
-        if category == "committee" { return true }
         return isMemberMade
     }
 }

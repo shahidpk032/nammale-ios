@@ -98,19 +98,19 @@ struct DuaCard: View {
     @State private var count = 0
     var body: some View {
         NtCard {
-            Text(d.title).font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-            Text(d.arabic).font(.system(size: 22)).foregroundColor(.ink).lineSpacing(10)
+            Text(d.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Text(d.arabic).font(.nt(size: 22)).foregroundColor(.ink).lineSpacing(10)
                 .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
-            Text(d.translit).font(.system(size: 13)).foregroundColor(.muted)
-            Text(d.meaning).font(.system(size: 14)).foregroundColor(.ink)
+            Text(d.translit).font(.nt(size: 13)).foregroundColor(.muted)
+            Text(d.meaning).font(.nt(size: 14)).foregroundColor(.ink)
             if showHadith && !d.hadith.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hadith").font(.system(size: 12)).foregroundColor(.muted)
-                    Text(d.hadith).font(.system(size: 13)).foregroundColor(.ink)
-                    if !d.ref.isEmpty { Text(d.ref).font(.system(size: 12, weight: .semibold)).foregroundColor(.indigo) }
+                    Text("Hadith").font(.nt(size: 12)).foregroundColor(.muted)
+                    Text(d.hadith).font(.nt(size: 13)).foregroundColor(.ink)
+                    if !d.ref.isEmpty { Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo) }
                 }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
             } else if !d.ref.isEmpty {
-                Text(d.ref).font(.system(size: 12, weight: .semibold)).foregroundColor(.indigo)
+                Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo)
             }
             HStack {
                 Spacer()
@@ -476,10 +476,10 @@ struct PodcastScreen: View {
                 Heading("Pending approval")
                 ForEach(feed.pending.sorted { $0.createdAt < $1.createdAt }) { e in
                     NtCard {
-                        Text(e.title).font(.system(size: 17, weight: .bold)).foregroundColor(.ink)
-                        if !e.desc.isEmpty { Text(String(e.desc.prefix(240))).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+                        Text(e.title).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink)
+                        if !e.desc.isEmpty { Text(String(e.desc.prefix(240))).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
                         Text("By \(e.host) · \(e.minutes) min · \(String(format: "%.1f", Double(e.sizeBytes) / 1048576.0)) MB · \(timeAgo(e.createdAt))")
-                            .font(.system(size: 12)).foregroundColor(.muted)
+                            .font(.nt(size: 12)).foregroundColor(.muted)
                         Pill(text: "▶ Listen", filled: false, expand: true) { nav.go(.podcastEp(e.id)) }
                         HStack(spacing: 10) {
                             Pill(text: "Reject", filled: false, enabled: busy == nil, expand: true) { decide(e, "reject") }
@@ -495,8 +495,8 @@ struct PodcastScreen: View {
                         HStack(spacing: 12) {
                             V250Cover(tint: e.tint, b64: e.coverB64)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
-                                Text("Waiting for admin approval").font(.system(size: 12)).foregroundColor(.muted)
+                                Text(e.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                                Text("Waiting for admin approval").font(.nt(size: 12)).foregroundColor(.muted)
                             }
                             Spacer(minLength: 0)
                         }
@@ -506,16 +506,16 @@ struct PodcastScreen: View {
             if let m = msg { Note(m) }
             if let first = list.first {
                 GradientCard {
-                    Text("New episode").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                    Text(first.title).font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                    Text("New episode").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                    Text(first.title).font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                     HStack(spacing: 0) {
                         Button { nav.go(.podcastEp(first.id)) } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "play.fill").font(.system(size: 14)).foregroundColor(.indigo)
-                                Text("Play").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                            }.padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+                                Text("Play").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                            }.padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white)).overlay(Capsule().stroke(Color.line, lineWidth: 1))
                         }.buttonStyle(.plain)
-                        Text("   \(first.minutes) min").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text("   \(first.minutes) min").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
                     }.padding(.top, 8)
                 }
             }
@@ -531,9 +531,9 @@ struct PodcastScreen: View {
                     HStack(spacing: 12) {
                         V250Cover(tint: e.tint, b64: e.coverB64)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
-                            Text("\(e.host) · \(e.minutes) min · \(timeAgo(e.postedAt))").font(.system(size: 12)).foregroundColor(.muted)
-                            Text("Available until " + v250Dmy(e.availableUntil)).font(.system(size: 12)).foregroundColor(.muted)
+                            Text(e.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                            Text("\(e.host) · \(e.minutes) min · \(timeAgo(e.postedAt))").font(.nt(size: 12)).foregroundColor(.muted)
+                            Text("Available until " + v250Dmy(e.availableUntil)).font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "play.circle.fill").font(.system(size: 34)).foregroundColor(.indigo)
@@ -582,18 +582,18 @@ struct PodcastPlayerScreen: View {
         NtCard {
             VStack(spacing: 6) {
                 V250Cover(tint: ep.tint, size: 140, b64: ep.coverB64)
-                Text(ep.title).font(.system(size: 18, weight: .bold)).foregroundColor(.indigo).multilineTextAlignment(.center).padding(.top, 8)
-                Text(ep.host + " · " + v250Dmy(ep.postedAt)).font(.system(size: 13)).foregroundColor(.muted)
-                Text(ep.status == "approved" ? "Available until " + v250Dmy(ep.availableUntil) : "Waiting for admin approval").font(.system(size: 12)).foregroundColor(.muted)
+                Text(ep.title).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo).multilineTextAlignment(.center).padding(.top, 8)
+                Text(ep.host + " · " + v250Dmy(ep.postedAt)).font(.nt(size: 13)).foregroundColor(.muted)
+                Text(ep.status == "approved" ? "Available until " + v250Dmy(ep.availableUntil) : "Waiting for admin approval").font(.nt(size: 12)).foregroundColor(.muted)
             }.frame(maxWidth: .infinity)
             Slider(value: Binding(get: { scrub ?? (dur > 0 ? min(1, max(0, Double(pos) / Double(dur))) : 0) }, set: { scrub = $0 }),
                    in: 0...1, onEditingChanged: { editing in
                        if !editing, let s = scrub { if mineNow { pl.seekTo(Int64(s * Double(dur))) }; scrub = nil }
                    }).tint(.indigo)
             HStack {
-                Text(v250Mmss(pos)).font(.system(size: 12)).foregroundColor(.muted)
+                Text(v250Mmss(pos)).font(.nt(size: 12)).foregroundColor(.muted)
                 Spacer()
-                Text(v250Mmss(dur)).font(.system(size: 12)).foregroundColor(.muted)
+                Text(v250Mmss(dur)).font(.nt(size: 12)).foregroundColor(.muted)
             }
             HStack {
                 Spacer()
@@ -614,13 +614,13 @@ struct PodcastPlayerScreen: View {
                 Pill(text: "15s", icon: "goforward.15", filled: false) { if mineNow { pl.skip(15_000) } }
                 Spacer()
             }
-            Text("Speed").font(.system(size: 12)).foregroundColor(.muted)
+            Text("Speed").font(.nt(size: 12)).foregroundColor(.muted)
             ChipRow(options: ["1x", "1.25x", "1.5x", "2x"], selected: pl.speedLabel) { pl.setSpeed($0) }
             if let e = err { Note(e) }
         }
         NtCard {
             Heading("About this episode")
-            Text(ep.desc).font(.system(size: 14)).foregroundColor(.ink)
+            Text(ep.desc).font(.nt(size: 14)).foregroundColor(.ink)
             if ep.status == "approved" {
                 HStack(spacing: 8) {
                     Pill(text: (liked ? "❤️ " : "🤍 ") + "\(likes)", filled: liked) {
@@ -632,7 +632,7 @@ struct PodcastPlayerScreen: View {
                         v250Share("Listen to \"" + ep.title + "\" on the Thekkepuram Podcast in NAMMALE THEKKEPURAM: " + Links.appStore)
                     }
                 }
-                Text("🎧 \(ep.listens) members listened").font(.system(size: 12)).foregroundColor(.muted)
+                Text("🎧 \(ep.listens) members listened").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
     }

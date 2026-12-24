@@ -8,7 +8,7 @@ func check(_ cond: Bool, _ msg: String) {
 check(HomeAllowlistLogic290.allowed(category: "news", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "member news allowed")
 check(!HomeAllowlistLogic290.allowed(category: "news", hideFromHome: false, isAuto: true, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "auto news excluded")
 check(HomeAllowlistLogic290.allowed(category: "blood", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "blood allowed")
-check(HomeAllowlistLogic290.allowed(category: "committee", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: false), "committee announcement allowed")
+check(!HomeAllowlistLogic290.allowed(category: "committee", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "3.0.0: committee notes never on Home")
 check(!HomeAllowlistLogic290.allowed(category: "committee", hideFromHome: false, isAuto: false, isRuleAlert: true, isLocalNews: false, isExternalJob: false, isMemberMade: false), "rule alert excluded")
 check(HomeAllowlistLogic290.allowed(category: "freebies", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "member freebies allowed on Home in 2.9.6")
 check(HomeAllowlistLogic290.allowed(category: "school_book", hideFromHome: false, isAuto: false, isRuleAlert: false, isLocalNews: false, isExternalJob: false, isMemberMade: true), "member school book allowed on Home in 2.9.6")

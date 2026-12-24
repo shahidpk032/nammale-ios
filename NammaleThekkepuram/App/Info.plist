@@ -66,6 +66,8 @@
 	<string>The microphone is used when you tap "Speak in Malayalam" to turn a voice note into a post, by the Sound meter in Tools to show the noise level (nothing is recorded or saved by the Sound meter), and when you record a Thekkepuram Podcast episode.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera is used by admins to scan a member's NAMMALE Member Card QR code when recording a payment, and by the Magnifier in Tools to show the picture enlarged. Nothing is photographed or saved by the Magnifier.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves an event invite picture to your photos when you choose Save Image.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photos are used only when you choose a photo for a post or a podcast cover.</string>
 	<key>GADApplicationIdentifier</key>
@@ -111,5 +113,14 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>DMSans-Bold.ttf</string>
+		<string>DMSans-Medium.ttf</string>
+		<string>DMSans-Regular.ttf</string>
+		<string>DMSans-SemiBold.ttf</string>
+		<string>Montserrat-Bold.ttf</string>
+		<string>Montserrat-SemiBold.ttf</string>
+	</array>
 </dict>
 </plist>

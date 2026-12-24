@@ -119,15 +119,15 @@ struct PodcastUploadScreen: View {
     var body: some View {
         Screen("Upload episode", onBack: { nav.back() }) {
             Note("Every episode is checked by an admin before it goes live, like posts.")
-            if !storageMsg.isEmpty { NtCard { Text(storageMsg).font(.system(size: 14)).foregroundColor(.urgentRed) } }
+            if !storageMsg.isEmpty { NtCard { Text(storageMsg).font(.nt(size: 14)).foregroundColor(.urgentRed) } }
             ChipRow(options: ["Upload audio file", "Record on phone"], selected: source) { if !recorder.recording { source = $0 } }
             NtCard {
                 HStack(spacing: 12) {
                     V250Cover(tint: .pink, b64: cover)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(statusLine).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                        Text(statusLine).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                         Text(file != nil ? "\(max(1, minutes)) min · \(String(format: "%.1f", Double(fileBytes) / 1048576.0)) MB (up to 50 MB)" : "Up to 50 MB per episode")
-                            .font(.system(size: 12)).foregroundColor(.muted)
+                            .font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     Spacer(minLength: 0)
                     if file != nil && !recorder.recording { TagChip("Ready") }
@@ -201,8 +201,8 @@ enum RamadanMode {
 
 private func ramadanBox(_ t: String, _ v: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-        Text(t).font(.system(size: 12)).foregroundColor(.muted)
-        Text(v).font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
+        Text(t).font(.nt(size: 12)).foregroundColor(.muted)
+        Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
     }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
 }
 
@@ -223,13 +223,13 @@ struct RamadanHomeCard: View {
             let iftarNext = nm >= fajrM && nm < magM
             let left = nm < fajrM ? fajrM - nm : (nm < magM ? magM - nm : 1440 - nm + fajrM)
             NtCard(onClick: onOpen) {
-                HStack { Heading("🌙 Ramadan Mubarak"); Spacer(); TagChip("Day \(day)") }
+                HStack { Heading("Ramadan Mubarak"); Spacer(); TagChip("Day \(day)") }
                 HStack(alignment: .lastTextBaseline, spacing: 0) {
-                    Text(iftarNext ? "Iftar in " : "Sehri ends in ").font(.system(size: 13)).foregroundColor(.muted)
-                    Text(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left)m").font(.system(size: 24, weight: .bold)).foregroundColor(.indigo)
+                    Text(iftarNext ? "Iftar in " : "Sehri ends in ").font(.nt(size: 13)).foregroundColor(.muted)
+                    Text(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left)m").font(.nt(size: 24, weight: .bold)).foregroundColor(.indigo)
                 }
                 HStack(spacing: 10) { ramadanBox("Sehri ends", Prayer.hm(t.fajr)); ramadanBox("Iftar", Prayer.hm(t.maghrib)) }
-                Text("Juz \(DuaStore.localJuz(RamadanMode.year()).count) of 30 read · today's dua ›").font(.system(size: 12)).foregroundColor(.muted)
+                Text("Juz \(DuaStore.localJuz(RamadanMode.year()).count) of 30 read · today's dua ›").font(.nt(size: 12)).foregroundColor(.muted)
             }
             .padding(.horizontal, 16)
             .task(id: scenePhase) {
@@ -253,9 +253,9 @@ struct RamadanScreen: View {
         let day = max(1, RamadanMode.day())
         Screen("Ramadan", onBack: { nav.back() }) {
             GradientCard {
-                Text("Ramadan · Day \(day)").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                Text("Juz \(done.count) of 30 read").font(.system(size: 26, weight: .bold)).foregroundColor(.white)
-                Text("Read one juz a day to finish the Qur'an this Ramadan.").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                Text("Ramadan · Day \(day)").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                Text("Juz \(done.count) of 30 read").font(.nt(size: 26, weight: .bold)).foregroundColor(.white)
+                Text("Read one juz a day to finish the Qur'an this Ramadan.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             NtCard {
                 Heading("Juz tracker")
@@ -265,7 +265,7 @@ struct RamadanScreen: View {
                             ForEach(1...6, id: \.self) { col in
                                 let j = row * 6 + col
                                 let on = done.contains(j)
-                                Text("\(j)").font(.system(size: 14, weight: .semibold)).foregroundColor(on ? .white : .indigo)
+                                Text("\(j)").font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .indigo)
                                     .frame(width: 42, height: 42)
                                     .background(Circle().fill(on ? Color.indigo : Color.lavenderChip))
                                     .overlay(Circle().stroke(Color.violet, lineWidth: j == day ? 2 : 0))

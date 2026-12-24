@@ -44,8 +44,8 @@ struct MedalSheet: View {
             AnimatedMedal(m: m)
             Heading("You earned a medal!")
             TagChip("\(m.tier.label) medal")
-            Text("\(m.emoji) \(m.label)").font(.system(size: 16, weight: .semibold)).foregroundColor(.indigo).multilineTextAlignment(.center)
-            Text(m.how).font(.system(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
+            Text("\(m.emoji) \(m.label)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.indigo).multilineTextAlignment(.center)
+            Text(m.how).font(.nt(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
             Pill(text: "Alhamdulillah!", filled: true, expand: true) { onDone() }
         }
         .padding(20).frame(maxWidth: .infinity)
@@ -68,12 +68,12 @@ struct AnimatedMedal: View {
                 ForEach(0..<8, id: \.self) { i in
                     let a = Double(i) * .pi / 4
                     let r = 30 + 40 * burst
-                    Text("✨").font(.system(size: 14))
+                    Text("✨").font(.nt(size: 14))
                         .offset(x: CGFloat(cos(a)) * r, y: CGFloat(sin(a)) * r)
                         .opacity(burst > 0 ? Double(1 - burst) : 0)
                 }
             }
-            Text(m.tier.emoji).font(.system(size: 64))
+            Text(m.tier.emoji).font(.nt(size: 64))
                 .scaleEffect(scale)
                 .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
                 .rotationEffect(.degrees(swing))

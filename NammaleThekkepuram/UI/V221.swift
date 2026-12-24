@@ -14,7 +14,7 @@ enum FirstMember {
 struct FirstPill: View {
     var size: CGFloat = 11
     var body: some View {
-        Text("🥇 1st").font(.system(size: size, weight: .bold)).foregroundColor(.white)
+        Text("🥇 1st").font(.nt(size: size, weight: .bold)).foregroundColor(.white)
             .padding(.horizontal, 8).padding(.vertical, 1).background(Capsule().fill(Color.indigo)).padding(.leading, 6)
     }
 }
@@ -22,10 +22,10 @@ struct FirstPill: View {
 struct FirstAchievementRow: View {
     var body: some View {
         HStack(spacing: 10) {
-            Text("🥇").font(.system(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color(argb: 0xFFFDD95E)))
+            Text("🥇").font(.nt(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color(argb: 0xFFFDD95E)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("1st").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
-                Text("First member of NAMMALE THEKKEPURAM").font(.system(size: 12)).foregroundColor(.muted)
+                Text("1st").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                Text("First member of NAMMALE THEKKEPURAM").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
     }
@@ -129,7 +129,7 @@ struct ReactionBar: View {
                     HStack(spacing: 2) {
                         ForEach(QUICK_RX, id: \.self) { e in
                             let k = rxKey(e)
-                            Text(e).font(.system(size: 24)).frame(width: 38, height: 38)
+                            Text(e).font(.nt(size: 24)).frame(width: 38, height: 38)
                                 .background(Circle().fill(mine == k ? Color.lavenderChip : Color.clear))
                                 .onTapGesture { bar = false; apply(mine == k ? nil : k) }
                         }
@@ -143,7 +143,7 @@ struct ReactionBar: View {
             }
             HStack(spacing: 6) {
                 let myEmoji: String? = mine.isEmpty ? nil : rxEmoji(mine)
-                Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.system(size: 12, weight: .semibold))
+                Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.nt(size: 12, weight: .semibold))
                     .foregroundColor(myEmoji != nil ? .indigo : .muted)
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(Capsule().fill(myEmoji != nil ? Color.lavenderChip : Color.clear))
@@ -152,13 +152,13 @@ struct ReactionBar: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(local.filter { $0.value > 0 }.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map { $0.key }, id: \.self) { k in
-                            Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.system(size: 12)).foregroundColor(.indigo)
+                            Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.nt(size: 12)).foregroundColor(.indigo)
                                 .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                                 .onTapGesture { apply(mine == k ? nil : k) }
                         }
                     }
                 }
-                Text("☺︎+").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                Text("☺︎+").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
                     .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                     .onTapGesture { bar.toggle() }
             }
@@ -244,9 +244,9 @@ struct HouseMatcher: View {
         VStack(alignment: .leading, spacing: 6) {
             if let s = HouseMatch.suggest(typed, houses) {
                 HStack(spacing: 0) {
-                    Text("Did you mean ").font(.system(size: 13)).foregroundColor(.muted)
-                    Text(s.name).font(.system(size: 13, weight: .bold)).foregroundColor(.indigo).onTapGesture { onPick(s.name) }
-                    Text("?").font(.system(size: 13)).foregroundColor(.muted)
+                    Text("Did you mean ").font(.nt(size: 13)).foregroundColor(.muted)
+                    Text(s.name).font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo).onTapGesture { onPick(s.name) }
+                    Text("?").font(.nt(size: 13)).foregroundColor(.muted)
                 }
             }
             let t = typed.trimmingCharacters(in: .whitespaces)
@@ -255,7 +255,7 @@ struct HouseMatcher: View {
             let chips = TharavadMatch.merge(TharavadMatch.match(typed, tharavads), pickable.map { $0.name })
             if !chips.isEmpty { MultiChipRow(options: chips, selected: []) { onPick($0) } }
             if !t.isEmpty {
-                Text("Find my house family").font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
+                Text("Find my house family").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
                     .onTapGesture { launch { family = await HouseMatch.members(t); showFamily = true } }
             }
         }
@@ -296,8 +296,8 @@ struct ForYouCard: View {
                 if l.isEmpty { Note("Matched alerts (jobs, blood, rooms, car lift, your house, your skills) will show here.") }
                 ForEach(Array(l.prefix(15))) { si in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(si.title).font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                        Text(si.body).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(si.title).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        Text(si.body).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(8)
                     .background(RoundedRectangle(cornerRadius: 12).fill(si.read ? Color.clear : Color.lavender))
@@ -418,9 +418,9 @@ struct HistoryScreen: View {
     var body: some View {
         Screen("History of Thekkepuram", onBack: { nav.back() }, subtitle: sectionSubtitle("history")) {
             GradientCard {
-                Text("Our Thekkepuram").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("Our Thekkepuram").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("The old Muslim quarter in the south of Kozhikode, around Kuttichira: centuries of trade with Arabia, grand tharavads, mosques and a culture we carry with us across the Emirates.")
-                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             // 2.3.0 (5) #62: headings only by default; tap a heading to expand its details
             CollapsibleCard("Timeline") {
@@ -430,7 +430,7 @@ struct HistoryScreen: View {
                 ForEach(HISTORY_LANDMARKS, id: \.0) { e in CollapsibleItem(title: e.0, detail: e.1) }
             }
             CollapsibleCard("Culture & traditions") {
-                ForEach(HISTORY_CULTURE, id: \.self) { Text("• " + $0).font(.system(size: 13)).foregroundColor(.ink) }
+                ForEach(HISTORY_CULTURE, id: \.self) { Text("• " + $0).font(.nt(size: 13)).foregroundColor(.ink) }
                 Note("Dates are approximate, from local tradition and published history. Elders, please add your memories below.")
             }
             NtCard {
@@ -440,13 +440,13 @@ struct HistoryScreen: View {
                     if l.isEmpty { Note("No memories yet. Be the first to share a story from Thekkepuram.") }
                     ForEach(l) { m in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(m.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                            Text(m.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                                 .onTapGesture { reading = m }   // 2.3.0 #55 full-screen reader
                             HStack {
                                 NameWithBadge(prefix: "— ", name: m.name + (m.year.isEmpty ? "" : " · " + m.year), uid: m.uid)
                                 Spacer()
                                 if m.uid == Graph.uid || session.state.isAdmin {
-                                    Text("Delete").font(.system(size: 12)).foregroundColor(.urgentRed)
+                                    Text("Delete").font(.nt(size: 12)).foregroundColor(.urgentRed)
                                         .onTapGesture { launch { try? await Graph.db.collection("history").document(m.id).delete(); await load() } }
                                 }
                             }
@@ -491,9 +491,9 @@ struct AdminSpamScreen: View {
                 if l.isEmpty { Empty("No flagged posts.") }
                 ForEach(l.sorted { $0.createdAt > $1.createdAt }) { p in
                     NtCard(onClick: { nav.go(.post(p.id)) }) {
-                        Text(p.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink)
-                        Text("⚠ " + p.spamReasons.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(.urgentRed)
-                        Text(p.posterName + " · " + p.status).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
+                        Text(p.spamReasons.joined(separator: " · ")).font(.nt(size: 12)).foregroundColor(.urgentRed)
+                        Text(p.posterName + " · " + p.status).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                 }
             } else { ProgressView().tint(.violet) }

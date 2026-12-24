@@ -40,7 +40,12 @@ enum NotifRoute {
         case "hajj", "umrah", "hajj_umrah": return "cat/hajj"   // 2.8.5
         case "carry", "carry_for_me": return "cat/carry"   // 2.8.5
         case "gems", "hidden_gems": return "cat/gems"   // 2.8.7
-        case "committee", "support", "announcement", "announcements": return "cat/committee"
+        case "committee": return "govt"   // 3.0.0: rule alerts are shown in UAE Govt; committee notes are private between admins
+        case "support": return "support"
+        case "announcement", "announcements": return "home"
+        case "freebies": return "cat/freebies"
+        case "member_picks": return "cat/member_picks"
+        case "senior_travel": return "cat/senior_travel"
         case "ladies", "ladiesdiscount", "ladies_discount", "ladies_only": return "ladies"
         case "school", "school_book", "school_uniform", "school_ride_request", "school_ride_offer",
              "school_tuition", "school_madrasa": return "school"
@@ -58,10 +63,12 @@ enum NotifRoute {
     static let known: Set<String> = [
         "home", "prayer", "emergency", "more", "cat", "post", "create", "myposts", "rate", "school", "ladies", "biz",
         "support", "invite", "feedback", "askai", "history", "tools", "diaries", "dua", "podcast", "ramadan",
-        "supermarket", "match", "group", "flyer", "sports", "card", "payments", "receipt", "settings", "notifications",
+        "supermarket", "match", "group", "flyer", "sports", "card", "settings", "notifications",
         "profile", "flights", "carpool", "volunteer", "govt", "walkers", "funtime", "fun", "saved", "blocked", "weather",
         "update",   // next update: update reminder opens the App Store
         "rules", "welcome", "event", "admin", "topmember", "aimod", "where2live",
+        "uaeguide", "zakat", "relatives", "jobs", "knowledge",
+        "cars", "committee", "categories", "find", "paste",   // 3.0.0
     ]
 
     static func normalizeRoute(_ route: String?) -> String? {

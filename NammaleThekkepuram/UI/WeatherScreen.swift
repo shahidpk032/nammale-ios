@@ -22,7 +22,7 @@ struct WeatherScreen: View {
                 ForEach(Weather.alerts(r)) { a in
                     NtCard(bg: Tint.pink.color.opacity(0.35)) {
                         TagChip(a.title, bg: .urgentRed, fg: .white)
-                        Text(a.text).font(.system(size: 14)).foregroundColor(.ink)
+                        Text(a.text).font(.nt(size: 14)).foregroundColor(.ink)
                     }
                 }
                 NtCard {
@@ -30,22 +30,22 @@ struct WeatherScreen: View {
                         TagChip(r.placeName)
                         Spacer()
                         Button { choosePlace = true } label: {
-                            Text("Change").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                            Text("Change").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
                         }.buttonStyle(.plain)
                     }
                     HStack(spacing: 12) {
-                        Text(emoji).font(.system(size: 40))
+                        Text(emoji).font(.nt(size: 40))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(Int(r.temp.rounded()))°C").font(.system(size: 28, weight: .bold)).foregroundColor(.ink)
-                            Text(words).font(.system(size: 14)).foregroundColor(.muted)
+                            Text("\(Int(r.temp.rounded()))°C").font(.nt(size: 28, weight: .bold)).foregroundColor(.ink)
+                            Text(words).font(.nt(size: 14)).foregroundColor(.muted)
                         }
                         Spacer()
                     }
                     Text("Feels like \(Int(r.feels.rounded()))°C · Humidity \(r.humidity)% · Wind \(Int(r.wind.rounded())) km/h")
-                        .font(.system(size: 13)).foregroundColor(.muted)
+                        .font(.nt(size: 13)).foregroundColor(.muted)
                     Text("UV \(Int(r.uv.rounded())) (\(Weather.uvWords(r.uv)))" + (r.visibility >= 0 ? " · Visibility \(visText(r.visibility))" : ""))
-                        .font(.system(size: 13)).foregroundColor(.muted)
-                    Text("✦ " + Weather.tip(r)).font(.system(size: 13)).foregroundColor(.indigo)
+                        .font(.nt(size: 13)).foregroundColor(.muted)
+                    Text(Weather.tip(r)).font(.nt(size: 13)).foregroundColor(.indigo)
                 }
                 if !r.hours.isEmpty {
                     NtCard {
@@ -54,10 +54,10 @@ struct WeatherScreen: View {
                             HStack(spacing: 14) {
                                 ForEach(r.hours, id: \.time) { h in
                                     VStack(spacing: 4) {
-                                        Text(Weather.hourOf(h.time)).font(.system(size: 12)).foregroundColor(.muted)
-                                        Text(Weather.describe(h.code).0).font(.system(size: 20))
-                                        Text("\(Int(h.temp.rounded()))°").font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
-                                        Text(h.rain >= 20 ? "\(h.rain)%" : " ").font(.system(size: 11)).foregroundColor(.violet)
+                                        Text(Weather.hourOf(h.time)).font(.nt(size: 12)).foregroundColor(.muted)
+                                        Text(Weather.describe(h.code).0).font(.nt(size: 20))
+                                        Text("\(Int(h.temp.rounded()))°").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+                                        Text(h.rain >= 20 ? "\(h.rain)%" : " ").font(.nt(size: 11)).foregroundColor(.violet)
                                     }
                                 }
                             }
@@ -69,10 +69,10 @@ struct WeatherScreen: View {
                     ForEach(r.days, id: \.date) { d in
                         let (e, w) = Weather.describe(d.code)
                         HStack(spacing: 8) {
-                            Text(dayName(d.date)).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
-                            Text("\(e) \(w)").font(.system(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(dayName(d.date)).font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(e) \(w)").font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(Int(d.max.rounded()))° / \(Int(d.min.rounded()))°" + (d.rain >= 30 ? " · \(d.rain)%" : ""))
-                                .font(.system(size: 13)).foregroundColor(.muted)
+                                .font(.nt(size: 13)).foregroundColor(.muted)
                         }
                     }
                 }
@@ -137,8 +137,8 @@ struct HomeWeatherPill: View {
         }()
         Button(action: onOpen) {
             HStack(spacing: 0) {
-                Text(emoji).font(.system(size: 14))
-                Text(label).font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                Text(emoji).font(.nt(size: 14))
+                Text(label).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)   // 2.2.2: full place name ("Dubai", "Abu Dhabi")
             }
             .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.white))

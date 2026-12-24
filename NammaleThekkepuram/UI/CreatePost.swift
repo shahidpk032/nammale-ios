@@ -46,6 +46,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     /// 2.0.5: true when the post went live at once (general post)
     @Published var published = false
     @Published var limitReached = false
+    @Published var logo: Data? = nil               // 3.0.0: the organiser's logo on a designed event card
+    @Published var cardPhoto: Data? = nil          // 3.0.0: picture behind the Photo and Split card styles
     @Published var adminExpiryChoice = "Default"   // 2.9.4 admin custom expiry on create
     @Published var adminExpiryMs: Int64? = nil
 
@@ -72,9 +74,34 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         if let id = editId { launch { await self.loadForEdit(id) } }
         else if catId == nil && !share { launch { await self.smartDefaults() } }   // 2.6.0 #101
         if editId == nil { V280Quiet.catChanged(self) }   // 2.8.0: rooms / rides start on the member's emirate
+        if editId == nil && !share, let w = Draft300.take() { applyMessage(w) }   // 3.0.0: a WhatsApp message read on the Paste page fills this new post
         // 2.8.2 build 24: share == true opens with what the share extension kept (text, photo, voice note), like Android
         if editId == nil && share { launch { await self.draftFromShare() } }
     }
+
+    /// 3.0.0: name, masjid, time, blood group, rent, phone ... found in a WhatsApp message, without internet. The member checks and can change all of it.
+    func applyMessage(_ w: WaMessage) {
+        let id = w.kind == "car" ? "classifieds" : w.kind
+        let c = Cat.postable.first { $0.rawValue == id } ?? cat
+        func put(_ k: String, _ v: String) { if !v.isBlank { x[k] = v } }
+        switch c {
+        case .demise:
+            put("deceasedName", w.f("name")); put("masjid", w.f("masjid")); put("prayerTime", w.f("time")); put("janazahLocation", w.f("map"))
+            if !w.f("phone").isBlank { for (k, v) in Family.split(w.f("phone"), "") { x[k] = v } }
+        case .blood: put("bloodGroup", w.f("bloodGroup")); put("hospital", w.f("hospital")); put("unitsNeeded", w.f("unitsNeeded"))
+        case .rooms: put("rent", w.f("price"))
+        default: break
+        }
+        if !catLocked { cat = c }
+        title = w.f("title").take(140).ifBlank(title)
+        details = w.text.ifBlank(details)
+        if !w.f("emirate").isBlank { emirate = w.f("emirate") }
+        // the number in the message is the contact, except on Demise News (it is the family's) and when it is not a UAE mobile
+        if c != .demise && PhoneRules295.isUaeMobile(w.f("phone")) { phone = w.f("phone") }
+    }
+
+    /// 3.0.0: new events start with a designed card; a picture chosen or shared by the organiser, and older events, use their own picture.
+    var cardKind300: String { f("cardKind").ifBlank(editId == nil && photo == nil ? "design" : "upload") }
 
     /// 2.6.0 #101 smart defaults (no AI call, no new UI): a new post opened without a category starts on the category this
     /// member posts most often, and the area of their latest post. Only fills what the member has not touched yet.
@@ -85,7 +112,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         for p in mine where Cat.postable.contains(p.cat) { counts[p.cat, default: 0] += 1 }
         let top = counts.max { $0.value < $1.value }?.key
         let lastArea = mine.first { !$0.area.isBlank }?.area ?? ""
-        if aiDraft || !title.isBlank || !details.isBlank { return }
+        if aiDraft || !title.isBlank || !details.isBlank { return }   // also when a pasted message filled the form
         if cat == .help, let t = top { cat = t }
         if area.isBlank { area = lastArea }
     }
@@ -100,11 +127,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         if let m = p.x["moneyHelp"] as? Bool { strings["moneyHelp"] = m ? "yes" : "no" }
         if p.cat == .events { strings["askFood"] = (p.x["askFood"] as? Bool) == false ? "no" : "yes" }   // 2.3.2 #77
-        if p.cat == .events {   // 2.4.0 #83
-            strings["collectFee"] = (p.x["collectFee"] as? Bool) == true ? "yes" : "no"
-            let fee = (p.x["feeAmount"] as? NSNumber)?.doubleValue ?? 0
-            strings["feeAmount"] = fee > 0 ? Pay.num(fee) : ""
-            if let k = p.x["kidsFreeUnder"] as? NSNumber { strings["kidsFreeUnder"] = "\(k.intValue)" }   // 2.4.1 #84
+        if p.cat == .events {
+            // 3.0.0: the parts of a designed card, so it can be changed later
+            if p.xs("cardKind") == "design" { logo = await Graph.posts.photoBytes(p.id + "_logo"); cardPhoto = await Graph.posts.photoBytes(p.id + "_bg") }
         }
         let timing = p.x.sub("timing")
         strings["kind"] = timing.str("kind"); strings["time"] = timing.str("time"); strings["days"] = timing.str("days")
@@ -127,6 +152,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         guard let s = ShareStore.take() else { return }
         aiBusy = true; aiMessage = nil
         details = s.text.take(4000)
+        if !s.text.isBlank { applyMessage(WaReader.read(s.text)) }   // 3.0.0: filled at once on the phone; the AI draft below then improves it
         if let img = s.image { setPhoto(img) }
         applyOutcome(await AI.draftFromShare(text: s.text, jpeg: photo ?? s.image, audio: s.audio, audioMime: s.audioMime),
                      keepText: s.text, voice: s.audio != nil)
@@ -258,10 +284,6 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         if cat == .events && parseDate(f("eventDate")) == nil { return "Enter the event date as YYYY-MM-DD" }
         if cat == .events, let err = EventReminderLogic.validateRegistrationLastDate(f("registrationLastDate"), eventDate: f("eventDate")) { return err }
-        if cat == .events && f("collectFee") == "yes" {   // 2.4.0 #83
-            let fee = Double(f("feeAmount").trimmed)
-            if fee == nil || fee! <= 0 || fee! > 100000 { return "Enter the amount per person in AED" }
-        }
         if cat == .ladiesDiscount && (f("shop").isBlank || f("offer").isBlank) { return "Enter the shop and the offer" }
         if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Enter the validity date as YYYY-MM-DD" }
         if cat == .schoolUniform && (f("school").isBlank || f("size").isBlank) { return "Enter the school and the size" }
@@ -309,7 +331,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     private func categoryFields() -> Doc {
         let keys: [String]
         switch cat {
-        case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded"]
+        case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded", "neededBy"]
         case .rooms: keys = ["rent", "roomType"]
         case .jobs: keys = f("jobType") == JobsLogic.seeker ? ["role", "experience", "profession"] : ["role", "company", "profession"]   // 2.8.4
         case .events: keys = ["eventDate", "registrationLastDate", "venue"]
@@ -336,6 +358,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         for k in keys { let v = f(k).trimmed; if !v.isBlank { m[k] = v.take(200) } }
         if cat.isCarpool && m["carpoolFor"] == nil { m["carpoolFor"] = "work" }
         if cat == .hajj && m["tripType"] == nil { m["tripType"] = "Umrah" }   // 2.8.5 chip defaults
+        if cat == .memberPicks && m["pickCategory"] == nil { m["pickCategory"] = "Doctors" }   // 3.0.0: the chip shown as chosen on the form
+        if cat == .seniorTravel && m["direction"] == nil { m["direction"] = TravelLogic.CARRY_DIRECTIONS[0] }
         if cat == .carry && m["direction"] == nil { m["direction"] = TravelLogic.CARRY_DIRECTIONS[0] }
         if (cat == .schoolTuition || cat == .schoolMadrasa) && m["mode"] == nil { m["mode"] = "offer" }
         if cat == .demise {
@@ -363,12 +387,12 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
         if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(details) \(f("descriptionMl"))") }
         if cat == .events { m["askFood"] = f("askFood") != "no" }   // 2.3.2 #77
-        if cat == .events {   // 2.4.0 #83: collect money from attendees (cash, recorded in the app)
-            let fee = Double(f("feeAmount").trimmed).flatMap { $0 > 0 && $0 <= 100000 ? $0 : nil }
-            let on = f("collectFee") == "yes" && fee != nil
-            m["collectFee"] = on
-            m["feeAmount"] = on ? fee! : 0.0
-            if on { m["kidsFreeUnder"] = NSNumber(value: Int64(min(max(Int(f("kidsFreeUnder").trimmed) ?? V241.defaultFreeUnder, 0), 17))) }   // 2.4.1 #84
+        if cat == .events {
+            // 3.0.0: the app no longer collects money for events (also switches it off when an older event is edited)
+            if existing?.collectsFee == true { m["collectFee"] = false; m["feeAmount"] = 0.0 }
+            m["cardKind"] = cardKind300
+            m["cardDesign"] = f("cardDesign").take(80)
+            m["cardOrg"] = f("cardOrg").trimmed.take(60)
         }
         return m
     }
@@ -448,8 +472,27 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 // 2.0.5: general posts go live at once; important ones wait for FCB Dubai
                 let live = self.editId == nil ? Graph.posts.publishesInstantly(post)
                     : self.existing?.status == "approved" && Graph.posts.publishesInstantly(post)
-                if self.editId == nil { _ = try await Graph.posts.create(post, photo: self.photo); PostLimit290.recordLocalPost(uid: Graph.uid ?? "") }
-                else { try await Graph.posts.update(post, photo: self.photo, before: self.existing, removePhoto: self.removePhoto) }
+                // 3.0.0: a designed event card is drawn on the phone and saved as the post's photo, so every app version shows it
+                let designed = self.cat == .events && (x["cardKind"] as? String) == "design"
+                var picture = self.photo
+                if designed {
+                    let card = EventCardPainter.draw(EventCardPainter.data(title: title, x: self.x), logo: self.logo.flatMap { UIImage(data: $0) }, photo: self.cardPhoto.flatMap { UIImage(data: $0) })
+                    picture = EventCardPainter.jpeg(card) ?? self.photo
+                }
+                let savedId: String
+                if let id = self.editId {
+                    try await Graph.posts.update(post, photo: picture, before: self.existing, removePhoto: self.removePhoto && !designed)
+                    savedId = id
+                } else {
+                    savedId = try await Graph.posts.create(post, photo: picture)
+                    PostLimit290.recordLocalPost(uid: Graph.uid ?? "")
+                }
+                // the logo and background are kept so the card can be changed later; the card itself is already saved
+                if designed {
+                    let owner = self.existing?.posterUid
+                    if let l = self.logo { try? await Graph.posts.saveExtra(savedId, "logo", l, owner: owner) }
+                    if let b = self.cardPhoto { try? await Graph.posts.saveExtra(savedId, "bg", b, owner: owner) }
+                }
                 self.busy = false; self.published = live; self.done = true
             } catch {
                 self.busy = false; self.error = "Could not send the post: \(error.localizedDescription)"
@@ -502,21 +545,50 @@ struct CreatePostScreen: View {
                      secondaryButton: .default(Text("Post anyway"), action: { vm.dupOf = did; vm.submit() }))
     }
 
+    private var photoCard: some View {
+        NtCard {
+            Text("Photo (optional)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
+            if let photo = vm.photo {
+                if let img = UIImage(data: photo) {
+                    Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(maxHeight: 200).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                Note("\(photo.count / 1024) KB after compression")
+            } else if let e = vm.existing, e.inlinePhoto || !e.photoUrl.isBlank, !vm.removePhoto {
+                PostPhoto(p: e, height: 200)
+                Note("Current photo. Keep it, choose a new one to replace it, or remove it.")
+                Pill(text: "Remove photo", filled: false, expand: true) { vm.removePhoto = true }
+            } else if vm.removePhoto {
+                Note("The current photo will be removed when you save.")
+            }
+            HStack(spacing: 10) {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Text(vm.photo == nil ? "Choose photo" : "Change photo").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 40)
+                        .background(Capsule().fill(Color.lavenderChip))
+                }
+                if vm.photo != nil { Pill(text: "Remove", filled: false, expand: true) { vm.photo = nil } }
+            }
+        }
+    }
+
     var body: some View {
         let cat = vm.cat
         Screen(vm.editId != nil ? "Edit post" : share ? "Review AI draft" : "Create post", onBack: { nav.back() }) {
             if vm.loading {
                 ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
             } else {
+                // 3.0.0: read a WhatsApp message
+                if vm.editId == nil && !vm.catLocked { Pill(text: "Paste a WhatsApp message", filled: false, expand: true) { nav.swap("paste") } }
                 // ---- AI helper: Malayalam voice ----
                 if vm.editId == nil && session.state.config.aiEnabled {
                     NtCard {
                         HStack(spacing: 10) {
-                            if vm.recording { Pill(text: "■  Stop", filled: true, expand: true) { vm.stopRecording() } }
-                            else { Pill(text: "🎤  Speak in Malayalam", filled: false, enabled: !vm.aiBusy, expand: true) { vm.toggleRecording() } }
+                            if vm.recording { Pill(text: "Stop recording", filled: true, expand: true) { vm.stopRecording() } }
+                            else { Pill(text: "Speak in Malayalam", filled: false, enabled: !vm.aiBusy, expand: true) { vm.toggleRecording() } }
                             if vm.aiBusy { ProgressView().tint(.violet) }
                         }
-                        if let m = vm.aiMessage { Text(m).font(.system(size: 13)).foregroundColor(vm.aiDraft ? .indigo : .muted) }
+                        if let m = vm.aiMessage { Text(m).font(.nt(size: 13)).foregroundColor(vm.aiDraft ? .indigo : .muted) }
                         Note(S.aiFreeTierNote)
                     }
                 }
@@ -529,7 +601,7 @@ struct CreatePostScreen: View {
                 }
                 NtCard {
                     if !vm.catLocked {
-                        let options = Cat.postable + (session.state.isAdmin ? [Cat.committee, .support] : [])
+                        let options = Cat.postable + (session.state.isAdmin ? [Cat.support] : [])   // 3.0.0: committee notes are written on the Committee page
                         Dropdown(label: "Category", value: cat.label, options: options.map { $0.label }) { l in
                             if let c = options.first(where: { $0.label == l }) { vm.cat = c; vm.quiet.insert("cat"); V280Quiet.catChanged(vm) }
                         }
@@ -544,9 +616,9 @@ struct CreatePostScreen: View {
                     Field("Details (English or Malayalam)", Binding(get: { vm.details }, set: { vm.details = String($0.prefix(4000)); V280Quiet.fill(vm) }),
                           singleLine: false, minLines: 3)
                     // 2.2.2 #35: Improve with AI (New Post + Edit Post)
-                    Pill(text: vm.improving ? "Improving…" : "✨ Improve with AI", filled: false, enabled: !vm.improving, expand: true) { vm.improve() }
+                    Pill(text: vm.improving ? "Improving…" : "Improve with AI", filled: false, enabled: !vm.improving, expand: true) { vm.improve() }
                     if cat == .help {
-                        Text("Does this involve money or charity?").font(.system(size: 13)).foregroundColor(.muted)
+                        Text("Does this involve money or charity?").font(.nt(size: 13)).foregroundColor(.muted)
                         ChipRow(options: ["No", "Yes"], selected: vm.f("moneyHelp") == "yes" ? "Yes" : "No") { v in
                             vm.setX("moneyHelp", v == "Yes" ? "yes" : "no")
                         }
@@ -561,7 +633,7 @@ struct CreatePostScreen: View {
                 // 2.0.4: emergency (urgent) alerts can be sent by FCB Dubai admins only (also enforced by firestore.rules)
                 if cat != .demise && session.state.isAdmin {
                     NtCard {
-                        Text("Priority").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                        Text("Priority").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                         ChipRow(options: ["Normal", "High priority (urgent)"], selected: vm.urgent ? "High priority (urgent)" : "Normal") { v in
                             vm.urgent = v != "Normal"
                         }
@@ -575,32 +647,9 @@ struct CreatePostScreen: View {
                     }
                 }
 
-                NtCard {
-                    Text("Photo (optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
-                    if let photo = vm.photo {
-                        if let img = UIImage(data: photo) {
-                            Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(maxHeight: 200).clipped()
-                                .clipShape(RoundedRectangle(cornerRadius: 14))
-                        }
-                        Note("\(photo.count / 1024) KB after compression")
-                    } else if let e = vm.existing, e.inlinePhoto || !e.photoUrl.isBlank, !vm.removePhoto {
-                        PostPhoto(p: e, height: 200)
-                        Note("Current photo. Keep it, choose a new one to replace it, or remove it.")
-                        Pill(text: "Remove photo", filled: false, expand: true) { vm.removePhoto = true }
-                    } else if vm.removePhoto {
-                        Note("The current photo will be removed when you save.")
-                    }
-                    HStack(spacing: 10) {
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Text(vm.photo == nil ? "Choose photo" : "Change photo").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                                .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 40)
-                                .background(Capsule().fill(Color.lavenderChip))
-                        }
-                        if vm.photo != nil { Pill(text: "Remove", filled: false, expand: true) { vm.photo = nil } }
-                    }
-                }
+                if cat == .events { EventCardMaker300(vm: vm) } else { photoCard }   // 3.0.0
 
-                if let e = vm.error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+                if let e = vm.error { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
                 let goesLive = Graph.posts.publishesInstantly(Post(category: cat.rawValue,
                     priority: ((vm.urgent && session.state.isAdmin) || cat == .demise) ? "urgent" : "normal",
                     x: cat == .help ? ["moneyHelp": vm.f("moneyHelp") == "yes" || Approval.mentionsMoney("\(vm.title) \(vm.details)")] : [:]))
@@ -652,16 +701,20 @@ private struct CategoryFields: View {
     var body: some View {
         switch cat {
         case .blood:
-            Dropdown(label: "Blood group needed", value: vm.f("bloodGroup"), options: BLOOD_GROUPS) { vm.setX("bloodGroup", $0) }
+            Text("Blood group needed").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: BLOOD_GROUPS, selected: vm.f("bloodGroup").isBlank ? nil : vm.f("bloodGroup")) { vm.setX("bloodGroup", $0) }
+            Note(BLOOD_DONORS_FOR[vm.f("bloodGroup")].map { "Donors who can help: " + $0.joined(separator: ", ") } ?? "Choose the patient's blood group.")
             F("hospital", "Hospital")
             F("unitsNeeded", "Units needed", .numberPad)
+            F("neededBy", "Needed by (e.g. Tomorrow 8:00 AM)")
+            Note("The hospital blood bank always confirms the match before any donation. In immediate danger, call 998 first.")
         case .rooms:
             Dropdown(label: "Room type", value: vm.f("roomType"), options: ROOM_TYPES) { vm.setX("roomType", $0) }
             F("rent", "Rent (AED per month)", .numberPad)
         case .jobs:
             // 2.8.4: profession / industry chips (the profile Skills list, existing ChipRow); matching members with "Looking for Job" on get an alert
             let seeker = vm.f("jobType") == JobsLogic.seeker
-            Text(seeker ? "Your profession / industry" : "Profession / industry").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            Text(seeker ? "Your profession / industry" : "Profession / industry").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: SKILL_SUGGESTIONS, selected: vm.f("profession").isBlank ? nil : vm.f("profession")) { v in
                 vm.setX("profession", vm.f("profession") == v ? "" : v)
             }
@@ -679,26 +732,18 @@ private struct CategoryFields: View {
             F("registrationLastDate", "Last date to register (YYYY-MM-DD, optional)")
             F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
-            Text("Ask attendees about food?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            Text("Ask attendees about food?").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["Yes", "No"], selected: vm.f("askFood") == "no" ? "No" : "Yes") { v in
                 vm.setX("askFood", v == "No" ? "no" : "yes")
             }
-            // 2.4.0 #83: same ChipRow as the food question; Yes asks for the amount per person (cash, recorded with the Member Card QR)
-            Text("Collect money from attendees?").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
-            ChipRow(options: ["Yes", "No"], selected: vm.f("collectFee") == "yes" ? "Yes" : "No") { v in
-                vm.setX("collectFee", v == "Yes" ? "yes" : "no")
-                if v == "Yes" && vm.f("kidsFreeUnder").isBlank { vm.setX("kidsFreeUnder", "\(V241.defaultFreeUnder)") }   // 2.4.1 #84 default 5
-            }
-            if vm.f("collectFee") == "yes" { F("feeAmount", "Amount per person (AED)", .decimalPad) }
-            if vm.f("collectFee") == "yes" { F("kidsFreeUnder", "Kids under this age are free (years)", .numberPad) }   // 2.4.1 #84
         case .demise:
-            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo)
+            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.indigo)
             F("deceasedName", "Name of the deceased")
             F("masjid", "Masjid (optional)")
             F("prayerTime", "Janaza prayer time (optional, e.g. Today after Asr, 3:45 PM)")
             F("janazahLocation", "Masjid location or Maps link (optional)")
             // 2.0.4: the relative's WhatsApp number with a country picker (UAE, India, Saudi or any country)
-            Text("Relative's WhatsApp number (for condolences, optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Relative's WhatsApp number (for condolences, optional)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             let country = COUNTRIES.first { $0.dial == vm.f("familyCountry") && !$0.dial.isEmpty } ?? COUNTRIES[COUNTRIES.count - 1]
             Dropdown(label: "Country", value: countryLabel(country), options: COUNTRIES.map(countryLabel)) { label in
                 if let c = COUNTRIES.first(where: { countryLabel($0) == label }) { vm.setX("familyCountry", c.dial) }
@@ -731,7 +776,7 @@ private struct CategoryFields: View {
             LocationPicker(label: "School location", value: vm.schoolPin) { vm.schoolPin = $0 }
             if offer { F("routeArea", "Route / area you drive through") } else { F("homeArea", "Home area") }
             LocationPicker(label: "Home location (used only for matching)", value: vm.homePin) { vm.homePin = $0 }
-            Text("Timing").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Timing").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["pickup", "drop", "both"], selected: vm.f("kind").ifBlank("both")) { vm.setX("kind", $0) }
             F("time", "Time, 24 hour (e.g. 07:15)")
             F("days", "Days (e.g. Mon to Fri)")
@@ -755,7 +800,7 @@ private struct CategoryFields: View {
             F("canCarry", "What you can carry (small parcels, documents…)")
             Note("Free help only, no payments. Members contact you on WhatsApp. This post stays inside Carry for me (not on Home) and disappears on your travel date.")
         case .memberPicks:   // 2.9.4 Member Picks (30d expiry, hidden from Home)
-            Text("Category").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            Text("Category").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(MEMBER_PICK_TAGS, id: \.self) { tag in
@@ -764,7 +809,7 @@ private struct CategoryFields: View {
                 }
             }
             if vm.f("pickCategory") == "Other" { F("pickCategory", "Custom category (e.g. Baker, Plumber, Lawyer)") }
-            Note("Recommend any trusted service, shop, doctor or place in the UAE. Stays live for 30 days inside Help & Volunteer > Member Picks.")
+            Note("Recommend any trusted service, shop, doctor or place in the UAE. Stays live for 30 days inside Help & Blood > Member Picks.")
         case .seniorTravel:   // 2.9.4 Senior Travel (expires on travel date, hidden from Home)
             ChipRow(options: TravelLogic.CARRY_DIRECTIONS, selected: vm.f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) { vm.setX("direction", $0) }
             F("flightNumber", "Airline & flight number (e.g. Air India Express IX 344)")
@@ -773,14 +818,14 @@ private struct CategoryFields: View {
             Note("Find a fellow member on the same flight to assist elderly parents or first-time travellers. Disappears automatically on the travel date.")
         case .freebies:   // 2.9.4 Freebies optional end date
             F("eventDate", "End date (YYYY-MM-DD, optional)")
-            Note("Free items, giveaways or free events. Stays inside Market > Freebies (not on Home).")
+            Note("Free items, giveaways or free events. Stays inside Classifieds > Freebies (not on Home).")
         case .gems:   // 2.8.7 Hidden Gems: title = place name, description = what is there; photo optional
             F("price", "Entry price or ticket (e.g. AED 25, or Free)")
             F("mapsUrl", "Google Maps link (optional)")
             Note("Share a real place you visited. An admin checks it first. It stays inside Fun & Fitness > Hidden Gems (not on Home) for a year.")
         case .carpoolOffer, .carpoolRequest:
             let offer = cat == .carpoolOffer
-            Text(offer ? "Offer a ride" : "Anyone going my way?").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text(offer ? "Offer a ride" : "Anyone going my way?").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["Work", "School"], selected: vm.f("carpoolFor") == "school" ? "School" : "Work") { vm.setX("carpoolFor", $0.lowercased()) }
             F("carpoolFrom", "From (area or landmark)")
             F("carpoolTo", "To (area, office or school)")
@@ -843,10 +888,10 @@ struct LocationPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text(label).font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             if let v = value {
                 HStack {
-                    Text(String(format: "📍 %.5f, %.5f", v.lat, v.lng)).font(.system(size: 14)).foregroundColor(.ink)
+                    Text(String(format: "%.5f, %.5f", v.lat, v.lng)).font(.nt(size: 14)).foregroundColor(.ink)
                     Spacer()
                     Pill(text: "Clear", filled: false) { onChange(nil) }
                 }
@@ -901,7 +946,7 @@ private struct CreatePostAdminExpiryCard: View {
     @ObservedObject var vm: CreatePostModel
     var body: some View {
         NtCard {
-            Text("Post duration (Admin)").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            Text("Post duration (Admin)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(["Default", "2 days", "5 days", "10 days", "30 days", "Pick date", "No expiry"], id: \.self) { ch in
@@ -935,7 +980,7 @@ private struct CreatePostAdminExpiryCard: View {
                     ),
                     in: Date().addingTimeInterval(3600)...,
                     displayedComponents: .date
-                ).font(.system(size: 13))
+                ).font(.nt(size: 13))
             }
         }
     }

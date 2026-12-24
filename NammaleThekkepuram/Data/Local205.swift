@@ -13,7 +13,10 @@ final class Local205 {
 
     // ---- unread badges + "New since your last visit" ----
     func lastOpened(_ tab: String) -> Int64 { let v = l("open_\(tab)"); return v == 0 ? firstRun : v }
-    func markOpened(_ tab: String) { sp.set(NSNumber(value: nowMs()), forKey: "open_\(tab)") }
+    func markOpened(_ tab: String) {
+        sp.set(NSNumber(value: nowMs()), forKey: "open_\(tab)")
+        Task { @MainActor in Feed300.shared.recount() }   // 3.0.0: the red dots and counts follow at once
+    }
 
     // ---- quiet hours (minutes after midnight, device time) ----
     var quietOn: Bool { get { sp.bool(forKey: "quietOn") } set { sp.set(newValue, forKey: "quietOn") } }

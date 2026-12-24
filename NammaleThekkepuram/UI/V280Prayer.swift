@@ -55,15 +55,15 @@ struct V280NearbyMasjids: View {
             if loading {
                 ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(8)
             } else if items.isEmpty {
-                Text("No masjids found nearby right now.").font(.system(size: 14)).foregroundColor(.muted)
+                Text("No masjids found nearby right now.").font(.nt(size: 14)).foregroundColor(.muted)
             } else {
                 ForEach(items.indices, id: \.self) { i in
                     let it = items[i]
                     Button { chooser = V280MapChoice(item: it.0) } label: {   // 16 Dec 11:21: choose Google Maps, Waze or Apple Maps
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(it.0.name ?? "Masjid").font(.system(size: 15)).foregroundColor(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                                Text(String(format: "%.1f km", it.1)).font(.system(size: 12)).foregroundColor(.muted)
+                                Text(it.0.name ?? "Masjid").font(.nt(size: 15)).foregroundColor(.ink).lineLimit(2).multilineTextAlignment(.leading)
+                                Text(String(format: "%.1f km", it.1)).font(.nt(size: 12)).foregroundColor(.muted)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").foregroundColor(.muted)

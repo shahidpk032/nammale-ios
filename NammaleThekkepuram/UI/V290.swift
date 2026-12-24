@@ -14,16 +14,16 @@ struct SulaimaniHalwaOverlay: View {
             GeometryReader { g in
                 ForEach(0..<items.count, id: \.self) { i in
                     let x = g.size.width * (0.12 + Double(i % 4) * 0.24 + (i >= 4 ? 0.06 : 0))
-                    Text(items[i]).font(.system(size: 26))
+                    Text(items[i]).font(.nt(size: 26))
                         .position(x: x, y: fall ? g.size.height + 30 : -40 - CGFloat(i * 28))
                         .animation(.linear(duration: 2.5).delay(Double(i) * 0.08), value: fall)
                 }
             }.allowsHitTesting(false)
             NtCard {
                 VStack(spacing: 6) {
-                    Text("☕  🍬").font(.system(size: 24))
+                    Text("☕  🍬").font(.nt(size: 24))
                     Text("Kozhikode to UAE — Nammale Thekkepuram!")
-                        .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                        .font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
                         .multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity)
             }.padding(.horizontal, 24)
@@ -43,15 +43,15 @@ struct DxbToCcjPlaneBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("DXB").font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+                Text("DXB").font(.nt(size: 12, weight: .bold)).foregroundColor(.white)
                 GeometryReader { g in
-                    Text("✈️").font(.system(size: 15))
+                    Text("✈️").font(.nt(size: 15))
                         .offset(x: flown ? max(0, g.size.width - 24) : 0)
                         .animation(.linear(duration: 2.1), value: flown)
                 }.frame(height: 18)
-                Text("CCJ · 2,670 km").font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+                Text("CCJ · 2,670 km").font(.nt(size: 12, weight: .bold)).foregroundColor(.white)
             }
-            Text("Next trip home soon, InshaAllah.").font(.system(size: 12)).foregroundColor(.white.opacity(0.92))
+            Text("Next trip home soon, InshaAllah.").font(.nt(size: 12)).foregroundColor(.white.opacity(0.92))
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(LinearGradient(colors: [.indigo, .violet], startPoint: .leading, endPoint: .trailing))
@@ -73,10 +73,10 @@ struct HeritageMemoryCard: View {
         NtCard {
             HStack(spacing: 6) {
                 TagChip("Heritage", bg: Color(argb: 0xFFFDD95E).opacity(0.45))
-                Text("Old Kuttichira & Thekkepuram").font(.system(size: 14, weight: .bold)).foregroundColor(.indigo)
+                Text("Old Kuttichira & Thekkepuram").font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo)
             }
             Text(SurprisesLogic290.heritageFact(for: query, seed: seed))
-                .font(.system(size: 13)).foregroundColor(.ink)
+                .font(.nt(size: 13)).foregroundColor(.ink)
         }
     }
 }
@@ -87,8 +87,8 @@ struct AdaptiveTipCard: View {
     var body: some View {
         NtCard {
             TagChip(tip.tag, bg: .lavenderChip)
-            Text(tip.title).font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
-            Text(tip.body).font(.system(size: 13)).foregroundColor(.ink)
+            Text(tip.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+            Text(tip.body).font(.nt(size: 13)).foregroundColor(.ink)
         }
     }
 }
@@ -108,8 +108,8 @@ struct Where2LiveEntryCard: View {
                         .foregroundColor(Color(argb: 0xFF20025A))
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Where to Live UAE").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
-                    Text("Find affordable UAE areas by salary & rent").font(.system(size: 12)).foregroundColor(.muted).lineLimit(2)
+                    Text("Where to Live UAE").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                    Text("Find affordable UAE areas by salary & rent").font(.nt(size: 12)).foregroundColor(.muted).lineLimit(2)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.muted)
@@ -131,7 +131,7 @@ struct Where2LiveScreen: View {
                 }) {
                     Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.indigo).frame(width: 48, height: 48)
                 }.accessibilityLabel("Back")
-                Text("Where to Live UAE").font(.system(size: 19, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
+                Text("Where to Live UAE").font(.nt(size: 19, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
                 Spacer()
             }
             .padding(.horizontal, 8)
@@ -188,8 +188,8 @@ struct MemberPickRecommendRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(count == 1 ? "👍 Recommended by 1 member" : (count > 1 ? "👍 Recommended by \(count) members" : "👍 Be the first to recommend"))
-                .font(.system(size: 12, weight: .semibold))
+            Text(count == 1 ? "Recommended by 1 member" : (count > 1 ? "Recommended by \(count) members" : "Be the first to recommend"))
+                .font(.nt(size: 12, weight: .semibold))
                 .foregroundColor(.indigo)
                 .lineLimit(1)
             Spacer(minLength: 4)
@@ -199,8 +199,8 @@ struct MemberPickRecommendRow: View {
                 count = max(0, count + (next ? 1 : -1))
                 Task { try? await Reactions.set(p, next ? "like" : nil) }
             }) {
-                Text(mine ? "✓ Recommended" : "👍 Recommend")
-                    .font(.system(size: 12, weight: .semibold))
+                Text(mine ? "Recommended" : "Recommend")
+                    .font(.nt(size: 12, weight: .semibold))
                     .foregroundColor(mine ? .white : .indigo)
                     .lineLimit(1)
                     .padding(.horizontal, 11)
@@ -232,9 +232,9 @@ struct JanazahDetailsBlock: View {
     var body: some View {
         if p.cat == .demise && (hasDetails || canEdit) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("🕌 Janazah Prayer").font(.system(size: 14, weight: .bold)).foregroundColor(.indigo)
-                if !time.isBlank { Text("Time: \(time)").font(.system(size: 13, weight: .medium)).foregroundColor(.ink) }
-                if !masjid.isBlank { Text("Masjid: \(masjid)").font(.system(size: 13)).foregroundColor(.ink) }
+                Text("Janazah Prayer").font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo)
+                if !time.isBlank { Text("Time: \(time)").font(.nt(size: 13, weight: .medium)).foregroundColor(.ink) }
+                if !masjid.isBlank { Text("Masjid: \(masjid)").font(.nt(size: 13)).foregroundColor(.ink) }
                 if !loc.isBlank {
                     Pill(text: "Open Masjid Location", icon: "mappin.and.ellipse", filled: false, expand: true) {
                         if (loc.lowercased().hasPrefix("http://") || loc.lowercased().hasPrefix("https://")), let u = URL(string: loc) {
@@ -245,7 +245,7 @@ struct JanazahDetailsBlock: View {
                         }
                     }
                 } else if !hasDetails {
-                    Text("Janazah prayer details will be updated here once confirmed.").font(.system(size: 12)).foregroundColor(.muted)
+                    Text("Janazah prayer details will be updated here once confirmed.").font(.nt(size: 12)).foregroundColor(.muted)
                 }
                 if canEdit {
                     Pill(text: hasDetails ? "Update Janazah Details" : "Add Janazah Details", filled: true, expand: true) {

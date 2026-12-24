@@ -169,9 +169,9 @@ struct HomeFeedCard: View {
                     HStack(spacing: 6) {
                         TagChip(r.label, bg: r.tint.color.opacity(0.45))
                         Spacer()
-                        Text(timeAgo(r.at)).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(timeAgo(r.at)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
-                    Text(r.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                    Text(r.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                 }
                 if let t = thumb {
                     Image(uiImage: t).resizable().scaledToFill().frame(width: 56, height: 56)

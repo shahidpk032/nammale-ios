@@ -280,7 +280,7 @@ enum Cat: String, CaseIterable, Identifiable {
     static func of(_ id: String?) -> Cat { Cat(rawValue: id ?? "") ?? .help }
 
     /// Categories a member can pick on the general Create Post screen.
-    static let postable: [Cat] = [.help, .rooms,   // 2.7.0 #110: Blood removed from the choices
+    static let postable: [Cat] = [.help, .blood, .rooms,   // 3.0.0: Blood is back (Emergency and Help & Blood)
                                    .jobs, .businesses, .events, .demise, .classifieds, .news, .innovation,
                                   .carpoolOffer, .carpoolRequest, .hajj, .carry, .freebies, .memberPicks, .seniorTravel]   // 2.8.5, 2.9.0, 2.9.4
 }

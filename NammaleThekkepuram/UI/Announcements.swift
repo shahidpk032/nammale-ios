@@ -108,7 +108,7 @@ struct AdminAnnounceFab: View {
             Button { open = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "megaphone.fill").font(.system(size: 15, weight: .semibold))
-                    Text("Announce").font(.system(size: 12, weight: .semibold))
+                    Text("Announce").font(.nt(size: 12, weight: .semibold))
                 }
                 .foregroundColor(.white).padding(.horizontal, 16).frame(height: 46)
                 .background(RoundedRectangle(cornerRadius: 13).fill(Color.indigo))
@@ -141,7 +141,7 @@ struct AnnouncementSheet: View {
                 if mode == "Poll" {
                     PollFormFields(question: $question, options: $options, endsAt: $endsAt)
                     ChipRow(options: ["Notify all members", "No notification"], selected: notifyAll ? "Notify all members" : "No notification") { notifyAll = $0 == "Notify all members" }
-                    if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+                    if let e = error { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
                     Note("The poll is pinned at the top of Home until it ends. Each member votes once and then sees the results.")
                     PrimaryButton("Post", enabled: !busy, busy: busy) {
                         let end = Int64(endsAt.timeIntervalSince1970 * 1000)
@@ -162,7 +162,7 @@ struct AnnouncementSheet: View {
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(AnnouncementLogic.titleMax)) }))
                 Field("Announcement", Binding(get: { text }, set: { text = String($0.prefix(AnnouncementLogic.bodyMax)) }), singleLine: false, minLines: 4)
                 Field("Link (optional)", Binding(get: { link }, set: { link = String($0.prefix(AnnouncementLogic.linkMax)) }), keyboard: .URL)
-                if let e = error { Text(e).font(.system(size: 13)).foregroundColor(.urgentRed) }
+                if let e = error { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
                 Note("Every member gets a notification, and the announcement is pinned at the top of Home.")
                 PrimaryButton("Post", enabled: !busy, busy: busy) {
                     if let e = AnnouncementLogic.validate(title: title, body: text, link: link) { error = e; return }
@@ -195,7 +195,7 @@ struct AnnouncementCard: View {
                 Image(systemName: "megaphone.fill").font(.system(size: 14)).foregroundColor(.indigo).accessibilityLabel("Announcement")
                 TagChip("Announcement")
                 Spacer()
-                Text(timeAgo(a.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                 if session.state.isAdmin {
                     Menu {
                         Button(role: .destructive) {
@@ -214,10 +214,10 @@ struct AnnouncementCard: View {
                     .confirm($spec)
                 }
             }
-            Text(a.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-            if !a.body.isBlank { Text(a.body).font(.system(size: 14)).foregroundColor(.ink) }
+            Text(a.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+            if !a.body.isBlank { Text(a.body).font(.nt(size: 14)).foregroundColor(.ink) }
             if !a.link.isBlank {
-                Text(a.link).font(.system(size: 13)).foregroundColor(.indigo).underline()
+                Text(a.link).font(.nt(size: 13)).foregroundColor(.indigo).underline()
                     .onTapGesture { Outbound.openUrl(a.link) }
             }
         }

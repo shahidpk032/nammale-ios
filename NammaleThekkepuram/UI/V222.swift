@@ -42,11 +42,20 @@ struct PostPhoto: View {
         } else {
             ZStack {
                 if let img = img {
-                    Color.clear.frame(maxWidth: .infinity).frame(height: height)
-                        .overlay(Image(uiImage: img).resizable().scaledToFill())
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .contentShape(RoundedRectangle(cornerRadius: 16))
-                        .onTapGesture { zoom = true }
+                    if p.cat == .events {   // 3.0.0: event cards are shown whole, never cut
+                        Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .onTapGesture { zoom = true }
+                            .accessibilityLabel("Event card, tap to see it full screen")
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity).frame(height: height)
+                            .overlay(Image(uiImage: img).resizable().scaledToFill())
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .onTapGesture { zoom = true }
+                            .accessibilityLabel("Post photo, tap to see it full screen")
+                    }
                 } else if !failed {
                     RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip).frame(maxWidth: .infinity).frame(height: 180)
                         .overlay(ProgressView().tint(.violet))
@@ -106,7 +115,7 @@ struct PostManageMenu: View {
     var body: some View {
         if !p.isAuto && (p.posterUid == Graph.uid || Graph.isAdmin) {
             Menu {
-                Button { nav.go(.create(cat: nil, share: false, edit: p.id)) } label: { Label("Edit post", systemImage: "pencil") }
+                Button { nav.go(editRoute300(p)) } label: { Label("Edit post", systemImage: "pencil") }
                 Button(role: .destructive) {
                     spec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
                         let post = p
@@ -157,19 +166,19 @@ struct ImproveSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("✨ Improved with AI").font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
+                Text("Improved with AI").font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
                 NtCard {
                     if !r.title.isBlank {
-                        Text("Title").font(.system(size: 12)).foregroundColor(.muted)
-                        Text(r.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                        Text("Title").font(.nt(size: 12)).foregroundColor(.muted)
+                        Text(r.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     }
-                    Text("Details").font(.system(size: 12)).foregroundColor(.muted)
-                    Text(r.description.isBlank ? "—" : r.description).font(.system(size: 15)).foregroundColor(.ink)
+                    Text("Details").font(.nt(size: 12)).foregroundColor(.muted)
+                    Text(r.description.isBlank ? "—" : r.description).font(.nt(size: 15)).foregroundColor(.ink)
                 }
                 if !r.missing.isEmpty {
                     NtCard {
-                        Text("Add these for faster replies").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                        ForEach(r.missing, id: \.self) { m in Text("• " + m).font(.system(size: 14)).foregroundColor(.ink) }
+                        Text("Add these for faster replies").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        ForEach(r.missing, id: \.self) { m in Text("• " + m).font(.nt(size: 14)).foregroundColor(.ink) }
                     }
                 }
                 PrimaryButton("Apply") { onApply() }
@@ -207,10 +216,10 @@ struct EmojiPickerSheet: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("React with any emoji").font(.system(size: 18, weight: .bold)).foregroundColor(.indigo).padding(.top, 16)
+            Text("React with any emoji").font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo).padding(.top, 16)
             HStack(spacing: 8) {
                 TextField("Type or paste any emoji", text: $typed)
-                    .font(.system(size: 16)).padding(.horizontal, 14).padding(.vertical, 10)
+                    .font(.nt(size: 16)).padding(.horizontal, 14).padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
                 if let e = typedEmoji { Pill(text: "React " + e, filled: true) { onPick(e) } }
@@ -218,7 +227,7 @@ struct EmojiPickerSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(EMOJI_CATS.indices, id: \.self) { i in
-                        Text(EMOJI_CATS[i].0).font(.system(size: 13, weight: .semibold))
+                        Text(EMOJI_CATS[i].0).font(.nt(size: 13, weight: .semibold))
                             .foregroundColor(tab == i ? .white : .indigo)
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(Capsule().fill(tab == i ? Color.indigo : Color.lavenderChip))
@@ -229,7 +238,7 @@ struct EmojiPickerSheet: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                     ForEach(EMOJI_CATS[tab].1, id: \.self) { e in
-                        Text(e).font(.system(size: 30)).frame(width: 44, height: 44).contentShape(Rectangle())
+                        Text(e).font(.nt(size: 30)).frame(width: 44, height: 44).contentShape(Rectangle())
                             .onTapGesture { onPick(e) }
                     }
                 }

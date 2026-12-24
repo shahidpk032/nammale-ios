@@ -1,11 +1,13 @@
 import SwiftUI
 import UIKit
 
-// Port of ui/AppRoot.kt: gates, bottom navigation (Home, Prayer, Emergency, More), banner slot, "+ Post" button, routes.
+// Port of ui/AppRoot.kt: gates, bottom navigation (Home, Categories, Prayer, Emergency, More), "+ Post" button, routes.
 
 /// Every screen of the app. 2.0.4: add new screens here and in `Route.parse` / `RouteView`.
 enum Route: Hashable {
     case home, prayer, emergency, more
+    // 3.0.0
+    case categories, categoriesEdit, find, askaiQ(String), bizMap, cars, carSell(String?), paste, committee, eventCard(String)
     case cat(String)
     case catFocus(String, String)   // 2.4.0 (5) #86: category page scrolled to one post (opened from a compact Home card)
     case catSearch(String, String)   // 2.6.0: category page with a search filled in (job skill chips)
@@ -21,8 +23,7 @@ enum Route: Hashable {
     case volunteer, govt, walkers, saved, rules, blocked, weather
     // 2.2.1
     case history, adminSpam, diaries, match, relatives, zakat   // 2.9.5
-    case memberCard, payments, receipt(String), adminPayments, adminRecordPayment, adminDuplicates   // 2.4.0 #29 #80 #82
-    case eventCollect(String), eventRecord(String)   // 2.4.0 #83 event fee collection by QR
+    case memberCard, adminDuplicates   // 2.4.0 #29 #82 (3.0.0: money collection removed)
     case tools, tool(String), adminTopMember   // 2.4.2 #89 phone tools, #90 weekly top member
     case dua, podcast, podcastEp(String), podcastUpload, ramadan   // 2.5.0 #92 #93 #96
     case supermarket, supermarketItem(String), supermarketPost(String?), adminAiMod   // 2.7.0 #109 #104
@@ -38,7 +39,7 @@ enum Route: Hashable {
     case where2Live   // 2.9.4 Where to Live UAE in-app web (no bottom AdMob banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
 
-    var isTab: Bool { [.home, .prayer, .emergency, .more].contains(self) }
+    var isTab: Bool { [.home, .categories, .prayer, .emergency, .more].contains(self) }
 
     /// Android route strings ("post/<id>", "school?tab=2", "create?cat=blood", "tab:prayer" ...).
     static func parse(_ s: String) -> Route? {
@@ -58,7 +59,13 @@ enum Route: Hashable {
         case "prayer": return .prayer
         case "emergency": return .emergency
         case "more": return .more
+        case "categories": return seg.count > 1 && seg[1] == "edit" ? .categoriesEdit : .categories   // 3.0.0
+        case "find": return .find
+        case "cars": return seg.count > 1 && seg[1] == "sell" ? .carSell(q["edit"]) : .cars
+        case "paste": return .paste
+        case "committee": return .committee
         case "cat":
+            if seg.count > 1, seg[1] == "committee" { return .committee }   // 3.0.0: private admin notes
             if seg.count > 1, let f = q["focus"], !f.isEmpty { return .catFocus(seg[1], f) }
             if seg.count > 1, let s = q["q"]?.removingPercentEncoding, !s.isEmpty { return .catSearch(seg[1], s) }
             return seg.count > 1 ? .cat(seg[1]) : nil
@@ -69,11 +76,11 @@ enum Route: Hashable {
         case "rate": return .rate(seg.count > 1 ? seg[1] : "gold")
         case "school": return .school(Int(q["tab"] ?? "0") ?? 0)
         case "ladies": return .ladies
-        case "biz": return .biz
+        case "biz": return q["map"] == "1" ? .bizMap : .biz
         case "support": return .support
         case "invite": return .invite
         case "feedback": return .feedback
-        case "askai": return .askai
+        case "askai": return (q["q"]?.removingPercentEncoding).flatMap { $0.isEmpty ? nil : .askaiQ($0) } ?? .askai
         case "history": return .history
         case "relatives": return .relatives   // 2.9.5
         case "zakat": return .zakat   // 2.9.5
@@ -87,7 +94,9 @@ enum Route: Hashable {
             if seg.count > 1 && seg[1] == "post" { return .supermarketPost(q["item"]) }
             return .supermarket
         case "match": return .match   // 2.3.1 #70 #71 #72
-        case "group": return seg.count > 1 ? .group(seg[1]) : nil   // 2.8.0
+        case "group":   // 3.0.0: old group names from earlier notifications open the category that holds their pages now
+            let g = V3.page(V3.groupKey(seg.count > 1 ? seg[1] : "")).route
+            return g.hasPrefix("group/") ? .group(String(g.dropFirst(6))) : Route.parse(g)
         case "flyer": return (q["url"]?.removingPercentEncoding).flatMap { $0.hasPrefix("https://") ? .flyer($0) : nil } ?? .supermarket
         case "sports": return seg.count > 1 && seg[1] == "new" ? .sportsPost : .sports
         case "card": return .memberCard   // 2.4.0 #29
@@ -96,8 +105,7 @@ enum Route: Hashable {
             if seg.count > 3 && seg[1] == "hadith" { let n = seg[3].filter { $0.isNumber }; return .knowledgeHadith(seg[2], n.isEmpty ? "1" : n) }
             return .cat("innovation")
         case "jobs" where seg.count > 1 && seg[1] == "cv": return .cvMaker   // 2.8.5
-        case "payments": return .payments   // 2.4.0 #80 (payment push opens it)
-        case "receipt": return seg.count > 1 ? .receipt(seg[1]) : .payments
+        case "payments", "receipt": return .memberCard   // 3.0.0: money pages removed (an old link opens the Member Card)
         case "settings": return .settings
         case "notifications": return .notifications
         case "profile": return .profile
@@ -114,8 +122,7 @@ enum Route: Hashable {
         case "weather": return .weather
         case "rules", "welcome": return .rules
         case "event":
-            if seg.count > 2 && seg[2] == "collect" { return .eventCollect(seg[1]) }   // 2.4.0 #83
-            if seg.count > 2 && seg[2] == "record" { return .eventRecord(seg[1]) }
+            if seg.count > 2 && seg[2] == "card" { return .eventCard(seg[1]) }   // 3.0.0
             return seg.count > 2 && seg[2] == "attendees" ? .eventAttendees(seg[1]) : (seg.count > 1 ? .post(seg[1]) : nil)
         case "admin":
             switch seg.count > 1 ? seg[1] : "" {
@@ -128,7 +135,6 @@ enum Route: Hashable {
             case "rates": return .adminRates
             case "invites": return .adminInvites
             case "members": return .adminMembers
-            case "payments": return seg.count > 2 && seg[2] == "record" ? .adminRecordPayment : .adminPayments
             case "duplicates": return .adminDuplicates
             case "topmember": return .adminTopMember   // 2.4.2 #90
             case "aimod": return .adminAiMod   // 2.7.0 #104
@@ -151,9 +157,16 @@ final class Nav: ObservableObject {
     func go(_ r: Route) {
         if r.isTab { tab(r); return }
         if path.last == r { return }          // launchSingleTop
-        // 2.8.0: a moved screen opened from Home, a push or a link gets its group page underneath (Back goes to the group)
-        if path.isEmpty, let g = V280Groups.parent(r) { path.append(.group(g)) }
+        // 3.0.0: a page opened from a bottom tab, a notification or a link gets its category underneath, so Back leads there
+        if path.last?.isTab ?? true, let g = V3.parentRoute(r.text300), let under = Route.parse(g), under.text300 != r.text300 { path.append(under) }
         path.append(r)
+    }
+    /// Neighbour page in the tab strip: takes the place of the current page, so Back still leads to the category.
+    func swap(_ s: String) {
+        guard let r = Route.parse(s) else { return }
+        if path.isEmpty || r.isTab { go(r); return }
+        if path.count > 1 && path[path.count - 2].text300 == r.text300 { back(); return }
+        path[path.count - 1] = r
     }
     func go(_ s: String) { if let r = Route.parse(s) { s.hasPrefix("tab:") ? tab(r) : go(r) } }
     func back() { if path.isEmpty { return }; path.removeLast() }
@@ -191,7 +204,7 @@ struct AppRoot: View {
     @State private var agreed = false
     var body: some View {
         ZStack {
-            Color.lavender.ignoresSafeArea()
+            Color.white.ignoresSafeArea()
             switch session.state.gate {
             case .loading: Splash()
             case .signedOut: WelcomeScreen()
@@ -218,7 +231,7 @@ struct Splash: View {
         VStack(spacing: 0) {
             Image("LogoFull").resizable().scaledToFit().frame(width: 220).accessibilityLabel(S.appName)
             Spacer().frame(height: 8)
-            Text(S.initiatedBy).font(.system(size: 13)).foregroundColor(.muted)
+            Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
             Spacer().frame(height: 24)
             ProgressView().tint(.violet)
         }
@@ -236,7 +249,7 @@ struct MainShell: View {
         VStack(spacing: 0) {
             NavigationStack(path: $nav.path) {
                 RouteView(route: .home)
-                    .navigationDestination(for: Route.self) { r in RouteView(route: r) }
+                    .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
             }
             .overlay(alignment: .bottomTrailing) {
                 if let target = nav.fabs[nav.current] {
@@ -247,20 +260,19 @@ struct MainShell: View {
                         Button { nav.go(target) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                                Text(jobsFabLabel(target) ?? "Post").font(.system(size: 12, weight: .semibold))   // 2.8.4 Jobs page labels
+                                Text(fabLabel300(target) ?? "Post").font(.nt(size: 12, weight: .semibold))   // 2.8.4 Jobs page labels
                             }
-                            .foregroundColor(.white).padding(.horizontal, 16).frame(height: 46)
-                            .background(RoundedRectangle(cornerRadius: 13).fill(Color.indigo))
+                            .foregroundColor(.white).padding(.horizontal, 18).frame(height: 48)
+                            .background(Capsule().fill(Color.indigo))
                             .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
                         }
                     }
                     .padding(.trailing, 16).padding(.bottom, 16)
                 }
             }
-            // Reserved empty banner slot on every screen except Home (the app is ad-free)
             // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
             // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
-            if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) } else if nav.current != .home && nav.current != .prayer && nav.current != .dua && nav.current != .zakat { BannerSlot() }   // 2.8.0: no ad row on Prayer / Dua
+            if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) }   // 3.0.0: no empty strip where there is no ad
             BottomBar(current: nav.current) { nav.tab($0) }
         }
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
@@ -269,7 +281,7 @@ struct MainShell: View {
             if case .post = r { return }
             if adState.noAds { adState.noAds = false }
         }
-        .background(Color.lavender.ignoresSafeArea())
+        .background(Color.white.ignoresSafeArea())
         .overlay {
             #if SCREENSHOTS
             // 2.8.6 store screenshots only (-ntRoute onboarding): the real sign-up screen, to preview the tharavad suggestions
@@ -318,31 +330,46 @@ struct MainShell: View {
     }
 }
 
+/// Words on the round button at the bottom right.
+func fabLabel300(_ r: Route) -> String? {
+    if case .carSell = r { return "Sell a car" }
+    if case .create(let cat, _, let edit, _, _) = r, cat == Cat.blood.rawValue, edit == nil { return "Request blood" }
+    return jobsFabLabel(r)
+}
+
+/// Five tabs. Pages inside a category keep Categories lit; tapping the lit tab returns to its first page.
 struct BottomBar: View {
     let current: Route
     let onTab: (Route) -> Void
     var body: some View {
-        HStack(spacing: 0) {
-            item(.home, "Home") { Image(systemName: "house.fill").font(.system(size: 20)) }
-            item(.prayer, "Prayer") { Text("🕌").font(.system(size: 20)) }
-            item(.emergency, "Emergency") { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 20)) }
-            item(.more, "More") { Image(systemName: "line.3.horizontal").font(.system(size: 20)) }
+        let lit = V3.tabOf(current.text300)
+        VStack(spacing: 0) {
+            Rectangle().fill(Color.line).frame(height: 1)
+            HStack(spacing: 0) {
+                item(.home, "home", lit, "Home", "home")
+                item(.categories, "categories", lit, "Categories", "explore")
+                item(.prayer, "prayer", lit, "Prayer", "prayer")
+                item(.emergency, "emergency", lit, "Emergency", "siren", red: true)
+                item(.more, "more", lit, "More", "more")
+            }
+            .padding(.top, 7).padding(.bottom, 4)
         }
-        .padding(.top, 10).padding(.bottom, 6)
         .background(Color.white.ignoresSafeArea(edges: .bottom))
     }
 
-    @ViewBuilder
-    private func item<I: View>(_ r: Route, _ label: String, @ViewBuilder icon: () -> I) -> some View {
-        let on = current == r
-        Button { if !on { onTab(r) } } label: {
-            VStack(spacing: 4) {
-                icon().foregroundColor(on ? .indigo : .muted)
-                    .frame(width: 64, height: 32)
-                    .background(Capsule().fill(on ? Color.lavenderChip : Color.clear))
-                Text(label).font(.system(size: 12, weight: on ? .semibold : .regular)).foregroundColor(on ? .indigo : .muted)
-            }.frame(maxWidth: .infinity)
-        }.buttonStyle(.plain)
+    private func item(_ r: Route, _ id: String, _ lit: String, _ label: String, _ icon: String, red: Bool = false) -> some View {
+        let on = lit == id
+        let tint: Color = red ? .urgentRed : on ? .indigo : .muted
+        return Button { if current != r { onTab(r) } } label: {
+            VStack(spacing: 3) {
+                Image((on ? "ntf_" : "ntu_") + icon).renderingMode(.template).resizable().scaledToFit().frame(width: 25, height: 25).foregroundColor(tint)
+                    .frame(width: 58, height: 32).background(Capsule().fill(on ? Color.lavenderChip : Color.clear))
+                Text(label).font(.nt(size: 11.5, weight: on ? .bold : .medium)).foregroundColor(tint).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label).accessibilityAddTraits(on ? [.isSelected] : [])
     }
 }
 
@@ -354,7 +381,7 @@ struct RouteView: View {
         content
             .environment(\.screenRoute, route)
             .toolbar(.hidden, for: .navigationBar)
-            .background(Color.lavender.ignoresSafeArea())
+            .background(Color.white.ignoresSafeArea())
     }
 
     @ViewBuilder private var content: some View {
@@ -363,6 +390,14 @@ struct RouteView: View {
         case .prayer: PrayerScreen()
         case .emergency: EmergencyScreen()
         case .more: MoreScreen()
+        case .categories: CategoriesScreen300()
+        case .categoriesEdit: CategoriesScreen300(editing: true)
+        case .find: FindScreen300()
+        case .cars: CarsScreen()
+        case .carSell(let e): SellCarScreen(editId: e ?? "")
+        case .paste: PasteScreen()
+        case .committee: CommitteeScreen()
+        case .eventCard(let id): EventCardScreen(id: id)
         case .cat(let id): CategoryScreen(id: id)
         case .catFocus(let id, let f): CategoryScreen(id: id, focus: f)
         case .catSearch(let id, let s): CategoryScreen(id: id, query: s)
@@ -373,10 +408,12 @@ struct RouteView: View {
         case .school(let tab): SchoolScreen(startTab: tab)
         case .ladies: LadiesScreen()
         case .biz: BusinessSearchScreen()
+        case .bizMap: BusinessSearchScreen(map: true)
         case .support: SupportScreen()
         case .invite: InviteScreen()
         case .feedback: FeedbackScreen()
         case .askai: AskAiScreen()
+        case .askaiQ(let s): AskAiScreen(start: s)
         case .history: HistoryScreen()
         case .relatives: MyRelativesScreen()   // 2.9.5
         case .zakat: ZakatScreen295()   // 2.9.5
@@ -387,7 +424,7 @@ struct RouteView: View {
         case .podcastUpload: PodcastUploadScreen()
         case .ramadan: RamadanScreen()   // 2.5.0 #96
         case .supermarket: SupermarketScreen()   // 2.7.0 #109
-        case .group(let k): GroupScreen(key: k)   // 2.8.0
+        case .group(let k): GroupScreen300(routeKey: k)
         case .sports: SportsScreen()
         case .sportsPost: SportsPostScreen()
         case .flyer(let u): FlyerBookViewer(f: SmOffer(id: 0, store: "Flyer", item: "", was: 0, now: 0, until: "", url: u))
@@ -398,12 +435,6 @@ struct RouteView: View {
         case let .knowledgeHadith(b, n): HadithDetailScreen(book: b, n: n)
         case .cvMaker: CvMakerScreen()
         case .memberCard: MemberCardScreen()
-        case .payments: MyPaymentsScreen()
-        case .receipt(let id): ReceiptScreen(id: id)
-        case .adminPayments: AdminPaymentsScreen()
-        case .adminRecordPayment: RecordPaymentScreen()
-        case .eventCollect(let id): EventCashCollectionScreen296(postId: id)   // 2.9.6
-        case .eventRecord(let id): RecordPaymentScreen(eventId: id)
         case .adminDuplicates: AdminDuplicatesScreen()
         case .tools: ToolsScreen()   // 2.4.2 #89
         case .tool(let id): ToolScreen(id: id)

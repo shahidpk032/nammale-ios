@@ -155,8 +155,8 @@ func smSource(_ p: SmPrice) -> String {
 private struct SmUpdatedLine: View {
     let d: SmData?
     var body: some View {
-        if let t = d?.updatedAt, t > 0 { Text("Prices from supermarket websites and members · updated " + timeAgo(t)).font(.system(size: 12)).foregroundColor(.muted) }
-        else { Text("Prices from supermarket websites and members").font(.system(size: 12)).foregroundColor(.muted) }
+        if let t = d?.updatedAt, t > 0 { Text("Prices from supermarket websites and members · updated " + timeAgo(t)).font(.nt(size: 12)).foregroundColor(.muted) }
+        else { Text("Prices from supermarket websites and members").font(.nt(size: 12)).foregroundColor(.muted) }
     }
 }
 
@@ -167,13 +167,15 @@ struct SupermarketScreen: View {
     @State private var store = "All stores"
     @State private var cat = "All"
     @State private var tab = 0
+    @State private var q = ""   // 3.0.0 search
 
     var body: some View {
-        Screen("Supermarket prices", onBack: { nav.back() }, subtitle: sectionSubtitle("supermarket")) {
+        Screen("Supermarket", onBack: { nav.back() }) {
+            Field("Search tomato, thakkali, തക്കാളി…", Binding(get: { q }, set: { q = $0.take(40) }))
             PillTabs(labels: ["Today's prices", "Weekly offers"], index: tab) { tab = $0 }
             SmUpdatedLine(d: data)
             if let d = data {
-                if tab == 1 { SmOffers(d: d) } else { prices(d) }
+                if tab == 1 { SmOffers(d: d, q: q.trimmed) } else { prices(d) }
             } else if failed {
                 Empty("Could not load prices right now. Please try again later.")
             } else {
@@ -193,23 +195,30 @@ struct SupermarketScreen: View {
             Empty("No prices yet. Saw a price in a supermarket today? Post it and help the family save.")
             Pill(text: "Post a price you saw", filled: false, expand: true) { nav.go(.supermarketPost(nil)) }
         } else {
-            if let l = d.line { Text(l).font(.system(size: 12, weight: .semibold)).foregroundColor(.indigo) }   // AI daily line
+            if let l = d.line { Text(l).font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo) }   // AI daily line
             let stores = SmLogic.stores.filter { s in latest.values.contains { $0[s] != nil } }
             ChipRow(options: ["All stores"] + stores, selected: store) { store = $0 }
+            // 3.0.0: results in place of the basket; the store filter shows that store's own price
+            if !q.isBlank { SmSearch300(q: q.trimmed, store: store, d: d, latest: latest) } else { basket(d, latest, stores) }
+        }
+    }
+
+    @ViewBuilder
+    private func basket(_ d: SmData, _ latest: [String: [String: SmPrice]], _ stores: [String]) -> some View {
             let (totals, n) = SmLogic.basket(latest, stores: stores)
             if totals.count >= 2, let best = totals.min(by: { $0.value < $1.value }) {
                 GradientCard {
-                    Text("Basket total · \(n)" + (n == 1 ? " essential" : " essentials")).font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                    Text("Cheapest: " + best.key).font(.system(size: 24, weight: .bold)).foregroundColor(.white)
-                    Text("AED " + aed2(best.value) + " for the basket").font(.system(size: 14)).foregroundColor(.white)
+                    Text("Basket total · \(n)" + (n == 1 ? " essential" : " essentials")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                    Text("Cheapest: " + best.key).font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
+                    Text("AED " + aed2(best.value) + " for the basket").font(.nt(size: 14)).foregroundColor(.white)
                     Spacer().frame(height: 4)
                     ForEach(totals.sorted { $0.value < $1.value }, id: \.key) { kv in
                         let s = kv.key, v = kv.value
                         let on = s == best.key
                         HStack {
-                            Text(s).font(.system(size: 13, weight: on ? .bold : .regular)).foregroundColor(.white.opacity(on ? 1 : 0.85))
+                            Text(s).font(.nt(size: 13, weight: on ? .bold : .regular)).foregroundColor(.white.opacity(on ? 1 : 0.85))
                             Spacer()
-                            Text("AED " + aed2(v)).font(.system(size: 13, weight: on ? .bold : .regular)).foregroundColor(.white.opacity(on ? 1 : 0.85))
+                            Text("AED " + aed2(v)).font(.nt(size: 13, weight: on ? .bold : .regular)).foregroundColor(.white.opacity(on ? 1 : 0.85))
                         }
                     }
                 }
@@ -247,11 +256,11 @@ struct SupermarketScreen: View {
                             TagChip(o.store, bg: .lavenderChip)
                             TagChip("-\(pct)% OFF", bg: Color(argb: 0xFFDCFCE7))
                             Spacer()
-                            Text("AED " + aed2(o.was)).font(.system(size: 12)).foregroundColor(.muted).strikethrough()
-                            Text("AED " + aed2(o.now)).font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                            Text("AED " + aed2(o.was)).font(.nt(size: 12)).foregroundColor(.muted).strikethrough()
+                            Text("AED " + aed2(o.now)).font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
                         }
-                        Text(o.item).font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
-                        if !o.until.isBlank { Text(o.until).font(.system(size: 11)).foregroundColor(.muted) }
+                        Text(o.item).font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+                        if !o.until.isBlank { Text(o.until).font(.nt(size: 11)).foregroundColor(.muted) }
                     }
                 }
             }
@@ -266,6 +275,62 @@ struct SupermarketScreen: View {
             }
             Pill(text: "Post a price you saw", filled: false, expand: true) { nav.go(.supermarketPost(nil)) }
             Note("Prices come from the supermarkets' own websites (checked every morning, tap a line to open the store page) and from members (checked automatically). The cheapest store is compared per kg or litre. Prices can change in store.")
+    }
+}
+
+/// 3.0.0: every typed word is in the item, store or note of the offer; also by the item's Malayalam or Manglish name.
+func smOfferHit(_ o: SmOffer, _ q: String) -> Bool {
+    if q.isBlank { return true }
+    let hay = (o.item + " " + o.store + " " + o.until + " " + o.title).lowercased()
+    if q.lowercased().split(whereSeparator: { $0.isWhitespace }).allSatisfy({ hay.contains($0) }) { return true }
+    for e in GroceryFind.find(q, SmLogic.essentials).prefix(3) {
+        var w = e.name.lowercased().components(separatedBy: CharacterSet(charactersIn: " (")).first ?? ""
+        while w.hasSuffix("s") { w.removeLast() }
+        if !w.isEmpty && hay.contains(w) { return true }
+    }
+    return false
+}
+
+private struct SmSearch300: View {
+    let q: String
+    let store: String
+    let d: SmData
+    let latest: [String: [String: SmPrice]]
+    @EnvironmentObject var nav: Nav
+
+    private func priceMap(_ key: String) -> [String: SmPrice] {
+        let m = latest[key] ?? [:]
+        return store == "All stores" ? m : m.filter { $0.key == store }
+    }
+
+    var body: some View {
+        let found = GroceryFind.find(q, SmLogic.essentials)
+        let priced = found.filter { !priceMap($0.key).isEmpty }
+        let offers = Array(d.offers.filter { $0.kind != "flyer" && $0.now > 0 && (store == "All stores" || $0.store.caseInsensitiveCompare(store) == .orderedSame) && smOfferHit($0, q) }.prefix(12))
+        ForEach(Array(priced.enumerated()), id: \.element.key) { i, e in
+            SmItemCard(key: e.key, i: i, byStore: priceMap(e.key), bestDay: d.bestDays[e.key]) { SmLocal.bump(e.key); nav.go(.supermarketItem(e.key)) }
+        }
+        if !offers.isEmpty {
+            Heading("Offers this week")
+            ForEach(offers) { o in offer(o) }
+        }
+        if priced.isEmpty && offers.isEmpty { nothing(found.first) }
+    }
+
+    private func offer(_ o: SmOffer) -> some View {
+        NtCard(onClick: o.url.hasPrefix("https://") ? { Outbound.openUrl(o.url) } : nil) {
+            HStack { TagChip(o.store); Spacer(); Text("AED " + aed2(o.now)).font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo) }
+            Text(o.item).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+        }
+    }
+
+    private func nothing(_ e: SmEssential?) -> some View {
+        let found = e == nil
+        let place: String = store == "All stores" ? "" : " at " + store
+        let line: String = found ? "No item matches \u{201C}\(q)\u{201D}." : "No price for \(e?.name ?? "")\(place) yet."
+        return NtCard(bg: .soft) {
+            Text(line).font(.nt(size: 15)).foregroundColor(.ink)
+            PrimaryButton("Post this price") { nav.go(.supermarketPost(e?.key)) }
         }
     }
 }
@@ -282,14 +347,14 @@ private struct SmStoreRow: View {
         let tappable = url.hasPrefix("https://")
         VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 0) {
-            Text(store).font(.system(size: fontSize, weight: cheap ? .semibold : .regular)).foregroundColor(cheap ? .indigo : .ink)
+            Text(store).font(.nt(size: fontSize, weight: cheap ? .semibold : .regular)).foregroundColor(cheap ? .indigo : .ink)
             Spacer()
             if cheap { TagChip("Cheapest"); Spacer().frame(width: 8) }
             else if trusted { TagChip("Trusted"); Spacer().frame(width: 8) }
-            Text("AED " + aed2(price)).font(.system(size: fontSize, weight: cheap ? .bold : .regular)).foregroundColor(cheap ? .indigo : .ink)
+            Text("AED " + aed2(price)).font(.nt(size: fontSize, weight: cheap ? .bold : .regular)).foregroundColor(cheap ? .indigo : .ink)
         }
         // 2.7.0 #109: where the price comes from (store website + date, or the member), tap opens the store page
-        if let s = src { Text(smSource(s) + (s.size.isBlank ? "" : " · " + s.size)).font(.system(size: 11)).foregroundColor(.muted) }
+        if let s = src { Text(smSource(s) + (s.size.isBlank ? "" : " · " + s.size)).font(.nt(size: 11)).foregroundColor(.muted) }
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 10).fill(cheap ? Color.lavenderChip : Color.clear))
@@ -314,13 +379,13 @@ private struct SmItemCard: View {
                         Image(systemName: smIcon(key)).font(.system(size: 20)).foregroundColor(.indigo)
                     }.accessibilityLabel(e.name)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(e.name).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-                        Text(e.unit).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(e.name).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+                        Text(e.unit).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("AED " + aed2(SmLogic.packPrice(best))).font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
-                        Text("at " + best.store).font(.system(size: 12, weight: .semibold)).foregroundColor(.onlineGreen)
+                        Text("AED " + aed2(SmLogic.packPrice(best))).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+                        Text("at " + best.store).font(.nt(size: 12, weight: .semibold)).foregroundColor(.onlineGreen)
                     }
                 }
                 Divider().background(Color.line)
@@ -354,13 +419,13 @@ struct SupermarketItemScreen: View {
                 GradientCard {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(e.name + " · " + e.unit).font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                            Text("AED " + aed2(SmLogic.packPrice(best))).font(.system(size: 34, weight: .bold)).foregroundColor(.white)
-                            Text("Cheapest today at " + best.store).font(.system(size: 13)).foregroundColor(.white)
+                            Text(e.name + " · " + e.unit).font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                            Text("AED " + aed2(SmLogic.packPrice(best))).font(.nt(size: 34, weight: .bold)).foregroundColor(.white)
+                            Text("Cheapest today at " + best.store).font(.nt(size: 13)).foregroundColor(.white)
                             if let lw = d.lastWeekMin[key] {
                                 let diff = SmLogic.packPrice(best) - lw
                                 Text((diff > 0 ? "Up " : diff < 0 ? "Down " : "Same as ") + (diff != 0 ? "AED " + aed2(abs(diff)) + " since last week" : "last week"))
-                                    .font(.system(size: 12)).foregroundColor(.white.opacity(0.85))
+                                    .font(.nt(size: 12)).foregroundColor(.white.opacity(0.85))
                             }
                         }
                         Spacer()
@@ -374,8 +439,8 @@ struct SupermarketItemScreen: View {
                     Heading("Price by supermarket")
                     ForEach(m.values.sorted { SmLogic.packPrice($0) < SmLogic.packPrice($1) }, id: \.store) { p in
                         SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && m.count > 1, trusted: p.trusted, fontSize: 15, src: p)
-                        if p.fromWebsite && !p.productName.isBlank { Text(p.productName).font(.system(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
-                        else if !p.branch.isBlank { Text(p.branch).font(.system(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
+                        if p.fromWebsite && !p.productName.isBlank { Text(p.productName).font(.nt(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
+                        else if !p.branch.isBlank { Text(p.branch).font(.nt(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
                     }
                 }
                 if let b = d.bestDays[key] { Note("Best time to buy: usually cheapest on " + b + ".") }
@@ -399,12 +464,19 @@ struct SupermarketItemScreen: View {
 
 private struct SmOffers: View {
     let d: SmData
+    var q = ""
     @State private var flyerEm: String? = V280Emirate.code()   // 2.8.0: flyers for the member's emirate first (chip "All" shows every flyer)
     var body: some View {
         let allFlyers = d.offers.filter { $0.kind == "flyer" && !V280Flyers.expired($0) }   // 2.8.0: expired flyers disappear at once
-        let items = d.offers.filter { $0.kind != "flyer" }
+        let items = d.offers.filter { $0.kind != "flyer" && smOfferHit($0, q) }
+        let hits = allFlyers.filter { smOfferHit($0, q) }
+        // 3.0.0: search in flyers (store and flyer name) and in the offers
+        if !q.isBlank {
+            ForEach(hits) { f in if f.image.isBlank && f.url.isBlank { SmFlyerCard(f: f) } else { V280FlyerBookCard(f: f) } }
+            if hits.isEmpty { if items.isEmpty { Empty("No flyer or offer matches \"" + q + "\" this week.") } else { Note("No flyer has this name. Offers that match are below.") } }
+        }
         // 2.8.0: this week's supermarket flyers by emirate and nearest first, grouped by store, shown like books
-        if !allFlyers.isEmpty {
+        if q.isBlank && !allFlyers.isEmpty {
             let flyers = V280Flyers.arrange(allFlyers, emirate: flyerEm)
             V280FlyerEmirateChips(selected: $flyerEm)
             if flyers.isEmpty { Empty("No flyers for this emirate this week. Tap All to see every flyer.") }
@@ -417,22 +489,22 @@ private struct SmOffers: View {
             }
             Note("Flyers via D4D Online and WowDeals")
         }
-        Heading("This week's offers")
+        if q.isBlank || !items.isEmpty { Heading("This week's offers") }
         if items.isEmpty {
-            Empty("No supermarket offers this week yet. Offers posted in Offers & Deals show here automatically.")
+            if q.isBlank { Empty("No supermarket offers this week yet. Offers posted in Offers & Deals show here automatically.") }
         } else {
             ForEach(items) { o in
                 NtCard {
                     HStack(spacing: 6) {
                         TagChip(o.store, bg: Tint.sky.color.opacity(0.45))
                         Spacer()
-                        if !o.until.isBlank { Text(o.until).font(.system(size: 12)).foregroundColor(.muted) }
+                        if !o.until.isBlank { Text(o.until).font(.nt(size: 12)).foregroundColor(.muted) }
                     }
-                    Text(o.item).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text(o.item).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     if o.now > 0 {
                         HStack(alignment: .lastTextBaseline, spacing: 8) {
-                            Text("AED " + aed2(o.now)).font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
-                            if o.was > o.now { Text("was AED " + aed2(o.was)).font(.system(size: 12)).foregroundColor(.muted) }
+                            Text("AED " + aed2(o.now)).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+                            if o.was > o.now { Text("was AED " + aed2(o.was)).font(.nt(size: 12)).foregroundColor(.muted) }
                         }
                     }
                 }
@@ -454,10 +526,10 @@ private struct SmFlyerCard: View {
                 TagChip(f.store, bg: Tint.sky.color.opacity(0.45))
                 if f.pages > 0 { TagChip(f.pages == 1 ? "1 page" : "\(f.pages) pages") }
                 Spacer()
-                if !f.until.isBlank { Text(f.until).font(.system(size: 12)).foregroundColor(.muted) }
+                if !f.until.isBlank { Text(f.until).font(.nt(size: 12)).foregroundColor(.muted) }
             }
-            Text(f.title.ifBlank("Weekly flyer")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-            if !f.url.isBlank { Text("Tap to open the flyer").font(.system(size: 12)).foregroundColor(.violet) }
+            Text(f.title.ifBlank("Weekly flyer")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+            if !f.url.isBlank { Text("Tap to open the flyer").font(.nt(size: 12)).foregroundColor(.violet) }
         }
     }
 }
@@ -492,13 +564,13 @@ struct SupermarketPostScreen: View {
                         Image(systemName: "doc.text.fill").font(.system(size: 20)).foregroundColor(.indigo)
                     }.accessibilityLabel("Receipt")
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Price tag or receipt photo").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                        Text("We fill in the item, size, store and price for you").font(.system(size: 12)).foregroundColor(.muted)
+                        Text("Price tag or receipt photo").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                        Text("We fill in the item, size, store and price for you").font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     Spacer(minLength: 0)
                     PhotosPicker(selection: $pick, matching: .images) {
                         // same look as Pill(filled: false)
-                        Text(reading ? "Reading..." : "Add").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                        Text(reading ? "Reading..." : "Add").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
                             .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 40)
                             .background(Capsule().fill(reading ? Color.line : Color.lavenderChip))
                     }.buttonStyle(.plain).disabled(reading)
@@ -506,7 +578,7 @@ struct SupermarketPostScreen: View {
             }
             Field("Item (e.g. Rice, ari, velichenna)", Binding(get: { item }, set: { item = String($0.prefix(60)) }))
             Field("Size (e.g. 5 kg, 1.8 L, 30 pcs)", Binding(get: { size }, set: { size = String($0.prefix(20)) }))
-            Text("Supermarket").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
+            Text("Supermarket").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
             ChipRow(options: SmLogic.stores + ["Other"], selected: store) { store = $0 }
             Field("Price (AED)", Binding(get: { price }, set: { v in price = String(v.filter { $0.isNumber || $0 == "." }.prefix(7)) }), keyboard: .decimalPad)
             Field("Branch / area", Binding(get: { branch }, set: { branch = String($0.prefix(40)) }))
@@ -738,7 +810,7 @@ struct SuggestLine: View {
     var body: some View {
         if !shownMatch, let r = s.reasons[p.id] {
             Text("Suggested for you" + (r.isBlank ? "" : ": " + r))
-                .font(.system(size: 12, weight: .semibold)).foregroundColor(.indigo).lineLimit(2).padding(.leading, 4)
+                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo).lineLimit(2).padding(.leading, 4)
         }
     }
 }
@@ -776,7 +848,7 @@ struct PostAiLines: View {
                      (p.modReason.isBlank ? "please keep posts respectful" : p.modReason) + ". An admin will review it.")
             }
             if let s = summary, [Cat.news, .committee, .support, .events, .help, .innovation, .demise].contains(p.cat) || p.cat.isSchool {
-                Text("In short: " + s).font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                Text("In short: " + s).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
             }
             ForEach(Array(aiList("actions").prefix(4)), id: \.self) { Note("- " + $0) }
             facts
@@ -821,9 +893,9 @@ struct AdminAiModerationScreen: View {
                             TagChip(p.modStatus == "blocked" ? "Hidden" : "Flagged", bg: Color(argb: 0xFFFDD95E).opacity(0.5))
                             if !p.modKind.isBlank { TagChip(p.modKind) }
                             Spacer()
-                            Text("\(Int(p.modConfidence * 100))% sure").font(.system(size: 12)).foregroundColor(.muted)
+                            Text("\(Int(p.modConfidence * 100))% sure").font(.nt(size: 12)).foregroundColor(.muted)
                         }
-                        Text(p.title.isBlank ? String(p.description.prefix(80)) : p.title).font(.system(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                        Text(p.title.isBlank ? String(p.description.prefix(80)) : p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                         if !p.modReason.isBlank { Note("Reason: " + p.modReason) }
                         if !p.modVerdict.isBlank { Note("You marked this " + p.modVerdict) }
                         HStack(spacing: 8) {

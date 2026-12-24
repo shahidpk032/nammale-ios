@@ -220,16 +220,16 @@ struct UaeGuideScreen: View {
     var body: some View {
         Screen("New to the UAE", onBack: { nav.back() }, subtitle: sectionSubtitle("uaeguide")) {
             GradientCard {
-                Text("New to the UAE").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
-                Text("യുഎഇയിൽ പുതുതായി എത്തിയവർക്കുള്ള ചെക്ക്‌ലിസ്റ്റ്").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
-                Text("A starter checklist with official links. \(done.count) of \(UaeGuide.items.count) done.").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                Text("New to the UAE").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("യുഎഇയിൽ പുതുതായി എത്തിയവർക്കുള്ള ചെക്ക്‌ലിസ്റ്റ്").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
+                Text("A starter checklist with official links. \(done.count) of \(UaeGuide.items.count) done.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             ForEach(UaeGuide.items) { g in
                 let on = done.contains(g.id)
                 NtCard {
                     Heading((on ? "✓ " : "") + g.en)
-                    Text(g.ml).font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-                    Text(g.textMl).font(.system(size: 13)).foregroundColor(.ink)
+                    Text(g.ml).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                    Text(g.textMl).font(.nt(size: 13)).foregroundColor(.ink)
                     Note(g.textEn)
                     HStack(spacing: 10) {
                         Pill(text: "Official site", filled: false, expand: true) { Outbound.openUrl(g.url) }

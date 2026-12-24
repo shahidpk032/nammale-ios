@@ -92,8 +92,9 @@ enum Approval {
     }
 
     /// true = the post may go live at once.
-    static func instant(_ cat: Cat, priority: String, moneyHelp: Bool, needsApproval: Bool, aiFlagged: Bool, admin: Bool) -> Bool {
-        admin || (!needsApproval && !aiFlagged && !isImportant(cat, priority: priority, important: false, moneyHelp: moneyHelp))
+    static func instant(_ cat: Cat, priority: String, moneyHelp: Bool, needsApproval: Bool, aiFlagged: Bool, admin: Bool, bloodInstant: Bool = false) -> Bool {
+        // 3.0.0: bloodInstant = the admins' switch "Blood requests go live at once"
+        admin || (!needsApproval && !aiFlagged && ((bloodInstant && cat == .blood && priority != "urgent") || !isImportant(cat, priority: priority, important: false, moneyHelp: moneyHelp)))
     }
 }
 

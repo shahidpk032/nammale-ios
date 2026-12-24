@@ -66,30 +66,30 @@ struct AdminAppVersionsSection: View {
     @State private var loading = true
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Heading("📱 App versions")
+            Heading("App versions")
             NtCard {
                 VStack(alignment: .leading, spacing: 10) {
                     if loading {
-                        Text("Loading…").font(.system(size: 13)).foregroundColor(.muted)
+                        Text("Loading…").font(.nt(size: 13)).foregroundColor(.muted)
                     } else if let list = rows {
                         if list.isEmpty {
-                            Text("No members to show yet.").font(.system(size: 13)).foregroundColor(.muted)
+                            Text("No members to show yet.").font(.nt(size: 13)).foregroundColor(.muted)
                         } else {
                             let all = list.reduce(0) { $0 + $1.total }
-                            Text("\(all) members").font(.system(size: 12)).foregroundColor(.muted)
+                            Text("\(all) members").font(.nt(size: 12)).foregroundColor(.muted)
                             ForEach(list) { r in
                                 let pct = all > 0 ? Int((Double(r.total) * 100.0 / Double(all)).rounded()) : 0
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack {
-                                        Text(r.version).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                                        Text(r.version).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                                         Spacer()
                                         Text("\(r.total) \(r.total == 1 ? "member" : "members") (\(pct)%)")
-                                            .font(.system(size: 14, weight: .bold)).foregroundColor(.indigo)
+                                            .font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo)
                                     }
                                     ProgressView(value: all > 0 ? Double(r.total) / Double(all) : 0)
                                         .tint(.indigo)
                                     if r.android + r.ios > 0 {
-                                        Text("Android \(r.android) · iPhone \(r.ios)").font(.system(size: 12)).foregroundColor(.muted)
+                                        Text("Android \(r.android) · iPhone \(r.ios)").font(.nt(size: 12)).foregroundColor(.muted)
                                     }
                                 }
                             }
@@ -99,7 +99,7 @@ struct AdminAppVersionsSection: View {
                             NudgeOlderVersions(list: list)
                         }
                     } else {
-                        Text("Could not load right now. Please try again later.").font(.system(size: 13)).foregroundColor(.muted)
+                        Text("Could not load right now. Please try again later.").font(.nt(size: 13)).foregroundColor(.muted)
                     }
                 }
                 .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
@@ -127,8 +127,8 @@ private struct NudgeOlderVersions: View {
             Button {
                 confirm = true
             } label: {
-                Text(sending ? "Sending…" : "🔔 Nudge older versions")
-                    .font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                Text(sending ? "Sending…" : "Nudge older versions")
+                    .font(.nt(size: 15, weight: .semibold)).foregroundColor(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, 11)
                     .background(RoundedRectangle(cornerRadius: 14).fill(older > 0 && !sending ? Color.indigo : Color.muted))
             }

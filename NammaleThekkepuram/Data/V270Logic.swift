@@ -242,7 +242,7 @@ enum V270Rules {
     /// Mirrors Session's admin flag for non-UI code (set when the session state changes).
     static var adminCache = false
     /// #110: Blood is no longer a Home tile or a post category; old blood posts stay in Firestore but are hidden from feeds.
-    static func hiddenCategory(_ category: String) -> Bool { category == "blood" }
+    static func hiddenCategory(_ category: String) -> Bool { false }   // 3.0.0: blood requests are back, so no category is hidden
     /// #104 blocked posts and #111 expired offers are hidden from everyone but the poster and admins.
     static func hiddenByAi(_ modStatus: String, _ aiExpired: Bool, mine: Bool, admin: Bool) -> Bool {
         !mine && !admin && (modStatus == "blocked" || aiExpired)

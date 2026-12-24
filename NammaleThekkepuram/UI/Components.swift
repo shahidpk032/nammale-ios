@@ -11,10 +11,10 @@ extension Color {
     }
     static let indigo = Color(argb: 0xFF20025A)
     static let violet = Color(argb: 0xFF50139E)
-    static let lavender = Color(argb: 0xFFF5F1FC)
+    static let lavender = Color(argb: 0xFFF6F3FC)   // 3.0.0: soft fill for small boxes inside white cards; the page itself is white
     static let lavenderChip = Color(argb: 0xFFEDE6FA)
     static let line = Color(argb: 0xFFE6DFF3)
-    static let muted = Color(argb: 0xFF6B6480)
+    static let muted = Color(argb: 0xFF625B78)
     static let urgentRed = Color(argb: 0xFFC62828)
     static let ink = Color(argb: 0xFF1C1530)
 }
@@ -54,7 +54,7 @@ struct ToastOverlay: View {
         VStack {
             Spacer()
             if let m = t.message {
-                Text(m).font(.system(size: 14)).foregroundColor(.white)
+                Text(m).font(.nt(size: 14)).foregroundColor(.white)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(Capsule().fill(Color(white: 0.2).opacity(0.92)))
                     .padding(.bottom, 120).padding(.horizontal, 24)
@@ -95,7 +95,7 @@ struct LogoHeader: View {
                         guard easterEgg else { return }
                         egg.open(fireworks: eventDay)
                     }
-                Text(S.initiatedBy).font(.system(size: 11)).foregroundColor(.muted)
+                Text(S.initiatedBy).font(.nt(size: 11)).foregroundColor(.muted)
             }
             Spacer()
             if showMembers { MembersPill(); Spacer().frame(width: 8) }
@@ -111,13 +111,9 @@ struct LogoHeader: View {
     }
 }
 
-/// Reserved, empty banner slot (50 pt) directly above the bottom nav on every screen except Home.
-/// The app is ad-free: there is no ad SDK.
-struct BannerSlot: View {
-    var body: some View { Color.lavenderChip.frame(height: 50).frame(maxWidth: .infinity) }
-}
 
-/// Standard inner screen: logo header, back row with title, scrolling content.
+/// Standard inner screen. A page of the catalogue (Core/V300Catalog.swift) gets its coloured header, which folds while scrolling,
+/// and the strip of its neighbour pages. Everything else (forms, posts, settings) gets the plain white bar.
 struct Screen<Content: View, Actions: View>: View {
     let title: String
     var onBack: (() -> Void)?
@@ -125,6 +121,7 @@ struct Screen<Content: View, Actions: View>: View {
     var subtitle: String? = nil
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
+    @Environment(\.screenRoute) private var route
 
     init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil,
          @ViewBuilder actions: @escaping () -> Actions, @ViewBuilder content: @escaping () -> Content) {
@@ -132,50 +129,25 @@ struct Screen<Content: View, Actions: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            LogoHeader()
-            HStack(spacing: 0) {
-                if let onBack = onBack {
-                    Button(action: onBack) {
-                        Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.indigo).frame(width: 48, height: 48)
-                    }.accessibilityLabel("Back")
-                } else { Spacer().frame(width: 8) }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 20, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
-                    if let sub = subtitle, !sub.isBlank {
-                        Text(sub).font(.system(size: 12)).foregroundColor(.muted).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-                actions()
-            }.padding(.horizontal, 8)
-            if scroll {
-                #if SCREENSHOTS
-                // store / preview screenshots only: scroll to the view marked .id("ntShot") when -ntScroll is given
-                ScrollViewReader { proxy in
+        if let page = V3.byRoute(route.text300) {
+            HeroPage300(page: page, title: title, sub: (subtitle ?? "").ifBlank(page.sub), onBack: onBack, scroll: scroll, actions: actions, content: content)
+        } else {
+            VStack(spacing: 0) {
+                PlainBar(title: title, sub: subtitle, onBack: onBack, actions: actions)
+                if scroll {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             content()
-                            Spacer().frame(height: 88)
-                        }.padding(.horizontal, 16).padding(.top, 4)
+                            Spacer().frame(height: 88)    // room so the last item clears the floating Post button
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.top, 14)
                     }
-                    .task {
-                        guard let a = UserDefaults.standard.string(forKey: "ntScroll"), !a.isEmpty else { return }
-                        try? await Task.sleep(nanoseconds: 2_500_000_000)
-                        proxy.scrollTo("ntShot", anchor: a == "bottom" ? .bottom : a == "center" ? .center : .top)
-                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).padding(.top, 12).frame(maxHeight: .infinity, alignment: .top)
                 }
-                #else
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        content()
-                        Spacer().frame(height: 88)    // room so the last item clears the floating Post button
-                    }.padding(.horizontal, 16).padding(.top, 4)
-                }
-                #endif
-            } else {
-                VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).frame(maxHeight: .infinity, alignment: .top)
             }
+            .background(Color.white)
         }
     }
 }
@@ -224,7 +196,7 @@ struct Pill: View {
         Button(action: onClick) {
             HStack(spacing: compact ? 4 : 6) {
                 if let i = icon { Image(systemName: i).font(.system(size: compact ? 13 : 15)).foregroundColor(fg) }
-                Text(text).font(.system(size: compact ? 12.5 : 14, weight: .semibold)).foregroundColor(fg).lineLimit(1).minimumScaleFactor(0.72)
+                Text(text).font(.nt(size: compact ? 12.5 : 14, weight: .semibold)).foregroundColor(fg).lineLimit(1).minimumScaleFactor(0.72)
             }
             .padding(.horizontal, compact ? 10 : 14).padding(.vertical, 9).frame(minHeight: 40)
             .frame(maxWidth: expand ? .infinity : nil)
@@ -266,7 +238,7 @@ struct TagChip: View {
     var fg: Color = .indigo
     init(_ text: String, bg: Color = .lavenderChip, fg: Color = .indigo) { self.text = text; self.bg = bg; self.fg = fg }
     var body: some View {
-        Text(text).font(.system(size: 12, weight: .semibold)).foregroundColor(fg)
+        Text(text).font(.nt(size: 12, weight: .semibold)).foregroundColor(fg)
             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(bg))
     }
 }
@@ -292,7 +264,8 @@ func postFacts(_ p: Post) -> String {
     func opt(_ s: String, _ f: (String) -> String) -> String { s.isBlank ? "" : f(s) }
     let parts: [String]
     switch p.cat {
-    case .blood: parts = [p.xs("bloodGroup"), p.xs("hospital"), opt(p.xs("unitsNeeded")) { "\($0) units" }]
+    case .blood: parts = [p.xs("bloodGroup"), p.xs("hospital"), opt(p.xs("unitsNeeded")) { "\($0) units" }, p.xs("neededBy")]
+    case .classifieds: parts = CarLogic.isCar(p) ? [CarLogic.facts(p)] : []   // 3.0.0
     case .rooms: parts = [p.xs("roomType"), opt(p.xs("rent")) { "AED \($0)" }]
     case .jobs: parts = p.isSeeker ? [p.xs("role"), p.xs("experience")] : [p.xs("role"), p.xs("company")]   // 2.8.4 Job Seekers
     case .events: parts = [p.xs("eventDate"), opt(p.xs("registrationLastDate")) { "Register by \($0)" }, p.xs("venue")]
@@ -317,6 +290,9 @@ func postFacts(_ p: Post) -> String {
     return parts.filter { !$0.isBlank }.joined(separator: " · ")
 }
 
+/// Name on the small chip of a post.
+func tagLabel300(_ p: Post) -> String { CarLogic.isCar(p) ? "Cars" : p.cat == .committee ? "UAE Govt" : p.jobsLabel }
+
 struct PostCard: View {
     let p: Post
     let onOpen: () -> Void
@@ -332,24 +308,24 @@ struct PostCard: View {
     private var card: some View {
         NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .white) {
             HStack(spacing: 6) {
-                TagChip(p.jobsLabel, bg: p.cat.tint.color.opacity(0.45))
+                TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
                 if p.isSeeker { TagChip("Looking for work") }   // 2.8.4: existing TagChip, lavender
                 if p.isUrgent { UrgentBadge(p: p) }
                 PostTopChips(p: p)
                 Spacer()
-                Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt) + (p.editedAt > 0 ? " · Edited" : "")).font(.system(size: 12)).foregroundColor(.muted)
+                Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt) + (p.editedAt > 0 ? " · Edited" : "")).font(.nt(size: 12)).foregroundColor(.muted)
                 PostManageMenu(p: p)   // 2.2.2: edit / delete for the poster or any admin
             }
-            Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
+            Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
             // 2.2.0: the uploaded photo shows right inside the feed card
             if !p.photoUrl.isBlank || p.inlinePhoto { PostPhoto(p: p) }
             let facts = postFacts(p)
-            if !facts.isBlank { Text(facts).font(.system(size: 13, weight: .medium)).foregroundColor(.violet) }
+            if !facts.isBlank { Text(facts).font(.nt(size: 13, weight: .medium)).foregroundColor(.violet) }
             let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
             if !place.isBlank {
                 HStack(spacing: 2) {
                     Image(systemName: "mappin.and.ellipse").font(.system(size: 12)).foregroundColor(.muted)
-                    Text(" \(place)").font(.system(size: 13)).foregroundColor(.muted).lineLimit(1)
+                    Text(" \(place)").font(.nt(size: 13)).foregroundColor(.muted).lineLimit(1)
                 }
             }
             if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid) }
@@ -394,7 +370,7 @@ struct Field: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
+            Text(label).font(.nt(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
             Group {
                 if secure {
                     SecureField(placeholder ?? "", text: $value)
@@ -407,12 +383,12 @@ struct Field: View {
             .keyboardType(keyboard)
             .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .sentences)
             .autocorrectionDisabled(keyboard == .emailAddress || keyboard == .phonePad)
-            .font(.system(size: 16)).foregroundColor(.ink)
+            .font(.nt(size: 16)).foregroundColor(.ink)
             .padding(.horizontal, 14).padding(.vertical, 14)
             .background(RoundedRectangle(cornerRadius: 14).fill(enabled ? Color.white : Color.lavenderChip))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
             .disabled(!enabled)
-            if let e = error { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
+            if let e = error { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
         }
     }
 }
@@ -440,12 +416,12 @@ struct Dropdown: View {
     let onPick: (String) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
+            Text(label).font(.nt(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
             Menu {
                 ForEach(options, id: \.self) { o in Button(o) { onPick(o) } }
             } label: {
                 HStack {
-                    Text(value.isEmpty ? " " : value).font(.system(size: 16)).foregroundColor(.ink)
+                    Text(value.isEmpty ? " " : value).font(.nt(size: 16)).foregroundColor(.ink)
                     Spacer()
                     Image(systemName: "chevron.down").foregroundColor(.muted)
                 }
@@ -453,7 +429,7 @@ struct Dropdown: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
             }
-            if let e = error { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
+            if let e = error { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
         }
     }
 }
@@ -488,7 +464,7 @@ struct ChoiceChip: View {
     let on: Bool
     let action: () -> Void
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).foregroundColor(on ? .white : .indigo)
+        Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .indigo)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
             .onTapGesture(perform: action)
@@ -524,7 +500,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: onClick) {
             ZStack {
-                if busy { ProgressView().tint(.white) } else { Text(text).font(.system(size: 15, weight: .semibold)) }
+                if busy { ProgressView().tint(.white) } else { Text(text).font(.nt(size: 15, weight: .semibold)) }
             }
             .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: 50)
             .background(Capsule().fill(enabled && !busy ? Color.indigo : Color.indigo.opacity(0.4)))
@@ -540,7 +516,7 @@ struct SecondaryButton: View {
     init(_ text: String, enabled: Bool = true, onClick: @escaping () -> Void) { self.text = text; self.enabled = enabled; self.onClick = onClick }
     var body: some View {
         Button(action: onClick) {
-            Text(text).font(.system(size: 15, weight: .semibold)).foregroundColor(enabled ? .indigo : .muted)
+            Text(text).font(.nt(size: 15, weight: .semibold)).foregroundColor(enabled ? .indigo : .muted)
                 .frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(Color.lavenderChip))
         }.buttonStyle(.plain).disabled(!enabled)
     }
@@ -555,13 +531,13 @@ struct Empty: View {
 struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 12)).foregroundColor(.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(text).font(.nt(size: 13)).foregroundColor(.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
 }
 
 struct Heading: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 17, weight: .bold)).foregroundColor(.indigo) }
+    var body: some View { Text(text).font(.head(17)).foregroundColor(.indigo) }
 }
 
 struct KeyValue: View {
@@ -572,8 +548,8 @@ struct KeyValue: View {
     var body: some View {
         if !v.isBlank {
             HStack(alignment: .top, spacing: 0) {
-                Text(k).font(.system(size: 13)).foregroundColor(.muted).frame(width: 120, alignment: .leading)
-                Text(v).font(.system(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
+                Text(k).font(.nt(size: 13)).foregroundColor(.muted).frame(width: 120, alignment: .leading)
+                Text(v).font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
             }
             .contentShape(Rectangle())
             .onTapGesture { onTap?() }
@@ -591,8 +567,8 @@ struct SwitchRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.system(size: 15)).foregroundColor(.ink)
-                if let s = sub { Text(s).font(.system(size: 12)).foregroundColor(.muted) }
+                Text(label).font(.nt(size: 15)).foregroundColor(.ink)
+                if let s = sub { Text(s).font(.nt(size: 12)).foregroundColor(.muted) }
             }
             Spacer()
             Toggle("", isOn: Binding(get: { checked }, set: onChange)).labelsHidden().tint(.indigo).disabled(!enabled)
@@ -715,7 +691,7 @@ struct LogoEasterEggOverlay: View {
                         .position(shown ? endC : startC)
                         .accessibilityLabel(S.appName)
                     Text("An initiative by FCB")
-                        .font(.system(size: 18, weight: .semibold)).foregroundColor(.white)
+                        .font(.nt(size: 18, weight: .semibold)).foregroundColor(.white)
                         .frame(width: g.size.width)
                         .position(x: g.size.width / 2, y: endC.y + h0 * target / 2 + 18 + 11)
                         .opacity(egg.textShown ? 1 : 0)

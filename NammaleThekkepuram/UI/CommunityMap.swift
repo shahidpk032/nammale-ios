@@ -409,14 +409,14 @@ struct CommunityMapSection: View {
             if let top = trafficPins.first {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 10) {
-                        Text("⚠️").font(.system(size: 18))
+                        Text("⚠️").font(.nt(size: 18))
                             .frame(width: 36, height: 36)
                             .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFFEF3C7)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text([top.title, top.area].filter { !$0.isBlank }.joined(separator: " · "))
-                                .font(.system(size: 13, weight: .bold)).foregroundColor(.ink).lineLimit(1)
+                                .font(.nt(size: 13, weight: .bold)).foregroundColor(.ink).lineLimit(1)
                             Text(mapPinnedAgoLabel(top.createdAt) + " · " + mapRemainingLabel(top.expiresAt))
-                                .font(.system(size: 11)).foregroundColor(.muted)
+                                .font(.nt(size: 11)).foregroundColor(.muted)
                         }
                         Spacer()
                     }
@@ -428,7 +428,7 @@ struct CommunityMapSection: View {
                                 reload()
                             }
                         }
-                        .font(.system(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFFB91C1C))
+                        .font(.nt(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFFB91C1C))
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFFEE2E2)))
                         Button("Cleared") {
@@ -439,7 +439,7 @@ struct CommunityMapSection: View {
                                 reload()
                             }
                         }
-                        .font(.system(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFF15803D))
+                        .font(.nt(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFF15803D))
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFDCFCE7)))
                     }
@@ -465,7 +465,7 @@ struct CommunityMapSection: View {
 
                 Button(action: { showAdd = true }) {
                     Text("+ Pin / Report")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.nt(size: 13, weight: .bold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(Capsule().fill(Color(argb: 0xFF5B21B6)).shadow(radius: 4))
@@ -481,17 +481,17 @@ struct CommunityMapSection: View {
                             : (pin.kind == "spot" ? (pin.category.ifBlank("Member Spot"), Color(argb: 0xFFCCFBF1)) : ("Our Business", .lavenderChip))
                         TagChip(badge.0, bg: badge.1)
                         if pin.kind == "traffic" && pin.expiresAt > 0 {
-                            Text(mapRemainingLabel(pin.expiresAt)).font(.system(size: 11)).foregroundColor(.muted)
+                            Text(mapRemainingLabel(pin.expiresAt)).font(.nt(size: 11)).foregroundColor(.muted)
                         }
                         Spacer()
                         Button("✕") { selected = nil }.foregroundColor(.muted)
                     }
-                    Text(pin.title).font(.system(size: 17, weight: .bold)).foregroundColor(.ink)
+                    Text(pin.title).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink)
                     let sub = [pin.area, pin.byName.isBlank ? "" : (pin.kind == "business" ? "Run by \(pin.byName)" : "Pinned by \(pin.byName)")]
                         .filter { !$0.isBlank }.joined(separator: " · ")
-                    if !sub.isBlank { Text(sub).font(.system(size: 12)).foregroundColor(.muted) }
+                    if !sub.isBlank { Text(sub).font(.nt(size: 12)).foregroundColor(.muted) }
                     if !pin.description.isBlank {
-                        Text(pin.description).font(.system(size: 13)).foregroundColor(.ink)
+                        Text(pin.description).font(.nt(size: 13)).foregroundColor(.ink)
                             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 12).fill(Color(argb: 0xFFF8FAFC)))
                     }
@@ -538,7 +538,7 @@ struct CommunityMapSection: View {
     private func mapChip(_ title: String, active: Bool, accent: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.nt(size: 12, weight: .semibold))
                 .foregroundColor(active ? .white : accent)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Capsule().fill(active ? accent : Color.white)
@@ -570,7 +570,7 @@ private struct AddMapPinSheet: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    PillTabs(labels: ["⚠️ Traffic Warning", "📍 Interesting Spot"], index: tab) { tab = $0 }
+                    PillTabs(labels: ["Traffic warning", "Interesting spot"], index: tab) { tab = $0 }
                     if tab == 0 {
                         Note("Traffic warnings stay live for 2 hours and auto-clear automatically.")
                         ChipRow(options: trafficPresets, selected: title) { title = $0 }
@@ -583,7 +583,7 @@ private struct AddMapPinSheet: View {
                         if let i = uaePinAreas.firstIndex(where: { $0.0 == chosen }) { areaIdx = i }
                     }
                     Field(tab == 0 ? "Short note (optional)" : "Why members will like this spot", $desc, singleLine: false, minLines: 2)
-                    if let e = err { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
+                    if let e = err { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
                     PrimaryButton(busy ? "Saving…" : "Pin on map", enabled: !title.isBlank && !busy, busy: busy) {
                         busy = true; err = nil
                         Task {

@@ -1,0 +1,620 @@
+import SwiftUI
+import UIKit
+
+// =====================================================================================
+// 3.0.0 Home, Categories, category pages and Search (port of Android ui/V300Home.kt)
+// =====================================================================================
+
+/// Events still to come: the admins' pinned ones first, then by date.
+enum Upcoming300 {
+    private static let ymd = Rx(#"^\d{4}-\d{2}-\d{2}"#)
+    static func day(_ p: Post) -> String { ymd.find(p.xs("eventDate").trimmed)?[0] ?? "" }
+
+    static func pick(_ posts: [Post], now: Int64 = nowMs()) -> [Post] {
+        let today = UpcomingEventsLogic296.dubaiTodayYmd(nowMs: now)
+        let open = posts.filter { p in
+            guard p.cat == .events, p.status == "approved", !p.closed else { return false }
+            guard p.noExpiry || p.expiresAt <= 0 || p.expiresAt > now else { return false }
+            let d = day(p)
+            return d.isEmpty || d >= today
+        }
+        let sorted = open.sorted { a, b in
+            if a.pinnedHomeEvent != b.pinnedHomeEvent { return a.pinnedHomeEvent }
+            let x = day(a).ifBlank("9999"), y = day(b).ifBlank("9999")
+            return x != y ? x < y : a.createdAt > b.createdAt
+        }
+        return Array(sorted.prefix(10))
+    }
+
+    /// "25 Dec" from the date, or the text the organiser typed
+    static func label(_ p: Post) -> String {
+        let d = day(p)
+        if d.isEmpty { return p.xs("eventDate").take(18) }
+        let parts = d.components(separatedBy: "-")
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        guard parts.count == 3, let m = Int(parts[1]), let n = Int(parts[2]), (1...12).contains(m) else { return d }
+        return "\(n) \(names[m - 1])"
+    }
+}
+
+/// Photo of a post at any size; its category icon while there is no photo.
+struct Thumb300: View {
+    let p: Post
+    var whole = false
+    @State private var img: UIImage? = nil
+    private var has: Bool { !p.photoUrl.isBlank || p.inlinePhoto }
+    private var page: V3.Page { CarLogic.isCar(p) ? V3.page("cars") : pageOf(p.cat) }
+    var body: some View {
+        ZStack {
+            Rectangle().fill(has ? Color.soft : page.color.opacity(0.55))
+            if let i = img {
+                if whole { Image(uiImage: i).resizable().scaledToFit() }
+                else { Color.clear.overlay(Image(uiImage: i).resizable().scaledToFill()).clipped() }
+            } else {
+                NtIcon(page.icon, 52, white: !has)
+            }
+        }
+        .task(id: PhotoStore.key(p)) { if has { img = await PhotoStore.load(p) } }
+    }
+}
+
+private struct RateCell300: View {
+    let title: String
+    let value: String
+    let change: Double
+    let onClick: () -> Void
+    var body: some View {
+        Button(action: onClick) {
+            VStack(spacing: 2) {
+                Text(title).font(.nt(size: 12)).foregroundColor(.onDark).lineLimit(1)
+                Text(value.ifBlank("Not set") + (change > 0 ? " ▲" : change < 0 ? " ▼" : "")).font(.head(15)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+private struct RatesBar300: View {
+    let rates: [String: Rate]
+    let onOpen: (String) -> Void
+    let onPlane: () -> Void
+    private func num(_ r: Rate?, _ key: String) -> String {
+        guard let r = r else { return "" }
+        if let v = r.values[key] { return fmt2(v) }
+        return r.value > 0 ? fmt2(r.value) : ""
+    }
+    var body: some View {
+        let inr = rates["inr"]
+        let rupee: String = (inr?.value ?? 0) > 0 ? "₹" + fmt2(inr?.value ?? 0) : ""
+        HStack(spacing: 0) {
+            RateCell300(title: "Gold 22K", value: num(rates["gold"], "k22"), change: rates["gold"]?.change ?? 0) { onOpen("gold") }
+            RateCell300(title: "Petrol 95", value: num(rates["petrol"], "special95"), change: rates["petrol"]?.change ?? 0) { onOpen("petrol") }
+            RateCell300(title: "1 AED", value: rupee, change: inr?.change ?? 0) { onOpen("inr") }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in onPlane() })
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color(argb: 0xFF170044)))
+    }
+}
+
+/// Greeting, place, weather, next prayer and the rates, on an indigo block.
+private struct HomeTop300: View {
+    let rates: [String: Rate]
+    let welcome: String?
+    let onPlace: () -> Void
+    let onPlane: () -> Void
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @ObservedObject private var loc = Loc.shared
+
+    private var first: String { (session.state.user?.fullName ?? "").trimmed.components(separatedBy: " ").first ?? "" }
+
+    var body: some View {
+        let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Assalamu Alaikum" + (first.isBlank ? "" : ", " + first)).font(.head(24)).foregroundColor(.white)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                if let w = welcome { Text(w).font(.nt(size: 14)).foregroundColor(.onDark) }
+            }
+            .padding(.horizontal, 16)
+            pills
+            Button { nav.go(.prayer) } label: {
+                HStack(spacing: 12) {
+                    NtIcon("mosque", 34, white: true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(next.0 + " at " + Prayer.hm(next.1)).font(.head(17)).foregroundColor(.white)
+                        Text("Next prayer in " + loc.place.name.ifBlank("the UAE")).font(.nt(size: 13)).foregroundColor(.onDark)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 16).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            RatesBar300(rates: rates, onOpen: { nav.go(.rate($0)) }, onPlane: onPlane).padding(.horizontal, 16)
+        }
+        .padding(.top, 18).padding(.bottom, 44)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.indigo)
+    }
+
+    private var pills: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button(action: onPlace) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: 13)).foregroundColor(.indigo)
+                        Text(loc.place.name.ifBlank(emirateName(session.state.user?.emirate).ifBlank("UAE"))).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                    }
+                    .padding(.horizontal, 12).frame(height: 36).background(Capsule().fill(Color.white))
+                }.buttonStyle(.plain)
+                HomeWeatherPill { nav.go(.weather) }
+                MembersPill()
+                HomeBadgesPill(uid: session.state.user?.uid ?? "")
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 16)
+        }
+    }
+}
+
+struct HomeScreen: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @StateObject private var vm = FeedModel(cats: [], limit: 200, withRates: true)   // sorted by newest on the device
+    @ObservedObject private var loc = Loc.shared
+    @ObservedObject private var feed300 = Feed300.shared
+    @ObservedObject private var announcements = AnnouncementFeed.shared
+    @ObservedObject private var polls = PollFeed.shared
+    @StateObject private var snaps = SnapTracker()
+    @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
+    @StateObject private var gov = GovCacheList()
+    @StateObject private var funInbox = FunInbox()
+    @StateObject private var extraFeed = HomeFeedSources()
+    @StateObject private var top = LiveDoc<TopPick>(Graph.db.document("weeklyTop/live")) { TopPick.from($0.data()) }
+    @State private var choosePlace = false
+    @State private var showPlane = false
+    @State private var whisper: String? = nil
+    @State private var welcome: String? = nil
+    @State private var keys: [String] = Home300.load()
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                LogoHeader(onBell: { nav.go(.notifications) }, profilePercent: session.state.user?.profilePercent ?? 0, onRing: { nav.go(.profile) },
+                           easterEgg: true, eventDay: UpcomingEventsLogic296.isEventDayToday(posts: vm.posts))
+                    .background(HomePopupsHost())
+                HomeTop300(rates: vm.rates, welcome: welcome, onPlace: { choosePlace = true }, onPlane: { showPlane = true })
+                VStack(alignment: .leading, spacing: 10) {
+                    categories.padding(.horizontal, 16)
+                    upcoming
+                    today
+                    latest
+                }
+                .padding(.top, 18).padding(.bottom, session.state.isAdmin ? 160 : 112)
+                .background(TopRound300(radius: 26).fill(Color.white))
+                .padding(.top, -26)
+            }
+        }
+        .background(Color.white)
+        .clipped()
+        .fab(Route.create(cat: nil, share: false, edit: nil))
+        .placeChooser(isPresented: $choosePlace)
+        .onAppear(perform: appeared)
+        .onDisappear { extraFeed.stopPodcasts() }
+        .task { await extraFeed.refresh(); Task { await OffHomeNudge294.maybeNotify() } }
+        .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
+        .task(id: stamp) { share() }
+        .onReceive(vm.$posts) { snaps.update($0, cats: nil) }
+    }
+
+    /// Changes when any source of the unread counts changes.
+    private var stamp: String {
+        let newest: Int64 = (vm.posts ?? []).map { max($0.approvedAt, $0.editedAt, $0.createdAt) }.max() ?? 0
+        return "\((vm.posts ?? []).count)_\(newest)_\(needs.items.count)_\(gov.items.count)_\(extraFeed.pods.count)_\(funInbox.count)"
+    }
+
+    private func share() {
+        Feed300.shared.set(posts: vm.posts ?? [], volunteer: needs.items.map { $0.createdAt }, govt: gov.items.map { $0.publishedAt },
+                           podcast: extraFeed.pods.map { $0.createdAt }, fun: funInbox.count)
+    }
+
+    private func appeared() {
+        keys = Home300.load()
+        share()
+        extraFeed.startPodcasts()
+        announcements.start(); polls.start()
+        if whisper == nil {
+            let fajr = Prayer.times(Date(), lat: loc.place.lat, lng: loc.place.lng).fajr
+            whisper = SurprisesLogic290.pullWhisper(nowMs: PostLimit290.nowMs(), fajrHour: fajr)
+        }
+    }
+
+    // ---------------------------------------------------------------- search and the 9 categories
+    private var categories: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { nav.go(.find) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundColor(.indigo)
+                    Text("Search pages, posts or ask").font(.nt(size: 15)).foregroundColor(.muted)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16).frame(height: 52).background(Capsule().fill(Color.soft)).contentShape(Capsule())
+            }.buttonStyle(.plain)
+            if showPlane { DxbToCcjPlaneBanner { showPlane = false } }
+            if let w = whisper {
+                Text(w).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                    .padding(.horizontal, 14).padding(.vertical, 7).background(RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip))
+            }
+            RamadanHomeCard { nav.go(.ramadan) }
+            SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
+            TileGrid300(pages: keys.map { V3.page($0) }, per: 3) { p in
+                let locked = p.key == "ladies" && !Access.canSeeLadies()
+                Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked) { opened300(p); nav.go(p.route) }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- events
+    @ViewBuilder private var upcoming: some View {
+        let events = Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) })
+        if !events.isEmpty {
+            SectionHead("Upcoming events", action: "See all") { nav.go(.cat("events")) }.padding(.horizontal, 16)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(events) { e in EventTile300(p: e) { nav.go(.post(e.id)) } }
+                }.padding(.horizontal, 16)
+            }
+            .frame(height: 192)
+        }
+    }
+
+    // ---------------------------------------------------------------- announcement, polls, top member
+    private var topPick: TopPick? {
+        guard let t = top.value, t.status == "live", Date().timeIntervalSince(t.publishedAt ?? Date()) < 2 * 86400 else { return nil }
+        return t
+    }
+
+    @ViewBuilder private var today: some View {
+        let t = topPick
+        if t != nil || announcements.pinned != nil || !polls.pinned.isEmpty || !polls.ended.isEmpty {
+            SectionHead("Community today").padding(.horizontal, 16)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    if let a = announcements.pinned { AnnouncementCard(a: a).frame(width: 306) }
+                    ForEach(polls.pinned) { pl in PollCard(p: pl, now: polls.now, pinned: true).frame(width: 306) }
+                    if let m = t { TopMemberCard300(t: m).frame(width: 306) }
+                    ForEach(polls.ended) { pl in PollCard(p: pl, now: polls.now, pinned: false).frame(width: 306) }
+                }.padding(.horizontal, 16).padding(.vertical, 1)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- latest posts
+    private var rows: [HomeFeedRow]? {
+        guard let ps = vm.posts else { return nil }
+        let list = ps.filter { !Moderation.hidden($0) && HomeAllowlist290.allowedOnHome($0) }
+        let all = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods), HomeFeedLogic.volunteer(needs.items)])
+        return Array(all.prefix(15))
+    }
+
+    @ViewBuilder private var latest: some View {
+        SectionHead("Latest posts", action: "View all") { nav.go(.cat("all")) }.padding(.horizontal, 16)
+        let gone = snaps.snaps.filter { HomeAllowlist290.allowedOnHome($0) }
+        if let feed = rows {
+            if feed.isEmpty && gone.isEmpty {
+                Empty("No posts yet. Tap Post to share something with the community.").padding(.horizontal, 16)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(gone) { p in SnapItem(p: p, compact: true) { snaps.remove(p.id) }.frame(width: 290) }
+                        ForEach(feed) { r in FeedTile300(r: r) { ReadPosts.shared.mark(r.key); nav.go(r.route) } }
+                        allTile
+                    }.padding(.horizontal, 16)
+                }
+                .frame(height: 256)
+            }
+        } else {
+            ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+        }
+    }
+
+    private var allTile: some View {
+        Button { nav.go(.cat("all")) } label: {
+            VStack(spacing: 8) {
+                NtIcon("bulk", 40)
+                Text("View all posts").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+            }
+            .frame(width: 150, height: 252).background(RoundedRectangle(cornerRadius: 20).fill(Color.soft))
+        }.buttonStyle(.plain)
+    }
+}
+
+/// White sheet with rounded top corners.
+struct TopRound300: Shape {
+    var radius: CGFloat
+    func path(in r: CGRect) -> Path {
+        Path(UIBezierPath(roundedRect: r, byRoundingCorners: [.topLeft, .topRight], cornerRadii: CGSize(width: radius, height: radius)).cgPath)
+    }
+}
+
+/// Upcoming event: its card on the left, always shown whole; date, title and place beside it.
+private struct EventTile300: View {
+    let p: Post
+    let onOpen: () -> Void
+    var body: some View {
+        let d = Upcoming300.label(p)
+        let place = p.xs("venue").ifBlank(emirateName(p.emirate))
+        Button(action: onOpen) {
+            HStack(spacing: 0) {
+                Thumb300(p: p, whole: true).frame(width: 144, height: 190)
+                VStack(alignment: .leading, spacing: 5) {
+                    if !d.isBlank { TagChip(d, bg: Color(argb: V3.yellow)) }
+                    Text(p.title).font(.head(15)).foregroundColor(.ink).lineLimit(3)
+                    if !place.isBlank { Text(place).font(.nt(size: 13)).foregroundColor(.muted).lineLimit(2) }
+                    Spacer(minLength: 0)
+                    Text("Open and register").font(.nt(size: 14, weight: .semibold)).foregroundColor(.violet)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(12).frame(width: 174, height: 190, alignment: .topLeading)
+            }
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+        }.buttonStyle(.plain)
+    }
+}
+
+/// One latest post in the swipe row (posts, podcasts and volunteer needs).
+private struct FeedTile300: View {
+    let r: HomeFeedRow
+    let onOpen: () -> Void
+    var body: some View {
+        ReadStateCard(postId: r.post?.id ?? r.key) {
+            Button(action: onOpen) { card }.buttonStyle(.plain)
+        }
+        .frame(width: 250)
+    }
+
+    private var facts: String { r.post.map { postFacts($0) } ?? "" }
+    private var label: String { r.post.map { CarLogic.isCar($0) } == true ? "Cars" : r.label }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let p = r.post { Thumb300(p: p, whole: p.cat == .events) }
+                else { ZStack { r.tint.color.opacity(0.55); NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 52, white: true) } }
+            }
+            .frame(width: 250, height: 122).clipped()
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    TagChip(label)
+                    if let p = r.post, p.isUrgent { UrgentBadge(p: p) }
+                }
+                Text(r.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.violet).lineLimit(1) }
+                Text(timeAgo(r.at)).font(.nt(size: 12)).foregroundColor(.muted)
+            }
+            .multilineTextAlignment(.leading).padding(12)
+        }
+        .frame(width: 250, height: 252, alignment: .topLeading)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+    }
+}
+
+struct TopMemberCard300: View {
+    let t: TopPick
+    var body: some View {
+        NtCard(bg: Color(argb: V3.yellow).opacity(0.55)) {
+            HStack(spacing: 12) {
+                IconBox(id: "top", bg: .white)
+                Text("Top member this week").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+            }
+            NameWithBadge(prefix: "", name: t.name, uid: t.uid, size: 18)
+            Text(t.reason).font(.nt(size: 14)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// =====================================================================================
+// Categories tab: the 9 categories, the pages used most, and Edit (choose the 9 on Home)
+// =====================================================================================
+struct CategoriesScreen300: View {
+    /// true = opened from "Edit" on Home
+    var editing = false
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var feed = Feed300.shared
+    @State private var edit = false
+    @State private var started = false
+    @State private var q = ""
+    @State private var keys: [String] = Home300.load()
+
+    private func open(_ p: V3.Page) { opened300(p); nav.go(p.route) }
+
+    private func done() {
+        if !edit { edit = true; return }
+        guard keys.count == HomeTiles300.count else { Toast.show("Choose exactly 9 pages. You have \(keys.count)."); return }
+        Home300.save(keys)
+        if editing { nav.back() } else { edit = false }
+    }
+    private func flip(_ k: String) {
+        if let i = keys.firstIndex(of: k) { keys.remove(at: i) }
+        else if keys.count < HomeTiles300.count { keys.append(k) }
+        else { Toast.show("Home has 9 places. Remove one first.") }
+    }
+
+    var body: some View {
+        Screen(edit ? "Edit Home" : "Categories", onBack: editing ? { nav.back() } : nil,
+               subtitle: edit ? "Choose 9 for Home (\(keys.count) of 9)" : "Everything in 9 categories",
+               actions: { Pill(text: edit ? "Done" : "Edit Home", filled: edit) { done() } }) {
+            Field("Search: ride, tailor, room…", $q)
+            if !q.isBlank { results } else if edit { chooser } else { overview }
+        }
+        .fab(Route?.none)
+        .onAppear { if !started { started = true; edit = editing } }
+    }
+
+    @ViewBuilder private var results: some View {
+        let hits = V3.find(q, max: 12)
+        if hits.isEmpty { Empty("No page matches. Try the search on Home, it also looks inside posts.") }
+        else { TileGrid300(pages: hits, per: 3) { p in Tile300(page: p, count: feed.count(p.key)) { open(p) } } }
+    }
+
+    @ViewBuilder private var chooser: some View {
+        SecondaryButton("Reset Home to the 9 categories") { Home300.reset(); keys = Home300.load() }
+        SectionHead("Categories")
+        TileGrid300(pages: V3.home.map { V3.page($0) }, per: 3) { p in Tile300(page: p, pin: keys.contains(p.key)) { flip(p.key) } }
+        ForEach(V3.home.filter { !V3.children($0).isEmpty }, id: \.self) { g in
+            SectionHead(V3.page(g).label)
+            TileGrid300(pages: V3.children(g), per: 4) { p in Tile300(page: p, pin: keys.contains(p.key)) { flip(p.key) } }
+        }
+    }
+
+    @ViewBuilder private var overview: some View {
+        let all = V3.home.map { V3.page($0) }
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)], spacing: 12) {
+            ForEach(all) { p in card(p) }
+        }
+        let most = Use300.most(4)
+        if !most.isEmpty {
+            SectionHead("You use most")
+            TileGrid300(pages: most, per: 4) { p in Tile300(page: p, count: feed.count(p.key)) { open(p) } }
+        }
+    }
+
+    private func inside(_ p: V3.Page) -> String {
+        if p.key == "jobs" { return "Openings, job seekers, CV Maker" }
+        let kids = V3.children(p.key)
+        if kids.isEmpty { return p.sub }
+        let names = kids.prefix(4).map { $0.label }.joined(separator: ", ")
+        return kids.count > 4 ? names + " and \(kids.count - 4) more" : names
+    }
+
+    private func card(_ p: V3.Page) -> some View {
+        let locked = p.key == "ladies" && !Access.canSeeLadies()
+        return Button { open(p) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                NtIcon(p.icon, 40, white: true)
+                Text(p.label).font(.head(16)).foregroundColor(.indigo).padding(.top, 4)
+                Text(inside(p)).font(.nt(size: 13)).foregroundColor(Color(argb: 0xFF3A2A66))
+                Spacer(minLength: 0)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(14).frame(maxWidth: .infinity, minHeight: 156, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 22).fill(p.color.opacity(0.45)))
+            .overlay(alignment: .topTrailing) { UnreadBadge(n: locked ? 0 : feed.count(p.key)).padding(14) }
+        }.buttonStyle(.plain)
+    }
+}
+
+// =====================================================================================
+// A category page: its pages as a list, then the latest posts from them
+// =====================================================================================
+struct GroupScreen300: View {
+    let routeKey: String
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var feed = Feed300.shared
+
+    var body: some View {
+        let page = V3.page(V3.groupKey(routeKey))
+        let pages = V3.children(page.key)
+        let latest = newest(pages)
+        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub) {
+            PageRows300(pages: pages) { p in opened300(p); nav.go(p.route) }
+            if !latest.isEmpty {
+                SectionHead("Latest here")
+                ForEach(latest) { p in CompactHomeCard(p: p) { nav.go(.post(p.id)) } }
+            }
+        }
+        .fab(Route?.none)
+    }
+
+    private func newest(_ pages: [V3.Page]) -> [Post] {
+        let tabs = Set(pages.compactMap { $0.tab })
+        let hits = feed.posts.filter { $0.status == "approved" && !Moderation.hidden($0) && $0.cat != .committee && tabs.contains(Tabs.forCat($0.cat).key) }
+        return Array(hits.prefix(5))
+    }
+}
+
+struct PageRows300: View {
+    let pages: [V3.Page]
+    let onOpen: (V3.Page) -> Void
+    @ObservedObject private var feed = Feed300.shared
+    var body: some View {
+        RowList {
+            ForEach(pages) { p in
+                let n = feed.unread[p.tab ?? ""] ?? 0
+                ListRow(p.icon, p.label, p.sub, tag: n > 0 ? "\(n) new" : nil, last: p.key == pages.last?.key) { onOpen(p) }
+            }
+        }
+    }
+}
+
+// =====================================================================================
+// One search for the whole app: pages, posts, supermarket items, and Ask AI
+// =====================================================================================
+struct FindScreen300: View {
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var feed = Feed300.shared
+    @State private var q = ""
+
+    var body: some View {
+        let t = q.trimmed
+        Screen("Search", onBack: { nav.back() }) {
+            Field("Pages, posts, groceries or a question", $q)
+            if t.isEmpty { quick } else { found(t) }
+        }
+        .fab(Route?.none)
+    }
+
+    @ViewBuilder private var quick: some View {
+        let most = Use300.most(8)
+        let list = most.isEmpty ? ["rooms", "jobs", "market", "events", "blood", "cars", "flights", "quran"].map { V3.page($0) } : most
+        SectionHead("Quick open")
+        TileGrid300(pages: list, per: 4) { p in Tile300(page: p) { opened300(p); nav.go(p.route) } }
+    }
+
+    private func posts(_ t: String) -> [Post] {
+        let words = t.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let hits = feed.posts.filter { p in
+            guard p.status == "approved", !Moderation.hidden(p), p.cat != .committee, !p.cat.ladiesOnly else { return false }
+            let hay = [p.title, p.description, p.cleanedText, p.area, postFacts(p), emirateName(p.emirate)].joined(separator: " ").lowercased()
+            return words.allSatisfy { hay.contains($0) }
+        }
+        return Array(hits.prefix(12))
+    }
+
+    @ViewBuilder private func found(_ t: String) -> some View {
+        let pages = V3.find(t)
+        let list = posts(t)
+        let items = t.count < 3 ? [] : Array(GroceryFind.find(t, SmLogic.essentials).prefix(4))
+        if !pages.isEmpty {
+            RowList {
+                ForEach(pages) { p in ListRow(p.icon, p.label, p.sub, last: p.key == pages.last?.key) { opened300(p); nav.go(p.route) } }
+            }
+        }
+        if !items.isEmpty {
+            SectionHead("Supermarket prices")
+            RowList {
+                ForEach(items, id: \.key) { x in ListRow("market", x.name, x.unit, last: x.key == items.last?.key) { nav.go(.supermarketItem(x.key)) } }
+            }
+        }
+        if !list.isEmpty {
+            SectionHead("Posts")
+            ForEach(list) { p in CompactHomeCard(p: p) { nav.go(.post(p.id)) } }
+        }
+        if pages.isEmpty && items.isEmpty && list.isEmpty { Note("Nothing in the latest posts matches these words.") }
+        PrimaryButton("Ask AI: " + t.take(40)) { nav.go(.askaiQ(t)) }
+    }
+}
+
+/// Tiles on top of Classifieds: cars, rooms, school, rides, businesses, map, offers, freebies.
+struct ClassifiedsTiles300: View {
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var feed = Feed300.shared
+    var body: some View {
+        TileGrid300(pages: V3.children("classifieds"), per: 4) { p in
+            Tile300(page: p, count: feed.unread[p.tab ?? ""] ?? 0) { opened300(p); nav.go(p.route) }
+        }
+    }
+}

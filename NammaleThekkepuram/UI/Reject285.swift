@@ -58,13 +58,13 @@ struct RejectedScreen: View {
                 VStack(spacing: 4) {
                     Image("LogoFull").resizable().scaledToFit().frame(width: 230)
                         .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel(S.appName)
-                    Text(S.initiatedBy).font(.system(size: 13)).foregroundColor(.muted)
+                    Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
                 }
                 NtCard {
                     Heading("Membership request not approved")
                     Text("Thank you for your interest. The FCB Dubai admins could not approve this request this time.").foregroundColor(.ink)
                     if let r = me?.rejectReason, !r.isBlank { Text("Reason: " + r).foregroundColor(.ink) }
-                    Text(RejectLogic.memberLine(max(me?.rejectCount ?? 1, 1))).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                    Text(RejectLogic.memberLine(max(me?.rejectCount ?? 1, 1))).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                     if let n = note { Note(n) }
                 }
                 if RejectLogic.left(me?.rejectCount ?? 0) > 0 && me?.blocked != true {

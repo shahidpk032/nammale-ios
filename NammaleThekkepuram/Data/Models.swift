@@ -63,6 +63,8 @@ struct AppConfig: Equatable {
     var appStoreUrl: String = ""
     /// 2.0.5: true once the workers send FCM; devices then stop their own polling alerts.
     var serverPush: Bool = false
+    /// 3.0.0: true = blood requests go live at once; false (default) = an admin approves first
+    var bloodInstant: Bool = false
 
     static func from(_ d: Doc?) -> AppConfig {
         guard let d = d else { return AppConfig() }
@@ -77,7 +79,7 @@ struct AppConfig: Equatable {
             useStorage: d.bool("useStorage", false),
             rideRequiresVerifiedParent: d.bool("rideRequiresVerifiedParent", false),
             committeeWhatsApp: d.str("adminWA"),
-            appStoreUrl: d.str("appStoreUrl"), serverPush: d.bool("serverPush")
+            appStoreUrl: d.str("appStoreUrl"), serverPush: d.bool("serverPush"), bloodInstant: d.bool("bloodInstant")
         )
     }
 }
@@ -330,6 +332,9 @@ struct Post: Identifiable {
         "source", "rawText",
         // 2.8.4 Jobs / Job Seekers: post type, profession / industry chip, seeker experience, "Got the job" answer
         "jobType", "profession", "experience", "gotJob",
+        // 3.0.0 cars, event card design, blood needed by
+        "itemType", "carMake", "carModel", "carYear", "carKm", "carGear", "carFuel", "carSpecs", "carOwners", "carAccident", "carRegUntil", "photoCount",
+        "cardKind", "cardDesign", "cardOrg", "neededBy",
     ]
 
     static func from(id: String, data d: Doc?) -> Post? {

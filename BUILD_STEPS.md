@@ -4,6 +4,9 @@ Port of the Android app `com.mythekkepuram.app` 2.0.5. Bundle ID `com.mythekkepu
 App Store Connect app "Nammale Thekkepuram" (id 6845664119). Firebase project `my-thekkepuram`, iOS app
 1:901312465997:ios:905aae66c7a05780a32004. Ad-free. English.
 
+**Current version: 3.0.0, build 44** (`project.yml`). See `../GROK_DEPLOY_GUIDE.md` for the order of work. In GitHub Actions run mode `check`
+first (it is the first real compile of the 3.0.0 code), then `release` with build number 44. The 2.0.5 notes below are still correct for signing and setup.
+
 > Nothing is submitted for App Store review and no external testers are added without Mohamed's go-ahead.
 
 ## Build 2 (2.0.5): Block this member

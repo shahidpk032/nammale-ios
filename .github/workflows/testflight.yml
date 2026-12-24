@@ -98,6 +98,12 @@ jobs:
           cp ci/V290Tests.swift "$RUNNER_TEMP/main.swift"
           swiftc NammaleThekkepuram/Data/V290Logic.swift "$RUNNER_TEMP/main.swift" -o /tmp/v290_tests
           /tmp/v290_tests
+      - name: Unit tests - 3.0.0 pages, WhatsApp reader, cars, grocery search, Excel guest list, event cards
+        if: github.event.inputs.mode != 'release'
+        run: |
+          cp ci/V300LogicTests.swift "$RUNNER_TEMP/main.swift"
+          swiftc NammaleThekkepuram/Core/V300Catalog.swift NammaleThekkepuram/Data/V300Logic.swift "$RUNNER_TEMP/main.swift" -o /tmp/v300_tests
+          /tmp/v300_tests
       - name: Install signing certificate and profile
         if: github.event.inputs.mode == 'release' || github.event.inputs.mode == 'ipa'
         env:

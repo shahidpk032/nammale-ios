@@ -96,7 +96,7 @@ private struct SeekerCheckSheet: View {
             case 1:
                 Heading("Are you still looking for work?")
                 Text("Your post \"" + p.title + "\" has been up for \(JobsLogic.checkDays) days. It stays up until you get a job.")
-                    .font(.system(size: 14)).foregroundColor(.indigo)
+                    .font(.nt(size: 14)).foregroundColor(.indigo)
                 Pill(text: "Still looking", filled: true, expand: true) {
                     let post = p
                     done()
@@ -106,7 +106,7 @@ private struct SeekerCheckSheet: View {
                 SecondaryButton("Later") { done() }
             case 2:
                 Heading("Alhamdulillah! Congratulations \u{1F389}")
-                Text("How did you get the job?").font(.system(size: 14)).foregroundColor(.indigo)
+                Text("How did you get the job?").font(.nt(size: 14)).foregroundColor(.indigo)
                 Pill(text: "From outside", filled: false, expand: true) {
                     let post = p
                     done()
@@ -127,7 +127,7 @@ private struct SeekerCheckSheet: View {
                         VStack(spacing: 0) {
                             ForEach(list ?? []) { m in
                                 Button { chosen = m } label: {
-                                    Text(m.name).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                                    Text(m.name).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
                                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.horizontal, 6)
                                         .background(RoundedRectangle(cornerRadius: 12).fill(chosen == m ? Color.lavenderChip : Color.clear))
                                 }.buttonStyle(.plain)

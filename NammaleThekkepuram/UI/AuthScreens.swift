@@ -19,7 +19,7 @@ private struct BigLogo: View {
         VStack(spacing: 4) {
             Image("LogoFull").resizable().scaledToFit().frame(width: 230)
                 .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel(S.appName)
-            Text(S.initiatedBy).font(.system(size: 13)).foregroundColor(.muted)
+            Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
         }
     }
 }
@@ -49,7 +49,7 @@ struct WelcomeScreen: View {
             BigLogo()
             GradientCard {
                 VStack(spacing: 4) {
-                    Text("Assalamu Alaikum").font(.system(size: 24, weight: .bold)).foregroundColor(.white)
+                    Text("Assalamu Alaikum").font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
                     Text("Welcome to our Thekkepuram community in the UAE").foregroundColor(.white.opacity(0.9)).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity)
             }
@@ -72,13 +72,13 @@ struct WelcomeScreen: View {
                 .clipShape(Capsule())
                 .disabled(busy)
                 if let m = message {
-                    Text(m).font(.system(size: 13)).foregroundColor(.urgentRed)
+                    Text(m).font(.nt(size: 13)).foregroundColor(.urgentRed)
                 }
                 Divider().background(Color.line)
-                Text("🛡  New members are approved by FCB Dubai admins").font(.system(size: 13)).foregroundColor(.muted)
+                Text("New members are approved by FCB Dubai admins").font(.nt(size: 13)).foregroundColor(.muted)
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }
-            Button("Privacy policy") { Outbound.openUrl(Links.privacy) }.font(.system(size: 13)).foregroundColor(.violet).padding(8)
+            Button("Privacy policy") { Outbound.openUrl(Links.privacy) }.font(.nt(size: 13)).foregroundColor(.violet).padding(8)
         }
     }
 }
@@ -173,9 +173,9 @@ struct OnboardingScreen: View {
         if edit { ProfileCompletionCard(pct: vm.p.profilePercent) }
         if !edit {
             GradientCard {
-                Text("Tell us about you").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("Tell us about you").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("FCB Dubai admins use these details to approve your membership. Only you and the admins can see them.")
-                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
         }
         NtCard {
@@ -201,14 +201,14 @@ struct OnboardingScreen: View {
             Dropdown(label: "Company Location", value: vm.p.companyLocation.ifBlank("Not set"), options: ["Not set"] + COMPANY_LOCATIONS) { c in vm.p.companyLocation = c == "Not set" ? "" : c }
         }
         NtCard {
-            Text("Gender").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Gender").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             if edit {
                 Note("Gender cannot be changed after joining. Contact FCB Dubai if it is wrong.")
                 Text(vm.p.gender.capitalizedFirst).foregroundColor(.ink)
             } else {
                 ChipRow(options: ["Female", "Male"], selected: vm.p.gender.isBlank ? nil : vm.p.gender.capitalizedFirst) { vm.p.gender = $0.lowercased() }
             }
-            if let e = vm.errors["gender"] { Text(e).font(.system(size: 12)).foregroundColor(.urgentRed) }
+            if let e = vm.errors["gender"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
             Note("Used only for access to the Ladies Only section.")
         }
         NtCard {
@@ -227,7 +227,7 @@ struct OnboardingScreen: View {
             .id("ntShot")
         // 2.9.5: optional Family Roots (visible only to matched relatives)
         NtCard {
-            Text("Family Roots (optional)").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Family Roots (optional)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             Field("Father's Name", bind(\.fatherName, 60))
             Field("Father's Tharavad Name", bind(\.fatherHouseName, 60))
             TharavadSuggestionsRow(typed: vm.p.fatherHouseName) { vm.p.fatherHouseName = String($0.prefix(60)) }
@@ -238,12 +238,12 @@ struct OnboardingScreen: View {
             Note("Shown only to matched relatives — never in public lists.")
         }
         NtCard {
-            Text("Optional, for smart alerts").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Optional, for smart alerts").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             Dropdown(label: "Blood group", value: vm.p.bloodGroup.ifBlank("Not set"), options: ["Not set"] + BLOOD_GROUPS) { g in
                 vm.p.bloodGroup = g == "Not set" ? "" : g
             }
             SwitchRow(label: "Blood Alert (willing to donate)", checked: vm.p.donor, sub: "High-priority alert when your blood group is needed") { vm.p.donor = $0; vm.p.alerts["blood"] = $0 }
-            Text("Skills").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Skills").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             MultiChipRow(options: unique(SKILL_SUGGESTIONS + vm.p.skills), selected: vm.p.skills) { s in
                 if vm.p.skills.contains(s) { vm.p.skills.removeAll { $0 == s } } else { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)) }
             }
@@ -257,7 +257,7 @@ struct OnboardingScreen: View {
         }
         // 2.2.1: smart alerts (1-tap switches, no typing)
         NtCard {
-            Text("Smart alerts").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+            Text("Smart alerts").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             SwitchRow(label: "Looking for Job", checked: vm.p.alert("job"), sub: "Jobs matching your profession and skills") { vm.p.alerts["job"] = $0 }
             SwitchRow(label: "Looking for Room / Flat", checked: vm.p.alert("room")) { vm.p.alerts["room"] = $0 }
             if vm.p.alert("room") {
@@ -274,7 +274,7 @@ struct OnboardingScreen: View {
             SwitchRow(label: "Thekkepuram news teasers", checked: vm.p.alert("news")) { vm.p.alerts["news"] = $0 }
             SwitchRow(label: "Eid & occasion wishes", checked: vm.p.alert("occasions")) { vm.p.alerts["occasions"] = $0 }
         }
-        if let f = vm.failure { Text(f).font(.system(size: 13)).foregroundColor(.urgentRed) }
+        if let f = vm.failure { Text(f).font(.nt(size: 13)).foregroundColor(.urgentRed) }
         PrimaryButton(edit ? "Save" : "Send to FCB Dubai for approval", busy: vm.busy) { vm.submit(edit: edit, onDone: onDone) }
         if !edit { SecondaryButton("Sign out") { auth.signOut() } }
     }
@@ -339,7 +339,7 @@ struct WaitingScreen: View {
                             if case .ok = await auth.sendVerification() { note = "Verification email sent." }
                             else { note = "Could not send the email right now." }
                         }
-                    }.font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    }.font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
                 }
                 if let n = note { Note(n) }
             }

@@ -42,8 +42,8 @@ enum V260Lang {
 struct SuggestedCategoryLabel: View {
     let p: Post
     var body: some View {
-        if let s = Cat.allCases.first(where: { $0.rawValue == p.suggestedCategory }), s != p.cat, s != .blood {   // 2.7.0 #110
-            Text("Suggested category: \(s.label)").font(.system(size: 12)).foregroundColor(.muted)
+        if let s = Cat.allCases.first(where: { $0.rawValue == p.suggestedCategory }), s != p.cat {
+            Text("Suggested category: \(s.label)").font(.nt(size: 12)).foregroundColor(.muted)
         }
     }
 }
@@ -75,7 +75,7 @@ struct PostBody260: View {
         if !text.isBlank { LinkText(text: text) }   // 2.3.1 #66 live links
         if cleaned != nil && !p.description.isBlank {
             Button(original ? "Cleaned text" : "Original") { original.toggle() }
-                .font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).buttonStyle(.plain)
+                .font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).buttonStyle(.plain)
         }
         TranslateLink(key: p.id, text: [p.title, text].filter { !$0.isBlank }.joined(separator: "\n"))
     }
@@ -93,7 +93,7 @@ struct TranslateLink: View {
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
         if letters >= 12 && !failed {
             let target = V260Lang.target(V260Lang.detect(text))
-            if showing, let t = translated { Text(t).font(.system(size: 15)).foregroundColor(bodyColor) }
+            if showing, let t = translated { Text(t).font(.nt(size: 15)).foregroundColor(bodyColor) }
             Button(showing ? "See original" : "See in \(target)") {
                 if translated != nil { showing.toggle(); return }
                 if busy { return }
@@ -104,7 +104,7 @@ struct TranslateLink: View {
                     if let r = r { translated = r; showing = true } else { failed = true }
                 }
             }
-            .font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo).buttonStyle(.plain)
+            .font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).buttonStyle(.plain)
             .onChange(of: text) { _ in translated = nil; showing = false; failed = false }
         }
     }
@@ -148,7 +148,7 @@ struct JobMatchLine: View {
     var body: some View {
         if !skills.isEmpty {
             Text("Matches your skills: " + skills.joined(separator: ", "))
-                .font(.system(size: 12, weight: .semibold)).foregroundColor(.indigo).padding(.leading, 4)
+                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo).padding(.leading, 4)
         }
     }
 }

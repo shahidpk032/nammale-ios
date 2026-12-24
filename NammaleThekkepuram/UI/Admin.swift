@@ -17,22 +17,6 @@ private struct AdminScreen<Content: View>: View {
     }
 }
 
-private struct AdminRow: View {
-    let emoji: String, label: String
-    var count: Int? = nil
-    let onClick: () -> Void
-    var body: some View {
-        Button(action: onClick) {
-            HStack(spacing: 0) {
-                Text(emoji).font(.system(size: 18)).frame(width: 40, height: 40).background(Circle().fill(Color.lavenderChip))
-                Text(label).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink).padding(.horizontal, 12)
-                Spacer()
-                if let c = count, c > 0 { TagChip("\(c)", bg: .urgentRed, fg: .white) }
-            }
-            .padding(14).frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
-        }.buttonStyle(.plain)
-    }
-}
 
 // =====================================================================================
 // Admin panel
@@ -48,28 +32,71 @@ struct AdminPanelScreen: View {
     var body: some View {
         AdminScreen(title: "Admin panel") {
             GradientCard {
-                Text(S.managedBy).font(.system(size: 20, weight: .bold)).foregroundColor(.white)
-                Text("New members and important posts need an admin's approval. General posts go live at once.").font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                Text(S.managedBy).font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("New members and important posts need an admin's approval. General posts go live at once.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
-            AdminRow(emoji: "⚠️", label: "Spam guard", count: nil) { nav.go(.adminSpam) }   // 2.2.1
-            AdminRow(emoji: "🤖", label: "AI moderation", count: nil) { nav.go(.adminAiMod) }   // 2.7.0 #104
-            AdminRow(emoji: "🔁", label: "Possible duplicates", count: nil) { nav.go(.adminDuplicates) }   // 2.4.0 #82
-            AdminRow(emoji: "💰", label: "Payments", count: nil) { nav.go(.adminPayments) }   // 2.4.0 #80
-            AdminRow(emoji: "🏆", label: "Weekly top member", count: nil) { nav.go(.adminTopMember) }   // 2.4.2 #90
-            AdminRow(emoji: "🙋", label: "Join approvals", count: pendingUsers.items.count) { nav.go(.adminApprovals) }
-            AdminRow(emoji: "🎙️", label: "Podcast approvals", count: podPending.items.count) { nav.go(.podcast) }   // 2.5.0 #93
-            AdminRow(emoji: "📝", label: "Post approvals", count: pendingPosts.items.count) { nav.go(.adminPosts) }
-            AdminRow(emoji: "🚩", label: "Flagged, reported and AI-flagged posts",
-                     count: hidden.items.count + reports.items.count + flagged.items.filter { $0.status != "rejected" }.count) { nav.go(.adminReports) }
-            AdminRow(emoji: "📋", label: "Members") { nav.go(.adminMembers) }
-            AdminRow(emoji: "🛡", label: "Manage admins") { nav.go(.adminAdmins) }
-            AdminRow(emoji: "📣", label: "Bulk WhatsApp") { nav.go(.adminBulk) }
-            AdminRow(emoji: "💬", label: "Feedback inbox") { nav.go(.adminFeedback) }
-            AdminRow(emoji: "📈", label: "Rates editor") { nav.go(.adminRates) }
-            AdminRow(emoji: "✉️", label: "Invite log") { nav.go(.adminInvites) }
+            waiting
+            people
+            safety
+            NtCard { BloodInstantSwitch300() }
             AdminAppVersionsSection()   // next update: app versions breakdown (admins only)
             Note("To block a member or mark a verified parent, open Members. To mark a notification important, open the post.")
         }
+    }
+
+    private func n(_ c: Int) -> String? { c > 0 ? String(c) : nil }
+
+    @ViewBuilder private var waiting: some View {
+        let flags = hidden.items.count + reports.items.count + flagged.items.filter { $0.status != "rejected" }.count
+        SectionHead("Waiting for you")
+        RowList {
+            ListRow("join", "Join approvals", tag: n(pendingUsers.items.count)) { nav.go(.adminApprovals) }
+            ListRow("postok", "Post approvals", tag: n(pendingPosts.items.count)) { nav.go(.adminPosts) }
+            ListRow("podok", "Podcast approvals", tag: n(podPending.items.count)) { nav.go(.podcast) }
+            ListRow("flag", "Flagged and reported posts", tag: n(flags), last: true) { nav.go(.adminReports) }
+        }
+    }
+
+    @ViewBuilder private var people: some View {
+        SectionHead("People")
+        RowList {
+            ListRow("members", "Members") { nav.go(.adminMembers) }
+            ListRow("admins", "Manage admins") { nav.go(.adminAdmins) }
+            ListRow("committee", "Committee", "Private notes between admins") { nav.go(.committee) }
+            ListRow("top", "Weekly top member") { nav.go(.adminTopMember) }
+            ListRow("bulk", "Bulk WhatsApp") { nav.go(.adminBulk) }
+            ListRow("invite", "Invite log") { nav.go(.adminInvites) }
+            ListRow("feedback", "Feedback inbox", last: true) { nav.go(.adminFeedback) }
+        }
+    }
+
+    @ViewBuilder private var safety: some View {
+        SectionHead("Safety and content")
+        RowList {
+            ListRow("spam", "Spam guard") { nav.go(.adminSpam) }
+            ListRow("aimod", "AI moderation") { nav.go(.adminAiMod) }
+            ListRow("dup", "Possible duplicates") { nav.go(.adminDuplicates) }
+            ListRow("rates", "Rates editor", last: true) { nav.go(.adminRates) }
+        }
+    }
+}
+
+/// 3.0.0: blood requests wait for an admin (default), or go live at once. The rules read the same setting.
+private struct BloodInstantSwitch300: View {
+    @EnvironmentObject var session: Session
+    /// shown while the change is being saved
+    @State private var pending: Bool? = nil
+    var body: some View {
+        let on = pending ?? session.state.config.bloodInstant
+        SwitchRow(label: "Blood requests go live at once", checked: on,
+                  sub: on ? "No admin check. Matching donors are alerted straight away." : "An admin approves each blood request first.") { v in
+            pending = v
+            launch {
+                do { try await Graph.db.document("config/app").updateData(["bloodInstant": v]) }
+                catch { pending = nil; Toast.show("Could not change it. Please try again.") }
+            }
+        }
+        .onChange(of: session.state.config.bloodInstant) { _ in pending = nil }
     }
 }
 
@@ -100,7 +127,7 @@ struct AdminApprovalsScreen: View {
             if users.items.isEmpty { Empty("No one is waiting for approval.") }
             ForEach(users.items) { u in
                 NtCard {
-                    Text(u.fullName).font(.system(size: 17, weight: .bold)).foregroundColor(.ink)
+                    Text(u.fullName).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink)
                     ProfileBlock(u: u)
                     HStack(spacing: 10) {
                         Pill(text: "Reject", filled: false, expand: true) { rejecting = u }   // 2.8.5: confirm + reason + chances
@@ -124,11 +151,11 @@ private struct AdminPostCard<Actions: View>: View {
                 if p.isUrgent { UrgentBadge(p: p) }
                 if p.aiFlagged { TagChip("AI flag", bg: Color(argb: 0xFFFDD95E)) }
             }
-            Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-            if !p.description.isBlank { Text(p.description.take(240)).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+            if !p.description.isBlank { Text(p.description.take(240)).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
             let facts = postFacts(p)
-            if !facts.isBlank { Text(facts).font(.system(size: 13)).foregroundColor(.violet) }
-            Text("By \(p.posterName) · \(fmtDateTime(p.createdAt))").font(.system(size: 12)).foregroundColor(.muted)
+            if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.violet) }
+            Text("By \(p.posterName) · \(fmtDateTime(p.createdAt))").font(.nt(size: 12)).foregroundColor(.muted)
             if !p.aiDuplicateOf.isBlank { Note("AI: looks like a duplicate of an earlier post by the same member.") }
             if p.aiSpamScore >= 0.6 { Note("AI: spam score \(fmt2(p.aiSpamScore)) (1 = spam).") }
             HStack(spacing: 8) { actions() }
@@ -179,9 +206,9 @@ struct AdminReportsScreen: View {
             if reports.items.isEmpty { Empty("No open reports.") }
             ForEach(reports.items) { r in
                 NtCard(onClick: { nav.go(.post(r.postId)) }) {
-                    Text(r.postTitle.ifBlank("Post")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-                    Text(r.reason.ifBlank("No reason given")).font(.system(size: 14)).foregroundColor(.ink)
-                    Text(fmtDateTime(r.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                    Text(r.postTitle.ifBlank("Post")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text(r.reason.ifBlank("No reason given")).font(.nt(size: 14)).foregroundColor(.ink)
+                    Text(fmtDateTime(r.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     HStack(spacing: 10) {
                         Pill(text: "Keep", filled: false, expand: true) { launch { try? await Graph.admin.resolveReport(r, remove: false) } }
                         Pill(text: "Remove", filled: true, expand: true) { launch { try? await Graph.admin.resolveReport(r, remove: true) } }
@@ -214,7 +241,7 @@ struct AdminAdminsScreen: View {
                         Spacer()
                         if a != session.state.email {
                             Button("Remove") { launch { try? await Graph.admin.removeAdmin(a) } }.foregroundColor(.urgentRed)
-                        } else { Text("You").font(.system(size: 12)).foregroundColor(.muted) }
+                        } else { Text("You").font(.nt(size: 12)).foregroundColor(.muted) }
                     }
                 }
             }
@@ -248,16 +275,16 @@ struct AdminBulkScreen: View {
                 NtCard {
                     Heading("Sending: \(q.sentTo.count) of \(q.recipients.count)")
                     ProgressView(value: q.recipients.isEmpty ? 0 : Double(q.sentTo.count) / Double(q.recipients.count)).tint(.indigo)
-                    Text(q.text).font(.system(size: 14)).foregroundColor(.muted)
+                    Text(q.text).font(.nt(size: 14)).foregroundColor(.muted)
                     if let next = remaining.first {
-                        Text("Next: \(next.str("name"))").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                        Text("Next: \(next.str("name"))").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                         PrimaryButton("Open WhatsApp for \(next.str("name").take(24))") {
                             Outbound.whatsApp(next.str("phone"), q.text); mark(q, next.str("uid"))
                         }
                         SecondaryButton("Skip this member") { mark(q, next.str("uid")) }
-                        Button("Stop and start a new message") { queue = nil }.font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                        Button("Stop and start a new message") { queue = nil }.font(.nt(size: 13)).foregroundColor(.muted).padding(6)
                     } else {
-                        Text("All done.").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        Text("All done.").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
                         SecondaryButton("New message") { queue = nil }
                     }
                 }
@@ -272,7 +299,7 @@ struct AdminBulkScreen: View {
                     Dropdown(label: "Emirate", value: emirate, options: ["All emirates"] + EMIRATES.map { $0.name }) { emirate = $0 }
                     Dropdown(label: "Business type", value: type, options: ["All members"] + BUSINESS_TYPES) { type = $0 }
                     Text("\(recipients.count) approved member\(recipients.count == 1 ? "" : "s") will be in the queue")
-                        .font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                        .font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                     Note("The app link is always added at the end of the message.")
                     PrimaryButton("Start sending", enabled: text.trimmed.count >= 3 && !recipients.isEmpty, busy: busy) {
                         busy = true
@@ -308,7 +335,7 @@ struct AdminFeedbackScreen: View {
                 NtCard {
                     Text(f.text).foregroundColor(.ink)
                     Text((f.anonymous ? "Anonymous" : f.senderName.ifBlank("Member")) + " · " + fmtDateTime(f.createdAt))
-                        .font(.system(size: 12)).foregroundColor(.muted)
+                        .font(.nt(size: 12)).foregroundColor(.muted)
                 }
             }
         }
@@ -385,8 +412,8 @@ struct AdminInvitesScreen: View {
                 NtCard {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(i.email).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
-                            Text("Invited by \(i.invitedByName.ifBlank(i.invitedBy)) · \(fmtDate(i.createdAt))").font(.system(size: 12)).foregroundColor(.muted)
+                            Text(i.email).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+                            Text("Invited by \(i.invitedByName.ifBlank(i.invitedBy)) · \(fmtDate(i.createdAt))").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Spacer()
                         TagChip(i.status.capitalizedFirst)
@@ -425,16 +452,16 @@ struct AdminMembersScreen: View {
                     Dropdown(label: "Emirate", value: emirate, options: ["All emirates"] + EMIRATES.map { $0.name }) { emirate = $0 }
                 }
                 Dropdown(label: "Business type", value: type, options: ["Any business type"] + BUSINESS_TYPES) { type = $0 }
-                Text("\(shown.count) of \(all.count) members").font(.system(size: 12)).foregroundColor(.muted)
+                Text("\(shown.count) of \(all.count) members").font(.nt(size: 12)).foregroundColor(.muted)
                 Note("This list cannot be printed, exported or saved. It is hidden while the screen is being recorded.")
                 LazyVStack(spacing: 10) {
                     ForEach(shown) { u in
                         NtCard(onClick: { openUid = openUid == u.uid ? nil : u.uid }) {
                             HStack(spacing: 6) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(u.fullName.ifBlank(u.email)).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+                                    Text(u.fullName.ifBlank(u.email)).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                                     Text([u.houseName, emirateName(u.emirate)].filter { !$0.isBlank }.joined(separator: " · "))
-                                        .font(.system(size: 12)).foregroundColor(.muted)
+                                        .font(.nt(size: 12)).foregroundColor(.muted)
                                 }
                                 Spacer()
                                 if u.blocked { TagChip("Blocked", bg: .urgentRed, fg: .white) }
@@ -486,7 +513,7 @@ private struct FlagReasons: View {
             if !reasons.isEmpty {
                 Text(reasons.sorted { $0.key < $1.key }.map { k, n in
                     "\(EngageRepo.reasons.first { $0.0 == k }?.1 ?? k) ×\(n)" }.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundColor(.muted)
+                    .font(.nt(size: 12)).foregroundColor(.muted)
             }
         }.task { reasons = await Graph.admin.flagReasons(postId) }
     }

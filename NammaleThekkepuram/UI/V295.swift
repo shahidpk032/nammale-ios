@@ -122,9 +122,9 @@ struct MyRelativesScreen: View {
     var body: some View {
         Screen("My Relatives", onBack: { nav.back() }) {
             GradientCard {
-                Text("My Relatives").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("My Relatives").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("Enter your Father's and Mother's Tharavad names to discover matched relatives in the community. Only matched relatives can see each other.")
-                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
 
             NtCard {
@@ -145,7 +145,7 @@ struct MyRelativesScreen: View {
                 }
                 Note("Your Family Roots are saved to your Profile and shown only to matched relatives — never in public lists.")
                 if let msg = statusMsg {
-                    Text(msg).font(.system(size: 13)).foregroundColor(.urgentRed)
+                    Text(msg).font(.nt(size: 13)).foregroundColor(.urgentRed)
                 }
                 Pill(text: busy ? "Searching…" : "Find My Relatives", icon: "magnifyingglass", filled: true, enabled: !busy, expand: true) {
                     runSearch(save: true)
@@ -157,7 +157,7 @@ struct MyRelativesScreen: View {
             } else if searched, let r = result {
                 if r.fatherSide.isEmpty && r.motherSide.isEmpty {
                     NtCard {
-                        Text("No matched relatives found yet.").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                        Text("No matched relatives found yet.").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                         Note("As more members add their Family Roots, your matches will appear here automatically.")
                     }
                 } else {
@@ -198,12 +198,12 @@ private struct RelativeCard295: View {
     var body: some View {
         NtCard {
             VStack(alignment: .leading, spacing: 4) {
-                Text(rel.fullName).font(.system(size: 15, weight: .bold)).foregroundColor(.ink)
+                Text(rel.fullName).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
                 let loc = [rel.area, emirateName(rel.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
                 if !loc.isEmpty {
-                    Text(loc).font(.system(size: 12)).foregroundColor(.muted)
+                    Text(loc).font(.nt(size: 12)).foregroundColor(.muted)
                 }
-                Text("\(side) · \(rel.matchNote)").font(.system(size: 12, weight: .medium)).foregroundColor(.indigo)
+                Text("\(side) · \(rel.matchNote)").font(.nt(size: 12, weight: .medium)).foregroundColor(.indigo)
             }
             if !rel.phone.isBlank {
                 HStack(spacing: 8) {
@@ -272,11 +272,11 @@ struct ZakatCalculatorCard295: View {
                 Image(systemName: "function").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo)
                     .frame(width: 44, height: 44).background(Circle().fill(Tint.lav.color))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Zakat Calculator").font(.system(size: 17, weight: .semibold)).foregroundColor(.ink)
-                    Text("Gold, salary & yearly reminder").font(.system(size: 12)).foregroundColor(.muted)
+                    Text("Zakat Calculator").font(.nt(size: 17, weight: .semibold)).foregroundColor(.ink)
+                    Text("Gold, salary & yearly reminder").font(.nt(size: 12)).foregroundColor(.muted)
                 }
                 Spacer()
-                Text("›").font(.system(size: 22)).foregroundColor(.muted)
+                Text("›").font(.nt(size: 22)).foregroundColor(.muted)
             }
         }
     }
@@ -332,9 +332,9 @@ struct ZakatScreen295: View {
     var body: some View {
         Screen("Zakat Calculator", onBack: { nav.back() }) {
             GradientCard {
-                Text("Zakat Calculator").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("Zakat Calculator").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("Calculate Gold Zakat and Salary Zakat privately on your phone using live UAE gold and exchange rates.")
-                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             ChipRow(options: ["Gold Zakat", "Salary & Expenses"], selected: tab) { tab = $0 }
             if tab == "Gold Zakat" {
@@ -377,7 +377,7 @@ struct ZakatScreen295: View {
             Heading("Gold Zakat")
             Field("24K Gold Rate (AED / gram)", Binding(get: { rate24kStr }, set: { rate24kStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
             Note(rateLoaded ? "Pre-filled with today's UAE 24K gold rate. You can adjust it if needed." : "Loading live UAE gold rate…")
-            Text("Purity").font(.system(size: 14, weight: .semibold)).foregroundColor(.ink)
+            Text("Purity").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["24K", "22K", "21K", "18K"], selected: karatLabel) { karatLabel = $0 }
             Field("Gold weight (grams)", Binding(get: { gramsStr }, set: { gramsStr = cleanDecimal($0, limit: 10) }), keyboard: .decimalPad)
             goldResultView
@@ -395,11 +395,11 @@ struct ZakatScreen295: View {
             KeyValue("Total gold value", "AED \(fmtMoney295(res.totalAed)) · ₹\(fmtMoney295(res.totalInr))")
             if res.isEligible {
                 Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
-                    .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.system(size: 13)).foregroundColor(.muted)
+                    .font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.nt(size: 13)).foregroundColor(.muted)
             } else {
                 Text("Below Nisab (85g of 24K gold) — No Zakat due.")
-                    .font(.system(size: 14, weight: .medium)).foregroundColor(.muted)
+                    .font(.nt(size: 14, weight: .medium)).foregroundColor(.muted)
             }
         }
     }
@@ -409,7 +409,7 @@ struct ZakatScreen295: View {
         NtCard {
             Heading("Salary & Monthly Expenses Zakat")
             Text("Your salary and expenses are not saved anywhere — nobody can see them.")
-                .font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                .font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Tint.lav.color))
             Field("Monthly Salary (AED)", Binding(get: { salaryStr }, set: { salaryStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
@@ -441,11 +441,11 @@ struct ZakatScreen295: View {
             KeyValue("Nisab (85g 24K gold)", "AED \(fmtMoney295(res.nisabAed))")
             if res.isEligible {
                 Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
-                    .font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.system(size: 13)).foregroundColor(.muted)
+                    .font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.nt(size: 13)).foregroundColor(.muted)
             } else {
                 Text("Below Nisab — No Zakat due.")
-                    .font(.system(size: 14, weight: .medium)).foregroundColor(.muted)
+                    .font(.nt(size: 14, weight: .medium)).foregroundColor(.muted)
             }
         }
     }
@@ -502,9 +502,9 @@ struct FridaySunnahCard295: View {
                 let doneCount = FridaySunnahLogic295.items.filter { checked[$0.id] == true }.count
                 NtCard {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Friday Sunnah").font(.system(size: 17, weight: .bold)).foregroundColor(.indigo)
+                        Text("Friday Sunnah").font(.nt(size: 17, weight: .bold)).foregroundColor(.indigo)
                         Text("Jumu'ah Mubarak · \(doneCount) of \(FridaySunnahLogic295.items.count) completed")
-                            .font(.system(size: 12)).foregroundColor(.muted)
+                            .font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     ForEach(FridaySunnahLogic295.items) { item in
                         let isDone = checked[item.id] == true
@@ -512,7 +512,7 @@ struct FridaySunnahCard295: View {
                             Image(systemName: isDone ? "checkmark.square.fill" : "square")
                                 .font(.system(size: 20)).foregroundColor(isDone ? .indigo : .muted)
                             Text(item.label)
-                                .font(.system(size: 14))
+                                .font(.nt(size: 14))
                                 .foregroundColor(isDone ? .muted : .ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if item.id == "kahf" {

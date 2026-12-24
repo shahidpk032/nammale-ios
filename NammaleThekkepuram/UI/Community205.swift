@@ -12,7 +12,7 @@ private struct DateTimeRow: View {
             set: { at = Int64($0.timeIntervalSince1970 * 1000) }), displayedComponents: [.date, .hourAndMinute])
             // 2.3.0 #51: start with the shown default (today at defaultHour) so Create is enabled at once
             .onAppear { if at == 0 { at = Int64((Calendar.current.date(bySettingHour: defaultHour, minute: 0, second: 0, of: Date()) ?? Date()).timeIntervalSince1970 * 1000) } }
-            .font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+            .font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
     }
 }
 
@@ -35,9 +35,9 @@ struct VolunteerScreen: View {
     var body: some View {
         Screen("Volunteer", onBack: { nav.back() }, subtitle: sectionSubtitle("volunteer")) {
             GradientCard {
-                Text("Lend a hand").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("Lend a hand").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("Events, iftar distribution, hospital visits and more. Tap \"I'll volunteer\" to join.")
-                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             if session.state.isAdmin { PrimaryButton("Post a volunteer need") { creating = true } }
             if !needs.loaded { ProgressView().tint(.violet) }
@@ -71,12 +71,12 @@ private struct VolunteerCard: View {
                 TagChip(n.typeLabel, bg: Color(argb: 0xFFBFE6F7).opacity(0.6))
                 if n.full { TagChip("Full") }
                 Spacer()
-                Text(n.slots > 0 ? "\(n.count) of \(n.slots)" : "\(n.count) joined").font(.system(size: 12)).foregroundColor(.muted)
+                Text(n.slots > 0 ? "\(n.count) of \(n.slots)" : "\(n.count) joined").font(.nt(size: 12)).foregroundColor(.muted)
             }
-            Text(n.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-            if n.startAt > 0 { Text("🗓 \(whenText(n.startAt))").font(.system(size: 13, weight: .medium)).foregroundColor(.violet) }
-            if !n.place.isBlank { Text("📍 \(n.place)").font(.system(size: 13)).foregroundColor(.muted).onTapGesture { Outbound.openAddress(n.place) } }   // 2.3.2 #78
-            if !n.notes.isBlank { Text(n.notes).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            Text(n.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+            if n.startAt > 0 { Text("\(whenText(n.startAt))").font(.nt(size: 13, weight: .medium)).foregroundColor(.violet) }
+            if !n.place.isBlank { Text("\(n.place)").font(.nt(size: 13)).foregroundColor(.muted).onTapGesture { Outbound.openAddress(n.place) } }   // 2.3.2 #78
+            if !n.notes.isBlank { Text(n.notes).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
             Divider().background(Color.line)
             if mine.value == true {
                 Pill(text: "Withdraw", filled: false, expand: true) { launch { try? await Graph.volunteer.withdraw(n) } }
@@ -205,7 +205,8 @@ struct GovtScreen: View {
     @State private var submitting = false
 
     var body: some View {
-        Screen("UAE Govt Announcements", onBack: { nav.back() }, subtitle: sectionSubtitle("govt")) {
+        Screen("UAE Govt", onBack: { nav.back() }) {
+            RuleAlerts300()   // 3.0.0: rule changes found by the server
             Note("Updates from official UAE government sources. Each item links to the official page.")
             Pill(text: "Share an official announcement", filled: false, expand: true) { submitting = true }
             if session.state.isAdmin && !pending.items.isEmpty {
@@ -240,11 +241,11 @@ private struct GovCard<Extra: View>: View {
             HStack(spacing: 6) {
                 TagChip(g.source.ifBlank("Official"), bg: Color(argb: 0xFFF7C6DA).opacity(0.5))
                 Spacer()
-                if g.publishedAt > 0 { Text(fmtDate(g.publishedAt)).font(.system(size: 12)).foregroundColor(.muted) }
+                if g.publishedAt > 0 { Text(fmtDate(g.publishedAt)).font(.nt(size: 12)).foregroundColor(.muted) }
             }
-            Text(g.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            Text(g.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
             // 2.0.7: headline only (the summary is not shown); the official link stays
-            if !g.auto && !g.submittedByName.isBlank { Text("Shared by \(g.submittedByName)").font(.system(size: 12)).foregroundColor(.muted) }
+            if !g.auto && !g.submittedByName.isBlank { Text("Shared by \(g.submittedByName)").font(.nt(size: 12)).foregroundColor(.muted) }
             if !g.url.isBlank { Pill(text: "Official link", filled: false, expand: true) { Outbound.openUrl(g.url) } }
             extra()
         }
@@ -313,18 +314,18 @@ struct WalkersScreen: View {
                 if !steps.healthAvailable && !steps.motionAvailable { Note("This phone has no step counter.") }
                 else if !steps.granted {
                     NtCard {
-                        Text("Count your steps").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        Text("Count your steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
                         Text("Walkers reads your step count from Apple Health (your iPhone's pedometer). Steps only. No location is used.")
-                            .font(.system(size: 13)).foregroundColor(.muted)
+                            .font(.nt(size: 13)).foregroundColor(.muted)
                         PrimaryButton("Allow step count") { launch { await steps.requestAccess(); days = Graph.local205.stepDays() } }
                     }
                 }
                 GradientCard {
-                    Text("Today").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                    Text(n(steps.today)).font(.system(size: 34, weight: .bold)).foregroundColor(.white)
+                    Text("Today").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                    Text(n(steps.today)).font(.nt(size: 34, weight: .bold)).foregroundColor(.white)
                     ProgressView(value: min(max(Double(steps.today) / Double(max(goal, 1)), 0), 1)).tint(.white)
-                    Text("Goal \(n(goal)) steps").font(.system(size: 12)).foregroundColor(.white.opacity(0.85)).padding(.top, 4)
-                    if steps.granted && !steps.source.isEmpty { Text("From \(steps.source)").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)) }
+                    Text("Goal \(n(goal)) steps").font(.nt(size: 12)).foregroundColor(.white.opacity(0.85)).padding(.top, 4)
+                    if steps.granted && !steps.source.isEmpty { Text("From \(steps.source)").font(.nt(size: 11)).foregroundColor(.white.opacity(0.7)) }
                 }
                 NtCard {
                     Heading("Daily goal")
@@ -340,11 +341,11 @@ struct WalkersScreen: View {
                             VStack(spacing: 4) {
                                 RoundedRectangle(cornerRadius: 6).fill(v >= goal ? Color.indigo : Color.lavenderChip)
                                     .frame(width: 18, height: CGFloat(max(90 * v / top, 2)))
-                                Text(dayLetter(d)).font(.system(size: 11)).foregroundColor(.muted)
+                                Text(dayLetter(d)).font(.nt(size: 11)).foregroundColor(.muted)
                             }.frame(maxWidth: .infinity)
                         }
                     }.frame(height: 120, alignment: .bottom)
-                    Text("Week total \(n(week.reduce(0) { $0 + (days[$1] ?? 0) })) steps").font(.system(size: 12)).foregroundColor(.muted)
+                    Text("Week total \(n(week.reduce(0) { $0 + (days[$1] ?? 0) })) steps").font(.nt(size: 12)).foregroundColor(.muted)
                 }
                 NtCard {
                     SwitchRow(label: "Join the weekly leaderboard", checked: optIn, sub: "Shares only your name and daily step totals with members") { on in
@@ -362,11 +363,11 @@ struct WalkersScreen: View {
                     let r = rows.items[i]
                     NtCard {
                         HStack {
-                            Text("\(i + 1)").font(.system(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .indigo)
+                            Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .indigo)
                                 .frame(width: 30, height: 30).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
-                            Text(r.name).font(.system(size: 15, weight: .semibold)).padding(.leading, 10)
+                            Text(r.name).font(.nt(size: 15, weight: .semibold)).padding(.leading, 10)
                             Spacer()
-                            Text("\(n(r.weekTotal)) steps").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                            Text("\(n(r.weekTotal)) steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
                         }
                     }
                 }
@@ -392,8 +393,8 @@ private struct WalkGroups: View {
                 ladies = v == "Ladies only"; groups.attach(Graph.walkers.groupsQuery(ladies: ladies))
             }
         }
-        (Text("🔔 Walkers group alerts go only to members who tapped ") + Text("Interested").bold())
-            .font(.system(size: 12)).foregroundColor(.muted)
+        (Text("Walkers group alerts go only to members who tapped ") + Text("Interested").bold())
+            .font(.nt(size: 12)).foregroundColor(.muted)
         PrimaryButton("Start a walking group") { creating = true }
         if groups.items.isEmpty { Empty("No walking groups yet. Start one!") }
         ForEach(groups.items) { g in
@@ -451,7 +452,7 @@ struct SavedScreen: View {
     var body: some View {
         Screen("Saved", onBack: { nav.back() }) {
             if let list = posts {
-                if list.isEmpty { Empty("Nothing saved yet. Tap 🔖 Save on any post.") }
+                if list.isEmpty { Empty("Nothing saved yet. Tap Save on any post.") }
                 ForEach(list.filter { !st.blocked.keys.contains($0.posterUid) }) { p in
                     PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
                              onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
@@ -474,7 +475,7 @@ struct BlockedScreen: View {
             ForEach(st.blocked.keys.sorted(), id: \.self) { uid in
                 NtCard {
                     HStack(spacing: 10) {
-                        Text((st.blocked[uid] ?? "").ifBlank("Member")).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+                        Text((st.blocked[uid] ?? "").ifBlank("Member")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Pill(text: "Unblock", filled: false) { launch { await Graph.engage.unblock(uid) } }
                     }

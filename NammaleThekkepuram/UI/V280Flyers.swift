@@ -151,10 +151,10 @@ struct V280FlyerBookCard: View {
                         TagChip(f.store, bg: Tint.sky.color.opacity(0.45))
                         if let e = V280Flyers.emirate(f) { TagChip(V280Flyers.chips.first { $0.1 == e }?.0 ?? emirateName(e)) }
                     }
-                    Text(f.title.ifBlank("Weekly flyer")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
-                    if f.pages > 0 { Text(f.pages == 1 ? "1 page" : "\(f.pages) pages").font(.system(size: 13)).foregroundColor(.violet) }
-                    if !f.until.isBlank { Text(f.until).font(.system(size: 12)).foregroundColor(.muted) }
-                    Text("Tap to read the flyer").font(.system(size: 12)).foregroundColor(.violet)
+                    Text(f.title.ifBlank("Weekly flyer")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
+                    if f.pages > 0 { Text(f.pages == 1 ? "1 page" : "\(f.pages) pages").font(.nt(size: 13)).foregroundColor(.violet) }
+                    if !f.until.isBlank { Text(f.until).font(.nt(size: 12)).foregroundColor(.muted) }
+                    Text("Tap to read the flyer").font(.nt(size: 12)).foregroundColor(.violet)
                 }
                 Spacer(minLength: 0)
             }
@@ -178,7 +178,7 @@ struct FlyerBookViewer: View {
                 ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if pages.isEmpty {
                 VStack(spacing: 14) {
-                    Text("The flyer pages could not be loaded.").font(.system(size: 15)).foregroundColor(.white)
+                    Text("The flyer pages could not be loaded.").font(.nt(size: 15)).foregroundColor(.white)
                     if !f.url.isBlank { Pill(text: "Open the flyer", icon: "safari", filled: false) { Outbound.openUrl(f.url) } }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -190,9 +190,9 @@ struct FlyerBookViewer: View {
                         .frame(width: 40, height: 40).background(Circle().fill(Color.white))
                 }.accessibilityLabel("Close")
                 Spacer()
-                Text(f.store).font(.system(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                Text(f.store).font(.nt(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(1)
                 Spacer()
-                Text(pages.isEmpty ? " " : "\(index + 1) / \(pages.count)").font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                Text(pages.isEmpty ? " " : "\(index + 1) / \(pages.count)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(Color.white))
             }.padding(.horizontal, 16).padding(.top, 8)
         }

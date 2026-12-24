@@ -82,7 +82,7 @@ struct SoftDangerPill: View {
     var body: some View {
         Button(action: onClick) {
             Text(text)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.nt(size: 13, weight: .semibold))
                 .foregroundColor(.urgentRed)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -105,14 +105,14 @@ struct JoinedMemberRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(member.name.ifBlank("Member"))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.nt(size: 14, weight: .semibold))
                 .foregroundColor(.ink)
             if let extra = extraSub, !extra.isBlank {
-                Text(extra).font(.system(size: 12, weight: .medium)).foregroundColor(.violet)
+                Text(extra).font(.nt(size: 12, weight: .medium)).foregroundColor(.violet)
             }
             let parts = [member.tharavad.isBlank ? nil : "Tharavad: \(member.tharavad)", member.phone.isBlank ? nil : member.phone].compactMap { $0 }
             if !parts.isEmpty {
-                Text(parts.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(.muted)
+                Text(parts.joined(separator: " · ")).font(.nt(size: 12)).foregroundColor(.muted)
             }
             HStack(spacing: 8) {
                 if showCall && !member.phone.isBlank {
@@ -155,16 +155,16 @@ struct OrganiserPushSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Heading("Notify joined members")
                 Text("Type a custom push notification for all \(target.count) joined member\(target.count == 1 ? "" : "s") of \"\(target.title)\".")
-                    .font(.system(size: 13)).foregroundColor(.muted)
+                    .font(.nt(size: 13)).foregroundColor(.muted)
                 Field("Custom message", Binding(get: { message }, set: { message = String($0.prefix(OrganiserLogic.maxPushLen)); error = nil }), singleLine: false, minLines: 3)
                 HStack {
                     Spacer()
-                    Text("\(message.count) / \(OrganiserLogic.maxPushLen)").font(.system(size: 11)).foregroundColor(.muted)
+                    Text("\(message.count) / \(OrganiserLogic.maxPushLen)").font(.nt(size: 11)).foregroundColor(.muted)
                 }
                 if !message.trimmed.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Preview · \(target.title)").font(.system(size: 12, weight: .bold)).foregroundColor(.indigo)
-                        Text(message.trimmed).font(.system(size: 12)).foregroundColor(.ink)
+                        Text("Preview · \(target.title)").font(.nt(size: 12, weight: .bold)).foregroundColor(.indigo)
+                        Text(message.trimmed).font(.nt(size: 12)).foregroundColor(.ink)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -173,7 +173,7 @@ struct OrganiserPushSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 if let e = error {
-                    Text(e).font(.system(size: 12)).foregroundColor(.urgentRed)
+                    Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed)
                 }
                 HStack(spacing: 10) {
                     Pill(text: "Cancel", filled: false, enabled: !busy, expand: true) { dismiss() }
@@ -212,13 +212,13 @@ struct OrganiserSearchBar: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundColor(.violet)
                 TextField("Search name, phone or tharavad...", text: $query)
-                    .font(.system(size: 14))
+                    .font(.nt(size: 14))
                     .foregroundColor(.ink)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
                 if !query.isEmpty {
                     Button("Clear") { query = "" }
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.nt(size: 12, weight: .semibold))
                         .foregroundColor(.muted)
                 }
             }

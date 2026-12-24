@@ -232,8 +232,9 @@ final class PostRepo {
     }
 
     /// 2.9.4: all posts default 5 days (+5 extend once), except Committee (2d), Member Picks (30d), Travel (travel date), Events/Freebies (date if set).
-    func expiryFor(_ cat: Cat, dateMs: Int64?) -> Int64 {
+    func expiryFor(_ cat: Cat, dateMs: Int64?, car: Bool = false) -> Int64 {
         let now = nowMs()
+        if car { return now + CarLogic.days * DAY }   // 3.0.0
         let defaultLife = now + Expiry.DAYS * DAY
         if cat == .committee { return now + 2 * DAY }
         if cat == .memberPicks { return now + 30 * DAY }
@@ -248,7 +249,7 @@ final class PostRepo {
     @MainActor
     func publishesInstantly(_ p: Post) -> Bool {
         Approval.instant(p.cat, priority: p.priority, moneyHelp: (p.x["moneyHelp"] as? Bool) != false,
-                         needsApproval: Graph.me.needsApproval, aiFlagged: p.aiFlagged, admin: Graph.isAdmin)
+                         needsApproval: Graph.me.needsApproval, aiFlagged: p.aiFlagged, admin: Graph.isAdmin, bloodInstant: Graph.config.bloodInstant)
     }
 
     private func contentMap(_ p: Post) -> Doc {
@@ -370,7 +371,23 @@ final class PostRepo {
         let b = db.batch()
         b.deleteDocument(col.document(p.id))
         b.deleteDocument(db.collection("postPhotos").document(p.id))
+        // 3.0.0: the extra pictures go with the post
+        let extra = min(CarLogic.photoCount(p) ?? 1, CarLogic.maxPhotos)
+        for i in stride(from: 2, through: extra, by: 1) { b.deleteDocument(db.collection("postPhotos").document(p.id + "_\(i)")) }
+        if p.cat == .events && p.xs("cardKind") == "design" { for s in ["logo", "bg"] { b.deleteDocument(db.collection("postPhotos").document(p.id + "_" + s)) } }
         try await b.commit()
+        ReadCache.noteLocalPostWrite()
+    }
+
+    /// 3.0.0: extra pictures of a post (car photos 2 to 6, the event logo) in their own small documents. nil deletes.
+    func saveExtra(_ postId: String, _ slot: String, _ bytes: Data?, owner: String? = nil) async throws {
+        let ref = db.collection("postPhotos").document(postId + "_" + slot)
+        guard let b = bytes else { try await ref.delete(); return }
+        let who = (owner ?? "").isBlank ? (Graph.uid ?? "") : (owner ?? "")
+        try await ref.setData(["posterUid": who, "ladiesOnly": false, "b64": b.base64EncodedString()])
+    }
+    func setPhotoCount(_ postId: String, _ n: Int) async throws {
+        try await col.document(postId).updateData(["photoCount": NSNumber(value: Int64(n)), "updatedAt": FieldValue.serverTimestamp()])
         ReadCache.noteLocalPostWrite()
     }
 

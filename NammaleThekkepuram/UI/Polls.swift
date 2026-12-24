@@ -115,7 +115,7 @@ struct PollFormFields: View {
             if options.count > PollLogic.minOptions { Pill(text: "- Option", filled: false, expand: true) { options.removeLast() } }
         }
         DatePicker("Poll ends", selection: $endsAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-            .font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+            .font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
     }
 }
 
@@ -140,9 +140,9 @@ struct PollCard: View {
             HStack(spacing: 6) {
                 Image(systemName: "chart.bar.fill").font(.system(size: 14)).foregroundColor(.indigo).accessibilityLabel("Poll")
                 TagChip("Poll")
-                if pinned { TagChip("📌 Pinned") }
+                if pinned { TagChip("Pinned") }
                 Spacer()
-                Text(PollLogic.endsText(p, now: now)).font(.system(size: 12)).foregroundColor(.muted)
+                Text(PollLogic.endsText(p, now: now)).font(.nt(size: 12)).foregroundColor(.muted)
                 if session.state.isAdmin {
                     Menu {
                         if open {
@@ -166,7 +166,7 @@ struct PollCard: View {
                     .confirm($spec)
                 }
             }
-            Text(p.question).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            Text(p.question).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
                     if !showResults {
@@ -180,7 +180,7 @@ struct PollCard: View {
                                 catch { sending = nil; Toast.show("Could not vote: \(error.localizedDescription)") }
                             }
                         } label: {
-                            Text(o).font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                            Text(o).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 14).padding(.vertical, 9)
                                 .background(Capsule().fill(Color.lavenderChip))
@@ -188,10 +188,10 @@ struct PollCard: View {
                     } else {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
-                                Text((myVote == i ? "✓ " : "") + o).font(.system(size: 14, weight: myVote == i ? .semibold : .regular))
+                                Text((myVote == i ? "✓ " : "") + o).font(.nt(size: 14, weight: myVote == i ? .semibold : .regular))
                                     .foregroundColor(myVote == i ? .indigo : .ink)
                                 Spacer()
-                                Text("\(i < pct.count ? pct[i] : 0)%").font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
+                                Text("\(i < pct.count ? pct[i] : 0)%").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
                             }
                             ProgressView(value: Double(i < pct.count ? pct[i] : 0) / 100).tint(.violet)
                         }

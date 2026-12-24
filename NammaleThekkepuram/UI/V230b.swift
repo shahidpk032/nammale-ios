@@ -15,7 +15,7 @@ enum AdPages {
     /// Create / edit forms, Emergency, profile, settings, admin tools etc. now keep the banner.
     static func shows(_ r: Route) -> Bool {
         switch r {
-        case .home, .prayer, .dua, .zakat, .where2Live: return false
+        case .home, .prayer, .dua, .zakat, .where2Live, .categories, .categoriesEdit, .find, .committee: return false
         // 2.8.5: no ads on the Quran surah reader or a hadith page (the Quran / Hadith tabs use V270AdState.quiet)
         case .knowledgeSurah, .knowledgeHadith: return false
         case .cat(let id) where id == "demise": return false   // 2.7.0 #111: no ads on Demise News
@@ -23,7 +23,7 @@ enum AdPages {
         case .catSearch(let id, _) where id == "demise": return false
         case .create(let cat, _, _, _, _) where cat == "demise": return false   // Demise News post form
         // Mohamed 17 Dec: no banner on admin screens only (profile, house rules, blocked members keep it)
-        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminPayments, .adminRecordPayment, .adminDuplicates, .adminTopMember, .adminAiMod: return false
+        case .admin, .adminApprovals, .adminPosts, .adminReports, .adminAdmins, .adminBulk, .adminFeedback, .adminRates, .adminInvites, .adminMembers, .adminSpam, .adminDuplicates, .adminTopMember, .adminAiMod: return false
         default: return true
         }
     }
@@ -220,20 +220,20 @@ struct SlimAchievementsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 0) {
-                Text("🏅 Achievements").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                Text(" · \(v.days) active \(v.days == 1 ? "day" : "days")").font(.system(size: 12)).foregroundColor(.muted)
+                Text("Achievements").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text(" · \(v.days) active \(v.days == 1 ? "day" : "days")").font(.nt(size: 12)).foregroundColor(.muted)
             }
             if let n = v.next {
                 let prev = VISIT_TIERS.last { $0.days <= v.days }?.days ?? 0
                 let frac = Double(v.days - prev) / Double(max(n.days - prev, 1))
                 ProgressView(value: min(max(frac, 0), 1)).tint(.violet)
-                Text("\(n.days - v.days) more \(n.days - v.days == 1 ? "day" : "days") to \(n.name)").font(.system(size: 12)).foregroundColor(.muted)
+                Text("\(n.days - v.days) more \(n.days - v.days == 1 ? "day" : "days") to \(n.name)").font(.nt(size: 12)).foregroundColor(.muted)
             } else {
-                Text("🥇 Gold Frequent Visitor").font(.system(size: 12)).foregroundColor(.muted)
+                Text("Gold Frequent Visitor").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
         .background(MedalCelebrations(visitDays: v.days))   // medal animation once per newly earned achievement
     }
 }
@@ -248,8 +248,8 @@ struct FrequentVisitorCard: View {
                 Spacer()
                 VisitorChip()
             }
-            Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
-            Text("\(v.days) active \(v.days == 1 ? "day" : "days") in the app").font(.system(size: 13)).foregroundColor(.violet)
+            Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            Text("\(v.days) active \(v.days == 1 ? "day" : "days") in the app").font(.nt(size: 13)).foregroundColor(.violet)
             progress
             HStack(spacing: 8) { ForEach(VISIT_TIERS, id: \.name) { t in tierChip(t) } }
         }
@@ -307,12 +307,12 @@ struct CollapsibleItem: View {
         VStack(alignment: .leading, spacing: 2) {
             Button { withAnimation(.easeInOut(duration: 0.2)) { open.toggle() } } label: {
                 HStack(alignment: .top) {
-                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                    Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 12)).foregroundColor(.muted)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if open { Text(detail).font(.system(size: 13)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true) }
+            if open { Text(detail).font(.nt(size: 13)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -326,10 +326,10 @@ struct CountStepper: View {
     let range: ClosedRange<Int>
     var body: some View {
         HStack {
-            Text(label).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            Text(label).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             Spacer()
             stepButton("minus", enabled: value > range.lowerBound) { value -= 1 }
-            Text("\(value)").font(.system(size: 17, weight: .bold)).foregroundColor(.indigo).frame(minWidth: 34)
+            Text("\(value)").font(.nt(size: 17, weight: .bold)).foregroundColor(.indigo).frame(minWidth: 34)
             stepButton("plus", enabled: value < range.upperBound) { value += 1 }
         }
     }
@@ -389,7 +389,7 @@ struct FamilyCountsEditor: View {
     private var baseAdults: Int { 1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Number of people coming").font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
+            Text("Number of people coming").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             CountStepper(label: "Adults", value: Binding(get: { adults ?? baseAdults }, set: { adults = $0; if kids == nil { kids = fam.childKids } }), range: 1...30)
             CountStepper(label: "Kids", value: Binding(get: { kids ?? fam.childKids }, set: { kids = $0; if adults == nil { adults = baseAdults } }), range: 0...30)
             Note("Total: \((adults ?? baseAdults) + (kids ?? fam.childKids)) people. Change the numbers if not everyone is coming.")

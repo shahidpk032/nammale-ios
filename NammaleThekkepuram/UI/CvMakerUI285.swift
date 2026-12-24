@@ -140,8 +140,8 @@ struct CvMakerScreen: View {
     var body: some View {
         Screen("Make my CV", onBack: { CvLocal.save(current()); nav.back() }) {
             GradientCard {
-                Text("A one-page CV with AI help").font(.system(size: 17, weight: .bold)).foregroundColor(.white)
-                Text("Your CV stays on this phone only. Nothing is saved on our server.").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
+                Text("A one-page CV with AI help").font(.nt(size: 17, weight: .bold)).foregroundColor(.white)
+                Text("Your CV stays on this phone only. Nothing is saved on our server.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
             }
             NtCard {
                 Field("Full name", Binding(get: { d.name }, set: { d.name = $0.take(60) }))
@@ -156,7 +156,7 @@ struct CvMakerScreen: View {
                 Field("Education (one per line)", Binding(get: { d.education }, set: { d.education = $0.take(300) }), singleLine: false, minLines: 2)
                 Field("Languages (e.g. English, Malayalam, Hindi, Arabic)", Binding(get: { d.languages }, set: { d.languages = $0.take(120) }))
             }
-            PrimaryButton("✨ Improve with AI", busy: busy) {
+            PrimaryButton("Improve with AI", busy: busy) {
                 if let e = CvLogic.error(current()) { msg = e; return }
                 busy = true; msg = nil
                 launch {
@@ -179,7 +179,7 @@ struct CvMakerScreen: View {
                     Field("Experience points (one per line)", $bulletsText, singleLine: false, minLines: 4)
                 }
             }
-            PrimaryButton("📄 Make my CV PDF") {
+            PrimaryButton("Make my CV PDF") {
                 let cur = current()
                 if let e = CvLogic.error(cur) { msg = e; return }
                 CvLocal.save(cur)

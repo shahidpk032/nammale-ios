@@ -48,9 +48,9 @@ struct WeeklyGemsBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             GradientCard {
-                Text("Hidden Gems in the UAE").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                Text("Hidden Gems in the UAE").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("Fresh lesser-known UAE places added regularly, with real prices, timings and sources. Share your own good places under Member Places.")
-                    .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             if let l = gems {
                 if l.isEmpty { Empty("This week's gem is coming soon.") }
@@ -77,11 +77,11 @@ struct GemCard: View {
     var body: some View {
         NtCard {
             Heading(g.name)
-            Text([g.area, g.emirate].filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(size: 14, weight: .semibold)).foregroundColor(.indigo)
-            if !g.what.isEmpty { Text(g.what).font(.system(size: 13)).foregroundColor(.ink) }
+            Text([g.area, g.emirate].filter { !$0.isEmpty }.joined(separator: ", ")).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            if !g.what.isEmpty { Text(g.what).font(.nt(size: 13)).foregroundColor(.ink) }
             if !g.why.isEmpty { Note("Why go: " + g.why) }
             ForEach([("Entry", g.price), ("Hours", g.hours), ("Best time", g.bestTime), ("Family", g.family)].filter { !$0.1.isEmpty }, id: \.0) { row in
-                Text(row.0 + ": " + row.1).font(.system(size: 13)).foregroundColor(.ink)
+                Text(row.0 + ": " + row.1).font(.nt(size: 13)).foregroundColor(.ink)
             }
             HStack(spacing: 10) {
                 if !g.mapsUrl.isEmpty { Pill(text: "Open in Maps", filled: false, expand: true) { Outbound.openUrl(g.mapsUrl) } }
@@ -97,16 +97,12 @@ struct GemCard: View {
 // The 4 squeezed top pills are replaced by the same round-icon tiles as Help & Volunteer / Fun & Fitness, in one row of 4.
 struct KnowledgeHub: View {
     let onPick: (Int) -> Void
-    static let tiles: [Tile] = [Tile(label: "Quran", emoji: "📖", tint: .sky, route: "know/quran"),
-                                Tile(label: "Hadith", emoji: "📚", tint: .sky, route: "know/hadith"),
-                                Tile(label: "Tips", emoji: "💡", tint: .yellow, route: "know/tips"),
-                                Tile(label: "Did you know", emoji: "❓", tint: .pink, route: "know/dyk")]
+    static let keys = ["quran", "hadith", "tips", "dyk"]
     static let labels = ["Quran", "Hadith", "Tips", "Did you know"]
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(Self.tiles.enumerated()), id: \.offset) { i, t in
-                TileView(t: t) { onPick(i) }.frame(maxWidth: .infinity)
-            }
-        }.padding(.horizontal, -4).padding(.top, 8)
+        // 3.0.0: the same tiles as everywhere else
+        TileGrid300(pages: Self.keys.map { V3.page($0) }, per: 4) { p in
+            Tile300(page: p) { onPick(Self.keys.firstIndex(of: p.key) ?? 0) }
+        }
     }
 }

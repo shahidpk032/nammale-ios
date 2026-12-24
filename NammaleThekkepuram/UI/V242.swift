@@ -16,12 +16,12 @@ struct CompactHomeCard: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
+                        TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
                         if p.isUrgent { UrgentBadge(p: p) }
                         Spacer()
-                        Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
-                    Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                    Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                 }
                 if let t = thumb {
                     Image(uiImage: t).resizable().scaledToFill().frame(width: 56, height: 56)

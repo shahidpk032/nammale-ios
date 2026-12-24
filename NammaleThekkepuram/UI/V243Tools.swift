@@ -95,7 +95,7 @@ final class HeadingMeter: NSObject, ObservableObject, CLLocationManagerDelegate 
 private struct ToolCircle: View {
     let emoji: String, tint: Tint
     var size: CGFloat = 54
-    var body: some View { Text(emoji).font(.system(size: size * 0.44)).frame(width: size, height: size).background(Circle().fill(tint.color)) }
+    var body: some View { Text(emoji).font(.nt(size: size * 0.44)).frame(width: size, height: size).background(Circle().fill(tint.color)) }
 }
 
 private struct BigValue: View {
@@ -103,8 +103,8 @@ private struct BigValue: View {
     var body: some View {
         NtCard {
             VStack(spacing: 2) {
-                Text(value).font(.system(size: 40, weight: .bold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.5)
-                Text(label).font(.system(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
+                Text(value).font(.nt(size: 40, weight: .bold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.5)
+                Text(label).font(.nt(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
             }.frame(maxWidth: .infinity)
         }
     }
@@ -124,8 +124,8 @@ struct ToolsScreen: View {
                         NtCard(onClick: { nav.go(.tool(t.id)) }) {
                             VStack(spacing: 2) {
                                 ToolCircle(emoji: t.emoji, tint: tint)
-                                Text(t.title).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(.top, 6)
-                                Text(t.sub).font(.system(size: 12)).foregroundColor(.muted)
+                                Text(t.title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(.top, 6)
+                                Text(t.sub).font(.nt(size: 12)).foregroundColor(.muted)
                             }.frame(maxWidth: .infinity)
                         }
                     }
@@ -433,7 +433,7 @@ private struct MagnifierTool: View {
                 NtCard {
                     CameraPreview(session: cam.session).frame(height: 380).clipShape(RoundedRectangle(cornerRadius: 14))
                 }
-                Text("Zoom").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                Text("Zoom").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
                 Slider(value: $zoom, in: 0...1).tint(Color.violet).onChange(of: zoom) { cam.zoom($0) }
                 SecondaryButton(light ? "Light off" : "Light on") { light.toggle(); cam.light(light) }
             }

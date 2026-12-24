@@ -2,107 +2,71 @@ import SwiftUI
 
 // Port of ui/More.kt: More, Invite, Feedback, Ask AI, Our Businesses, Settings, Notification settings.
 
-struct MoreRow: View {
-    let emoji: String
-    let label: String
-    var sub: String? = nil
-    let onClick: () -> Void
-    init(_ emoji: String, _ label: String, _ sub: String? = nil, onClick: @escaping () -> Void) {
-        self.emoji = emoji; self.label = label; self.sub = sub; self.onClick = onClick
-    }
-    var body: some View {
-        Button(action: onClick) {
-            HStack(spacing: 0) {
-                Text(emoji).font(.system(size: 18)).frame(width: 40, height: 40).background(Circle().fill(Color.lavenderChip))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
-                    if let s = sub { Text(s).font(.system(size: 12)).foregroundColor(.muted) }
-                }.padding(.horizontal, 12)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundColor(.muted)
-            }
-            .padding(14).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
-        }.buttonStyle(.plain)
-    }
-}
+
+
+
 
 // =====================================================================================
 // More
 // =====================================================================================
 struct MoreScreen: View {
-    // 2.8.3 compact More (owner approved preview 16 Dec 19:46): slim Achievements card, grouped cards with small section labels,
-    // single-line rows (no subtitles). Innovation, Ladies Only, History and Ask AI are on Home; Tools and Member Match moved to Fun & Fitness.
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
+    private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
     var body: some View {
         Screen("More", onBack: nil) {
+            profile
             SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
-            MoreSection("MY ACCOUNT") {
-                CompactRow("👤", "Your profile") { nav.go(.profile) }
-                CompactRow("🪪", "Member Card") { nav.go(.memberCard) }   // 2.4.0 #29
-                CompactRow("💰", "My payments") { nav.go(.payments) }   // 2.4.0 #80
-                CompactRow("📝", "My posts") { nav.go(.myposts) }
-                CompactRow("🔖", "Saved", last: true) { nav.go(.saved) }
+            SectionHead("My account")
+            RowList {
+                ListRow("card", "Member Card") { nav.go(.memberCard) }
+                ListRow("myposts", "My posts") { nav.go(.myposts) }
+                ListRow("saved", "Saved", last: true) { nav.go(.saved) }
             }
-            MoreSection("COMMUNITY") {
-                CompactRow("💜", "Support Thekkepuram") { nav.go(.support) }
-                CompactRow("✉️", "Invite") { nav.go(.invite) }
-                CompactRow("💬", "Feedback") { nav.go(.feedback) }
-                CompactRow("📖", "House rules", last: true) { nav.go(.rules) }
+            SectionHead("Community")
+            RowList {
+                ListRow("support", "Support Thekkepuram") { nav.go(.support) }
+                ListRow("invite", "Invite", "Share your personal link on WhatsApp") { nav.go(.invite) }
+                ListRow("feedback", "Feedback") { nav.go(.feedback) }
+                ListRow("rules", "House rules", last: true) { nav.go(.rules) }
             }
-            if session.state.isAdmin {
-                MoreSection("ADMIN") {
-                    CompactRow("👥", "Committee") { nav.go(.cat(Cat.committee.rawValue)) }
-                    CompactRow("🚫", "Blocked members") { nav.go(.blocked) }
-                    CompactRow("📋", "Members") { nav.go(.adminMembers) }
-                    CompactRow("🛡", "Admin panel", last: true) { nav.go(.admin) }
-                }
+            if session.state.isAdmin { admin }
+            SectionHead("App")
+            RowList {
+                ListRow("bell", "Notifications") { nav.go(.notifications) }
+                ListRow("settings", "Settings", last: true) { nav.go(.settings) }
             }
-            MoreSection("APP") {
-                CompactRow("⚙️", "Settings", last: true) { nav.go(.settings) }
-            }
+            Note("An initiative by FCB Dubai · v" + version)
         }
+        .fab(Route?.none)
     }
-}
 
-/// 2.8.3: small grey uppercase label + one white rounded card (same radius / colours as the More rows).
-struct MoreSection<Rows: View>: View {
-    let label: String
-    @ViewBuilder var rows: () -> Rows
-    init(_ label: String, @ViewBuilder rows: @escaping () -> Rows) { self.label = label; self.rows = rows }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.system(size: 12, weight: .bold)).foregroundColor(.muted).tracking(0.6).padding(.leading, 10)
-            VStack(spacing: 0) { rows() }
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-        }
-    }
-}
-
-/// 2.8.3: compact single-line row (about 44 pt): small lavender icon circle, title, chevron, thin divider below unless last.
-struct CompactRow: View {
-    let emoji: String
-    let label: String
-    var last = false
-    let onClick: () -> Void
-    init(_ emoji: String, _ label: String, last: Bool = false, onClick: @escaping () -> Void) {
-        self.emoji = emoji; self.label = label; self.last = last; self.onClick = onClick
-    }
-    var body: some View {
-        VStack(spacing: 0) {
-            Button(action: onClick) {
-                HStack(spacing: 0) {
-                    Text(emoji).font(.system(size: 16)).frame(width: 32, height: 32).background(Circle().fill(Color.lavenderChip))
-                    Text(label).font(.system(size: 16, weight: .semibold)).foregroundColor(.ink).lineLimit(1).padding(.horizontal, 12)
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundColor(.muted)
+    private var profile: some View {
+        let me = session.state.user
+        let pct = me?.profilePercent ?? 0
+        return Button { nav.go(.profile) } label: {
+            HStack(spacing: 14) {
+                ProfileRing(pct: pct) { nav.go(.profile) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text((me?.fullName ?? "").ifBlank("Your profile")).font(.head(19)).foregroundColor(.white)
+                    Text([me?.houseName ?? "", "Profile \(pct)% done"].filter { !$0.isBlank }.joined(separator: " · ")).font(.nt(size: 14)).foregroundColor(.onDark)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            if !last { Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 58) }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
+            }
+            .padding(16).background(RoundedRectangle(cornerRadius: 20).fill(Color.indigo)).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var admin: some View {
+        SectionHead("Admin")
+        RowList {
+            ListRow("committee", "Committee", "Private, between admins") { nav.go(.committee) }
+            ListRow("blocked", "Blocked members") { nav.go(.blocked) }
+            ListRow("members", "Members") { nav.go(.adminMembers) }
+            ListRow("admin", "Admin panel", last: true) { nav.go(.admin) }
         }
     }
 }
@@ -155,8 +119,8 @@ struct InviteScreen: View {
             NtCard(bg: .lavenderChip) {
                 Heading("Your personal invite link")
                 Text("Share your link directly on WhatsApp — no email needed. When someone joins through your link, you are recorded as their inviter.")
-                    .font(.system(size: 13)).foregroundColor(.muted)
-                Text(personalLink).font(.system(size: 12, weight: .medium)).foregroundColor(.indigo)
+                    .font(.nt(size: 13)).foregroundColor(.muted)
+                Text(personalLink).font(.nt(size: 12, weight: .medium)).foregroundColor(.indigo)
                 PrimaryButton("Share on WhatsApp") { Outbound.whatsAppGroup(personalShareText) }
                 HStack(spacing: 8) {
                     Pill(text: "Copy link", filled: false, expand: true) {
@@ -186,13 +150,13 @@ struct InviteScreen: View {
                     Note("Email links are sent up to the remaining daily limit (5 a day on the free plan). The rest are saved and can be sent through WhatsApp.")
                 }
             }
-            if let m = message, !m.isBlank { Text(m).font(.system(size: 13)).foregroundColor(.indigo) }
+            if let m = message, !m.isBlank { Text(m).font(.nt(size: 13)).foregroundColor(.indigo) }
             if !viaWhatsApp.isEmpty {
                 NtCard {
                     Heading("Send through WhatsApp")
                     ForEach(viaWhatsApp, id: \.self) { e in
                         HStack {
-                            Text(e).font(.system(size: 14)).foregroundColor(.ink)
+                            Text(e).font(.nt(size: 14)).foregroundColor(.ink)
                             Spacer()
                             Pill(text: "WhatsApp", filled: true) { Outbound.whatsAppGroup(Graph.invites.whatsAppText(e)) }
                         }
@@ -206,8 +170,8 @@ struct InviteScreen: View {
                 NtCard {
                     HStack(spacing: 6) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(i.email).font(.system(size: 15, weight: .semibold)).foregroundColor(.ink)
-                            Text(fmtDate(i.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                            Text(i.email).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+                            Text(fmtDate(i.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Spacer()
                         TagChip(i.status.capitalizedFirst, bg: i.status == "approved" ? Color(argb: 0xFFBFE8C5)
@@ -255,6 +219,7 @@ struct FeedbackScreen: View {
 // Ask AI: answers only from the app's own posts and businesses, with tappable sources
 // =====================================================================================
 struct AskAiScreen: View {
+    var start: String = ""   // 3.0.0: a question typed in Search
     @EnvironmentObject var nav: Nav
     @State private var question = ""
     @State private var busy = false
@@ -304,12 +269,13 @@ struct AskAiScreen: View {
             if !sources.isEmpty { Heading("From the app") }
             ForEach(sources, id: \.id) { c in
                 NtCard(onClick: { if c.isBusiness { nav.go(.biz) } else { nav.go(.post(c.id)) } }) {
-                    Text(c.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-                    Text(c.snippet.take(160)).font(.system(size: 13)).foregroundColor(.muted)
-                    Text(c.isBusiness ? "Open Our Businesses" : "Open post").font(.system(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    Text(c.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text(c.snippet.take(160)).font(.nt(size: 13)).foregroundColor(.muted)
+                    Text(c.isBusiness ? "Open Our Businesses" : "Open post").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
                 }
             }
         }
+        .onAppear { if !start.isBlank && question.isBlank { question = start.take(300); ask() } }
     }
 }
 
@@ -317,10 +283,12 @@ struct AskAiScreen: View {
 // Our Businesses: business-type search over the public projection (no phone numbers shown)
 // =====================================================================================
 struct BusinessSearchScreen: View {
+    var map = false   // 3.0.0: Community Map opens on the map
     @EnvironmentObject var nav: Nav
     @State private var type = "All types"
     @State private var query = ""
     @State private var mapTab = 0
+    @State private var started = false
     @StateObject private var entries = LiveList<BusinessEntry>(Graph.users.directoryQuery(type: nil)) { s in
         s.documents.compactMap { BusinessEntry.from(id: $0.documentID, data: $0.data()) }
     }
@@ -341,8 +309,8 @@ struct BusinessSearchScreen: View {
             (type != "Other" || !BUSINESS_TYPES.contains(b.businessType)) &&
             (query.isBlank || [b.businessName, b.businessType, b.area].contains { $0.localizedCaseInsensitiveContains(query.trimmed) })
         }
-        Screen("Our Businesses", onBack: { nav.back() }, subtitle: "Directory, live traffic & member spots") {
-            PillTabs(labels: ["📋 Directory List", "🗺️ Live Map"], index: mapTab) { mapTab = $0 }
+        Screen(mapTab == 1 ? "Community Map" : "Our Businesses", onBack: { nav.back() }) {
+            PillTabs(labels: ["Directory", "Live map"], index: mapTab) { mapTab = $0 }
             if mapTab == 1 {
                 CommunityMapSection(
                     businesses: entries.items,
@@ -358,9 +326,9 @@ struct BusinessSearchScreen: View {
             ForEach(shown) { b in
                 NtCard {
                     TagChip(b.businessType.ifBlank("Business"), bg: Color(argb: 0xFFFDD95E).opacity(0.5))
-                    Text(b.businessName).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-                    Text([b.area, emirateName(b.emirate)].filter { !$0.isBlank }.joined(separator: ", ")).font(.system(size: 13)).foregroundColor(.muted)
-                    if !b.displayName.isBlank { Text("Run by \(b.displayName)").font(.system(size: 12)).foregroundColor(.muted) }
+                    Text(b.businessName).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text([b.area, emirateName(b.emirate)].filter { !$0.isBlank }.joined(separator: ", ")).font(.nt(size: 13)).foregroundColor(.muted)
+                    if !b.displayName.isBlank { Text("Run by \(b.displayName)").font(.nt(size: 12)).foregroundColor(.muted) }
                     CallWhatsAppRow(onCall: { contact(b, whatsApp: false) }, onWhatsApp: { contact(b, whatsApp: true) })
                 }
             }
@@ -372,6 +340,7 @@ struct BusinessSearchScreen: View {
             }
             }
         }
+        .onAppear { if !started { started = true; if map { mapTab = 1 } } }
         .fab("create?cat=\(Cat.ourBusinesses.rawValue)")
         .onChange(of: type) { t in
             entries.attach(Graph.users.directoryQuery(type: (t == "All types" || t == "Other") ? nil : t))
@@ -394,25 +363,27 @@ struct SettingsScreen: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         Screen("Settings", onBack: { nav.back() }) {
             NtCard {
-                HStack(spacing: 8) { Text(me?.fullName ?? "").font(.system(size: 17, weight: .bold)).foregroundColor(.ink); VisitorChip() }
-                Text([me?.houseName ?? "", me?.email ?? ""].filter { !$0.isBlank }.joined(separator: " · ")).font(.system(size: 13)).foregroundColor(.muted)
+                HStack(spacing: 8) { Text(me?.fullName ?? "").font(.nt(size: 17, weight: .bold)).foregroundColor(.ink); VisitorChip() }
+                Text([me?.houseName ?? "", me?.email ?? ""].filter { !$0.isBlank }.joined(separator: " · ")).font(.nt(size: 13)).foregroundColor(.muted)
                 SecondaryButton("Edit my profile") { nav.go(.profile) }
                 Note("Your profile is visible only to you and the FCB Dubai admins.")
             }
-            MoreRow("🔔", "Notifications", "Choose what you are alerted about") { nav.go(.notifications) }
-            MoreRow("📈", "Rate alerts", "Gold, petrol and INR price alerts") { nav.go(.rate("gold")) }
+            RowList {
+                ListRow("bell", "Notifications", "Choose what you are alerted about") { nav.go(.notifications) }
+                ListRow("rates", "Rate alerts", "Gold, petrol and INR price alerts") { nav.go(.rate("gold")) }
+                ListRow("privacy", "Privacy policy", last: true) { Outbound.openUrl(Links.privacy) }
+            }
             NtCard {
-                Text("Language").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                Text("Language").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                 Note("The app is in English. Posts can be written in English or Malayalam.")
             }
-            MoreRow("🔒", "Privacy policy") { Outbound.openUrl(Links.privacy) }
             SecondaryButton("Sign out") { auth.signOut() }
             Button("Delete account") {
                 confirmSpec = ConfirmSpec(title: "Delete your account?",
                                           text: "Your profile, your posts and your sign-in will be removed. This cannot be undone.",
                                           confirm: "Delete account") { launch { message = await auth.deleteAccount() } }
-            }.font(.system(size: 15, weight: .semibold)).foregroundColor(.urgentRed).padding(8)
-            if let m = message { Text(m).font(.system(size: 13)).foregroundColor(.urgentRed) }
+            }.font(.nt(size: 15, weight: .semibold)).foregroundColor(.urgentRed).padding(8)
+            if let m = message { Text(m).font(.nt(size: 13)).foregroundColor(.urgentRed) }
             Note("NAMMALE THEKKEPURAM · v\(version) · \(S.initiatedBy)")
         }
         .confirm($confirmSpec)

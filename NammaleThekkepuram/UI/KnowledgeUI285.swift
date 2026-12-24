@@ -193,7 +193,7 @@ struct KnowledgeTabs: View {
         HStack(spacing: 8) {
             ForEach(Array(["Quran", "Hadith", "Tips", "Did you know"].enumerated()), id: \.offset) { i, l in
                 Button { onPick(i) } label: {
-                    Text(l).font(.system(size: 12, weight: .semibold)).foregroundColor(i == index ? .white : .indigo).lineLimit(1)
+                    Text(l).font(.nt(size: 12, weight: .semibold)).foregroundColor(i == index ? .white : .indigo).lineLimit(1)
                         .padding(.horizontal, 8).padding(.vertical, 9).frame(minHeight: 40).frame(maxWidth: .infinity)
                         .background(Capsule().fill(i == index ? Color.indigo : Color.lavenderChip))
                 }.buttonStyle(.plain).layoutPriority(i == 3 ? 1 : 0)
@@ -226,12 +226,12 @@ struct AyahCard: View {
             HStack(spacing: 6) {
                 TagChip("Quran"); TagChip([surahName, a.key].filter { !$0.isBlank }.joined(separator: " "))
                 Spacer()
-                Text(saved ? "🔖 Saved" : "🔖 Save").font(.system(size: 12, weight: .semibold)).foregroundColor(.muted)
+                Text(saved ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
                     .onTapGesture { KnowPrefs.toggle(a.key); saved.toggle() }
             }
-            if !a.ar.isBlank { Text(a.ar).font(.system(size: 22)).lineSpacing(10).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
-            if !a.en.isBlank { Text(a.en).font(.system(size: 14)).foregroundColor(.ink).lineSpacing(3) }
-            if !a.ml.isBlank { Text(a.ml).font(.system(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)).lineSpacing(4) }
+            if !a.ar.isBlank { Text(a.ar).font(.nt(size: 22)).lineSpacing(10).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
+            if !a.en.isBlank { Text(a.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3) }
+            if !a.ml.isBlank { Text(a.ml).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)).lineSpacing(4) }
         }
         .onAppear { saved = KnowPrefs.isSaved(a.key) }
     }
@@ -263,8 +263,8 @@ private struct QuranTab: View {
                         let sa = keyOf(x.key)
                         NtCard(onClick: { nav.go("knowledge/surah/\(sa.0)?a=\(sa.1)") }) {
                             HStack(spacing: 6) { TagChip("Quran"); TagChip(((surahs.count >= sa.0 ? surahs[sa.0 - 1].name : "") + " " + x.key).trimmed) }
-                            Text(x.ar).font(.system(size: 20)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
-                            Text(x.tr).font(.system(size: 14)).foregroundColor(.ink)
+                            Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(x.tr).font(.nt(size: 14)).foregroundColor(.ink)
                             if !x.trName.isBlank { Note("Translation: " + x.trName + " (Quran.com search). Tap to read it with Saheeh International and Malayalam.") }
                         }
                     }
@@ -276,17 +276,17 @@ private struct QuranTab: View {
                     if surahs.isEmpty { ProgressView().tint(.violet) }
                     ForEach(surahs) { s in
                         HStack(spacing: 12) {
-                            Text("\(s.n)").font(.system(size: 13, weight: .bold)).foregroundColor(.indigo)
+                            Text("\(s.n)").font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
                                 .frame(width: 34, height: 34).background(Circle().fill(Color.lavenderChip))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(s.name).font(.system(size: 15, weight: .bold)).foregroundColor(.ink)
-                                Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.system(size: 12)).foregroundColor(.muted)
+                                Text(s.name).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
+                                Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.nt(size: 12)).foregroundColor(.muted)
                             }
                             Spacer()
-                            Text(s.arabic).font(.system(size: 22)).foregroundColor(.indigo)
+                            Text(s.arabic).font(.nt(size: 22)).foregroundColor(.indigo)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
                         .contentShape(RoundedRectangle(cornerRadius: 20))
                         .onTapGesture { nav.go("knowledge/surah/\(s.n)") }
@@ -335,7 +335,7 @@ private struct SavedAyahs: View {
     @State private var loaded: [Ayah] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if keys.isEmpty { Empty("Tap 🔖 Save on any ayah to keep it here (saved on this phone only).") }
+            if keys.isEmpty { Empty("Tap Save on any ayah to keep it here (saved on this phone only).") }
             ForEach(loaded) { a in AyahCard(a: a, surahName: surahs.count >= keyOf(a.key).0 ? surahs[keyOf(a.key).0 - 1].name : "") }
         }
         .task {
@@ -361,9 +361,9 @@ struct SurahScreen: View {
                         GradientCard {
                             VStack(spacing: 2) {
                                 if let s = s {
-                                    Text(s.arabic).font(.system(size: 28)).foregroundColor(.white)
-                                    Text("\(s.n). \(s.name)").font(.system(size: 17, weight: .bold)).foregroundColor(.white)
-                                    Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.system(size: 12)).foregroundColor(.white.opacity(0.85))
+                                    Text(s.arabic).font(.nt(size: 28)).foregroundColor(.white)
+                                    Text("\(s.n). \(s.name)").font(.nt(size: 17, weight: .bold)).foregroundColor(.white)
+                                    Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.nt(size: 12)).foregroundColor(.white.opacity(0.85))
                                 }
                             }.frame(maxWidth: .infinity)
                         }
@@ -400,10 +400,10 @@ struct HadithCard: View {
                 TagChip(KnowledgeLogic.gradeLabel(g), bg: gradeChip(g), fg: .white)
             }
             let nar = KnowledgeLogic.narrator(h.en)
-            if !nar.isBlank { Text("Narrated by " + nar).font(.system(size: 13, weight: .semibold)).foregroundColor(.violet) }
-            Text(h.en).font(.system(size: 14)).foregroundColor(.ink).lineSpacing(3).lineLimit(full ? nil : 6)
+            if !nar.isBlank { Text("Narrated by " + nar).font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet) }
+            Text(h.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3).lineLimit(full ? nil : 6)
             let by = KnowledgeLogic.gradedBy(h.book, h.grades)
-            if !by.isBlank { Text("Grade: " + by).font(.system(size: 12)).foregroundColor(.muted) }
+            if !by.isBlank { Text("Grade: " + by).font(.nt(size: 12)).foregroundColor(.muted) }
         }
     }
 }
@@ -495,8 +495,8 @@ struct HadithDetailScreen: View {
                 HadithCard(h: x.item, full: true)
                 if !x.ar.isBlank {
                     NtCard {
-                        Text("Arabic, with the chain of narrators (sanad)").font(.system(size: 12, weight: .semibold)).foregroundColor(.muted)
-                        Text(x.ar).font(.system(size: 20)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("Arabic, with the chain of narrators (sanad)").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
+                        Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
                 NtCard {
@@ -562,12 +562,12 @@ private struct DykCard: View {
                     } label: { Image(systemName: "ellipsis").foregroundColor(.muted).frame(width: 28, height: 24) }
                 }
             }
-            Text(f.text).font(.system(size: first ? 16 : 14, weight: first ? .semibold : .regular)).foregroundColor(.ink).lineSpacing(3)
+            Text(f.text).font(.nt(size: first ? 16 : 14, weight: first ? .semibold : .regular)).foregroundColor(.ink).lineSpacing(3)
             if let a = ayah {
-                Text(a.ar).font(.system(size: 19)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
-                Text("\"" + a.en + "\" (" + f.verseKey + ", Saheeh International)").font(.system(size: 13)).foregroundColor(Color(argb: 0xFF3A3350))
+                Text(a.ar).font(.nt(size: 19)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                Text("\"" + a.en + "\" (" + f.verseKey + ", Saheeh International)").font(.nt(size: 13)).foregroundColor(Color(argb: 0xFF3A3350))
             }
-            Text("Source: " + f.source).font(.system(size: 12, weight: .semibold)).foregroundColor(.violet)
+            Text("Source: " + f.source).font(.nt(size: 12, weight: .semibold)).foregroundColor(.violet)
                 .onTapGesture { Outbound.openUrl(f.url) }
         }
         .task(id: f.verseKey) { if !f.verseKey.isBlank { ayah = await KnowRepo.verse(f.verseKey) } }

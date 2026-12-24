@@ -39,14 +39,14 @@ struct RateDetailScreen: View {
         let r = rates.items.first { $0.type == type }
         Screen(rateTitle(type), onBack: { nav.back() }) {
             GradientCard {
-                Text(rateUnit(type)).font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                Text(r != nil && r!.value > 0 ? fmt2(r!.value) : "Not set yet").font(.system(size: 34, weight: .bold)).foregroundColor(.white)
+                Text(rateUnit(type)).font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                Text(r != nil && r!.value > 0 ? fmt2(r!.value) : "Not set yet").font(.nt(size: 34, weight: .bold)).foregroundColor(.white)
                 if let r = r {
                     if r.change != 0 {
-                        Text((r.change > 0 ? "▲ " : "▼ ") + fmt2(abs(r.change)) + " since the last update").font(.system(size: 13)).foregroundColor(.white)
+                        Text((r.change > 0 ? "▲ " : "▼ ") + fmt2(abs(r.change)) + " since the last update").font(.nt(size: 13)).foregroundColor(.white)
                     }
                     Text("Last updated \(fmtDateTime(r.updatedAt))" + (r.source.isBlank ? "" : " · \(r.source)"))
-                        .font(.system(size: 12)).foregroundColor(.white.opacity(0.85))
+                        .font(.nt(size: 12)).foregroundColor(.white.opacity(0.85))
                 }
             }
             if let r = r, !r.values.isEmpty {
@@ -80,7 +80,7 @@ struct RateDetailScreen: View {
                     }
                 }
                 Divider().background(Color.line)
-                Text("New alert").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                Text("New alert").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                 ChipRow(options: ["below", "above"], selected: condition) { condition = $0 }
                 Field("Target value (\(rateUnit(type)))", Binding(get: { target }, set: { v in
                     target = String(v.filter { $0.isNumber || $0 == "." }.prefix(10))
@@ -182,11 +182,11 @@ struct SchoolScreen: View {
                     HStack(spacing: 6) {
                         TagChip(p.xs("mode") == "giveaway" ? "Give away" : "Swap", bg: cat.tint.color.opacity(0.45))
                         Spacer()
-                        Text(timeAgo(p.createdAt)).font(.system(size: 12)).foregroundColor(.muted)
+                        Text(timeAgo(p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
-                    Text(p.title).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
-                    Text(postFacts(p)).font(.system(size: 13)).foregroundColor(.violet)
-                    if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.system(size: 12)).foregroundColor(.muted) }
+                    Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
+                    Text(postFacts(p)).font(.nt(size: 13)).foregroundColor(.violet)
+                    if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
                     HStack(spacing: 10) {
                         Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(p.contactPhone) }
                         Pill(text: "Request", icon: "paperplane.fill", filled: true, expand: true) { request(p, tab == 0 ? "book" : "uniform") }
@@ -246,14 +246,14 @@ private struct RideCard: View {
                 TagChip(p.cat == .schoolRideOffer ? "Offer" : "Request", bg: p.cat.tint.color.opacity(0.45))
                 if let t = tag { TagChip(t) }
             }
-            Text(p.xs("school")).font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            Text(p.xs("school")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
             let t = p.x.sub("timing")
             let children = anyText(p.x["children"]), seats = anyText(p.x["seatsFree"])
             Text([p.xs("homeArea").ifBlank(p.xs("routeArea")), anyText(t["kind"]), anyText(t["time"]), anyText(t["days"]),
                   children.isBlank ? "" : "\(children) children", seats.isBlank ? "" : "\(seats) seats free"]
                 .filter { !$0.isBlank }.joined(separator: " · "))
-                .font(.system(size: 13)).foregroundColor(.violet)
-            if !p.posterName.isBlank { Text("Posted by \(p.posterName)").font(.system(size: 12)).foregroundColor(.muted) }
+                .font(.nt(size: 13)).foregroundColor(.violet)
+            if !p.posterName.isBlank { Text("Posted by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
             if p.posterUid != Graph.uid { CallWhatsAppRow(onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) }) }
         }
     }
@@ -276,7 +276,7 @@ struct LadiesScreen: View {
                 NtCard {
                     HStack(spacing: 0) {
                         Image(systemName: "lock.fill").foregroundColor(.indigo)
-                        Text("  Women members only").font(.system(size: 17, weight: .bold)).foregroundColor(.indigo)
+                        Text("  Women members only").font(.nt(size: 17, weight: .bold)).foregroundColor(.indigo)
                     }
                     Text("This section is open only to women members of the community and FCB Dubai admins.").foregroundColor(.muted)
                 }
@@ -334,23 +334,23 @@ struct PrayerScreen: View {
                 if starrySky {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("Next prayer").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
+                            Text("Next prayer").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
                             Spacer()
-                            Text("✦  ✧  🌙  ✦").font(.system(size: 16)).foregroundColor(Color(argb: 0xFFFFE8A3))
+                            Text("✦  ✧  🌙  ✦").font(.nt(size: 16)).foregroundColor(Color(argb: 0xFFFFE8A3))
                         }
-                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
+                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.nt(size: 28, weight: .bold)).foregroundColor(.white)
                         let h = hijriToday()
-                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     .background(LinearGradient(colors: [Color(argb: 0xFF09021F), Color(argb: 0xFF1F0C5A), Color(argb: 0xFF3B1B8C)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .clipShape(RoundedRectangle(cornerRadius: 20))
                 } else {
                     GradientCard {
-                        Text("Next prayer").font(.system(size: 13)).foregroundColor(.white.opacity(0.85))
-                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
+                        Text("Next prayer").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.nt(size: 28, weight: .bold)).foregroundColor(.white)
                         let h = hijriToday()
-                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
+                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
                 }
             }
@@ -374,9 +374,9 @@ struct PrayerScreen: View {
                     let item = list[i]
                     let now = item.0 == next.0
                     HStack {
-                        Text(item.0).font(.system(size: 16, weight: now ? .bold : .regular)).foregroundColor(now ? .indigo : .ink)
+                        Text(item.0).font(.nt(size: 16, weight: now ? .bold : .regular)).foregroundColor(now ? .indigo : .ink)
                         Spacer()
-                        Text(Prayer.hm(item.1)).font(.system(size: 16, weight: now ? .bold : .medium)).foregroundColor(now ? .indigo : .ink)
+                        Text(Prayer.hm(item.1)).font(.nt(size: 16, weight: now ? .bold : .medium)).foregroundColor(now ? .indigo : .ink)
                     }.padding(.vertical, 4)
                 }
             }
@@ -427,22 +427,36 @@ struct EmergencyScreen: View {
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
 
+    private func call300(_ icon: String, _ label: String, _ number: String, _ color: UInt32) -> some View {
+        Button { Outbound.call(number) } label: {
+            VStack(spacing: 3) {
+                NtIcon(icon, 40, white: true)
+                Text(number).font(.head(24)).foregroundColor(.indigo)
+                Text(label).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).multilineTextAlignment(.center).lineLimit(2)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 14).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 138)
+            .background(RoundedRectangle(cornerRadius: 22).fill(Color(argb: color)))
+        }
+        .buttonStyle(.plain).accessibilityLabel("Call " + label + ", " + number)
+    }
+
     private func row(_ label: String, _ number: String, wa: String? = nil) -> some View {
         HStack(spacing: 8) {
-            Text(label).font(.system(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
+            Text(label).font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
             if let w = wa { Pill(text: "WhatsApp", filled: true) { Outbound.whatsApp(w, "Assalamu Alaikum") } }
             Pill(text: number, icon: "phone.fill", filled: false) { Outbound.call(number) }
         }
     }
 
     var body: some View {
-        Screen("Emergency", onBack: nil) {
-            Heading("UAE emergency")
-            NtCard {
-                row("Police", "999")
-                row("Ambulance", "998")
-                row("Civil Defence / Fire", "997")
+        Screen("Emergency", onBack: nil, subtitle: "Tap a number to call") {
+            HStack(alignment: .top, spacing: 10) {
+                call300("police", "Police", "999", V3.sky)
+                call300("ambulance", "Ambulance", "998", V3.pink)
+                call300("fire", "Fire / Civil Defence", "997", V3.yellow)
             }
+            BloodHelp300()   // 3.0.0: ask for blood
             Heading("Indian Mission & Kerala help")
             NtCard {
                 row("PBSK 24×7 helpline (toll-free, UAE)", "80046342", wa: "+971543090571")
@@ -463,8 +477,8 @@ struct EmergencyScreen: View {
                 ]
                 ForEach(steps.indices, id: \.self) { i in
                     HStack(alignment: .top, spacing: 0) {
-                        Text("\(i + 1)").font(.system(size: 14, weight: .bold)).foregroundColor(.indigo).frame(width: 24, alignment: .leading)
-                        Text(steps[i]).font(.system(size: 14)).foregroundColor(.ink)
+                        Text("\(i + 1)").font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo).frame(width: 24, alignment: .leading)
+                        Text(steps[i]).font(.nt(size: 14)).foregroundColor(.ink)
                     }
                 }
                 Pill(text: "Post Demise News", filled: true, expand: true) { nav.go(.create(cat: Cat.demise.rawValue, share: false, edit: nil)) }
@@ -504,8 +518,8 @@ struct SupportScreen: View {
             ForEach(gtc.indices, id: \.self) { i in
                 let item = gtc[i]
                 NtCard {
-                    Text(item.0).font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                    Text(item.1).font(.system(size: 14)).foregroundColor(.ink)
+                    Text(item.0).font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                    Text(item.1).font(.nt(size: 14)).foregroundColor(.ink)
                 }
             }
             let wa = session.state.config.committeeWhatsApp
@@ -516,7 +530,7 @@ struct SupportScreen: View {
             }
             Heading("GTC, Calicut")
             NtCard {
-                Text("Sabah Masjid Compound, South Beach Road, Calicut 673001").font(.system(size: 14)).foregroundColor(.ink)
+                Text("Sabah Masjid Compound, South Beach Road, Calicut 673001").font(.nt(size: 14)).foregroundColor(.ink)
                 HStack(spacing: 10) {
                     Pill(text: "Office", icon: "phone.fill", filled: false, expand: true) { Outbound.call("+914953131610") }
                     Pill(text: "Mobile", icon: "phone.fill", filled: false, expand: true) { Outbound.call("+918921264942") }

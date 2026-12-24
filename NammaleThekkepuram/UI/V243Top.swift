@@ -61,11 +61,11 @@ struct TopMemberCardBody: View {
     var body: some View {
         NtCard {
             HStack(spacing: 12) {
-                Text("🏆").font(.system(size: 18)).frame(width: 40, height: 40).background(Circle().fill(Color.lavenderChip))
+                IconBox(id: "top")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Top member this week").font(.system(size: 12)).foregroundColor(.muted)
+                    Text("Top member this week").font(.nt(size: 12)).foregroundColor(.muted)
                     NameWithBadge(prefix: "", name: t.name, uid: t.uid, size: 16)
-                    Text(t.reason).font(.system(size: 13)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
+                    Text(t.reason).font(.nt(size: 13)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -98,9 +98,9 @@ struct AdminTopMemberScreen: View {
             } else {
                 if let p = pending, p.status == "pending" {
                     NtCard {
-                        Text("Week from " + p.weekId).font(.system(size: 12)).foregroundColor(.muted)
-                        Text(p.name).font(.system(size: 18, weight: .bold)).foregroundColor(.indigo)
-                        if !p.stats.isEmpty { Text(p.stats).font(.system(size: 12)).foregroundColor(.muted) }
+                        Text("Week from " + p.weekId).font(.nt(size: 12)).foregroundColor(.muted)
+                        Text(p.name).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+                        if !p.stats.isEmpty { Text(p.stats).font(.nt(size: 12)).foregroundColor(.muted) }
                     }
                     if p.candidates.count > 1 {
                         Heading("Choose the member")
@@ -135,8 +135,8 @@ struct AdminTopMemberScreen: View {
                 if let l = live {
                     Heading("Live now")
                     NtCard {
-                        Text(l.name).font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                        Text(l.reason).font(.system(size: 13))
+                        Text(l.name).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                        Text(l.reason).font(.nt(size: 13))
                     }
                 }
             }
