@@ -381,7 +381,7 @@ private struct TwoTapRegisterSheet296: View {
     let memberPhone: String
     let memberEmirate: String
     let onSaved: () -> Void
-    @Environment(.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
 
     @State private var adults: Int = 1
     @State private var adultFoods: [String] = [Food.nonveg]
@@ -389,6 +389,10 @@ private struct TwoTapRegisterSheet296: View {
     @State private var note: String = ""
     @State private var busy = false
     @State private var err: String? = nil
+
+    private var totalSeats: Int { adults + kids.count }
+    private var nonVegCount: Int { adultFoods.filter { $0 != Food.veg }.count + kids.filter { $0.food != Food.veg }.count }
+    private var vegCount: Int { totalSeats - nonVegCount }
 
     private func syncAdults(_ count: Int) {
         let clamped = min(10, max(1, count))
@@ -405,162 +409,168 @@ private struct TwoTapRegisterSheet296: View {
         if kids.count > clamped { kids = Array(kids.prefix(clamped)) }
     }
 
-    var body: some View {
-        let totalSeats = adults + kids.count
-        let nonVegCount = adultFoods.filter { $0 != Food.veg }.count + kids.filter { $0.food != Food.veg }.count
-        let vegCount = totalSeats - nonVegCount
+    private var headerSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            GradientCard {
+                Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(2)
+                let d = (p.x["eventDate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let v = (p.x["venue"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let meta = [d, v].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !meta.isEmpty {
+                    Text(meta).font(.nt(size: 12)).foregroundColor(.white.opacity(0.9))
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Your details are pre-filled from your Profile").font(.nt(size: 11.5, weight: .semibold)).foregroundColor(.muted)
+                Text(memberName.isBlank ? "Member" : memberName).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
+                let sub = [memberPhone, memberEmirate].filter { !$0.isBlank }.joined(separator: " · ")
+                if !sub.isEmpty { Text(sub).font(.nt(size: 12.5)).foregroundColor(.muted) }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.soft))
+        }
+    }
 
+    private var adultsSection: some View {
+        NtCard {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Adults").font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
+                    Text("Including you").font(.nt(size: 11.5)).foregroundColor(.muted)
+                }
+                Spacer()
+                HStack(spacing: 12) {
+                    Button { syncAdults(adults - 1) } label: {
+                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(adults > 1 ? .indigo : .line)
+                    }.disabled(adults <= 1)
+                    Text("\(adults)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
+                    Button { syncAdults(adults + 1) } label: {
+                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(adults < 10 ? .indigo : .line)
+                    }.disabled(adults >= 10)
+                }
+            }
+            if p.asksFood {
+                ForEach(0..<adultFoods.count, id: \.self) { idx in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(idx == 0 ? "Your meal choice" : "Adult \(idx + 1) meal choice")
+                            .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
+                        HStack(spacing: 8) {
+                            RectOptionCard(text: "Non-Veg", on: adultFoods[idx] != Food.veg) { adultFoods[idx] = Food.nonveg }
+                            RectOptionCard(text: "Veg", on: adultFoods[idx] == Food.veg) { adultFoods[idx] = Food.veg }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var kidsSection: some View {
+        NtCard {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Kids").font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
+                    Text("Son or Daughter, age group & meal").font(.nt(size: 11.5)).foregroundColor(.muted)
+                }
+                Spacer()
+                HStack(spacing: 12) {
+                    Button { syncKids(kids.count - 1) } label: {
+                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count > 0 ? .indigo : .line)
+                    }.disabled(kids.isEmpty)
+                    Text("\(kids.count)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
+                    Button { syncKids(kids.count + 1) } label: {
+                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count < 10 ? .indigo : .line)
+                    }.disabled(kids.count >= 10)
+                }
+            }
+            ForEach(0..<kids.count, id: \.self) { idx in
+                VStack(alignment: .leading, spacing: 8) {
+                    Divider()
+                    Text("Kid \(idx + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
+                    HStack(spacing: 8) {
+                        ForEach(EventKidDetail.relations, id: \.self) { rel in
+                            RectOptionCard(text: rel, on: kids[idx].relation == rel) { kids[idx].relation = rel }
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        ForEach(EventKidDetail.ageGroups, id: \.self) { ag in
+                            RectOptionCard(text: ag, on: kids[idx].ageGroup == ag) { kids[idx].ageGroup = ag }
+                        }
+                    }
+                    if p.asksFood {
+                        HStack(spacing: 8) {
+                            RectOptionCard(text: "Non-Veg", on: kids[idx].food != Food.veg) { kids[idx].food = Food.nonveg }
+                            RectOptionCard(text: "Veg", on: kids[idx].food == Food.veg) { kids[idx].food = Food.veg }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var submitSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if p.asksFood {
+                let plural = totalSeats == 1 ? "" : "s"
+                Note("\(totalSeats) individual one-time scratch food coupon\(plural) will be generated (\(nonVegCount) Non-Veg · \(vegCount) Veg).")
+            }
+            Field(p.asksFood ? "Food needs or a short note (optional)" : "Short note (optional)", Binding(get: { note }, set: { note = String($0.prefix(200)) }))
+            if let e = err { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
+            let seatWord = totalSeats == 1 ? "seat" : "seats"
+            let btnLabel = busy ? "Saving…" : "Confirm Registration · \(totalSeats) \(seatWord)"
+            PrimaryButton(btnLabel, enabled: !busy) {
+                launch {
+                    busy = true; err = nil
+                    let primaryFood = nonVegCount >= vegCount ? Food.nonveg : Food.veg
+                    do {
+                        try await Graph.events.save(
+                            p.id,
+                            attending: true,
+                            people: totalSeats,
+                            food: p.asksFood ? primaryFood : Food.none,
+                            foodNotes: note,
+                            isNew: existing == nil,
+                            adultsOverride: adults,
+                            kidsOverride: kids.count,
+                            adultFoods: adultFoods,
+                            kidDetails: kids,
+                            existingRegNumber: existing?.regNumber ?? 0,
+                            existingCoupons: existing?.coupons ?? []
+                        )
+                        busy = false
+                        onSaved()
+                    } catch {
+                        busy = false
+                        err = "Could not save registration. Please try again."
+                    }
+                }
+            }
+            if existing?.attending == true {
+                HStack {
+                    Spacer()
+                    Button("Cancel my registration") {
+                        launch {
+                            busy = true
+                            try? await Graph.events.save(p.id, attending: false, people: 0, food: Food.none, foodNotes: "", isNew: false)
+                            busy = false
+                            dismiss()
+                        }
+                    }
+                    .font(.nt(size: 13, weight: .semibold)).foregroundColor(.urgentRed)
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    var body: some View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    GradientCard {
-                        Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(2)
-                        let meta = [
-                            (p.x["eventDate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                            (p.x["venue"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                        ].compactMap { ($0 ?? "").isEmpty ? nil : $0 }.joined(separator: " · ")
-                        if !meta.isEmpty {
-                            Text(meta).font(.nt(size: 12)).foregroundColor(.white.opacity(0.9))
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Your details are pre-filled from your Profile").font(.nt(size: 11.5, weight: .semibold)).foregroundColor(.muted)
-                        Text(memberName.isBlank ? "Member" : memberName).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
-                        let sub = [memberPhone, memberEmirate].filter { !$0.isBlank }.joined(separator: " · ")
-                        if !sub.isEmpty { Text(sub).font(.nt(size: 12.5)).foregroundColor(.muted) }
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.soft))
-
-                    // Adults stepper + per-adult centered Non-Veg / Veg buttons
-                    NtCard {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Adults").font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
-                                Text("Including you").font(.nt(size: 11.5)).foregroundColor(.muted)
-                            }
-                            Spacer()
-                            HStack(spacing: 12) {
-                                Button { syncAdults(adults - 1) } label: {
-                                    Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(adults > 1 ? .indigo : .line)
-                                }.disabled(adults <= 1)
-                                Text("\(adults)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
-                                Button { syncAdults(adults + 1) } label: {
-                                    Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(adults < 10 ? .indigo : .line)
-                                }.disabled(adults >= 10)
-                            }
-                        }
-
-                        if p.asksFood {
-                            ForEach(0..<adultFoods.count, id: \.self) { idx in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(idx == 0 ? "Your meal choice" : "Adult \(idx + 1) meal choice")
-                                        .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
-                                    HStack(spacing: 8) {
-                                        RectOptionCard(text: "Non-Veg", on: adultFoods[idx] != Food.veg) { adultFoods[idx] = Food.nonveg }
-                                        RectOptionCard(text: "Veg", on: adultFoods[idx] == Food.veg) { adultFoods[idx] = Food.veg }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Kids stepper + Son/Daughter, Age Group, centered Non-Veg/Veg
-                    NtCard {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Kids").font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
-                                Text("Son or Daughter, age group & meal").font(.nt(size: 11.5)).foregroundColor(.muted)
-                            }
-                            Spacer()
-                            HStack(spacing: 12) {
-                                Button { syncKids(kids.count - 1) } label: {
-                                    Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count > 0 ? .indigo : .line)
-                                }.disabled(kids.isEmpty)
-                                Text("\(kids.count)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
-                                Button { syncKids(kids.count + 1) } label: {
-                                    Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count < 10 ? .indigo : .line)
-                                }.disabled(kids.count >= 10)
-                            }
-                        }
-
-                        ForEach(kids.indices, id: \.self) { idx in
-                            VStack(alignment: .leading, spacing: 8) {
-                                Divider()
-                                Text("Kid \(idx + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
-                                HStack(spacing: 8) {
-                                    ForEach(EventKidDetail.relations, id: \.self) { rel in
-                                        RectOptionCard(text: rel, on: kids[idx].relation == rel) { kids[idx].relation = rel }
-                                    }
-                                }
-                                HStack(spacing: 8) {
-                                    ForEach(EventKidDetail.ageGroups, id: \.self) { ag in
-                                        RectOptionCard(text: ag, on: kids[idx].ageGroup == ag) { kids[idx].ageGroup = ag }
-                                    }
-                                }
-                                if p.asksFood {
-                                    HStack(spacing: 8) {
-                                        RectOptionCard(text: "Non-Veg", on: kids[idx].food != Food.veg) { kids[idx].food = Food.nonveg }
-                                        RectOptionCard(text: "Veg", on: kids[idx].food == Food.veg) { kids[idx].food = Food.veg }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if p.asksFood {
-                        Note("\(totalSeats) individual one-time scratch food coupon\(totalSeats == 1 ? "" : "s") will be generated (\(nonVegCount) Non-Veg · \(vegCount) Veg).")
-                    }
-
-                    Field(p.asksFood ? "Food needs or a short note (optional)" : "Short note (optional)", Binding(get: { note }, set: { note = String($0.prefix(200)) }))
-                    if let e = err { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
-
-                    let btnLabel = busy ? "Saving…" : "Confirm Registration · \(totalSeats) seat\(totalSeats == 1 ? "" : "s")"
-                    PrimaryButton(btnLabel, enabled: !busy) {
-                        launch {
-                            busy = true; err = nil
-                            let primaryFood = nonVegCount >= vegCount ? Food.nonveg : Food.veg
-                            do {
-                                try await Graph.events.save(
-                                    p.id,
-                                    attending: true,
-                                    people: totalSeats,
-                                    food: p.asksFood ? primaryFood : Food.none,
-                                    foodNotes: note,
-                                    isNew: existing == nil,
-                                    adultsOverride: adults,
-                                    kidsOverride: kids.count,
-                                    adultFoods: adultFoods,
-                                    kidDetails: kids,
-                                    existingRegNumber: existing?.regNumber ?? 0,
-                                    existingCoupons: existing?.coupons ?? []
-                                )
-                                busy = false
-                                onSaved()
-                            } catch {
-                                busy = false
-                                err = "Could not save registration. Please try again."
-                            }
-                        }
-                    }
-
-                    if existing?.attending == true {
-                        HStack {
-                            Spacer()
-                            Button("Cancel my registration") {
-                                launch {
-                                    busy = true
-                                    try? await Graph.events.save(p.id, attending: false, people: 0, food: Food.none, foodNotes: "", isNew: false)
-                                    busy = false
-                                    dismiss()
-                                }
-                            }
-                            .font(.nt(size: 13, weight: .semibold)).foregroundColor(.urgentRed)
-                            Spacer()
-                        }
-                    }
+                    headerSection
+                    adultsSection
+                    kidsSection
+                    submitSection
                 }
                 .padding(16)
             }
