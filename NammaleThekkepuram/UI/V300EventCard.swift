@@ -399,7 +399,7 @@ struct EventCardTools300: View {
     var body: some View {
         HStack(spacing: 10) {
             Pill(text: "Invite picture", filled: false, expand: true) { nav.go(.eventCard(p.id)) }
-            if canEdit { Pill(text: "Edit event card", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) } }
+            // 3.0.0 (build 46): "Edit event card" now lives in the bottom Admin / Your post section of the post page
         }
     }
 }

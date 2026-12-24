@@ -330,6 +330,8 @@ struct PostDetailScreen: View {
     @ViewBuilder
     private func detail(_ p: Post) -> some View {
         let mine = p.posterUid == Graph.uid
+        // 3.0.0 (build 46): compact post page; every admin option sits together at the very bottom
+        VStack(alignment: .leading, spacing: 8) {
         NtCard {
             HStack(spacing: 6) {
                 TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
@@ -405,46 +407,18 @@ struct PostDetailScreen: View {
         }
         if p.cat == .events { EventCardTools300(p: p, canEdit: mine || session.state.isAdmin) }   // 3.0.0 invite picture
 
+        // 3.0.0 (build 46): no "WhatsApp Preview" / "Auto intro" box in any category; the pre-filled intro goes straight into WhatsApp to edit there
         if p.status == "approved" && !p.isAuto {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(p.cat == .demise ? "Condolence message" : "WhatsApp Preview").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
-                    Spacer()
-                    Text(p.cat == .demise ? "To the family" : "Auto intro").font(.nt(size: 12)).foregroundColor(.muted)
-                }
-                Text(Outbound.introFor(p)).font(.nt(size: 14)).foregroundColor(.ink)
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
-                PrimaryButton(p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp") {
+            HStack(spacing: 8) {
+                Pill(text: p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
                     Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p))
                 }
                 // WhatsApp only (not a share sheet); the post link travels with the message
-                SecondaryButton("Send to a WhatsApp group") { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }
+                Pill(text: "Send to a WhatsApp group", icon: "person.3.fill", filled: false, expand: true) { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color.lavenderChip))
         }
 
-        if mine || session.state.isAdmin {   // 2.2.2: admins can edit / delete any post
-            NtCard {
-                Heading(mine ? "Your post" : "Manage post (admin)")
-                HStack(spacing: 10) {
-                    Pill(text: "Edit", filled: false, expand: true) { nav.go(editRoute300(p)) }
-                    Pill(text: "Delete", filled: false, expand: true) {
-                        confirmSpec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
-                            launch { try? await Graph.posts.delete(p); nav.back() }
-                        }
-                    }
-                }
-                if mine && p.cat.canClose && !p.closed && !p.cat.canResolve {
-                    let label = p.cat == .classifieds ? "Mark as sold" : p.cat == .rooms ? "Mark as filled" : (p.cat == .blood || p.cat == .help) ? "Mark as resolved" : "Mark as closed"
-                    SecondaryButton(label) { launch { try? await Graph.posts.close(p); nav.back() } }
-                }
-                Note(session.state.isAdmin ? "Admin edits keep the post's status and end date."
-                     : Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
-                     : "Editing sends the post back to FCB Dubai for approval.")
-            }
-        } else if p.status == "approved" && !p.isAuto {
+        if !mine && !session.state.isAdmin && p.status == "approved" && !p.isAuto {
             HStack(spacing: 10) {
                 Button("Report this post") { reporting = true }
                     .font(.nt(size: 13)).foregroundColor(.muted).padding(6)
@@ -472,16 +446,107 @@ struct PostDetailScreen: View {
             }
         }
 
-        if session.state.isAdmin {
+        // 3.0.0 (build 46): all admin options (and the poster's own Edit / Delete) together at the very bottom
+        PostAdminSection300(p: p, mine: mine, isAdmin: session.state.isAdmin,
+                            onEdit: { nav.go(editRoute300(p)) },
+                            onDelete: {
+                                confirmSpec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
+                                    launch { try? await Graph.posts.delete(p); nav.back() }
+                                }
+                            },
+                            onGone: { nav.back() })
+        }
+    }
+}
+
+// =====================================================================================
+// 3.0.0 (build 46): one compact section at the very bottom of a post page with every admin option:
+// pin / Show until, auto attendance by location, Edit / Delete (admin or the poster), Edit event card,
+// important notification, Approve / Keep / Remove. Members who are not the poster never see it.
+// =====================================================================================
+struct PostAdminSection300: View {
+    let p: Post
+    let mine: Bool
+    let isAdmin: Bool
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onGone: () -> Void
+    @EnvironmentObject var nav: Nav
+    @State private var showUntil = false
+    @State private var autoOn: Bool = false
+
+    var body: some View {
+        if mine || isAdmin {
             NtCard {
-                Heading("Admin")
-                SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off") { v in
-                    launch { try? await Graph.admin.setImportant(p, v) }
+                HStack(spacing: 6) {
+                    Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                    Text(isAdmin ? "Admin options" : "Your post").font(.head(15)).foregroundColor(.indigo)
+                    Spacer()
                 }
-                HStack(spacing: 10) {
-                    if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }
-                    else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } } }
-                    if p.status != "rejected" { Pill(text: "Remove", filled: false, expand: true) { launch { try? await Graph.admin.rejectPost(p); nav.back() } } }
+
+                HStack(spacing: 8) {
+                    Pill(text: "Edit", filled: false, expand: true, onClick: onEdit)
+                    Pill(text: "Delete", filled: false, expand: true, onClick: onDelete)
+                    if p.cat == .events {
+                        Pill(text: "Edit event card", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
+                    }
+                }
+                if mine && p.cat.canClose && !p.closed && !p.cat.canResolve {
+                    let label = p.cat == .classifieds ? "Mark as sold" : p.cat == .rooms ? "Mark as filled" : (p.cat == .blood || p.cat == .help) ? "Mark as resolved" : "Mark as closed"
+                    SecondaryButton(label) { launch { try? await Graph.posts.close(p); onGone() } }
+                }
+
+                if isAdmin {
+                    if p.status == "approved" {
+                        Divider().background(Color.line)
+                        SwitchRow(label: "Pin to the top of \(Tabs.forCat(p.cat).label)", checked: p.pinned, sub: "One pinned post per tab") { on in
+                            launch { try? await Graph.engage.pin(p, on) }
+                        }
+                        if p.cat == .events {
+                            SwitchRow(label: "Pin to Upcoming Events on Home", checked: p.pinnedHomeEvent, sub: "Featured in the 2-card Home strip") { on in
+                                launch { try? await Graph.engage.pinHomeEvent(p, on) }
+                            }
+                            SwitchRow(label: "Auto attendance by location", checked: autoOn,
+                                      sub: "Members who stay at the venue for 15 minutes are marked attending" + (p.lat == nil ? ". Add a map location to this event first." : "")) { v in
+                                autoOn = v
+                                launch {
+                                    do { try await Graph.posts.doc(p.id).updateData(["autoAttendance": v]) }
+                                    catch { autoOn = !v; Toast.show("Could not change it: " + error.localizedDescription) }
+                                }
+                            }
+                        }
+                        HStack {
+                            Text(p.noExpiry ? "Show until: No expiry" : "Show until: \(fmtDateTime(p.expiresAt))")
+                                .font(.nt(size: 13)).foregroundColor(.muted)
+                            Spacer()
+                            Pill(text: "Change", filled: false) { showUntil = true }
+                        }
+                        if p.extendCount >= Expiry.MAX_EXTENDS {
+                            Pill(text: "Extend 10 more days", filled: false, expand: true) {
+                                launch { try? await Graph.engage.setShowUntil(p, max(p.expiresAt, nowMs()) + Expiry.DAYS * Expiry.DAY) }
+                            }
+                        }
+                    }
+                    Divider().background(Color.line)
+                    SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off") { v in
+                        launch { try? await Graph.admin.setImportant(p, v) }
+                    }
+                    HStack(spacing: 8) {
+                        if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }
+                        else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } } }
+                        if p.status != "rejected" { Pill(text: "Remove", filled: false, expand: true) { launch { try? await Graph.admin.rejectPost(p); onGone() } } }
+                    }
+                }
+                Note(isAdmin ? "Admin edits keep the post's status and end date."
+                     : Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
+                     : "Editing sends the post back to FCB Dubai for approval.")
+            }
+            .onAppear { autoOn = p.autoAttendance }
+            .onChange(of: p.autoAttendance) { autoOn = $0 }
+            .sheet(isPresented: $showUntil) {
+                ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in
+                    showUntil = false
+                    launch { try? await Graph.engage.setShowUntil(p, ms) }
                 }
             }
         }

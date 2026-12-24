@@ -516,7 +516,7 @@ enum Home300 {
 @MainActor
 func opened300(_ p: V3.Page) {
     Use300.tap(p.key)
-    if ["rides", "school", "ladies"].contains(p.key), let t = p.tab { Graph.local205.markOpened(t) }
+    if ["rides", "school", "ladies", "podcast"].contains(p.key), let t = p.tab { Graph.local205.markOpened(t) }   // 3.0.0 (build 46): + podcast
     Feed300.shared.recount()
 }
 

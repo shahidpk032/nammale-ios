@@ -548,6 +548,7 @@ struct PodcastScreen: View {
         }
         .task { feed.start(admin: session.state.isAdmin) }
         .onAppear { PodcastPlayer.retryPendingListens() }   // 2.7.0: listens that failed to reach the server are sent again
+        .onAppear { Graph.local205.markOpened("podcast") }   // 3.0.0 (build 46): opening Podcast clears its "new" badge
     }
 }
 
@@ -568,6 +569,7 @@ struct PodcastPlayerScreen: View {
             else if gone { Empty("This episode is no longer available.") }
             else { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
         }
+        .onAppear { Graph.local205.markOpened("podcast") }   // 3.0.0 (build 46): opening an episode also clears the Podcast "new" badge
         .task {
             if let d = try? await Graph.db.collection("podcasts").document(id).getDocument(), d.exists {
                 let e = Episode.from(d); ep = e; liked = PodcastStore.liked(e.id); likes = e.likes

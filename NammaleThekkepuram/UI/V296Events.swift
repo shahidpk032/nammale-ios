@@ -111,7 +111,8 @@ struct EventDetails296Card: View {
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
             // 3.0.0: the automatic attendance switch was no longer reachable; admins turn it on here, members of such an event are asked for location
-            if isAdmin || p.autoAttendance { NtCard { AutoAttendanceRows(p: p, isAdmin: isAdmin, attending: mine?.attending == true) } }
+            // 3.0.0 (build 46): the admin switch moved to the bottom Admin section; only the member's own attendance note stays here
+            if p.autoAttendance && mine?.attending == true { NtCard { AutoAttendanceRows(p: p, isAdmin: false, attending: true, showAdminSwitch: false) } }
 
             NtCard {
                 // Status + Going

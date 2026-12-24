@@ -741,15 +741,17 @@ struct AutoAttendanceRows: View {
     let attending: Bool
     @ObservedObject private var att = EventAttendance.shared
     @State private var on: Bool
+    /// 3.0.0 (build 46): on the post page the admin switch sits in the bottom Admin section; members still see their progress note here.
+    var showAdminSwitch: Bool = true
 
-    init(p: Post, isAdmin: Bool, attending: Bool) {
-        self.p = p; self.isAdmin = isAdmin; self.attending = attending
+    init(p: Post, isAdmin: Bool, attending: Bool, showAdminSwitch: Bool = true) {
+        self.p = p; self.isAdmin = isAdmin; self.attending = attending; self.showAdminSwitch = showAdminSwitch
         _on = State(initialValue: p.autoAttendance)
     }
 
     var body: some View {
         Group {
-            if isAdmin {
+            if isAdmin && showAdminSwitch {
                 Divider().background(Color.line)
                 SwitchRow(label: "Auto attendance by location", checked: on,
                           sub: "Members who stay at the venue for 15 minutes are marked attending" + (p.lat == nil ? ". Add a map location to this event first." : "")) { v in

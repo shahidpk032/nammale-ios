@@ -229,6 +229,7 @@ struct PostDetail205: View {
     let mine: Bool
     let isAdmin: Bool
     let onGone: () -> Void
+    var adminAtBottom: Bool = true   // 3.0.0 (build 46)
     @ObservedObject private var st = V205State.shared
     @StateObject private var helping: LiveDoc<Bool>
     @State private var showUntil = false
@@ -286,7 +287,8 @@ struct PostDetail205: View {
             }
 
             // admins: pin one post per tab, and "Show until"
-            if isAdmin && p.status == "approved" {
+            // 3.0.0 (build 46): admin display options moved into the single Admin section at the very bottom (PostAdminSection300)
+            if !adminAtBottom && isAdmin && p.status == "approved" {
                 NtCard {
                     Heading("Admin · display")
                     SwitchRow(label: "Pin to the top of \(Tabs.forCat(p.cat).label)", checked: p.pinned, sub: "One pinned post per tab") { on in
