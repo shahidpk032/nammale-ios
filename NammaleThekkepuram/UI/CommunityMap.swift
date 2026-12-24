@@ -540,17 +540,17 @@ struct CommunityMapSection: View {
                 }
             }
             // 3.0.0: Search bar + all businesses below the map; tapping zooms to the pin & opens its detail card
-            let bizPins = allPins.filter { $0.kind == "business" }.filter { p in
+            let listedBizPins = allPins.filter { $0.kind == "business" }.filter { p in
                 bizSearch.isBlank || [p.title, p.category, p.area, p.byName].contains { $0.localizedCaseInsensitiveContains(bizSearch.trimmed) }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Heading("Our Businesses on Map (\(bizPins.count))")
+                Heading("Our Businesses on Map (\(listedBizPins.count))")
                 Field("Search businesses by name, type or area", $bizSearch)
-                if bizPins.isEmpty {
+                if listedBizPins.isEmpty {
                     Note("No businesses match your search.")
                 } else {
                     LazyVStack(spacing: 8) {
-                        ForEach(bizPins) { bp in
+                        ForEach(listedBizPins) { bp in
                             let isSel = selected?.id == bp.id
                             Button {
                                 selected = bp
