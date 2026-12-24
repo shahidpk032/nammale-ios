@@ -86,6 +86,8 @@ enum NotifRoute {
                 let q = r.contains("?") ? "?" + r.split(separator: "?", maxSplits: 1).map(String.init)[1] : ""
                 return mapped.hasPrefix("cat/") ? mapped + q : mapped
             }
+            // 3.0.0 fix: a bare "jobs" notification route still opens the Jobs category ("jobs/cv" keeps the CV Maker)
+            if head == "jobs" && seg.count == 1 { return "cat/jobs" }
             return r
         }
         return categoryRoute(r)
