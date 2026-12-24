@@ -325,7 +325,7 @@ struct MainShell: View {
             }
         }
         .onChange(of: phase) { p in
-            if p == .active { V280Flyers.purgeExpired(); launch { await DykAlarm.sync() }; launch { await Visits.shared.record(); await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
+            if p == .active { V280Flyers.purgeExpired(); launch { await DykAlarm.sync() }; launch { if Loc.isAuto && Loc.shared.hasPermission, await Loc.shared.refresh() { await PrayerAlerts.reschedule() } }; launch { await Visits.shared.record(); await Graph.community.ping(); await Steps.shared.refresh(); V205State.shared.start() } }
         }
         .onReceive(bus.$request) { r in
             guard let r = r else { return }
