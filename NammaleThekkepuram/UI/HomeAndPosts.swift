@@ -560,8 +560,11 @@ struct PostAdminSection300: View {
                         }
                     }
                     Divider().background(Color.line)
-                    SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off") { v in
+                    // Home Important: only Help, Blood and Demise can be marked Important
+                    if HomeImportant.eligible(p.cat) {
+                    SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off. Shows at the top of Home for 24 hours.") { v in
                         launch { try? await Graph.admin.setImportant(p, v) }
+                    }
                     }
                     HStack(spacing: 8) {
                         if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }

@@ -316,6 +316,11 @@ struct Post: Identifiable {
     // ---- 2.8.4 Job Seekers: the Worker's 30-day reminder and the poster's "Still looking" answer ----
     var seekerPingAt: Int64 = 0
     var seekerOpenAt: Int64 = 0
+    // ---- Home Important (25 Dec 2026) ----
+    /// when the post became Important (epoch ms); 0 = not recorded, fall back to approvedAt / createdAt
+    var importantAt: Int64 = 0
+    /// a regular member asked for this post to be Important; an admin's approval makes it Important
+    var importantRequested: Bool = false
 
     var aiExpired: Bool { (ai["expired"] as? Bool) == true }
     var cat: Cat { Cat.of(category) }
@@ -413,7 +418,8 @@ struct Post: Identifiable {
             modVerdict: d.sub("moderation").str("adminVerdict"),
             ai: d.sub("ai"),
             autoAttendance: (d["autoAttendance"] as? Bool) == true,
-            seekerPingAt: d.ms("seekerPingAt"), seekerOpenAt: d.ms("seekerOpenAt")   // 2.8.4
+            seekerPingAt: d.ms("seekerPingAt"), seekerOpenAt: d.ms("seekerOpenAt"),   // 2.8.4
+            importantAt: d.ms("importantAt"), importantRequested: d.bool("importantRequested")
         )
     }
 

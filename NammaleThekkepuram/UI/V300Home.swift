@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 
 // =====================================================================================
@@ -420,6 +421,9 @@ struct HomeScreen: View {
     @State private var showPlane = false
     @State private var welcome: String? = nil
     @State private var keys: [String] = Home300.load()
+    /// Home Important: re-checked every minute so a post leaves the section when its 24 hours end
+    @State private var importantNow: Int64 = nowMs()
+    private let importantTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     private var screenW: CGFloat { UIScreen.main.bounds.width }
     private var eventCardW: CGFloat { min(max(screenW - 56, 286), 328) }
@@ -440,6 +444,7 @@ struct HomeScreen: View {
                     )
                     VStack(alignment: .leading, spacing: 6) {
                         searchBar.padding(.horizontal, 16)
+                        importantSection
                         upcoming
                         latest
                         today
@@ -448,6 +453,7 @@ struct HomeScreen: View {
                     .padding(.top, 14)
                     .padding(.bottom, 84)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .onReceive(importantTick) { _ in importantNow = nowMs() }
                     .background(TopRound300(radius: 24).fill(Color.white))
                     .padding(.top, -22)
                 }
@@ -512,6 +518,40 @@ struct HomeScreen: View {
         }
     }
 
+    // ---------------------------------------------------------------- Important (25 Dec 2026)
+    /// Important-marked Help, Blood and Demise posts, shown above Upcoming events for 24 hours.
+    private var importantPosts: [Post] {
+        let list = (vm.posts ?? []).filter { !Moderation.hidden($0) && HomeAllowlist290.allowedOnHome($0) }
+        return HomeImportant.activeList(list, now: importantNow)
+    }
+
+    @ViewBuilder private var importantSection: some View {
+        let items = importantPosts
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Circle().fill(Color(argb: 0xFFE58A86)).frame(width: 10, height: 10)
+                    Text("Important").font(.head(17)).foregroundColor(.indigo).accessibilityAddTraits(.isHeader)
+                }
+                HStack(spacing: 4) {
+                    Image(systemName: "clock").font(.system(size: 11)).foregroundColor(.muted)
+                    Text("Shown here for 24 hours only").font(.nt(size: 12)).foregroundColor(.muted)
+                }.padding(.leading, 18)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(items) { p in
+                        ImportantTile300(p: p, cardWidth: items.count == 1 ? screenW - 32 : min(max(screenW - 64, 270), 320)) {
+                            ReadPosts.shared.mark(p.id); nav.go(.post(p.id))
+                        }
+                    }
+                }.padding(.horizontal, 16)
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- events
     @ViewBuilder private var upcoming: some View {
         let events = Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) })
@@ -550,7 +590,8 @@ struct HomeScreen: View {
     // ---------------------------------------------------------------- latest posts
     private var rows: [HomeFeedRow]? {
         guard let ps = vm.posts else { return nil }
-        let list = ps.filter { !Moderation.hidden($0) && HomeAllowlist290.allowedOnHome($0) }
+        // posts active in Important are left out of Latest posts (they stay in their category listing)
+        let list = HomeImportant.latest(ps.filter { !Moderation.hidden($0) && HomeAllowlist290.allowedOnHome($0) }, now: importantNow)
         let all = HomeFeedLogic.merge([list.map { HomeFeedLogic.post($0) }, HomeFeedLogic.podcasts(extraFeed.pods), HomeFeedLogic.volunteer(needs.items)])
         return Array(all.prefix(15))
     }
@@ -895,5 +936,39 @@ struct ClassifiedsTiles300: View {
         TileGrid300(pages: V3.children("classifieds"), per: 4) { p in
             Tile300(page: p, count: feed.unread[p.tab ?? ""] ?? 0) { opened300(p); nav.go(p.route) }
         }
+    }
+}
+
+/// One Important post: compact horizontal card with a soft coral edge, category, IMPORTANT pill and title.
+private struct ImportantTile300: View {
+    let p: Post
+    let cardWidth: CGFloat
+    let onOpen: () -> Void
+    private let coral = Color(argb: 0xFFE58A86)
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 0) {
+                coral.frame(width: 5)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        TagChip(p.cat.label)
+                        TagChip("IMPORTANT", bg: coral, fg: .white)
+                    }
+                    Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo).lineLimit(2).multilineTextAlignment(.leading)
+                    let facts = postFacts(p)
+                    if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.violet).lineLimit(1) }
+                    HStack {
+                        Text(timeAgo(HomeImportant.since(p))).font(.nt(size: 11.5)).foregroundColor(.muted)
+                        Spacer(minLength: 6)
+                        Text("Tap to open ›").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.violet)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+            }
+            .frame(width: cardWidth, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(coral.opacity(0.45), lineWidth: 1))
+        }.buttonStyle(.plain)
     }
 }
