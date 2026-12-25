@@ -118,6 +118,7 @@ final class DriveNudge {
             Task { @MainActor in self?.onActivity(a) }
         }
         checkDue()
+        Task { if await approvedUnplayed() == nil { cancelPending() } }   // no episodes: drop a nudge scheduled earlier
     }
 
     private func stop() {
@@ -205,7 +206,8 @@ final class DriveNudge {
     /// Pre-schedules the quiet notification for the 20-minute mark, so it can arrive while the app is suspended in the background.
     private func schedulePending(after wait: TimeInterval) {
         Task {
-            guard let ep = await approvedUnplayed(), automotive, !DrivePrefs.nudged else { return }
+            guard let ep = await approvedUnplayed() else { cancelPending(); return }   // no episodes: stay silent, drop any earlier nudge
+            guard automotive, !DrivePrefs.nudged else { return }
             let t = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.noteId, content: content(ep), trigger: t))
         }
