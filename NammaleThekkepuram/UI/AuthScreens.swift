@@ -168,6 +168,11 @@ final class OnboardingModel: ObservableObject {
 }
 
 struct OnboardingScreen: View {
+    @State private var showChangeReq = false
+    @State private var reqName = ""
+    @State private var reqTharavad = ""
+    @State private var reqReason = ""
+    @State private var reqBusy = false
     let edit: Bool
     let onDone: () -> Void
     @EnvironmentObject var auth: AuthManager
@@ -200,7 +205,7 @@ struct OnboardingScreen: View {
         // ---------- 1. Required details (10 items) ----------
         NtCard {
             Text("Required details").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
-            Field("Full name *", bind(\.fullName, 60), error: vm.errors["fullName"])
+            Field(edit ? "Full name (locked)" : "Full name *", bind(\.fullName, 60), enabled: !edit, error: vm.errors["fullName"])
             HStack(alignment: .top, spacing: 8) {
                 Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 96)
                 Field("Mobile / WhatsApp *", Binding(get: { vm.number }, set: { vm.number = String($0.filter { $0.isNumber }.prefix(12)) }),
@@ -214,8 +219,52 @@ struct OnboardingScreen: View {
                     set: { vm.p.contactEmail = String($0.prefix(120)) }
                 ), error: vm.errors["contactEmail"], keyboard: .emailAddress)
             }
-            Field("Tharavad Name *", bind(\.houseName, 60), error: vm.errors["houseName"])
-            HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
+            Field(edit ? "Tharavad Name (locked)" : "Tharavad Name *", bind(\.houseName, 60), enabled: !edit, error: vm.errors["houseName"])
+            if !edit {
+                HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
+            } else {
+                HStack {
+                    Text("Name & Tharavadu are locked after registration.").font(.nt(size: 12)).foregroundColor(.muted)
+                    Spacer()
+                    Pill(text: "Request change", filled: false, compact: true) {
+                        reqName = vm.p.fullName
+                        reqTharavad = vm.p.houseName
+                        reqReason = ""
+                        showChangeReq = true
+                    }
+                }
+                .sheet(isPresented: $showChangeReq) {
+                    NavigationView {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Field("Requested Full Name", Binding(get: { reqName }, set: { reqName = String($0.prefix(60)) }))
+                                Field("Requested Tharavadu", Binding(get: { reqTharavad }, set: { reqTharavad = String($0.prefix(60)) }))
+                                Field("Reason (optional)", Binding(get: { reqReason }, set: { reqReason = String($0.prefix(240)) }))
+                                Note("An admin will review and apply your change.")
+                                PrimaryButton("Submit request", busy: reqBusy) {
+                                    launch {
+                                        reqBusy = true
+                                        do {
+                                            try await ProfileChangeRepo302.submit(
+                                                currentName: vm.p.fullName,
+                                                currentTharavad: vm.p.houseName,
+                                                requestedName: reqName,
+                                                requestedTharavad: reqTharavad,
+                                                reason: reqReason
+                                            )
+                                            Toast.show("Change request sent to admins")
+                                            showChangeReq = false
+                                        } catch { Toast.show("Could not submit request right now.") }
+                                        reqBusy = false
+                                    }
+                                }
+                            }.padding(16)
+                        }
+                        .navigationTitle("Request change")
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showChangeReq = false } } }
+                    }
+                }
+            }
         }
 
         // Gender & Marital Status (compact rectangular cards)

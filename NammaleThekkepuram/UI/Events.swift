@@ -120,15 +120,13 @@ struct EventAttendeesScreen: View {
                                 }
                                 let aN = max(r.adults > 0 ? r.adults : max(r.people - r.kids, 1), 1)
                                 let kN = max(r.kids, r.kidDetails.count)
-                                let vegN = r.coupons.filter { $0.isVeg }.count
-                                let nonVegN = r.coupons.count - vegN
                                 let foodSummary = !r.coupons.isEmpty
-                                    ? "\(nonVegN) Non-Veg · \(vegN) Veg"
-                                    : Food.label(r.food)
+                                    ? "\(r.coupons.count) coupon\(r.coupons.count == 1 ? "" : "s")"
+                                    : "Food coupon"
                                 Text("\(aN) Adult\(aN == 1 ? "" : "s")\(kN > 0 ? ", \(kN) Kid\(kN == 1 ? "" : "s")" : "")" + (askFood ? " · \(foodSummary)" : ""))
                                     .font(.nt(size: 13)).foregroundColor(.violet)
                                 if !r.kidDetails.isEmpty {
-                                    Note("Kids: " + r.kidDetails.map { "\($0.relation) (\($0.ageGroup), \($0.food == Food.veg ? "Veg" : "Non-Veg"))" }.joined(separator: ", "))
+                                    Note("Kids: " + r.kidDetails.map { "\($0.relation) (\($0.ageGroup))" }.joined(separator: ", "))
                                 }
                                 if r.familyComing {
                                     Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))

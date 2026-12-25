@@ -346,6 +346,7 @@ private struct HomeTop300: View {
                 .buttonStyle(.plain)
                 HomeMembersPillDark()
                 HomeBadgesPillDark(uid: session.state.user?.uid ?? "")
+                HomeTharavaduPillDark { nav.go(.tharavadu) }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)

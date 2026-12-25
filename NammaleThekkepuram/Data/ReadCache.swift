@@ -73,6 +73,12 @@ enum ReadCache {
     }
 
     /// latest approved, non-ladies posts; nil = use Firestore
+    /// 3.0.2: synchronous read of already-cached posts (zero extra Firestore/network reads).
+    static func allPostsOnce() -> [Post] {
+        guard let text = V301.loadPosts() else { return [] }
+        return decodePostsText(text) ?? []
+    }
+
     static func posts(force: Bool = false) async -> [Post]? {
         if !force && localWriteRecent() { return diskPosts() }
         let saved = diskPosts()
@@ -142,7 +148,7 @@ func readCachePickPosts(_ all: [Post], cats: [String], ladies: Bool, limit: Int)
     let now = nowMs()
     let blocked = Graph.local205.blockedUids()
     let me = Graph.uid, admin = V270Rules.adminCache
-    return all.filter { $0.status == "approved" && $0.ladiesOnly == ladies && $0.expiresAt > now }
+    return all.filter { $0.status == "approved" && $0.ladiesOnly == ladies && !EventSafeguards302.isPostExpired($0, now: now) }
         .filter { cats.isEmpty || cats.contains($0.category) }
         .filter { !$0.closed && !blocked.contains($0.posterUid) && V270Rules.visible($0, me: me, admin: admin) }
         .sorted { $0.createdAt > $1.createdAt }

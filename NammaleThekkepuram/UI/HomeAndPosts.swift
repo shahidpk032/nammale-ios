@@ -482,7 +482,12 @@ struct PostDetailScreen: View {
         PostAdminSection300(p: p, mine: mine, isAdmin: session.state.isAdmin,
                             onEdit: { nav.go(editRoute300(p)) },
                             onDelete: {
-                                confirmSpec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
+                                let isEv302 = p.cat == .events
+                                confirmSpec = ConfirmSpec(
+                                    title: isEv302 ? "Are you sure you want to delete this event?" : "Delete this post?",
+                                    text: isEv302 ? "The event and all its registrations will be backed up safely before removal." : "This cannot be undone.",
+                                    confirm: "Delete"
+                                ) {
                                     launch { try? await Graph.posts.delete(p); nav.back() }
                                 }
                             },
@@ -506,15 +511,21 @@ struct PostAdminSection300: View {
     @EnvironmentObject var nav: Nav
     @State private var showUntil = false
     @State private var autoOn: Bool = false
+    @State private var expanded: Bool = false
 
     var body: some View {
         if mine || isAdmin {
             NtCard {
-                HStack(spacing: 6) {
-                    Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: 13, weight: .semibold)).foregroundColor(.indigo)
-                    Text(isAdmin ? "Admin options" : "Your post").font(.head(15)).foregroundColor(.indigo)
-                    Spacer()
-                }
+                Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: 13, weight: .semibold)).foregroundColor(.headingInk)
+                        Text(isAdmin ? "Admin tools" : "Your post").font(.head(14.5)).foregroundColor(.headingInk)
+                        Spacer()
+                        Text(expanded ? "Hide ▴" : "Show ▾").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.violet)
+                    }
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if !isAdmin || expanded {
 
                 HStack(spacing: 8) {
                     Pill(text: "Edit", filled: false, expand: true, onClick: onEdit)
@@ -575,8 +586,21 @@ struct PostAdminSection300: View {
                 Note(isAdmin ? "Admin edits keep the post's status and end date."
                      : Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
                      : "Editing sends the post back to FCB Dubai for approval.")
+                }
             }
-            .onAppear { autoOn = p.autoAttendance }
+            .onAppear {
+                autoOn = p.autoAttendance
+                let t: String = {
+                    switch p.cat {
+                    case .jobs: return "jobs"
+                    case .help, .blood: return "help"
+                    case .businesses, .ourBusinesses: return "business"
+                    case .events: return "events"
+                    default: return "general"
+                    }
+                }()
+                DailyTips302.recordInterest(t)
+            }
             .onChange(of: p.autoAttendance) { autoOn = $0 }
             .sheet(isPresented: $showUntil) {
                 ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in

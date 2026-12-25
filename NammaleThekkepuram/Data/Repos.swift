@@ -388,6 +388,25 @@ final class PostRepo {
     }
 
     func delete(_ p: Post) async throws {
+        // 3.0.2: back up event document + all registrations to deletedEvents/{postId} before deleting
+        if p.cat == .events {
+            let postSnap = try? await col.document(p.id).getDocument()
+            let regSnap = try? await col.document(p.id).collection("registrations").getDocuments()
+            let regs: [[String: Any]] = (regSnap?.documents ?? []).map { d in
+                var m = d.data()
+                m["uid"] = d.documentID
+                return m
+            }
+            try? await db.collection("deletedEvents").document(p.id).setData([
+                "postId": p.id,
+                "deletedBy": Graph.uid ?? "",
+                "deletedAt": FieldValue.serverTimestamp(),
+                "eventData": postSnap?.data() ?? [:],
+                "registrations": regs,
+                "registrationCount": regs.count,
+                "photoUrl": p.photoUrl,
+            ])
+        }
         let b = db.batch()
         b.deleteDocument(col.document(p.id))
         b.deleteDocument(db.collection("postPhotos").document(p.id))

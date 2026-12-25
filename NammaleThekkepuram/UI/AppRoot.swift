@@ -228,7 +228,7 @@ struct AppRoot: View {
         }
         .environmentObject(session)
         .environmentObject(auth)
-        .preferredColorScheme(.light)
+        .preferredColorScheme(theme302.dark ? .dark : .light)
         .tint(.indigo)
     }
 }
@@ -301,6 +301,7 @@ struct MainShell: View {
         .environmentObject(nav)
         .onAppear { ShareInbox.route() }   // 2.8.2 build 24: share kept while signed out / before the app was open
         .task {
+            DailyTips302.shared.scheduleDaily()
             #if SCREENSHOTS
             // store screenshots: no permission prompts, no network jobs; open the screen named by the -ntRoute launch argument
             try? await Task.sleep(nanoseconds: 800_000_000)
@@ -430,7 +431,10 @@ struct RouteView: View {
         case .podcast: PodcastScreen()   // 2.5.0 #93
         case .podcastEp(let id): PodcastPlayerScreen(id: id)
         case .podcastUpload: PodcastUploadScreen()
-        case .ramadan: RamadanScreen()   // 2.5.0 #96
+        case .ramadan: RamadanScreen()
+        case .tharavadu: TharavaduCornerScreen()
+        case .khatam: RamadanKhatamScreen302()
+        case .adminProfileChanges: AdminProfileChangesScreen302()   // 2.5.0 #96
         case .supermarket: SupermarketScreen()   // 2.7.0 #109
         case .group(let k): GroupScreen300(routeKey: k)
         case .sports: SportsScreen()

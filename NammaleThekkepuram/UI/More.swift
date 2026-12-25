@@ -10,6 +10,7 @@ import SwiftUI
 // More
 // =====================================================================================
 struct MoreScreen: View {
+    @ObservedObject private var theme302 = ThemePref302.shared
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
@@ -17,7 +18,16 @@ struct MoreScreen: View {
     var body: some View {
         Screen("More", onBack: nil) {
             profile
-            SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
+            SectionHead("Family")
+                RowList {
+                    ListRow("group", "My Tharavadu", "Private family corner", last: true) { nav.go(.tharavadu) }
+                }
+                NtCard {
+                    SwitchRow(label: "Dark mode", checked: theme302.dark, sub: "Switch between original Light purple and Dark theme") { on in
+                        theme302.dark = on
+                    }
+                }
+                SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
             SectionHead("My account")
             RowList {
                 ListRow("card", "Member Card") { nav.go(.memberCard) }
@@ -390,6 +400,7 @@ struct SettingsScreen: View {
 }
 
 struct NotificationSettingsScreen: View {
+    @ObservedObject private var tips302 = DailyTips302.shared
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     @State private var version = 0       // bumps the view after a change

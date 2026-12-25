@@ -22,7 +22,7 @@ extension Font {
 }
 
 extension Color {
-    static let soft = Color(argb: 0xFFF6F3FC)
+    static let soft = Color.lavender
     static let onDark = Color(argb: 0xFFE5DBFA)
 }
 

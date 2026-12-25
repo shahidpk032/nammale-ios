@@ -9,14 +9,28 @@ extension Color {
         self.init(.sRGB, red: Double((argb >> 16) & 0xFF) / 255, green: Double((argb >> 8) & 0xFF) / 255,
                   blue: Double(argb & 0xFF) / 255, opacity: Double((argb >> 24) & 0xFF) / 255)
     }
+    private static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(UIColor { tc in
+            let v = tc.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((v >> 16) & 0xFF) / 255.0,
+                green: CGFloat((v >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(v & 0xFF) / 255.0,
+                alpha: CGFloat((v >> 24) & 0xFF) / 255.0
+            )
+        })
+    }
     static let indigo = Color(argb: 0xFF20025A)
     static let violet = Color(argb: 0xFF50139E)
-    static let lavender = Color(argb: 0xFFF6F3FC)   // 3.0.0: soft fill for small boxes inside white cards; the page itself is white
-    static let lavenderChip = Color(argb: 0xFFEDE6FA)
-    static let line = Color(argb: 0xFFE6DFF3)
-    static let muted = Color(argb: 0xFF625B78)
+    static let pageBg = dyn(0xFFFFFFFF, 0xFF120D24)
+    static let cardBg = dyn(0xFFFFFFFF, 0xFF1D1536)
+    static let headingInk = dyn(0xFF20025A, 0xFFE3D4FF)
+    static let lavender = dyn(0xFFF6F3FC, 0xFF261C45)   // 3.0.2: exact original light colour, adapts cleanly in dark mode
+    static let lavenderChip = dyn(0xFFEDE6FA, 0xFF322559)
+    static let line = dyn(0xFFE6DFF3, 0xFF3A2D63)
+    static let muted = dyn(0xFF625B78, 0xFFB7AECB)
     static let urgentRed = Color(argb: 0xFFC62828)
-    static let ink = Color(argb: 0xFF1C1530)
+    static let ink = dyn(0xFF1C1530, 0xFFF4F1FA)
 }
 
 extension Tint { var color: Color { Color(argb: rawValue) } }
@@ -147,7 +161,7 @@ struct Screen<Content: View, Actions: View>: View {
                     VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).padding(.top, 12).frame(maxHeight: .infinity, alignment: .top)
                 }
             }
-            .background(Color.white)
+            .background(Color.pageBg)
         }
     }
 }
@@ -160,7 +174,7 @@ extension Screen where Actions == EmptyView {
 
 struct NtCard<Content: View>: View {
     var onClick: (() -> Void)? = nil
-    var bg: Color = .white   // 2.3.3: card background (member-posted News uses a soft tint)
+    var bg: Color = .cardBg   // 2.3.3: card background (member-posted News uses a soft tint)
     @ViewBuilder var content: () -> Content
     init(onClick: (() -> Void)? = nil, bg: Color = .white, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.bg = bg; self.content = content }
     var body: some View {
@@ -261,7 +275,7 @@ func statusLabel(_ p: Post) -> String? {
     if p.status == "rejected" && p.removedAt > 0 { return "Removed" }
     if p.status == "rejected" { return "Not approved" }
     if p.closed { return "Closed" }
-    if p.status == "expired" || (p.expiresAt >= 1 && p.expiresAt < nowMs()) { return "Expired" }
+    if EventSafeguards302.isPostExpired(p) { return "Expired" }
     return nil
 }
 

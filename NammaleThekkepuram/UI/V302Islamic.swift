@@ -1,0 +1,280 @@
+import SwiftUI
+
+private func arabicDigits302(_ n: Int) -> String {
+    let digits = Array("٠١٢٣٤٥٦٧٨٩")
+    return String(String(n).map { ch -> Character in
+        if let v = ch.wholeNumberValue, (0...9).contains(v) { return digits[v] }
+        return ch
+    })
+}
+
+/// 3.0.2 Arabic-only Mushaf reading view with smooth 3D book page-turning animation.
+struct MushafReaderView302: View {
+    let surahName: String
+    let surahArabic: String
+    let ayahs: [Ayah]
+    let onExitMushaf: () -> Void
+    @ObservedObject private var theme = ThemePref302.shared
+    @State private var pageIndex = 0
+    @State private var dragX: CGFloat = 0
+
+    private var pages: [[Ayah]] {
+        guard !ayahs.isEmpty else { return [[]] }
+        var out: [[Ayah]] = []
+        var i = 0
+        while i < ayahs.count {
+            out.append(Array(ayahs[i..<min(i + 7, ayahs.count)]))
+            i += 7
+        }
+        return out
+    }
+
+    var body: some View {
+        let pageBg = theme.dark ? Color(argb: 0xFF1E192B) : Color(argb: 0xFFFBF6E9)
+        let pageInk = theme.dark ? Color(argb: 0xFFF6EFE0) : Color(argb: 0xFF23180D)
+        let pageAccent = theme.dark ? Color(argb: 0xFFD8B86A) : Color(argb: 0xFF7B5B1E)
+        let safeIdx = min(max(pageIndex, 0), max(pages.count - 1, 0))
+        let angle = Double(max(min(dragX / 6.0, 48), -48))
+
+        VStack(spacing: 10) {
+            HStack {
+                Text("Page \(safeIdx + 1) of \(pages.count)")
+                    .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
+                Spacer()
+                Pill(text: "Exit Mushaf", filled: false, onClick: onExitMushaf)
+            }
+
+            ScrollView {
+                VStack(spacing: 12) {
+                    if safeIdx == 0 {
+                        VStack(spacing: 2) {
+                            Text(surahArabic).font(.system(size: 22, weight: .bold)).foregroundColor(pageAccent)
+                            Text(surahName).font(.nt(size: 12)).foregroundColor(pageAccent.opacity(0.85))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8).padding(.horizontal, 12)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(pageAccent.opacity(0.45), lineWidth: 1))
+                    }
+                    let joined = pages[safeIdx].map { a -> String in
+                        let num = Int(a.key.split(separator: ":").last ?? "0") ?? 0
+                        return "\(a.ar) ﴿\(arabicDigits302(num))﴾"
+                    }.joined(separator: "  ")
+                    Text(joined)
+                        .font(.system(size: 24))
+                        .lineSpacing(14)
+                        .foregroundColor(pageInk)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .padding(18)
+            }
+            .frame(height: 480)
+            .background(RoundedRectangle(cornerRadius: 18).fill(pageBg))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(pageAccent.opacity(0.4), lineWidth: 1.5))
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), anchor: dragX >= 0 ? .leading : .trailing, perspective: 0.45)
+            .gesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged { v in dragX = v.translation.width }
+                    .onEnded { v in
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
+                            if v.translation.width < -50 && pageIndex < pages.count - 1 {
+                                pageIndex += 1
+                            } else if v.translation.width > 50 && pageIndex > 0 {
+                                pageIndex -= 1
+                            }
+                            dragX = 0
+                        }
+                    }
+            )
+
+            HStack {
+                Pill(text: "‹ Previous", filled: false) {
+                    if pageIndex > 0 { withAnimation(.easeInOut(duration: 0.3)) { pageIndex -= 1 } }
+                }
+                Spacer()
+                Text("Swipe to turn page").font(.nt(size: 12)).foregroundColor(.muted)
+                Spacer()
+                Pill(text: "Next ›", filled: false) {
+                    if pageIndex < pages.count - 1 { withAnimation(.easeInOut(duration: 0.3)) { pageIndex += 1 } }
+                }
+            }
+        }
+    }
+}
+
+/// 3.0.2 Compact Ramadan Full-Quran Khatam Helper card for QuranTab & RamadanScreen.
+struct RamadanKhatamCard302: View {
+    @ObservedObject private var pref = QuranPref302.shared
+    let onOpen: () -> Void
+
+    var body: some View {
+        let done = pref.khatamJuz.count
+        let pagesRead = (done * 604) / 30
+        let pagesLeft = max(0, 604 - pagesRead)
+        NtCard {
+            Button(action: onOpen) {
+                HStack(spacing: 10) {
+                    Image(systemName: "book.closed.fill").font(.system(size: 20)).foregroundColor(.violet)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ramadan Quran Khatam Helper").font(.nt(size: 15, weight: .bold)).foregroundColor(.headingInk)
+                        Text("\(done) / 30 Juz completed · \(pagesLeft) pages remaining (~20 pages/day)")
+                            .font(.nt(size: 12.5)).foregroundColor(.muted)
+                    }
+                    Spacer()
+                    Text("Open ›").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                }
+            }.buttonStyle(.plain)
+            ProgressView(value: Double(done), total: 30.0)
+                .tint(.violet)
+        }
+    }
+}
+
+/// 3.0.2 Full 30-Juz Ramadan Full-Quran Completion Helper screen.
+struct RamadanKhatamScreen302: View {
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var pref = QuranPref302.shared
+
+    var body: some View {
+        let done = pref.khatamJuz.count
+        let pagesRead = (done * 604) / 30
+        let pagesLeft = max(0, 604 - pagesRead)
+        let daysLeft = max(1, 30 - done)
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+
+        Screen("Ramadan Khatam Helper", onBack: { nav.back() }) {
+            GradientCard {
+                Text("Complete the Holy Quran in 30 Days").font(.head(19)).foregroundColor(.white)
+                Text("\(done) of 30 Juz completed (\((done * 100) / 30)%)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.white.opacity(0.92))
+                Text("~4 pages after each of the 5 daily prayers = 1 Juz (20 pages) a day.").font(.nt(size: 12.5)).foregroundColor(.white.opacity(0.85))
+            }
+
+            NtCard {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text("Pages read").font(.nt(size: 12)).foregroundColor(.muted)
+                        Text("\(pagesRead) / 604").font(.nt(size: 16, weight: .bold)).foregroundColor(.headingInk)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing) {
+                        Text("Remaining").font(.nt(size: 12)).foregroundColor(.muted)
+                        Text("\(pagesLeft) pages · \(30 - done) Juz").font(.nt(size: 16, weight: .bold)).foregroundColor(.violet)
+                    }
+                }
+                ProgressView(value: Double(done), total: 30.0).tint(.violet)
+                Text("Suggested daily target: \((pagesLeft + daysLeft - 1) / daysLeft) pages/day").font(.nt(size: 12.5)).foregroundColor(.muted)
+            }
+
+            NtCard {
+                Heading("30 Juz checklist")
+                Text("Tap each Juz as you finish it.").font(.nt(size: 12.5)).foregroundColor(.muted)
+                LazyVGrid(columns: cols, spacing: 8) {
+                    ForEach(1...30, id: \.self) { j in
+                        let checked = pref.khatamJuz.contains(j)
+                        Button { pref.toggleJuz(j) } label: {
+                            VStack(spacing: 2) {
+                                if checked { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundColor(.white) }
+                                Text("Juz \(j)").font(.nt(size: 12, weight: .semibold)).foregroundColor(checked ? .white : .headingInk)
+                            }
+                            .frame(maxWidth: .infinity).frame(height: 46)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(checked ? Color.violet : Color.soft))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(checked ? Color.violet : Color.line, lineWidth: 1))
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 3.0.2 Bookmarks list shown in QuranTab.
+struct QuranBookmarksSection302: View {
+    @EnvironmentObject var nav: Nav
+    @ObservedObject private var pref = QuranPref302.shared
+
+    var body: some View {
+        if !pref.bookmarks.isEmpty {
+            NtCard {
+                Heading("Your bookmarks")
+                ForEach(Array(pref.bookmarks.prefix(8).enumerated()), id: \.element) { idx, raw in
+                    if idx > 0 { Divider().background(Color.line) }
+                    let parts = raw.split(separator: "|", maxSplits: 1).map(String.init)
+                    let key = parts.first ?? "1:1"
+                    let name = parts.count > 1 && !parts[1].isEmpty ? parts[1] : "Surah"
+                    let s = Int(key.split(separator: ":").first ?? "1") ?? 1
+                    let a = Int(key.split(separator: ":").last ?? "1") ?? 1
+                    HStack {
+                        Button { nav.go(.knowledgeSurah(s, a)) } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "bookmark.fill").foregroundColor(.violet)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(name) · Ayah \(a)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.headingInk)
+                                    Text("Surah \(s), Ayah \(a)").font(.nt(size: 12)).foregroundColor(.muted)
+                                }
+                                Spacer()
+                            }
+                        }.buttonStyle(.plain)
+                        Button("Remove") { pref.toggleBookmark(surah: s, ayah: a, surahName: name) }
+                            .font(.nt(size: 12)).foregroundColor(.muted)
+                    }.padding(.vertical, 4)
+                }
+            }
+        }
+    }
+}
+
+/// 3.0.2 Categorized Hadith Study section — strictly verified Sahih al-Bukhari & Sahih Muslim only.
+struct CategorizedHadithStudySection302: View {
+    @State private var selected = SahihHadithCatalog302.categories.first ?? "Character & Manners"
+
+    var body: some View {
+        let entries = SahihHadithCatalog302.byCategory(selected)
+        NtCard {
+            HStack(spacing: 8) {
+                Heading("Hadith Study by Category")
+                TagChip("Sahih only", bg: Color(argb: 0xFFE6F4EA), fg: Color(argb: 0xFF137333))
+            }
+            Text("Strictly verified Sahih Hadith from Sahih al-Bukhari and Sahih Muslim with practical daily guidance.")
+                .font(.nt(size: 12.5)).foregroundColor(.muted)
+            ChipRow(options: SahihHadithCatalog302.categories, selected: selected) { selected = $0 }
+        }
+        ForEach(entries) { h in
+            NtCard {
+                HStack {
+                    TagChip(h.reference, bg: Color(argb: 0xFFE6F4EA), fg: Color(argb: 0xFF137333))
+                    Spacer()
+                    TagChip(h.category)
+                }
+                Text(h.arabic).font(.system(size: 19)).lineSpacing(8).foregroundColor(.headingInk)
+                    .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                Text(h.english).font(.nt(size: 14.5)).foregroundColor(.ink)
+                Text(h.malayalam).font(.nt(size: 13.5)).foregroundColor(.muted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Daily life tip").font(.nt(size: 12, weight: .bold)).foregroundColor(.violet)
+                    Text(h.lifeTip).font(.nt(size: 13)).foregroundColor(.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+            }
+        }
+    }
+}
+
+/// 3.0.2 Today's behaviour-based reflection card pairing BOTH a Holy Quran verse AND a strictly Sahih Hadith.
+struct DailyReflectionCard302: View {
+    private let r = DailyTips302.todaysReflection()
+    var body: some View {
+        NtCard {
+            HStack {
+                Text("Daily reflection · \(r.title)").font(.nt(size: 14.5, weight: .bold)).foregroundColor(.headingInk)
+                Spacer()
+                TagChip("Quran + Sahih")
+            }
+            Text("\(r.quranRef): “\(r.quranText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
+            Divider().background(Color.line)
+            Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
+            Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+        }
+    }
+}

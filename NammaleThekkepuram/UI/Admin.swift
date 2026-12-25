@@ -51,6 +51,7 @@ struct AdminPanelScreen: View {
         SectionHead("Waiting for you")
         RowList {
             ListRow("join", "Join approvals", tag: n(pendingUsers.items.count)) { nav.go(.adminApprovals) }
+                ListRow("members", "Name & Tharavadu requests") { nav.go(.adminProfileChanges) }
             ListRow("postok", "Post approvals", tag: n(pendingPosts.items.count)) { nav.go(.adminPosts) }
             ListRow("podok", "Podcast approvals", tag: n(podPending.items.count)) { nav.go(.podcast) }
             ListRow("flag", "Flagged and reported posts", tag: n(flags), last: true) { nav.go(.adminReports) }
@@ -529,5 +530,59 @@ private struct FlagReasons: View {
                     .font(.nt(size: 12)).foregroundColor(.muted)
             }
         }.task { reasons = await Graph.admin.flagReasons(postId) }
+    }
+}
+
+
+/// 3.0.2: Admin approval screen for locked Full Name & Tharavadu change requests.
+struct AdminProfileChangesScreen302: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var session: Session
+    @State private var items: [ProfileChangeRequest302] = []
+    @State private var loading = true
+
+    var body: some View {
+        Screen("Name & Tharavadu requests", onBack: { nav.back() }) {
+            if !session.state.isAdmin {
+                Empty("Admins only.")
+            } else if loading {
+                Note("Loading requests…")
+            } else if items.isEmpty {
+                Empty("No pending Name or Tharavadu change requests.")
+            } else {
+                ForEach(items) { req in
+                    NtCard {
+                        Text("Current: \(req.currentName) · \(req.currentTharavad.isBlank ? "—" : req.currentTharavad)")
+                            .font(.nt(size: 12.5)).foregroundColor(.muted)
+                        Text("Requested: \(req.requestedName.isBlank ? req.currentName : req.requestedName) · \(req.requestedTharavad.isBlank ? req.currentTharavad : req.requestedTharavad)")
+                            .font(.nt(size: 15, weight: .bold)).foregroundColor(.headingInk)
+                        if !req.reason.isBlank {
+                            Text("Reason: \(req.reason)").font(.nt(size: 13.5)).foregroundColor(.ink)
+                        }
+                        HStack(spacing: 8) {
+                            Pill(text: "Approve", filled: true, expand: true) {
+                                launch {
+                                    try? await ProfileChangeRepo302.approve(req)
+                                    Toast.show("Approved & updated")
+                                    items = await ProfileChangeRepo302.pending()
+                                }
+                            }
+                            Pill(text: "Reject", filled: false, expand: true) {
+                                launch {
+                                    try? await ProfileChangeRepo302.reject(req)
+                                    Toast.show("Request rejected")
+                                    items = await ProfileChangeRepo302.pending()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task {
+            loading = true
+            items = await ProfileChangeRepo302.pending()
+            loading = false
+        }
     }
 }

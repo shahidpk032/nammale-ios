@@ -198,20 +198,24 @@ struct EventDetails296Card: View {
                             let nonVegN = coupons.count - vegN
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Text("Food Coupons (\(nonVegN) Non-Veg · \(vegN) Veg)")
+                                    Text("Food Coupons (\(coupons.count))")
                                         .font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
                                     Spacer()
                                     Text("Scratch at counter").font(.nt(size: 11, weight: .semibold)).foregroundColor(.muted)
                                 }
                                 ForEach(coupons) { c in
-                                    ScratchFoodCouponCard300(postId: p.id, coupon: c, allCoupons: coupons)
+                                    ScratchFoodCouponCard300(postId: p.id, coupon: c, allCoupons: coupons, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p))
                                 }
                             }
                             .padding(.top, 4)
                         }
 
                         HStack(spacing: 8) {
-                            Pill(text: "Update Registration", filled: false, expand: true) { showRegSheet = true }
+                            if EventSafeguards302.isRegistrationLocked(p) {
+                        Note("Registrations are locked within 7 days of the event so organisers can finalise arrangements.")
+                    } else {
+                        Pill(text: "Update Registration", filled: false, expand: true) { showRegSheet = true }
+                    }
                             if !venue.isEmpty {
                                 Pill(text: "View Map", icon: "map.fill", filled: false, expand: true) { Outbound.openAddress(venue) }
                             }
@@ -263,6 +267,8 @@ private struct ScratchFoodCouponCard300: View {
     let postId: String
     let coupon: EventFoodCoupon
     let allCoupons: [EventFoodCoupon]
+    var locked: Bool = false
+    var unlockLabel: String = ""
 
     @State private var localRedeemedAt: Int64 = 0
     @State private var scratchDistance: CGFloat = 0
@@ -296,10 +302,9 @@ private struct ScratchFoodCouponCard300: View {
     }
 
     var body: some View {
-        let isVeg = coupon.isVeg
         let done = redeemedAt > 0
-        let accent: Color = isVeg ? Color(argb: 0xFF15803D) : Color(argb: 0xFFB45309)
-        let badgeBg: Color = isVeg ? Color(argb: 0xFFDCFCE7) : Color(argb: 0xFFFEF3C7)
+        let accent: Color = Color.violet
+        let badgeBg: Color = Color.lavenderChip
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -307,14 +312,22 @@ private struct ScratchFoodCouponCard300: View {
                     .font(.nt(size: 13.5, weight: .bold))
                     .foregroundColor(.ink)
                 Spacer()
-                Text(isVeg ? "Veg" : "Non-Veg")
+                Text("FOOD COUPON")
                     .font(.nt(size: 11.5, weight: .bold))
                     .foregroundColor(accent)
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(RoundedRectangle(cornerRadius: 8).fill(badgeBg))
             }
 
-            if done {
+            if locked && !done {
+                HStack(spacing: 6) {
+                    Text("🔒 Unlocks on \(unlockLabel.isBlank ? "event day" : unlockLabel)")
+                        .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
+                    Spacer()
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.soft))
+            } else if done {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 16))
@@ -451,18 +464,7 @@ private struct TwoTapRegisterSheet296: View {
                     }.disabled(adults >= 10)
                 }
             }
-            if p.asksFood {
-                ForEach(0..<adultFoods.count, id: \.self) { idx in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(idx == 0 ? "Your meal choice" : "Adult \(idx + 1) meal choice")
-                            .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
-                        HStack(spacing: 8) {
-                            RectOptionCard(text: "Non-Veg", on: adultFoods[idx] != Food.veg) { adultFoods[idx] = Food.nonveg }
-                            RectOptionCard(text: "Veg", on: adultFoods[idx] == Food.veg) { adultFoods[idx] = Food.veg }
-                        }
-                    }
-                }
-            }
+
         }
     }
 
@@ -471,7 +473,7 @@ private struct TwoTapRegisterSheet296: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Kids").font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
-                    Text("Son or Daughter, age group & meal").font(.nt(size: 11.5)).foregroundColor(.muted)
+                    Text("Son or Daughter & age group").font(.nt(size: 11.5)).foregroundColor(.muted)
                 }
                 Spacer()
                 HStack(spacing: 12) {
@@ -498,12 +500,7 @@ private struct TwoTapRegisterSheet296: View {
                             RectOptionCard(text: ag, on: kids[idx].ageGroup == ag) { kids[idx].ageGroup = ag }
                         }
                     }
-                    if p.asksFood {
-                        HStack(spacing: 8) {
-                            RectOptionCard(text: "Non-Veg", on: kids[idx].food != Food.veg) { kids[idx].food = Food.nonveg }
-                            RectOptionCard(text: "Veg", on: kids[idx].food == Food.veg) { kids[idx].food = Food.veg }
-                        }
-                    }
+
                 }
             }
         }
@@ -513,7 +510,7 @@ private struct TwoTapRegisterSheet296: View {
         VStack(alignment: .leading, spacing: 12) {
             if p.asksFood {
                 let plural = totalSeats == 1 ? "" : "s"
-                Note("\(totalSeats) individual one-time scratch food coupon\(plural) will be generated (\(nonVegCount) Non-Veg · \(vegCount) Veg).")
+                Note("\(totalSeats) individual one-time scratch food coupon\(plural) will be generated.")
             }
             Field(p.asksFood ? "Food needs or a short note (optional)" : "Short note (optional)", Binding(get: { note }, set: { note = String($0.prefix(200)) }))
             if let e = err { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }

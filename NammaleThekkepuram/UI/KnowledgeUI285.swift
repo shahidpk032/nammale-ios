@@ -220,18 +220,23 @@ struct KnowledgeBody: View {
 struct AyahCard: View {
     let a: Ayah
     let surahName: String
+    @ObservedObject private var qPref = QuranPref302.shared
     @State private var saved = false
     var body: some View {
         NtCard {
             HStack(spacing: 6) {
                 TagChip("Quran"); TagChip([surahName, a.key].filter { !$0.isBlank }.joined(separator: " "))
                 Spacer()
+                let sa = keyOf(a.key)
+                let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
+                Text(bm ? "★ Bookmarked" : "☆ Bookmark").font(.nt(size: 12, weight: .semibold)).foregroundColor(bm ? .violet : .muted)
+                    .onTapGesture { qPref.toggleBookmark(surah: sa.0, ayah: sa.1, surahName: surahName) }
                 Text(saved ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
                     .onTapGesture { KnowPrefs.toggle(a.key); saved.toggle() }
             }
             if !a.ar.isBlank { Text(a.ar).font(.nt(size: 22)).lineSpacing(10).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
-            if !a.en.isBlank { Text(a.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3) }
-            if !a.ml.isBlank { Text(a.ml).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)).lineSpacing(4) }
+            if qPref.showMeaning && !a.en.isBlank { Text(a.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3) }
+            if qPref.showMeaning && !a.ml.isBlank { Text(a.ml).font(.nt(size: 14)).foregroundColor(.muted).lineSpacing(4) }
         }
         .onAppear { saved = KnowPrefs.isSaved(a.key) }
     }
@@ -249,6 +254,9 @@ private struct QuranTab: View {
     var body: some View {
         let key = KnowledgeLogic.parseVerseKey(q, surahs.map { $0.count })
         VStack(alignment: .leading, spacing: 12) {
+            DailyReflectionCard302()
+            RamadanKhatamCard302 { nav.go(.khatam) }
+            QuranBookmarksSection302()
             Field("Search the Quran (word or surah:ayah)", Binding(get: { q }, set: { q = $0.take(80) }))
             if let k = key {
                 Pill(text: "Open " + (surahs.count >= k.0 ? surahs[k.0 - 1].name : "Surah") + " \(k.0):\(k.1)", filled: true, expand: true) {
@@ -297,7 +305,7 @@ private struct QuranTab: View {
                 Note("Quran text from Quran.com: Arabic (Uthmani), English (Saheeh International) and Malayalam (Muhammad Karakunnu & Vanidas Elayavoor).")
             }
         }
-        .task { surahs = await KnowRepo.chapters() }
+        .task { DailyTips302.recordInterest("quran"); surahs = await KnowRepo.chapters() }
         .task(id: q) {
             hits = nil
             let t = q.trimmed
@@ -352,6 +360,8 @@ struct SurahScreen: View {
     @State private var surahs: [Surah] = []
     @State private var ayahs: [Ayah]? = nil
     @State private var scrolled = false
+    @State private var mushafMode = false
+    @ObservedObject private var qPref = QuranPref302.shared
     var body: some View {
         let s: Surah? = surahs.count >= n ? surahs[n - 1] : nil
         Screen(s != nil ? "\(s!.n). \(s!.name)" : "Surah \(n)", onBack: { nav.back() }, scroll: false) {
@@ -367,9 +377,23 @@ struct SurahScreen: View {
                                 }
                             }.frame(maxWidth: .infinity)
                         }
+                        HStack(spacing: 8) {
+                            Pill(text: qPref.showMeaning ? "Meaning: ON" : "Meaning: OFF", filled: qPref.showMeaning, expand: true) {
+                                qPref.showMeaning.toggle()
+                            }
+                            Pill(text: mushafMode ? "Mushaf: ON" : "Arabic Mushaf", filled: mushafMode, expand: true) {
+                                mushafMode.toggle()
+                            }
+                        }
                         if let list = ayahs {
                             if list.isEmpty { Empty("Could not load this surah. Check your internet connection and try again.") }
-                            ForEach(list) { a in AyahCard(a: a, surahName: s?.name ?? "").id(a.n) }
+                            else if mushafMode {
+                                MushafReaderView302(surahName: s?.name ?? "Surah \(n)", surahArabic: s?.arabic ?? "", ayahs: list) {
+                                    mushafMode = false
+                                }
+                            } else {
+                                ForEach(list) { a in AyahCard(a: a, surahName: s?.name ?? "").id(a.n) }
+                            }
                         } else { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
                         Note("Text from Quran.com (Uthmani script, Saheeh International, Muhammad Karakunnu & Vanidas Elayavoor).")
                     }.padding(.bottom, 40)
@@ -457,7 +481,10 @@ private struct HadithTab: View {
             if let r = results {
                 if r.isEmpty && !busy { Empty("No hadith found. Try other words or another book.") }
                 ForEach(r) { x in HadithCard(h: x, full: false) { nav.go("knowledge/hadith/\(x.book)/\(x.n)") } }
-            } else { HadithOfDay() }
+            } else {
+                CategorizedHadithStudySection302()
+                HadithOfDay()
+            }
             Note("Hadith text and grades from the free, open Hadith API collection (Arabic, English and the scholars' grades). Malayalam is not available from this source. Sahih = green, Hasan = in between, Da'if = grey.")
         }
     }
