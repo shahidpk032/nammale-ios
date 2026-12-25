@@ -431,12 +431,61 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     func familyDial() -> String { Family.dial(country: f("familyCountry"), other: f("familyDialOther")) }
     func familyNumber() -> String { Family.number(country: f("familyCountry"), other: f("familyDialOther"), local: f("familyLocal")) }
 
+    /// 3.0.2 Demise: all three duplicate checks (V240, V230, recentMine + trigram / AI) run simultaneously,
+    /// capped at 2 seconds total. Returns the first duplicate any check caught, or nil (proceed to save) when
+    /// none caught one or the 2-second cap expired. Never blocks posting longer than 2 seconds.
+    private func demiseDuplicateChecksParallel302() async -> DupInfo? {
+        var fields: [String: String] = [:]
+        for (k, v) in self.categoryFields() { if let s = v as? String { fields[k] = s } }
+        let cat = self.cat.rawValue
+        let title = self.autoTitle()
+        let details = self.details
+        let area = self.area
+        let box = DemiseDupBox302()
+        return await withCheckedContinuation { (cont: CheckedContinuation<DupInfo?, Never>) in
+            Task.detached {
+                if let d = await V240Api.duplicate(cat: cat, title: title, description: details, area: area, fields: fields), d.0 {
+                    await box.hit(DupInfo(id: d.1, title: d.2, reason: d.3))
+                }
+                await box.done(cont)
+            }
+            Task.detached {
+                if let d = await V230Api.duplicate(cat: cat, title: title, description: details), d.0 {
+                    await box.hit(DupInfo(id: d.1, title: d.2, reason: d.3))
+                }
+                await box.done(cont)
+            }
+            Task.detached {
+                let recent = await Graph.posts.recentMine().filter { $0.category == cat && !$0.closed }
+                if let best = recent.map({ ($0, trigramSimilarity($0.title, title)) }).max(by: { $0.1 < $1.1 }) {
+                    if best.1 >= 0.80 {
+                        await box.hit(DupInfo(id: best.0.id, title: best.0.title, reason: ""))
+                    } else if best.1 >= 0.55, await AI.isDuplicate(best.0.title, title) {
+                        await box.hit(DupInfo(id: best.0.id, title: best.0.title, reason: ""))
+                    }
+                }
+                await box.done(cont)
+            }
+            Task.detached {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)   // 2-second total cap
+                await box.finish(cont)
+            }
+        }
+    }
+
     func submit() {
         if let msg = validate() { error = msg; return }
         // 2.4.0 #82 (was 2.3.0 #46 for Demise/News/Blood only): AI duplicate check on every new post, last 30 days, same category
         if editId == nil && !dupAck {
             busy = true; error = nil
             launch {
+                // 3.0.2: Demise posts run all three duplicate checks in parallel with a 2-second total cap
+                if self.cat == .demise {
+                    let hit = await self.demiseDuplicateChecksParallel302()
+                    self.busy = false; self.dupAck = true
+                    if let hit = hit { self.dupAlert = hit } else { self.submit() }
+                    return
+                }
                 var fields: [String: String] = [:]
                 for (k, v) in self.categoryFields() { if let s = v as? String { fields[k] = s } }
                 var d = await V240Api.duplicate(cat: self.cat.rawValue, title: self.autoTitle(), description: self.details, area: self.area, fields: fields)
@@ -473,7 +522,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
 
                 // Duplicate check. Local trigram similarity first, Gemini only for borderline cases.
                 var duplicateOf = self.dupOf
-                if self.editId == nil && duplicateOf.isBlank {
+                // 3.0.2: for Demise this check already ran in parallel (within the 2-second cap) before saving
+                if self.editId == nil && duplicateOf.isBlank && self.cat != .demise {
                     let recent = await Graph.posts.recentMine().filter { $0.category == self.cat.rawValue && !$0.closed }
                     if let best = recent.map({ ($0, trigramSimilarity($0.title, title)) }).max(by: { $0.1 < $1.1 }) {
                         if best.1 >= 0.80 { duplicateOf = best.0.id }
@@ -1025,5 +1075,27 @@ private struct CreatePostAdminExpiryCard: View {
                 ).font(.nt(size: 13))
             }
         }
+    }
+}
+
+
+/// 3.0.2: collects the three parallel Demise duplicate checks and resumes the submit flow once,
+/// either when all three finished or when the 2-second cap expires, whichever comes first.
+private actor DemiseDupBox302 {
+    private var found: DupInfo? = nil
+    private var finished = 0
+    private var resumed = false
+
+    func hit(_ d: DupInfo) { if found == nil { found = d } }
+
+    func done(_ cont: CheckedContinuation<DupInfo?, Never>) {
+        finished += 1
+        if finished >= 3 { finish(cont) }
+    }
+
+    func finish(_ cont: CheckedContinuation<DupInfo?, Never>) {
+        guard !resumed else { return }
+        resumed = true
+        cont.resume(returning: found)
     }
 }

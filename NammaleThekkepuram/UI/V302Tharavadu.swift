@@ -140,7 +140,7 @@ struct TharavaduCornerScreen: View {
 
                     if tab == 0 {
                         NtCard {
-                            Field("Share a private update with \(tharavadu)…", Binding(get: { draft }, set: { draft = String($0.prefix(1500)) }), multiline: true)
+                            Field("Share a private update with \(tharavadu)…", Binding(get: { draft }, set: { draft = String($0.prefix(1500)) }), singleLine: false, minLines: 3)
                             PrimaryButton("Post privately", busy: busy) {
                                 let text = draft.trimmed
                                 guard !text.isEmpty else { return }
