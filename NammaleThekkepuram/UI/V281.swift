@@ -90,7 +90,7 @@ final class HomeFeedSources: ObservableObject {
 
     func startPodcasts() {
         if reg != nil { return }
-        reg = Graph.db.collection("podcasts").whereField("status", isEqualTo: "approved").addSnapshotListener { [weak self] s, _ in
+        reg = Graph.db.collection("podcasts").whereField("status", isEqualTo: "approved").limit(to: 40).addSnapshotListener { [weak self] s, _ in
             guard let s = s else { return }
             let list = s.documents.map { Episode.from($0) }
             DispatchQueue.main.async { self?.pods = list }

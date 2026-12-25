@@ -75,17 +75,16 @@ enum ReadCache {
     /// latest approved, non-ladies posts; nil = use Firestore
     /// 3.0.2: synchronous read of already-cached posts (zero extra Firestore/network reads).
     static func allPostsOnce() -> [Post] {
-        guard let text = V301.loadPosts() else { return [] }
-        return decodePostsText(text) ?? []
+        diskPosts() ?? []
     }
 
     static func posts(force: Bool = false) async -> [Post]? {
         if !force && localWriteRecent() { return diskPosts() }
         let saved = diskPosts()
-        if !force, let saved = saved, let rev = await V301.feedVersion(), let local = V301.loadRev(), rev == local {
+        let rev = await V301.feedVersion()
+        if !force, let saved = saved, let rev = rev, let local = V301.loadRev(), rev == local {
             return saved
         }
-        let rev = await V301.feedVersion()
         guard let data = await getData("posts"), let list = decodePosts(data) else { return saved }
         V301.savePostsJSON(data, rev: rev)
         return list

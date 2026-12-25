@@ -215,7 +215,7 @@ final class PodcastFeed: ObservableObject {
         if started { return }
         started = true
         let c = Graph.db.collection("podcasts")
-        regs.append(c.whereField("status", isEqualTo: "approved").addSnapshotListener { [weak self] s, _ in
+        regs.append(c.whereField("status", isEqualTo: "approved").limit(to: 40).addSnapshotListener { [weak self] s, _ in
             let list = (s?.documents ?? []).map { Episode.from($0) }
             DispatchQueue.main.async {
                 self?.approved = list
@@ -223,13 +223,13 @@ final class PodcastFeed: ObservableObject {
             }
         })
         if admin {
-            regs.append(c.whereField("status", isEqualTo: "pending").addSnapshotListener { [weak self] s, _ in
+            regs.append(c.whereField("status", isEqualTo: "pending").limit(to: 40).addSnapshotListener { [weak self] s, _ in
                 let list = (s?.documents ?? []).map { Episode.from($0) }
                 DispatchQueue.main.async { self?.pending = list }
             })
         }
         if let uid = Graph.uid {
-            regs.append(c.whereField("uploaderUid", isEqualTo: uid).addSnapshotListener { [weak self] s, _ in
+            regs.append(c.whereField("uploaderUid", isEqualTo: uid).limit(to: 40).addSnapshotListener { [weak self] s, _ in
                 let list = (s?.documents ?? []).map { Episode.from($0) }
                 DispatchQueue.main.async { self?.mine = list }
             })
