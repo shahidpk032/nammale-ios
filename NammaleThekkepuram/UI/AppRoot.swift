@@ -38,6 +38,7 @@ enum Route: Hashable {
     case uaeGuide   // 2.8.6 New to the UAE starter guide (Help & Volunteer; keeps the bottom banner)
     case where2Live   // 2.9.4 Where to Live UAE in-app web (no bottom AdMob banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
+    case tharavadu, khatam, adminProfileChanges   // 3.0.2 Private Tharavadu Corner, Ramadan Khatam, Name & Tharavadu requests
 
     var isTab: Bool { [.home, .categories, .prayer, .emergency, .more].contains(self) }
 
@@ -89,6 +90,9 @@ enum Route: Hashable {
         case "dua": return .dua   // 2.5.0 #92
         case "podcast": return seg.count > 1 ? .podcastEp(seg[1]) : .podcast   // 2.5.0 #93
         case "ramadan": return .ramadan   // 2.5.0 #96
+        case "tharavadu": return .tharavadu   // 3.0.2
+        case "khatam": return .khatam
+        case "adminProfileChanges": return .adminProfileChanges
         case "supermarket":   // 2.7.0 #109
             if seg.count > 2 && seg[1] == "item" { return .supermarketItem(seg[2]) }
             if seg.count > 1 && seg[1] == "post" { return .supermarketPost(q["item"]) }
