@@ -49,6 +49,8 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var logo: Data? = nil               // 3.0.0: the organiser's logo on a designed event card
     @Published var cardPhoto: Data? = nil          // 3.0.0: picture behind the Photo and Split card styles
     @Published var adminExpiryChoice = "Default"   // 2.9.4 admin custom expiry on create
+    /// Home Important: "Mark as Important" switch, OFF by default (Help, Blood, Demise only)
+    @Published var markImportant = HomeImportant.toggleDefault
     @Published var adminExpiryMs: Int64? = nil
 
     private var started = false
@@ -509,7 +511,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     try await Graph.posts.update(post, photo: picture, before: self.existing, removePhoto: self.removePhoto && !designed)
                     savedId = id
                 } else {
-                    savedId = try await Graph.posts.create(post, photo: picture, dailyDirectCount: todayCount)
+                    savedId = try await Graph.posts.create(post, photo: picture, dailyDirectCount: todayCount, markImportant: self.markImportant)
                     PostLimit290.recordLocalPost(uid: Graph.uid ?? "")
                 }
                 // the logo and background are kept so the card can be changed later; the card itself is already saved
@@ -673,11 +675,22 @@ struct CreatePostScreen: View {
 
                 if cat == .events { EventCardMaker300(vm: vm) } else { photoCard }   // 3.0.0
 
+                // Home Important: switch only on new Help, Blood and Demise posts; OFF by default for admins and members
+                let importantEligible = vm.editId == nil && HomeImportant.eligible(cat)
+                if importantEligible {
+                    NtCard {
+                        SwitchRow(label: "Mark as Important", checked: vm.markImportant, sub: "Shows at the top of Home for 24 hours") { vm.markImportant = $0 }
+                        if vm.markImportant {
+                            Note(session.state.isAdmin ? "Publishes directly to Important for 24 hours." : "Submitted for admin approval.")
+                        }
+                    }
+                }
                 if let e = vm.error { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
                 let goesLive = Graph.posts.publishesInstantly(Post(category: cat.rawValue,
                     priority: ((vm.urgent && session.state.isAdmin) || cat == .demise) ? "urgent" : "normal",
                     x: cat == .help ? ["moneyHelp": vm.f("moneyHelp") == "yes" || Approval.mentionsMoney("\(vm.title) \(vm.details)")] : [:]))
                     && (vm.editId == nil || vm.existing?.status == "approved")
+                    && !(importantEligible && vm.markImportant && !session.state.isAdmin)
                 if !goesLive && !session.state.isAdmin {
                     Note(session.state.user?.needsApproval == true ? "Your next post will be checked by FCB Dubai before it goes live."
                          : "This kind of post is checked by FCB Dubai before it goes live.")

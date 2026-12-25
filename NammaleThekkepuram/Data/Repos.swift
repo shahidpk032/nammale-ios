@@ -278,16 +278,19 @@ final class PostRepo {
 
     /// 2.0.5: general posts publish at once; important posts (and repeat offenders) wait for an admin. Returns the new id.
     @MainActor
-    func create(_ p: Post, photo: Data?, dailyDirectCount: Int = 0) async throws -> String {
+    func create(_ p: Post, photo: Data?, dailyDirectCount: Int = 0, markImportant: Bool = false) async throws -> String {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
         let ref = col.document()
         var data = contentMap(p)
         data["posterUid"] = uid
         data["posterName"] = Graph.me.fullName
-        let instant = publishesInstantly(p, dailyDirectCount: dailyDirectCount)
+        // Home Important: only Help, Blood and Demise; a regular member's request waits for an admin
+        let wantsImportant = HomeImportant.savedToggle(p.cat, markImportant)
+        let instant = publishesInstantly(p, dailyDirectCount: dailyDirectCount) && !(wantsImportant && !Graph.isAdmin)
         data["status"] = instant ? "approved" : "pending"
         if instant { data["approvedAt"] = FieldValue.serverTimestamp() }
-        data["important"] = false
+        data["important"] = false   // rules: a new post always starts with important = false
+        if wantsImportant && !Graph.isAdmin { data["importantRequested"] = true }
         data["closed"] = false
         data["createdAt"] = FieldValue.serverTimestamp()
         data["photoUrl"] = ""
@@ -296,6 +299,10 @@ final class PostRepo {
         await attachPhoto(ref.documentID, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch)
         batch.setData(data, forDocument: ref)
         try await batch.commit()
+        // Home Important: an admin's new post is marked Important straight away (admins may change "important")
+        if wantsImportant && Graph.isAdmin && instant {
+            try? await ref.updateData(["important": true, "importantAt": nowMs()])
+        }
         V230Api.moderateLater(ref.documentID)   // 2.3.0 #57 soft moderation
         ReadCache.noteLocalPostWrite()
         return ref.documentID
@@ -636,6 +643,11 @@ final class AdminRepo {
     /// 2.0.5: approval starts the 10-day life (unless an admin set "Show until", or it is an event with a date).
     func approvePost(_ p: Post) async throws {
         var m: Doc = ["status": "approved", "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp()]
+        // Home Important: a requested (or already marked) Important post starts its 24 hours when approved
+        if HomeImportant.eligible(p.cat) && (p.important || p.importantRequested) {
+            m["important"] = true
+            m["importantAt"] = nowMs()
+        }
         if !p.adminExpiry && p.cat != .events && !p.isSeeker && p.cat != .gems { m["expiresAt"] = tsOf(nowMs() + Expiry.DAYS * DAY) }   // 2.8.4: a Job Seeker post keeps "No expiry"; 2.8.7 gems keep 365 days
         try await db.collection("posts").document(p.id).updateData(m)
         V301.refreshShared()
@@ -693,7 +705,11 @@ final class AdminRepo {
     func clearFlag(_ p: Post) async throws { try await db.collection("posts").document(p.id).updateData(["aiFlagged": false]) }
 
     func setImportant(_ p: Post, _ important: Bool) async throws {
-        try await db.collection("posts").document(p.id).updateData(["important": important])
+        // Home Important: only Help, Blood and Demise can be marked Important
+        if important && !HomeImportant.eligible(p.cat) { return }
+        var m: Doc = ["important": important]
+        if important { m["importantAt"] = nowMs() }   // the 24 hours start now
+        try await db.collection("posts").document(p.id).updateData(m)
     }
 
     var reportsQuery: Query {

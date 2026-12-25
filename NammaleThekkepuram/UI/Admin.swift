@@ -160,6 +160,7 @@ private struct AdminPostCard<Actions: View>: View {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
                 if p.isUrgent { UrgentBadge(p: p) }
                 if p.aiFlagged { TagChip("AI flag", bg: Color(argb: 0xFFFDD95E)) }
+                if p.status == "pending" && HomeImportant.requestedImportant(p) { TagChip("Requested Important", bg: Color(argb: 0xFFE58A86), fg: .white) }
             }
             Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
             if !p.description.isBlank { Text(p.description.take(240)).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
@@ -182,8 +183,10 @@ struct AdminPostsScreen: View {
             ForEach(posts.items) { p in
                 AdminPostCard(p: p) {
                     Pill(text: "Reject", filled: false, expand: true) { launch { try? await Graph.admin.rejectPost(p) } }
+                    if HomeImportant.eligible(p.cat) {
                     Pill(text: "Important", filled: false, expand: true) {
                         launch { try? await Graph.admin.setImportant(p, true); try? await Graph.admin.approvePost(p) }
+                    }
                     }
                     Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } }
                 }
