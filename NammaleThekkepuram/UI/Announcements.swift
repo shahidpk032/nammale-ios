@@ -253,7 +253,7 @@ struct AnnouncementDetailSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !a.link.isBlank {
-                PrimaryButton(text: "Open link") { Outbound.openUrl(a.link) }
+                PrimaryButton("Open link") { Outbound.openUrl(a.link) }
             }
             SecondaryButton("Done") { dismiss() }
         }
