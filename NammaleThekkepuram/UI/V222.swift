@@ -16,7 +16,7 @@ enum PhotoStore {
         let k = key(p)
         if let i = cache[k] { return i }
         var img: UIImage? = nil
-        if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let (d, _) = try? await URLSession.shared.data(from: u) { img = UIImage(data: d) }
+        if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let d = await V301.photoData(from: u) { img = UIImage(data: d) }
         if img == nil && p.inlinePhoto {
             for _ in 0..<2 {
                 if let d = await Graph.posts.photoBytes(p.id), let i = UIImage(data: d) { img = i; break }

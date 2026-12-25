@@ -66,6 +66,11 @@ extension Outbound {
         return "Innalillahi wa inna ilayhi rajioon. Allahumma yarhamhu." + (name.isEmpty ? "" : "\n\n\(name)")
     }
 
-    /// WhatsApp number for a post's contact buttons: the relative's number on Demise News, else the poster's.
-    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").ifBlank(p.contactPhone) : p.xs("altPhone").ifBlank(p.contactPhone) }   // 2.3.0 #47
+    /// WhatsApp number for a post's contact buttons: on Demise News ONLY the relative's number entered on the post
+    /// (never the poster's contactPhone), else the poster's.
+    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").trimmed : p.xs("altPhone").ifBlank(p.contactPhone) }   // 2.3.0 #47
+
+    /// Demise News: Call / Condolence / "Send condolence on WhatsApp" show only when a relative's number was entered.
+    /// Every other category always shows its contact buttons.
+    static func showsDirectContact(_ p: Post) -> Bool { p.cat != .demise || !p.xs("familyContact").trimmed.isBlank }
 }

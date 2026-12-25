@@ -213,16 +213,22 @@ struct CallWhatsAppRow: View {
     var waLabel: String? = nil
     /// 2.9.4: Equal-width Share pill on News & Job posts
     var onShare: (() -> Void)? = nil
+    /// Demise News without a relative's number: hide Call and Condolence (Share stays)
+    var showContact: Bool = true
     var body: some View {
         if let onShare = onShare {
             HStack(spacing: 6) {
-                Pill(text: "Call", icon: "phone.fill", filled: false, expand: false, compact: true, onClick: onCall)
-                    .fixedSize(horizontal: true, vertical: false)
-                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, compact: true, onClick: onWhatsApp)
-                    .layoutPriority(1)
-                Pill(text: "Share", icon: "square.and.arrow.up", filled: false, expand: false, compact: true, onClick: onShare)
-                    .fixedSize(horizontal: true, vertical: false)
+                if showContact {
+                    Pill(text: "Call", icon: "phone.fill", filled: false, expand: false, compact: true, onClick: onCall)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, compact: true, onClick: onWhatsApp)
+                        .layoutPriority(1)
+                }
+                Pill(text: "Share", icon: "square.and.arrow.up", filled: false, expand: !showContact, compact: true, onClick: onShare)
+                    .fixedSize(horizontal: showContact, vertical: false)
             }
+        } else if !showContact {
+            EmptyView()
         } else {
             HStack(spacing: 10) {
                 Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
@@ -344,7 +350,8 @@ struct PostCard: View {
                     onCall: onCall,
                     onWhatsApp: onWhatsApp,
                     waLabel: p.cat == .demise ? "Condolence" : nil,
-                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil
+                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil,
+                    showContact: Outbound.showsDirectContact(p)
                 )
             }
         }

@@ -234,6 +234,7 @@ final class PostRepo {
     func photoBytes(_ postId: String) async -> Data? {
         guard let b64 = try? await db.collection("postPhotos").document(postId).getDocument().data()?["b64"] as? String
         else { return nil }
+        if b64.hasPrefix("https://"), let u = URL(string: b64) { return await V301.photoData(from: u) }
         return Data(base64Encoded: b64, options: .ignoreUnknownCharacters)
     }
 
@@ -330,6 +331,11 @@ final class PostRepo {
     @MainActor
     private func attachPhoto(_ postId: String, ladies: Bool, photo: Data?, data: inout Doc, batch: WriteBatch, owner: String? = nil) async {
         guard let photo = photo, let uid = Graph.uid else { return }
+        if let link = await V301.uploadPhoto(photo) {
+            data["photoUrl"] = link
+            data["inlinePhoto"] = false
+            return
+        }
         if Graph.config.useStorage {
             let ref = Storage.storage().reference().child("posts/\(uid)/\(postId).jpg")
             if (try? await ref.putDataAsync(photo)) != nil, let url = try? await ref.downloadURL() {
@@ -632,6 +638,7 @@ final class AdminRepo {
         var m: Doc = ["status": "approved", "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp()]
         if !p.adminExpiry && p.cat != .events && !p.isSeeker && p.cat != .gems { m["expiresAt"] = tsOf(nowMs() + Expiry.DAYS * DAY) }   // 2.8.4: a Job Seeker post keeps "No expiry"; 2.8.7 gems keep 365 days
         try await db.collection("posts").document(p.id).updateData(m)
+        V301.refreshShared()
         // approving the one checked post of a repeat offender lets them post freely again
         if !p.posterUid.isBlank, let u = try? await db.collection("users").document(p.posterUid).getDocument(),
            (u.data()?["needsApproval"] as? Bool) == true {
@@ -645,6 +652,7 @@ final class AdminRepo {
         var m: Doc = ["status": "rejected", "approvedBy": Graph.uid ?? ""]
         if wasPublic { m["removedAt"] = FieldValue.serverTimestamp() }
         try await db.collection("posts").document(p.id).updateData(m)
+        V301.refreshShared()
         if wasPublic && !p.posterUid.isBlank { try? await checkOffender(p.posterUid) }
     }
 

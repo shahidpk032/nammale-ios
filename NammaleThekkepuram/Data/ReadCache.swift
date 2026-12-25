@@ -20,6 +20,7 @@ enum ReadCache {
     static func noteLocalPostWrite() {
         lastLocalPostWriteMs = nowMs()
         NotificationCenter.default.post(name: localPostWrite, object: nil)
+        V301.refreshShared()
     }
 
     static func localWriteRecent() -> Bool { nowMs() - lastLocalPostWriteMs < localWriteBypassMs }
@@ -27,6 +28,13 @@ enum ReadCache {
     struct Stats { let membersCount: Int?; let onlineCount: Int? }
 
     private static func get(_ path: String) async -> [String: Any]? {
+        guard let data = await getData(path) else { return nil }
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              (o["ok"] as? NSNumber)?.boolValue == true else { return nil }
+        return o
+    }
+
+    private static func getData(_ path: String) async -> Data? {
         guard let user = Graph.auth.currentUser, let token = try? await user.getIDToken() else { return nil }
         guard let url = URL(string: base + path) else { return nil }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
@@ -34,10 +42,24 @@ enum ReadCache {
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
-              (resp as? HTTPURLResponse)?.statusCode == 200,
-              let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              (o["ok"] as? NSNumber)?.boolValue == true else { return nil }
-        return o
+              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    static func decodePosts(_ data: Data) -> [Post]? {
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              (o["ok"] as? NSNumber)?.boolValue == true,
+              let arr = o["posts"] as? [[String: Any]], !arr.isEmpty else { return nil }
+        let list = arr.compactMap { e -> Post? in
+            guard let id = e["id"] as? String, let f = e["fields"] as? [String: Any] else { return nil }
+            return Post.from(id: id, data: fsMap(f))
+        }
+        return list.isEmpty ? nil : list
+    }
+
+    static func diskPosts() -> [Post]? {
+        guard let data = V301.loadPostsJSON() else { return nil }
+        return decodePosts(data)
     }
 
     static func stats() async -> Stats? {
@@ -51,14 +73,16 @@ enum ReadCache {
     }
 
     /// latest approved, non-ladies posts; nil = use Firestore
-    static func posts() async -> [Post]? {
-        if localWriteRecent() { return nil }
-        guard let o = await get("posts"), let arr = o["posts"] as? [[String: Any]], !arr.isEmpty else { return nil }
-        let list = arr.compactMap { e -> Post? in
-            guard let id = e["id"] as? String, let f = e["fields"] as? [String: Any] else { return nil }
-            return Post.from(id: id, data: fsMap(f))
+    static func posts(force: Bool = false) async -> [Post]? {
+        if !force && localWriteRecent() { return diskPosts() }
+        let saved = diskPosts()
+        if !force, let saved = saved, let rev = await V301.feedVersion(), let local = V301.loadRev(), rev == local {
+            return saved
         }
-        return list.isEmpty ? nil : list
+        let rev = await V301.feedVersion()
+        guard let data = await getData("posts"), let list = decodePosts(data) else { return saved }
+        V301.savePostsJSON(data, rev: rev)
+        return list
     }
 
     /// approved UAE Govt Announcements, newest added first (same order as GovRepo.map); nil = use Firestore

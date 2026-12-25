@@ -191,8 +191,10 @@ struct AnnouncementCard: View {
     var compact: Bool = false
     @EnvironmentObject var session: Session
     @State private var spec: ConfirmSpec? = nil
+    @State private var showDetail = false
     var body: some View {
-        NtCard(onClick: a.link.isBlank ? nil : { Outbound.openUrl(a.link) }) {
+        // Tapping any announcement (with or without a link) opens the full announcement
+        NtCard(onClick: { showDetail = true }) {
             HStack(spacing: 6) {
                 Image(systemName: "megaphone.fill").font(.system(size: 14)).foregroundColor(.indigo).accessibilityLabel("Announcement")
                 TagChip("Announcement")
@@ -219,9 +221,44 @@ struct AnnouncementCard: View {
             Text(a.title).font(.nt(size: compact ? 14.5 : 16, weight: .bold)).foregroundColor(.ink).lineLimit(compact ? 1 : nil)
             if !a.body.isBlank { Text(a.body).font(.nt(size: compact ? 12.5 : 14)).foregroundColor(.ink).lineLimit(compact ? 2 : nil) }
             if !a.link.isBlank {
-                Text(a.link).font(.nt(size: 13)).foregroundColor(.indigo).underline()
-                    .onTapGesture { Outbound.openUrl(a.link) }
+                Text(a.link).font(.nt(size: 13)).foregroundColor(.indigo).underline().lineLimit(compact ? 1 : nil)
             }
         }
+        .sheet(isPresented: $showDetail) { AnnouncementDetailSheet(a: a) }
+    }
+}
+
+/// Full announcement: speaker + "Announcement" tag + time, the complete title and message (scrollable),
+/// an "Open link" button when a link was added, and Done.
+struct AnnouncementDetailSheet: View {
+    let a: Announcement
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                Image(systemName: "megaphone.fill").font(.system(size: 16)).foregroundColor(.indigo).accessibilityLabel("Announcement")
+                TagChip("Announcement")
+                Spacer()
+                Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(a.title).font(.nt(size: 19, weight: .bold)).foregroundColor(.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !a.body.isBlank {
+                        Text(a.body).font(.nt(size: 15)).foregroundColor(.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !a.link.isBlank {
+                PrimaryButton(text: "Open link") { Outbound.openUrl(a.link) }
+            }
+            SecondaryButton("Done") { dismiss() }
+        }
+        .padding(20)
+        .background(Color.lavender.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
     }
 }

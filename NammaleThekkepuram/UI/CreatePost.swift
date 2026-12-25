@@ -295,9 +295,12 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     // ---------- submit ----------
     private func validate() -> String? {
         let ph = Phone.normalise(phone)
-        if !Phone.isValid(ph) { return "Enter a valid contact number" }
-        // 2.9.5: post contact number must be a UAE mobile; alternative number may be Indian only on Demise News / Jobs
-        if !Graph.isAdmin && !PhoneRules295.isUaeMobile(phone) { return PhoneRules295.uaeOnlyMessage }
+        // Demise News has no poster contact number (condolences use only the relative's number)
+        if cat != .demise {
+            if !Phone.isValid(ph) { return "Enter a valid contact number" }
+            // 2.9.5: post contact number must be a UAE mobile; alternative number may be Indian only on Demise News / Jobs
+            if !Graph.isAdmin && !PhoneRules295.isUaeMobile(phone) { return PhoneRules295.uaeOnlyMessage }
+        }
         let alt295 = f("altPhone")
         if !alt295.isBlank && !PhoneRules295.alternativeOk(cat.rawValue, alt295) {
             return PhoneRules295.allowsAlternative(cat.rawValue) ? "Enter a valid alternative contact number, or leave it empty" : PhoneRules295.uaeOnlyMessage
@@ -484,7 +487,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                 let post = Post(
                     id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.details,
                     area: self.area, emirate: self.emirate, priority: ((self.urgent && Graph.isAdmin) || self.cat == .demise) ? "urgent" : "normal",
-                    lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: Phone.normalise(self.phone),
+                    lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: self.cat == .demise ? "" : Phone.normalise(self.phone),
                     aiFlagged: !duplicateOf.isBlank || self.spamScore >= 0.6,
                     aiDuplicateOf: duplicateOf, aiSpamScore: self.spamScore,
                     // 2.9.4: admin custom expiry overrides default; otherwise 5 days (Committee 2d, Member Picks 30d, Travel/Events/Freebies date)
@@ -953,8 +956,12 @@ struct CreatePostContactCard: View {
                 vm.emirate = EMIRATES.first { $0.name == n }?.code ?? vm.emirate
             }
             Field("Area (e.g. Deira, Al Nahda)", Binding(get: { vm.area }, set: { vm.area = String($0.prefix(80)) }))
-            Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(22)) }), keyboard: .phonePad,
-                  placeholder: "050 123 4567")   // 2.8.2
+            // Demise News: condolences go only to the relative's WhatsApp number (above), so the poster's own
+            // pre-filled contact number is not shown or saved on a Demise post
+            if vm.cat != .demise {
+                Field("Contact number (WhatsApp)", Binding(get: { vm.phone }, set: { vm.phone = String($0.prefix(22)) }), keyboard: .phonePad,
+                      placeholder: "050 123 4567")   // 2.8.2
+            }
             Field((vm.cat == .demise || vm.cat == .jobs) ? "Alternative Contact Number (optional, UAE or Indian)" : "Alternate WhatsApp mobile (optional, UAE)", vm.bindX("altPhone", 22), keyboard: .phonePad,
                   placeholder: "050 123 4567")
             Note("Members contact you only through the Call and WhatsApp buttons. WhatsApp goes to your number, or to the alternate mobile if you enter one.")

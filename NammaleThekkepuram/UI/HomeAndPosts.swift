@@ -60,9 +60,21 @@ final class FeedModel: ObservableObject {
         attachLive(cats: cats, ladies: ladies, limit: limit)
     }
 
+    func refreshNow() async {
+        guard feed == nil else { return }
+        if let next = await ReadCache.posts(force: true) {
+            cachedAll = next
+            posts = readCachePickPosts(next, cats: cats, ladies: false, limit: limit)
+        }
+    }
+
     private func runCache(cats: [String], limit: Int) async {
+        if let disk = ReadCache.diskPosts(), posts == nil {
+            cachedAll = disk
+            posts = readCachePickPosts(disk, cats: cats, ladies: false, limit: limit)
+        }
         guard let first = await ReadCache.posts() else {
-            if !Task.isCancelled && feed == nil { attachLive(cats: cats, ladies: false, limit: limit) }
+            if posts == nil && !Task.isCancelled && feed == nil { attachLive(cats: cats, ladies: false, limit: limit) }
             return
         }
         if Task.isCancelled || feed != nil { return }
@@ -123,6 +135,7 @@ private struct CategoryList: View {
 
     let focus: String?
     @State private var focusDone = false
+    @State private var visibleCount = V301.pageSize
 
     // 2.6.0 #101 smart search: a natural phrase with no direct hits is mapped (Gemini, cached) to category, emirate and keywords
     @State private var smart: AI.SmartQuery? = nil
@@ -183,7 +196,8 @@ private struct CategoryList: View {
     }
 
     private func scrollToFocus(_ proxy: ScrollViewProxy) {
-        guard let f = focus, !focusDone, let list = shown, list.contains(where: { $0.id == f }) else { return }
+        guard let f = focus, !focusDone, let list = shown, let idx = list.firstIndex(where: { $0.id == f }) else { return }
+        if idx >= visibleCount { visibleCount = idx + 1 }
         focusDone = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.24)) }
     }
@@ -245,7 +259,8 @@ private struct CategoryList: View {
                         ForEach(catSnaps) { p in SnapItem(p: p) { snaps.remove(p.id) } }
                         let jobTerms = cat == .jobs ? JobMatch.terms(Graph.me) : []   // 2.6.0 #100
                         let divider = cat == nil ? -1 : dividerIndex(list, since: since)
-                        ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
+                        let page = Array(list.prefix(visibleCount).enumerated())
+                        ForEach(page, id: \.element.id) { i, p in
                             if i == divider { NewSinceDivider() }
                             let jm = p.isSeeker ? [] : JobMatch.matches(p, jobTerms)   // 2.8.4: no match line on Job Seeker posts
                             JobMatchLine(skills: jm)   // 2.6.0 #100: shown only on matching jobs
@@ -254,6 +269,16 @@ private struct CategoryList: View {
                                      onCall: { Outbound.call(Outbound.contactFor(p)) },
                                      onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
                                 .id(p.id)
+                                .onAppear {
+                                    if i >= min(visibleCount, list.count) - 2 && visibleCount < list.count {
+                                        visibleCount = min(visibleCount + V301.pageSize, list.count)
+                                    }
+                                }
+                        }
+                        if visibleCount < list.count {
+                            Button("Load more") { visibleCount = min(visibleCount + V301.pageSize, list.count) }
+                                .font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                                .frame(maxWidth: .infinity).padding(.vertical, 8)
                         }
                     } else {
                         ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
@@ -262,6 +287,9 @@ private struct CategoryList: View {
             }
             // 2.4.0 (5) #86: coming from a compact Home card, scroll once to that post so the full card is in view
             .onChange(of: shown?.count ?? 0) { _ in scrollToFocus(proxy) }
+            .onChange(of: query) { _ in visibleCount = V301.pageSize }
+            .onChange(of: emirate) { _ in visibleCount = V301.pageSize }
+            .refreshable { await vm.refreshNow() }
             .onAppear { scrollToFocus(proxy) }
         }
         .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) }; if id != "all" { SmartEngine290.recordVisit(id) } }
@@ -389,7 +417,8 @@ struct PostDetailScreen: View {
                     onCall: { Outbound.call(phone) },
                     onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
                     waLabel: p.cat == .demise ? "Condolence" : nil,
-                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil
+                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil,
+                    showContact: Outbound.showsDirectContact(p)
                 )
                 // 2.5.0: job with a contact email: opens Mail with an editable cover letter (nothing is sent automatically)
                 if !p.isAuto && p.cat == .jobs && Outbound.isEmail(p.xs("contactEmail")) && p.posterUid != Graph.uid {
@@ -410,8 +439,11 @@ struct PostDetailScreen: View {
         // 3.0.0 (build 46): no "WhatsApp Preview" / "Auto intro" box in any category; the pre-filled intro goes straight into WhatsApp to edit there
         if p.status == "approved" && !p.isAuto {
             HStack(spacing: 8) {
-                Pill(text: p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
-                    Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p))
+                // Demise News: the condolence goes only to the relative's number; hidden when none was entered
+                if Outbound.showsDirectContact(p) {
+                    Pill(text: p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
+                        Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p))
+                    }
                 }
                 // WhatsApp only (not a share sheet); the post link travels with the message
                 Pill(text: "Send to a WhatsApp group", icon: "person.3.fill", filled: false, expand: true) { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }

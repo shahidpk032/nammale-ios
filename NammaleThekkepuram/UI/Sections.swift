@@ -382,6 +382,7 @@ struct PrayerScreen: View {
             }
             Note("Calculated for UAE (Fajr & Isha 18.2°, Asr Shafi'i). Follow your local masjid for exact times.")
             V280NearbyMasjids()   // 3.0.0: single Nearby Masjids card directly below prayer times
+            SunnahFastReminderCard301()   // 3.0.1: optional, off by default
             NtCard {
                 SwitchRow(label: "Prayer alerts", checked: alertsOn, sub: "Notify me at each prayer time") { on in
                     alertsOn = on; Graph.local.prayerAlertsOn = on
