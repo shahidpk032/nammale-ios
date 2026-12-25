@@ -129,6 +129,9 @@ final class OnboardingModel: ObservableObject {
         if !edit && p.maritalStatus.isBlank { e["maritalStatus"] = "Choose your marital status" }
         if !edit && p.bloodGroup.isBlank { e["bloodGroup"] = "Choose your blood group" }
         if !edit && p.skills.isEmpty { e["skills"] = "Select at least one skill" }
+        let personal = p.contactEmail.trimmed
+        let hiddenEmail = p.email.trimmed.isEmpty || p.email.lowercased().hasSuffix("privaterelay.appleid.com")
+        if hiddenEmail && !personal.isEmpty && !Outbound.isEmail(personal) { e["contactEmail"] = "Enter a valid email, or leave it empty" }
         let type = p.businessType == "Other" ? businessTypeOther.trimmed : p.businessType
         var out = p
         if let parsed = GoogleMapsLinkParser.parseCoords(out.businessMapUrl) {
@@ -205,6 +208,12 @@ struct OnboardingScreen: View {
             }
             Field(inviteLocked ? "Email (from your invite)" : vm.p.email.hasSuffix("privaterelay.appleid.com") ? "Email (hidden by Apple)" : "Email",
                   .constant(vm.p.email), enabled: false)
+            if vm.p.email.trimmed.isEmpty || vm.p.email.lowercased().hasSuffix("privaterelay.appleid.com") {
+                Field("Personal email (optional, for community updates)", Binding(
+                    get: { vm.p.contactEmail },
+                    set: { vm.p.contactEmail = String($0.prefix(120)) }
+                ), error: vm.errors["contactEmail"], keyboard: .emailAddress)
+            }
             Field("Tharavad Name *", bind(\.houseName, 60), error: vm.errors["houseName"])
             HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
         }

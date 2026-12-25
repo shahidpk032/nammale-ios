@@ -92,6 +92,8 @@ struct UserProfile: Equatable, Identifiable {
     var profession: String = ""
     var phone: String = ""
     var email: String = ""
+    /// 3.0.1: optional personal email when Apple hides the sign-in email
+    var contactEmail: String = ""
     var emirate: String = "DXB"
     var area: String = ""
     var workplace: String = ""
@@ -185,6 +187,7 @@ struct UserProfile: Equatable, Identifiable {
             "nativeArea": nativeArea.trimmed,
             "interests": interests,
             "carpool": carpool,
+            "contactEmail": contactEmail.trimmed.lowercased(),
             "profileComplete": true, "updatedAt": FieldValue.serverTimestamp(),
         ]
         return base.merging(familyFields()) { a, _ in a }
@@ -199,7 +202,7 @@ struct UserProfile: Equatable, Identifiable {
 
     static func from(id: String, data d: Doc?) -> UserProfile? {
         guard let d = d else { return nil }
-        return UserProfile(
+        var profile = UserProfile(
             uid: id, fullName: d.str("fullName"), houseName: d.str("houseName"),
             profession: d.str("profession"), phone: d.str("phone"), email: d.str("email"),
             emirate: d.strOrNil("emirate") ?? "DXB", area: d.str("area"), workplace: d.str("workplace"),
@@ -234,6 +237,8 @@ struct UserProfile: Equatable, Identifiable {
             interests: d.strList("interests"),
             carpool: d.bool("carpool")
         )
+        profile.contactEmail = d.str("contactEmail")
+        return profile
     }
 }
 
