@@ -321,6 +321,8 @@ struct Post: Identifiable {
     var importantAt: Int64 = 0
     /// a regular member asked for this post to be Important; an admin's approval makes it Important
     var importantRequested: Bool = false
+    /// 3.0.2: protected post (e.g. Thekkepuram EID Meet - 2027); nobody, not even an Admin or the poster, can delete it
+    var lockedDelete: Bool = false
 
     var aiExpired: Bool { (ai["expired"] as? Bool) == true }
     var cat: Cat { Cat.of(category) }
@@ -330,6 +332,8 @@ struct Post: Identifiable {
     func xs(_ k: String) -> String { x.str(k) }
     /// 2.0.7: news posted automatically by the server (no member contact)
     var isAuto: Bool { (x["auto"] as? Bool) == true }
+    /// 3.0.2: same lock as the Firestore rules (lockedDelete == true, or the protected EID Meet event id)
+    var deleteLocked302: Bool { lockedDelete || id == "I7Pdz0eDPzees4Mr4Gyd" }
 
     /// 2.9.6: admin-pinned Upcoming Event shown in the 2-card Home strip (zero extra reads)
     var pinnedHomeEvent: Bool { (x["pinnedHomeEvent"] as? Bool) == true }
@@ -419,7 +423,8 @@ struct Post: Identifiable {
             ai: d.sub("ai"),
             autoAttendance: (d["autoAttendance"] as? Bool) == true,
             seekerPingAt: d.ms("seekerPingAt"), seekerOpenAt: d.ms("seekerOpenAt"),   // 2.8.4
-            importantAt: d.ms("importantAt"), importantRequested: d.bool("importantRequested")
+            importantAt: d.ms("importantAt"), importantRequested: d.bool("importantRequested"),
+            lockedDelete: d.bool("lockedDelete")
         )
     }
 

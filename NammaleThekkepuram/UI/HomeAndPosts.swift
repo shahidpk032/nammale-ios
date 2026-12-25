@@ -529,7 +529,7 @@ struct PostAdminSection300: View {
 
                 HStack(spacing: 8) {
                     Pill(text: "Edit", filled: false, expand: true, onClick: onEdit)
-                    Pill(text: "Delete", filled: false, expand: true, onClick: onDelete)
+                    if !p.deleteLocked302 { Pill(text: "Delete", filled: false, expand: true, onClick: onDelete) }   // 3.0.2: hidden on locked posts
                     if p.cat == .events {
                         Pill(text: "Edit event card", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
                     }
@@ -577,10 +577,12 @@ struct PostAdminSection300: View {
                         launch { try? await Graph.admin.setImportant(p, v) }
                     }
                     }
-                    HStack(spacing: 8) {
-                        if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }
-                        else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } } }
-                        if p.status != "rejected" { Pill(text: "Remove", filled: false, expand: true) { launch { try? await Graph.admin.rejectPost(p); onGone() } } }
+                    // 3.0.2: duplicate "Remove" button removed; the single Delete button above (with confirmation + event backup) is the only delete action
+                    if p.status == "flagged" || p.status != "approved" {
+                        HStack(spacing: 8) {
+                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }
+                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } } }
+                        }
                     }
                 }
                 Note(isAdmin ? "Admin edits keep the post's status and end date."
