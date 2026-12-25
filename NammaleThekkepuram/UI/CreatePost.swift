@@ -767,7 +767,7 @@ private struct CategoryFields: View {
             }
         case .events:
             F("eventDate", "Event date (YYYY-MM-DD)")
-            F("registrationLastDate", "Last date to register (YYYY-MM-DD, optional)")
+            F("registrationLastDate", "Registration close date (YYYY-MM-DD, optional — defaults to event day)")
             F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
             Text("Ask attendees about food?").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)

@@ -52,6 +52,23 @@ enum EventSafeguards302 {
         return p.status == "expired" || (p.expiresAt >= 1 && p.expiresAt < now)
     }
 
+    /// 3.0.2 Registration close date: registrationLastDate when entered and valid (YYYY-MM-DD),
+    /// otherwise the event day (eventDate). Blank when neither is a valid date.
+    static func registrationCloseDate(_ p: Post) -> String {
+        let reg = p.xs("registrationLastDate").trimmingCharacters(in: .whitespacesAndNewlines)
+        if parseYmd(reg) != nil { return reg }
+        let ev = p.xs("eventDate").trimmingCharacters(in: .whitespacesAndNewlines)
+        return parseYmd(ev) != nil ? ev : ""
+    }
+
+    /// New registrations close after the end (23:59:59.999 GST) of the effective registration close date, Asia/Dubai.
+    static func isRegistrationClosed(_ p: Post, now: Int64 = nowMs()) -> Bool {
+        guard p.cat == .events else { return false }
+        let close = registrationCloseDate(p)
+        guard !close.isEmpty, let endMs = eventDateEndOfDayGstMs(close) else { return false }
+        return now > endMs
+    }
+
     static func isRegistrationLocked(_ p: Post, now: Int64 = nowMs()) -> Bool {
         guard p.cat == .events, let startMs = eventDateStartOfDayGstMs(p.xs("eventDate")) else { return false }
         return now >= (startMs - 7 * dayMs)

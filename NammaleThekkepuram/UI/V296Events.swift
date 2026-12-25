@@ -163,6 +163,15 @@ struct EventDetails296Card: View {
                     }
                 }
 
+                // 3.0.2: registration close date (registrationLastDate, else event day); closes after 23:59:59 GST on that date
+                let closeDate302 = EventSafeguards302.registrationCloseDate(p)
+                let regClosed302 = EventSafeguards302.isRegistrationClosed(p)
+                if !closeDate302.isEmpty {
+                    Text(regClosed302 ? "Registration closed" : "Registration closes on \(formatEventDate296(closeDate302))")
+                        .font(.nt(size: 12.5, weight: .semibold))
+                        .foregroundColor(regClosed302 ? .urgentRed : .indigo)
+                }
+
                 if let r = mine, r.attending {
                     let regNo = r.regNumber > 0 ? r.regNumber : EventCouponLocalStore.loadRegNo(postId: p.id, uid: r.uid)
                     let regBadge = regNo > 0 ? String(format: "#%02d", regNo) : ""
@@ -229,7 +238,12 @@ struct EventDetails296Card: View {
                     .background(RoundedRectangle(cornerRadius: 14).fill(Color(argb: 0xFFE8F7EE)))
                 } else {
                     HStack(spacing: 8) {
-                        Pill(text: "Register", icon: "person.badge.plus", filled: true, expand: true) { showRegSheet = true }
+                        if regClosed302 {
+                            // 3.0.2: no new registrations after the registration close date
+                            Note("Registration closed")
+                        } else {
+                            Pill(text: "Register", icon: "person.badge.plus", filled: true, expand: true) { showRegSheet = true }
+                        }
                         if !venue.isEmpty {
                             Pill(text: "View Map", icon: "map.fill", filled: false, expand: true) { Outbound.openAddress(venue) }
                         }
@@ -519,6 +533,10 @@ private struct TwoTapRegisterSheet296: View {
             PrimaryButton(btnLabel, enabled: !busy) {
                 launch {
                     busy = true; err = nil
+                    if existing?.attending != true && EventSafeguards302.isRegistrationClosed(p) {
+                        busy = false; err = "Registration closed"
+                        return
+                    }
                     let primaryFood = nonVegCount >= vegCount ? Food.nonveg : Food.veg
                     do {
                         try await Graph.events.save(
