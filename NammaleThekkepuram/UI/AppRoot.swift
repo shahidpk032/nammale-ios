@@ -212,6 +212,7 @@ extension View {
 struct AppRoot: View {
     @StateObject private var session = Session.shared
     @StateObject private var auth = AuthManager.shared
+    @ObservedObject private var theme302 = ThemePref302.shared   // 3.0.2 Dark Mode (local preference)
     @State private var agreed = false
     var body: some View {
         ZStack {

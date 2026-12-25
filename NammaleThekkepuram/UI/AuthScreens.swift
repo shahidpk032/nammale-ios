@@ -205,7 +205,7 @@ struct OnboardingScreen: View {
         // ---------- 1. Required details (10 items) ----------
         NtCard {
             Text("Required details").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
-            Field(edit ? "Full name (locked)" : "Full name *", bind(\.fullName, 60), enabled: !edit, error: vm.errors["fullName"])
+            Field(edit ? "Full name (locked)" : "Full name *", bind(\.fullName, 60), error: vm.errors["fullName"], enabled: !edit)
             HStack(alignment: .top, spacing: 8) {
                 Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 96)
                 Field("Mobile / WhatsApp *", Binding(get: { vm.number }, set: { vm.number = String($0.filter { $0.isNumber }.prefix(12)) }),
@@ -219,7 +219,7 @@ struct OnboardingScreen: View {
                     set: { vm.p.contactEmail = String($0.prefix(120)) }
                 ), error: vm.errors["contactEmail"], keyboard: .emailAddress)
             }
-            Field(edit ? "Tharavad Name (locked)" : "Tharavad Name *", bind(\.houseName, 60), enabled: !edit, error: vm.errors["houseName"])
+            Field(edit ? "Tharavad Name (locked)" : "Tharavad Name *", bind(\.houseName, 60), error: vm.errors["houseName"], enabled: !edit)
             if !edit {
                 HouseMatcher(typed: vm.p.houseName) { vm.p.houseName = String($0.prefix(60)) }
             } else {
