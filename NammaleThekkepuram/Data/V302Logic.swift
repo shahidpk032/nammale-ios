@@ -345,11 +345,14 @@ enum SahihHadithCatalog302 {
 struct DailyReflection302 {
     let topic: String
     let title: String
+    let surah: Int
+    let ayah: Int
     let quranRef: String
     let quranText: String
     let hadithRef: String
     let hadithText: String
     let tip: String
+    var quranRoute: String { "knowledge/surah/\(surah)?a=\(ayah)" }
 }
 
 @MainActor
@@ -387,6 +390,7 @@ final class DailyTips302: ObservableObject {
     private static let reflections: [DailyReflection302] = [
         DailyReflection302(
             topic: "jobs", title: "Hope, Rizq & Steady Effort",
+            surah: 65, ayah: 2,
             quranRef: "Surah At-Talaq 65:2-3",
             quranText: "Whoever fears Allah, He will make for him a way out and provide for him from where he does not expect.",
             hadithRef: "Sahih al-Bukhari 2072",
@@ -395,6 +399,7 @@ final class DailyTips302: ObservableObject {
         ),
         DailyReflection302(
             topic: "help", title: "Compassion & Helping Others",
+            surah: 5, ayah: 2,
             quranRef: "Surah Al-Ma'idah 5:2",
             quranText: "Cooperate in righteousness and piety, and do not cooperate in sin and aggression.",
             hadithRef: "Sahih Muslim 2699",
@@ -403,6 +408,7 @@ final class DailyTips302: ObservableObject {
         ),
         DailyReflection302(
             topic: "prayer", title: "Serenity in Prayer & Dhikr",
+            surah: 13, ayah: 28,
             quranRef: "Surah Ar-Ra'd 13:28",
             quranText: "Unquestionably, by the remembrance of Allah do hearts find rest.",
             hadithRef: "Sahih al-Bukhari 6406",
@@ -411,6 +417,7 @@ final class DailyTips302: ObservableObject {
         ),
         DailyReflection302(
             topic: "quran", title: "Daily Consistency with the Quran",
+            surah: 17, ayah: 9,
             quranRef: "Surah Al-Isra 17:9",
             quranText: "Indeed, this Quran guides to that which is most upright.",
             hadithRef: "Sahih al-Bukhari 5027",
@@ -419,6 +426,7 @@ final class DailyTips302: ObservableObject {
         ),
         DailyReflection302(
             topic: "business", title: "Honesty & Barakah in Work",
+            surah: 4, ayah: 29,
             quranRef: "Surah An-Nisa 4:29",
             quranText: "Do not consume one another's wealth unjustly, but only in lawful trade by mutual consent.",
             hadithRef: "Sahih al-Bukhari 2079",
@@ -427,6 +435,7 @@ final class DailyTips302: ObservableObject {
         ),
         DailyReflection302(
             topic: "events", title: "Brotherhood & Community Ties",
+            surah: 49, ayah: 10,
             quranRef: "Surah Al-Hujurat 49:10",
             quranText: "The believers are but brothers, so make settlement between your brothers and fear Allah.",
             hadithRef: "Sahih al-Bukhari 13",
@@ -435,6 +444,7 @@ final class DailyTips302: ObservableObject {
         ),
         DailyReflection302(
             topic: "general", title: "Gratitude & Good Character",
+            surah: 14, ayah: 7,
             quranRef: "Surah Ibrahim 14:7",
             quranText: "If you are grateful, I will surely increase you in favour.",
             hadithRef: "Sahih al-Bukhari 3559",
@@ -457,6 +467,7 @@ final class DailyTips302: ObservableObject {
         let content = UNMutableNotificationContent()
         content.title = "Daily reflection · \(r.title)"
         content.body = "\(r.quranRef): \(r.quranText) | \(r.hadithRef): \(r.hadithText) — \(r.tip)"
+        content.userInfo = ["route": r.quranRoute]
         content.sound = .default
         var comps = DateComponents()
         comps.hour = 8

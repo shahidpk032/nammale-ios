@@ -220,12 +220,14 @@ struct KnowledgeBody: View {
 struct AyahCard: View {
     let a: Ayah
     let surahName: String
+    var highlighted: Bool = false
     @ObservedObject private var qPref = QuranPref302.shared
     @State private var saved = false
     var body: some View {
         NtCard {
             HStack(spacing: 6) {
-                TagChip("Quran"); TagChip([surahName, a.key].filter { !$0.isBlank }.joined(separator: " "))
+                TagChip(highlighted ? "Selected ayah" : "Quran", bg: highlighted ? Color.accentText.opacity(0.18) : .lavenderChip, fg: highlighted ? .accentText : .brandText)
+                TagChip([surahName, a.key].filter { !$0.isBlank }.joined(separator: " "))
                 Spacer()
                 let sa = keyOf(a.key)
                 let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
@@ -388,20 +390,33 @@ struct SurahScreen: View {
                         if let list = ayahs {
                             if list.isEmpty { Empty("Could not load this surah. Check your internet connection and try again.") }
                             else if mushafMode {
-                                MushafReaderView302(surahName: s?.name ?? "Surah \(n)", surahArabic: s?.arabic ?? "", ayahs: list) {
+                                MushafReaderView302(surahName: s?.name ?? "Surah \(n)", surahArabic: s?.arabic ?? "", ayahs: list, initialAyah: focusAyah) {
                                     mushafMode = false
                                 }
                             } else {
-                                ForEach(list) { a in AyahCard(a: a, surahName: s?.name ?? "").id(a.n) }
+                                ForEach(list) { a in AyahCard(a: a, surahName: s?.name ?? "", highlighted: focusAyah > 0 && a.n == focusAyah).id(a.n) }
                             }
                         } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
                         Note("Text from Quran.com (Uthmani script, Saheeh International, Muhammad Karakunnu & Vanidas Elayavoor).")
                     }.padding(.bottom, 40)
                 }
                 .onChange(of: ayahs?.count ?? 0) { c in
-                    if c > 0 && focusAyah > 1 && !scrolled {
+                    if c > 0 && focusAyah >= 1 && !scrolled {
                         scrolled = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(min(focusAyah, c), anchor: .top) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                proxy.scrollTo(min(focusAyah, c), anchor: .top)
+                            }
+                        }
+                    }
+                }
+                .onChange(of: focusAyah) { target in
+                    if let c = ayahs?.count, c > 0, target >= 1 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                proxy.scrollTo(min(target, c), anchor: .top)
+                            }
+                        }
                     }
                 }
             }

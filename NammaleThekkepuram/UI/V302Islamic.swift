@@ -13,9 +13,11 @@ struct MushafReaderView302: View {
     let surahName: String
     let surahArabic: String
     let ayahs: [Ayah]
+    var initialAyah: Int = 0
     let onExitMushaf: () -> Void
     @ObservedObject private var theme = ThemePref302.shared
     @State private var pageIndex = 0
+    @State private var initializedPage = false
     @State private var dragX: CGFloat = 0
 
     private var pages: [[Ayah]] {
@@ -38,7 +40,7 @@ struct MushafReaderView302: View {
 
         VStack(spacing: 10) {
             HStack {
-                Text("Page \(safeIdx + 1) of \(pages.count)")
+                Text("Page \(safeIdx + 1) of \(pages.count)").onAppear { if !initializedPage && initialAyah > 1 { initializedPage = true; pageIndex = max(0, min(pages.count - 1, (initialAyah - 1) / 7)) } }
                     .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
                 Spacer()
                 Pill(text: "Exit Mushaf", filled: false, onClick: onExitMushaf)
@@ -263,6 +265,7 @@ struct CategorizedHadithStudySection302: View {
 
 /// 3.0.2 Today's behaviour-based reflection card pairing BOTH a Holy Quran verse AND a strictly Sahih Hadith.
 struct DailyReflectionCard302: View {
+    @EnvironmentObject var nav: Nav
     private let r = DailyTips302.todaysReflection()
     var body: some View {
         NtCard {
@@ -271,7 +274,21 @@ struct DailyReflectionCard302: View {
                 Spacer()
                 TagChip("Quran + Sahih")
             }
-            Text("\(r.quranRef): “\(r.quranText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
+            Button { nav.go(.knowledgeSurah(r.surah, r.ayah)) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(r.quranRef): “\(r.quranText)”")
+                        .font(.nt(size: 13.5))
+                        .foregroundColor(.ink)
+                        .multilineTextAlignment(.leading)
+                    Text("Read \(r.quranRef) in Quran ›")
+                        .font(.nt(size: 12.5, weight: .semibold))
+                        .foregroundColor(.accentText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+            }
+            .buttonStyle(.plain)
             Divider().background(Color.line)
             Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
             Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
