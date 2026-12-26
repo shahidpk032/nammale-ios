@@ -205,7 +205,7 @@ struct ClaimCouponSheet302: View {
             Note("Scan the QR code the other member shows you, or type the coupon code they sent.")
             SecondaryButton("Scan QR") { showScanner = true }
             Field("Coupon code", $code)
-            PrimaryButton("Claim", busy: busy, enabled: SharedCoupons302.codeFrom(code) != nil) {
+            PrimaryButton("Claim", enabled: SharedCoupons302.codeFrom(code) != nil, busy: busy) {
                 guard let c = SharedCoupons302.codeFrom(code) else { return }
                 busy = true
                 Task {
