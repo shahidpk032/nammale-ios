@@ -26,6 +26,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
     case gathering = "gathering"
     case babyNaming = "baby_naming"
     case celebration = "celebration"
+    case customEvent = "custom_event"   // 3.0.2: member names their own occasion
 
     var id: String { rawValue }
 
@@ -37,6 +38,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
         case .gathering: return "Family Gathering"
         case .babyNaming: return "Baby / Naming"
         case .celebration: return "Celebration"
+        case .customEvent: return "Custom Event"
         }
     }
 
@@ -48,6 +50,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
         case .gathering: return "Family Gathering"
         case .babyNaming: return "Baby / Naming"
         case .celebration: return "Celebration"
+        case .customEvent: return "Custom Event"
         }
     }
 
@@ -59,6 +62,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
         case .gathering: return "Title (e.g. Family Get-Together)"
         case .babyNaming: return "Title (e.g. Baby Naming Ceremony)"
         case .celebration: return "Title (e.g. Family Celebration)"
+        case .customEvent: return "Title (optional)"
         }
     }
 
@@ -108,6 +112,13 @@ struct TharavaduPostDoc302: Identifiable {
     let body: String
     let photoUrls: [String]
     let createdAt: Int64
+    var customEventLabel: String = ""   // 3.0.2
+
+    /// Occasion badge: the member's own event name for Custom Event, otherwise the type's label.
+    var badgeText: String {
+        if postType == .customEvent { return customEventLabel.isBlank ? "Custom Event" : customEventLabel }
+        return postType.badgeLabel
+    }
 }
 
 struct TharavaduRelative302: Identifiable {
@@ -228,6 +239,7 @@ struct TharavaduCornerScreen: View {
     @State private var eventDate = ""
     @State private var eventTime = ""
     @State private var venue = ""
+    @State private var customEventLabel = ""   // 3.0.2
     @State private var draft = ""
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var pickedPhotos: [PickedTharavaduPhoto302] = []
@@ -418,6 +430,12 @@ struct TharavaduCornerScreen: View {
             }
 
             if shouldShowDetails {
+                if postType == .customEvent {
+                    Field(
+                        "Event type / name (e.g. Engagement, Nikah, Aqiqah, Iftar)",
+                        Binding(get: { customEventLabel }, set: { customEventLabel = String($0.prefix(40)) })
+                    )
+                }
                 Field(
                     postType.titlePlaceholder,
                     Binding(get: { title }, set: { title = String($0.prefix(120)) })
@@ -541,6 +559,8 @@ struct TharavaduCornerScreen: View {
                         if !cleanDate.isEmpty { payload["eventDate"] = cleanDate }
                         if !cleanTime.isEmpty { payload["eventTime"] = cleanTime }
                         if !cleanVenue.isEmpty { payload["venue"] = cleanVenue }
+                        let cleanCustom = String(customEventLabel.trimmed.prefix(40))
+                        if postType == .customEvent && !cleanCustom.isEmpty { payload["customEventLabel"] = cleanCustom }
                         if let first = uploaded.first {
                             payload["photoUrl"] = first
                             payload["photoUrls"] = uploaded
@@ -553,6 +573,7 @@ struct TharavaduCornerScreen: View {
                         eventDate = ""
                         eventTime = ""
                         venue = ""
+                        customEventLabel = ""
                         draft = ""
                         pickedPhotos = []
                         Toast.show("Shared privately with \(tharavadu)")
@@ -572,7 +593,7 @@ struct TharavaduCornerScreen: View {
             HStack(alignment: .center, spacing: 8) {
                 Text(p.authorName).font(.nt(size: 14, weight: .bold)).foregroundColor(.headingInk)
                 if p.postType != .update {
-                    TagChip(p.postType.badgeLabel, bg: p.postType.badgeBg, fg: p.postType.badgeFg)
+                    TagChip(p.badgeText, bg: p.postType.badgeBg, fg: p.postType.badgeFg)
                 }
                 Spacer()
                 if p.createdAt > 0 {
@@ -676,7 +697,8 @@ struct TharavaduCornerScreen: View {
                         venue: ((m["venue"] as? String) ?? "").trimmed,
                         body: ((m["body"] as? String) ?? "").trimmed,
                         photoUrls: Array(urls.prefix(3)),
-                        createdAt: Int64(ts * 1000)
+                        createdAt: Int64(ts * 1000),
+                        customEventLabel: ((m["customEventLabel"] as? String) ?? "").trimmed
                     )
                 }
                 let rSnap = try await Graph.db.collection("users")

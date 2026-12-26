@@ -156,8 +156,18 @@ final class OnboardingModel: ObservableObject {
         if !typed.isBlank { p.profession = typed; customProfession = "" }
     }
 
+    /// 3.0.2: a skill typed in "Add another skill" but not yet added is applied on Save / Continue.
+    func applyPendingSkill() {
+        let s = customSkill.trimmed
+        if !s.isBlank && !p.skills.contains(where: { $0.lowercased() == s.lowercased() }) {
+            p.skills = Array((p.skills + [s]).prefix(12))
+        }
+        customSkill = ""
+    }
+
     func submit(edit: Bool, onDone: @escaping () -> Void) {
         applyPendingProfession()
+        applyPendingSkill()
         let (profile, errs) = validate(edit: edit)
         if !errs.isEmpty { errors = errs; failure = "Please fill in the marked fields."; return }
         errors = [:]; busy = true; failure = nil
@@ -165,6 +175,7 @@ final class OnboardingModel: ObservableObject {
             do {
                 if edit { try await Graph.users.updateProfile(profile) } else { try await Graph.users.submitOnboarding(profile) }
                 Task { await Tharavads.saveNewIfMissing([profile.houseName, profile.fatherHouseName, profile.motherHouseName]) }
+                Task { await ProfileLists302.saveNewIfMissing(profession: profile.profession, skills: profile.skills) }   // 3.0.2 shared lists
                 self.busy = false
                 onDone()
             } catch {
@@ -191,6 +202,9 @@ struct OnboardingScreen: View {
     @State private var showBizPinPicker = false
     @State private var locatingBiz = false
     @State private var openOptional: Set<String> = []
+    // 3.0.2: member-added professions / skills shared by all members (config/profileLists, 1 cached read)
+    @State private var sharedProfessions: [String] = ProfileLists302.professions
+    @State private var sharedSkills: [String] = ProfileLists302.skills
 
     private let professionPicks = ["Engineer", "IT / Software", "Accounts / Finance", "Sales / Marketing", "Healthcare", "Business Owner", "Teacher", "Driver / Logistics"]
     private let interestPicks = ["Cricket", "Football", "Badminton", "Walking / Fitness", "Business Networking", "Volunteering", "Food & Cooking", "Travel"]
@@ -331,8 +345,9 @@ struct OnboardingScreen: View {
             Text("Profession *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             // 3.0.2: a custom profession shows as a selected option in the grid, and "Add another profession" + Add matches Skills.
             let currentProfession = vm.p.profession.trimmed
-            let professionOptions = (currentProfession.isBlank || professionPicks.contains(currentProfession)) ? professionPicks : professionPicks + [currentProfession]
-            RectOptionGrid(options: professionOptions, selected: currentProfession.isBlank ? nil : currentProfession, columns: 2) {
+            let allProfessionPicks = ProfileLists302.merge(professionPicks, sharedProfessions)
+            let professionOptions = (currentProfession.isBlank || allProfessionPicks.contains(where: { $0.lowercased() == currentProfession.lowercased() })) ? allProfessionPicks : allProfessionPicks + [currentProfession]
+            RectOptionGrid(options: professionOptions, selected: currentProfession.isBlank ? nil : (professionOptions.first(where: { $0.lowercased() == currentProfession.lowercased() }) ?? currentProfession), columns: 2) {
                 vm.p.profession = $0
                 vm.customProfession = ""
                 vm.errors["profession"] = nil
@@ -347,7 +362,7 @@ struct OnboardingScreen: View {
 
             Divider().padding(.vertical, 2)
             Text("Skills *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
-            MultiRectOptionGrid(options: unique(SKILL_SUGGESTIONS + vm.p.skills), selected: vm.p.skills, columns: 2) { s in
+            MultiRectOptionGrid(options: ProfileLists302.merge(SKILL_SUGGESTIONS, sharedSkills, vm.p.skills), selected: vm.p.skills, columns: 2) { s in
                 if vm.p.skills.contains(s) { vm.p.skills.removeAll { $0 == s } } else { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)) }
             }
             if let e = vm.errors["skills"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
@@ -505,6 +520,11 @@ struct OnboardingScreen: View {
             }
         }
         .onAppear { vm.load(edit: edit) }
+        .task {
+            let lists = await ProfileLists302.load()
+            sharedProfessions = lists.professions
+            sharedSkills = lists.skills
+        }
         .sheet(isPresented: $showBizPinPicker) {
             BusinessMapPinSheet300(
                 initialLat: vm.p.businessLat ?? 25.2520,
