@@ -94,6 +94,7 @@ final class OnboardingModel: ObservableObject {
     @Published var number = ""
     @Published var businessTypeOther = ""
     @Published var customSkill = ""
+    @Published var customProfession = ""   // 3.0.2: "Add another profession" box
     @Published var errors: [String: String] = [:]
     @Published var busy = false
     @Published var failure: String? = nil
@@ -149,7 +150,14 @@ final class OnboardingModel: ObservableObject {
         return (out, e)
     }
 
+    /// 3.0.2: a profession typed in "Add another profession" but not yet added is applied on Save / Continue.
+    func applyPendingProfession() {
+        let typed = customProfession.trimmed
+        if !typed.isBlank { p.profession = typed; customProfession = "" }
+    }
+
     func submit(edit: Bool, onDone: @escaping () -> Void) {
+        applyPendingProfession()
         let (profile, errs) = validate(edit: edit)
         if !errs.isEmpty { errors = errs; failure = "Please fill in the marked fields."; return }
         errors = [:]; busy = true; failure = nil
@@ -189,6 +197,15 @@ struct OnboardingScreen: View {
 
     private func bind(_ kp: WritableKeyPath<UserProfile, String>, _ max: Int) -> Binding<String> {
         Binding(get: { vm.p[keyPath: kp] }, set: { vm.p[keyPath: kp] = String($0.prefix(max)) })
+    }
+
+    /// 3.0.2: set the typed profession as the member's profession so it appears selected in the grid.
+    private func addCustomProfession() {
+        let typed = vm.customProfession.trimmed
+        guard !typed.isBlank else { return }
+        vm.p.profession = professionPicks.first(where: { $0.lowercased() == typed.lowercased() }) ?? typed
+        vm.customProfession = ""
+        vm.errors["profession"] = nil
     }
 
     @ViewBuilder private var form: some View {
@@ -312,10 +329,21 @@ struct OnboardingScreen: View {
         // Profession & Skills (compact rectangular cards)
         NtCard {
             Text("Profession *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
-            Field("Your profession", bind(\.profession, 60), error: vm.errors["profession"])
-            RectOptionGrid(options: professionPicks, selected: professionPicks.contains(vm.p.profession) ? vm.p.profession : nil, columns: 2) {
+            // 3.0.2: a custom profession shows as a selected option in the grid, and "Add another profession" + Add matches Skills.
+            let currentProfession = vm.p.profession.trimmed
+            let professionOptions = (currentProfession.isBlank || professionPicks.contains(currentProfession)) ? professionPicks : professionPicks + [currentProfession]
+            RectOptionGrid(options: professionOptions, selected: currentProfession.isBlank ? nil : currentProfession, columns: 2) {
                 vm.p.profession = $0
+                vm.customProfession = ""
+                vm.errors["profession"] = nil
             }
+            HStack(alignment: .bottom, spacing: 8) {
+                Field("Add another profession", Binding(get: { vm.customProfession }, set: { vm.customProfession = String($0.prefix(60)) }))
+                    .submitLabel(.done)
+                    .onSubmit { addCustomProfession() }
+                Pill(text: "Add", filled: false) { addCustomProfession() }
+            }
+            if let e = vm.errors["profession"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
 
             Divider().padding(.vertical, 2)
             Text("Skills *").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
