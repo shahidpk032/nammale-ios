@@ -282,20 +282,26 @@ private struct HomeTop300: View {
         VStack(alignment: .leading, spacing: 9) {
             // Top bar: white transparent logo + translucent bell + avatar progress ring
             HStack(alignment: .center, spacing: 8) {
-                Image("LogoWhite")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 34)
-                    .accessibilityLabel(S.appName)
-                    .opacity(egg.active ? 0 : 1)
-                    .background(
-                        GeometryReader { g in
-                            Color.clear
-                                .onAppear { egg.origin = g.frame(in: .global) }
-                                .onChange(of: g.frame(in: .global)) { f in egg.origin = f }
-                        }
-                    )
-                    .onTapGesture { egg.open(fireworks: eventDay) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Image("LogoWhite")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 34)
+                        .accessibilityLabel(S.appName)
+                        .opacity(egg.active ? 0 : 1)
+                        .background(
+                            GeometryReader { g in
+                                Color.clear
+                                    .onAppear { egg.origin = g.frame(in: .global) }
+                                    .onChange(of: g.frame(in: .global)) { f in egg.origin = f }
+                            }
+                        )
+                        .onTapGesture { egg.open(fireworks: eventDay) }
+                    Text("An initiative by FCB Dubai")
+                        .font(.nt(size: 10.5, weight: .medium))
+                        .foregroundColor(.white.opacity(0.78))
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 8)
                 Button { nav.go(.notifications) } label: {
                     Image(systemName: "bell")
