@@ -220,20 +220,20 @@ struct SlimAchievementsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 0) {
-                Text("Achievements").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                Text("Achievements").font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                 Text(" · \(v.days) active \(v.days == 1 ? "day" : "days")").font(.nt(size: 12)).foregroundColor(.muted)
             }
             if let n = v.next {
                 let prev = VISIT_TIERS.last { $0.days <= v.days }?.days ?? 0
                 let frac = Double(v.days - prev) / Double(max(n.days - prev, 1))
-                ProgressView(value: min(max(frac, 0), 1)).tint(.violet)
+                ProgressView(value: min(max(frac, 0), 1)).tint(.accentText)
                 Text("\(n.days - v.days) more \(n.days - v.days == 1 ? "day" : "days") to \(n.name)").font(.nt(size: 12)).foregroundColor(.muted)
             } else {
                 Text("Gold Frequent Visitor").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
         .background(MedalCelebrations(visitDays: v.days))   // medal animation once per newly earned achievement
     }
 }
@@ -249,7 +249,7 @@ struct FrequentVisitorCard: View {
                 VisitorChip()
             }
             Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
-            Text("\(v.days) active \(v.days == 1 ? "day" : "days") in the app").font(.nt(size: 13)).foregroundColor(.violet)
+            Text("\(v.days) active \(v.days == 1 ? "day" : "days") in the app").font(.nt(size: 13)).foregroundColor(.accentText)
             progress
             HStack(spacing: 8) { ForEach(VISIT_TIERS, id: \.name) { t in tierChip(t) } }
         }
@@ -263,7 +263,7 @@ struct FrequentVisitorCard: View {
         if let n = v.next {
             let prev = VISIT_TIERS.last { $0.days <= v.days }?.days ?? 0
             let frac = Double(v.days - prev) / Double(max(n.days - prev, 1))
-            ProgressView(value: min(max(frac, 0), 1)).tint(.violet)
+            ProgressView(value: min(max(frac, 0), 1)).tint(.accentText)
             Note("\(n.days - v.days) more \(n.days - v.days == 1 ? "day" : "days") to \(n.emoji) \(n.name). Open the app on different days to earn it.")
         } else {
             Note("You reached the top Gold tier. Thank you for being with the community every day!")
@@ -271,7 +271,7 @@ struct FrequentVisitorCard: View {
     }
     private func tierChip(_ t: VisitTier) -> some View {
         let on = v.days >= t.days
-        return TagChip("\(t.emoji) \(t.days)d", bg: on ? .lavenderChip : Color.line.opacity(0.4), fg: on ? .indigo : .muted)
+        return TagChip("\(t.emoji) \(t.days)d", bg: on ? .lavenderChip : Color.line.opacity(0.4), fg: on ? .brandText : .muted)
     }
 }
 
@@ -289,7 +289,7 @@ struct CollapsibleCard<Content: View>: View {
                 HStack {
                     Heading(title)
                     Spacer()
-                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundColor(.violet)
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundColor(.accentText)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -307,7 +307,7 @@ struct CollapsibleItem: View {
         VStack(alignment: .leading, spacing: 2) {
             Button { withAnimation(.easeInOut(duration: 0.2)) { open.toggle() } } label: {
                 HStack(alignment: .top) {
-                    Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                    Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 12)).foregroundColor(.muted)
                 }.contentShape(Rectangle())
@@ -329,13 +329,13 @@ struct CountStepper: View {
             Text(label).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             Spacer()
             stepButton("minus", enabled: value > range.lowerBound) { value -= 1 }
-            Text("\(value)").font(.nt(size: 17, weight: .bold)).foregroundColor(.indigo).frame(minWidth: 34)
+            Text("\(value)").font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText).frame(minWidth: 34)
             stepButton("plus", enabled: value < range.upperBound) { value += 1 }
         }
     }
     private func stepButton(_ icon: String, enabled: Bool, _ f: @escaping () -> Void) -> some View {
         Button(action: f) {
-            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(enabled ? .indigo : .muted)
+            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(enabled ? .brandText : .muted)
                 .frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
         }.buttonStyle(.plain).disabled(!enabled)
     }

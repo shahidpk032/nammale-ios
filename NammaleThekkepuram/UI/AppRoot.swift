@@ -216,7 +216,7 @@ struct AppRoot: View {
     @State private var agreed = false
     var body: some View {
         ZStack {
-            Color.white.ignoresSafeArea()
+            Color.pageBg.ignoresSafeArea()
             switch session.state.gate {
             case .loading: Splash()
             case .signedOut: WelcomeScreen()
@@ -234,7 +234,7 @@ struct AppRoot: View {
         .environmentObject(session)
         .environmentObject(auth)
         .preferredColorScheme(theme302.dark ? .dark : .light)
-        .tint(.indigo)
+        .tint(.brandText)
     }
 }
 
@@ -245,7 +245,7 @@ struct Splash: View {
             Spacer().frame(height: 8)
             Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
             Spacer().frame(height: 24)
-            ProgressView().tint(.violet)
+            ProgressView().tint(.accentText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -292,7 +292,7 @@ struct MainShell: View {
             if case .post = r { return }
             if adState.noAds { adState.noAds = false }
         }
-        .background(Color.white.ignoresSafeArea())
+        .background(Color.pageBg.ignoresSafeArea())
         .overlay {
             #if SCREENSHOTS
             // 2.8.6 store screenshots only (-ntRoute onboarding): the real sign-up screen, to preview the tharavad suggestions
@@ -357,7 +357,7 @@ struct BottomBar: View {
     var body: some View {
         let lit = V3.tabOf(current.text300)
         VStack(spacing: 0) {
-            Rectangle().fill(Color.line).frame(height: 1)
+            Rectangle().fill(Color.barLine).frame(height: 1)
             HStack(spacing: 0) {
                 item(.home, "home", lit, "Home", "home")
                 item(.categories, "categories", lit, "Categories", "explore")
@@ -367,12 +367,12 @@ struct BottomBar: View {
             }
             .padding(.top, 7).padding(.bottom, 4)
         }
-        .background(Color.white.ignoresSafeArea(edges: .bottom))
+        .background(Color.barBg.ignoresSafeArea(edges: .bottom))
     }
 
     private func item(_ r: Route, _ id: String, _ lit: String, _ label: String, _ icon: String, red: Bool = false) -> some View {
         let on = lit == id
-        let tint: Color = red ? .urgentRed : on ? .indigo : .muted
+        let tint: Color = red ? .emergencyTint : on ? .brandText : .tabInactive
         return Button { if current != r { onTab(r) } } label: {
             VStack(spacing: 3) {
                 Image((on ? "ntf_" : "ntu_") + icon).renderingMode(.template).resizable().scaledToFit().frame(width: 25, height: 25).foregroundColor(tint)
@@ -394,8 +394,8 @@ struct RouteView: View {
         content
             .environment(\.screenRoute, route)
             .toolbar(.hidden, for: .navigationBar)
-            .toolbarColorScheme(route == .home ? .dark : .light, for: .navigationBar)
-            .background((route == .home ? Color.indigo : Color.white).ignoresSafeArea())
+            .toolbarColorScheme(route == .home || ThemePref302.shared.dark ? .dark : .light, for: .navigationBar)
+            .background((route == .home ? Color.heroTop : Color.pageBg).ignoresSafeArea())
     }
 
     @ViewBuilder private var content: some View {

@@ -152,9 +152,9 @@ struct V280FlyerBookCard: View {
                         if let e = V280Flyers.emirate(f) { TagChip(V280Flyers.chips.first { $0.1 == e }?.0 ?? emirateName(e)) }
                     }
                     Text(f.title.ifBlank("Weekly flyer")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(3)
-                    if f.pages > 0 { Text(f.pages == 1 ? "1 page" : "\(f.pages) pages").font(.nt(size: 13)).foregroundColor(.violet) }
+                    if f.pages > 0 { Text(f.pages == 1 ? "1 page" : "\(f.pages) pages").font(.nt(size: 13)).foregroundColor(.accentText) }
                     if !f.until.isBlank { Text(f.until).font(.nt(size: 12)).foregroundColor(.muted) }
-                    Text("Tap to read the flyer").font(.nt(size: 12)).foregroundColor(.violet)
+                    Text("Tap to read the flyer").font(.nt(size: 12)).foregroundColor(.accentText)
                 }
                 Spacer(minLength: 0)
             }
@@ -186,13 +186,13 @@ struct FlyerBookViewer: View {
             }
             HStack {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
+                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundColor(.brandText)
                         .frame(width: 40, height: 40).background(Circle().fill(Color.white))
                 }.accessibilityLabel("Close")
                 Spacer()
                 Text(f.store).font(.nt(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(1)
                 Spacer()
-                Text(pages.isEmpty ? " " : "\(index + 1) / \(pages.count)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                Text(pages.isEmpty ? " " : "\(index + 1) / \(pages.count)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(Color.white))
             }.padding(.horizontal, 16).padding(.top, 8)
         }

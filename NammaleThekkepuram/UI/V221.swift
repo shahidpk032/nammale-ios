@@ -24,7 +24,7 @@ struct FirstAchievementRow: View {
         HStack(spacing: 10) {
             Text("🥇").font(.nt(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color(argb: 0xFFFDD95E)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("1st").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                Text("1st").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                 Text("First member of NAMMALE THEKKEPURAM").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
@@ -133,7 +133,7 @@ struct ReactionBar: View {
                                 .background(Circle().fill(mine == k ? Color.lavenderChip : Color.clear))
                                 .onTapGesture { bar = false; apply(mine == k ? nil : k) }
                         }
-                        Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundColor(.brandText)
                             .frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
                             .onTapGesture { bar = false; picker = true }
                     }
@@ -144,7 +144,7 @@ struct ReactionBar: View {
             HStack(spacing: 6) {
                 let myEmoji: String? = mine.isEmpty ? nil : rxEmoji(mine)
                 Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.nt(size: 12, weight: .semibold))
-                    .foregroundColor(myEmoji != nil ? .indigo : .muted)
+                    .foregroundColor(myEmoji != nil ? .brandText : .muted)
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(Capsule().fill(myEmoji != nil ? Color.lavenderChip : Color.clear))
                     .onTapGesture { apply(mine.isEmpty ? "like" : nil) }
@@ -152,13 +152,13 @@ struct ReactionBar: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(local.filter { $0.value > 0 }.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map { $0.key }, id: \.self) { k in
-                            Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.nt(size: 12)).foregroundColor(.indigo)
+                            Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.nt(size: 12)).foregroundColor(.brandText)
                                 .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                                 .onTapGesture { apply(mine == k ? nil : k) }
                         }
                     }
                 }
-                Text("☺︎+").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                Text("☺︎+").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
                     .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                     .onTapGesture { bar.toggle() }
             }
@@ -245,7 +245,7 @@ struct HouseMatcher: View {
             if let s = HouseMatch.suggest(typed, houses) {
                 HStack(spacing: 0) {
                     Text("Did you mean ").font(.nt(size: 13)).foregroundColor(.muted)
-                    Text(s.name).font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo).onTapGesture { onPick(s.name) }
+                    Text(s.name).font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText).onTapGesture { onPick(s.name) }
                     Text("?").font(.nt(size: 13)).foregroundColor(.muted)
                 }
             }
@@ -255,7 +255,7 @@ struct HouseMatcher: View {
             let chips = TharavadMatch.merge(TharavadMatch.match(typed, tharavads), pickable.map { $0.name })
             if !chips.isEmpty { MultiChipRow(options: chips, selected: []) { onPick($0) } }
             if !t.isEmpty {
-                Text("Find my house family").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                Text("Find my house family").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                     .onTapGesture { launch { family = await HouseMatch.members(t); showFamily = true } }
             }
         }
@@ -296,7 +296,7 @@ struct ForYouCard: View {
                 if l.isEmpty { Note("Matched alerts (jobs, blood, rooms, car lift, your house, your skills) will show here.") }
                 ForEach(Array(l.prefix(15))) { si in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(si.title).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        Text(si.title).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                         Text(si.body).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(8)
@@ -306,7 +306,7 @@ struct ForYouCard: View {
                         if !si.postId.isEmpty { nav.go(.post(si.postId)) } else if let r = Route.parse(si.route) { nav.go(r) }
                     }
                 }
-            } else { ProgressView().tint(.violet) }
+            } else { ProgressView().tint(.accentText) }
         }
         .task { items = await SmartInbox.list() }
     }
@@ -453,7 +453,7 @@ struct HistoryScreen: View {
                             Divider().background(Color.line)
                         }
                     }
-                } else { ProgressView().tint(.violet) }
+                } else { ProgressView().tint(.accentText) }
             }
         }
         .task { await load() }
@@ -496,7 +496,7 @@ struct AdminSpamScreen: View {
                         Text(p.posterName + " · " + p.status).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                 }
-            } else { ProgressView().tint(.violet) }
+            } else { ProgressView().tint(.accentText) }
         }
         .task {
             let s = try? await Graph.db.collection("posts").whereField("spamFlag", isEqualTo: true).limit(to: 50).getDocuments()

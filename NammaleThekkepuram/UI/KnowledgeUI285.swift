@@ -193,7 +193,7 @@ struct KnowledgeTabs: View {
         HStack(spacing: 8) {
             ForEach(Array(["Quran", "Hadith", "Tips", "Did you know"].enumerated()), id: \.offset) { i, l in
                 Button { onPick(i) } label: {
-                    Text(l).font(.nt(size: 12, weight: .semibold)).foregroundColor(i == index ? .white : .indigo).lineLimit(1)
+                    Text(l).font(.nt(size: 12, weight: .semibold)).foregroundColor(i == index ? .white : .brandText).lineLimit(1)
                         .padding(.horizontal, 8).padding(.vertical, 9).frame(minHeight: 40).frame(maxWidth: .infinity)
                         .background(Capsule().fill(i == index ? Color.indigo : Color.lavenderChip))
                 }.buttonStyle(.plain).layoutPriority(i == 3 ? 1 : 0)
@@ -229,12 +229,12 @@ struct AyahCard: View {
                 Spacer()
                 let sa = keyOf(a.key)
                 let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
-                Text(bm ? "★ Bookmarked" : "☆ Bookmark").font(.nt(size: 12, weight: .semibold)).foregroundColor(bm ? .violet : .muted)
+                Text(bm ? "★ Bookmarked" : "☆ Bookmark").font(.nt(size: 12, weight: .semibold)).foregroundColor(bm ? .accentText : .muted)
                     .onTapGesture { qPref.toggleBookmark(surah: sa.0, ayah: sa.1, surahName: surahName) }
                 Text(saved ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
                     .onTapGesture { KnowPrefs.toggle(a.key); saved.toggle() }
             }
-            if !a.ar.isBlank { Text(a.ar).font(.nt(size: 22)).lineSpacing(10).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
+            if !a.ar.isBlank { Text(a.ar).font(.nt(size: 22)).lineSpacing(10).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
             if qPref.showMeaning && !a.en.isBlank { Text(a.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3) }
             if qPref.showMeaning && !a.ml.isBlank { Text(a.ml).font(.nt(size: 14)).foregroundColor(.muted).lineSpacing(4) }
         }
@@ -263,7 +263,7 @@ private struct QuranTab: View {
                     nav.go("knowledge/surah/\(k.0)?a=\(k.1)") }
             }
             if q.trimmed.count >= 3 && key == nil {
-                if busy || hits == nil { ProgressView().tint(.violet) }
+                if busy || hits == nil { ProgressView().tint(.accentText) }
                 else if let h = hits {
                     Note("\(h.0) ayahs found for \"\(q.trimmed)\" · search by Quran.com")
                     if h.1.isEmpty { Empty("No ayahs found. Try another word.") }
@@ -271,7 +271,7 @@ private struct QuranTab: View {
                         let sa = keyOf(x.key)
                         NtCard(onClick: { nav.go("knowledge/surah/\(sa.0)?a=\(sa.1)") }) {
                             HStack(spacing: 6) { TagChip("Quran"); TagChip(((surahs.count >= sa.0 ? surahs[sa.0 - 1].name : "") + " " + x.key).trimmed) }
-                            Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                             Text(x.tr).font(.nt(size: 14)).foregroundColor(.ink)
                             if !x.trName.isBlank { Note("Translation: " + x.trName + " (Quran.com search). Tap to read it with Saheeh International and Malayalam.") }
                         }
@@ -281,20 +281,20 @@ private struct QuranTab: View {
                 ChipRow(options: ["Ayah of the day", "Browse surahs", "Saved"], selected: chip) { chip = $0 }
                 switch chip {
                 case "Browse surahs":
-                    if surahs.isEmpty { ProgressView().tint(.violet) }
+                    if surahs.isEmpty { ProgressView().tint(.accentText) }
                     ForEach(surahs) { s in
                         HStack(spacing: 12) {
-                            Text("\(s.n)").font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
+                            Text("\(s.n)").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
                                 .frame(width: 34, height: 34).background(Circle().fill(Color.lavenderChip))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.name).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
                                 Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.nt(size: 12)).foregroundColor(.muted)
                             }
                             Spacer()
-                            Text(s.arabic).font(.nt(size: 22)).foregroundColor(.indigo)
+                            Text(s.arabic).font(.nt(size: 22)).foregroundColor(.brandText)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
                         .contentShape(RoundedRectangle(cornerRadius: 20))
                         .onTapGesture { nav.go("knowledge/surah/\(s.n)") }
@@ -322,11 +322,11 @@ private struct AyahOfDay: View {
     @State private var ayah: Ayah? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if surahs.count != 114 { ProgressView().tint(.violet) }
+            if surahs.count != 114 { ProgressView().tint(.accentText) }
             else {
                 let sa = KnowledgeLogic.ayahOfDay(KnowledgeLogic.localDayIndex(), surahs.map { $0.count })
                 Heading("Ayah of the day")
-                if let a = ayah { AyahCard(a: a, surahName: surahs[sa.0 - 1].name) } else { ProgressView().tint(.violet) }
+                if let a = ayah { AyahCard(a: a, surahName: surahs[sa.0 - 1].name) } else { ProgressView().tint(.accentText) }
             }
         }
         .task(id: surahs.count) {
@@ -394,7 +394,7 @@ struct SurahScreen: View {
                             } else {
                                 ForEach(list) { a in AyahCard(a: a, surahName: s?.name ?? "").id(a.n) }
                             }
-                        } else { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
+                        } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
                         Note("Text from Quran.com (Uthmani script, Saheeh International, Muhammad Karakunnu & Vanidas Elayavoor).")
                     }.padding(.bottom, 40)
                 }
@@ -424,7 +424,7 @@ struct HadithCard: View {
                 TagChip(KnowledgeLogic.gradeLabel(g), bg: gradeChip(g), fg: .white)
             }
             let nar = KnowledgeLogic.narrator(h.en)
-            if !nar.isBlank { Text("Narrated by " + nar).font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet) }
+            if !nar.isBlank { Text("Narrated by " + nar).font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText) }
             Text(h.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3).lineLimit(full ? nil : 6)
             let by = KnowledgeLogic.gradedBy(h.book, h.grades)
             if !by.isBlank { Text("Grade: " + by).font(.nt(size: 12)).foregroundColor(.muted) }
@@ -523,7 +523,7 @@ struct HadithDetailScreen: View {
                 if !x.ar.isBlank {
                     NtCard {
                         Text("Arabic, with the chain of narrators (sanad)").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
-                        Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                        Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
                 NtCard {
@@ -537,7 +537,7 @@ struct HadithDetailScreen: View {
                 Note("Source: Hadith API (fawazahmed0/hadith-api), shown exactly as published.")
             } else if tried {
                 Empty("Could not load this hadith. Check your internet connection.")
-            } else { ProgressView().tint(.violet) }
+            } else { ProgressView().tint(.accentText) }
         }
         .task { h = await KnowRepo.hadith(book, n); tried = true }
     }
@@ -591,10 +591,10 @@ private struct DykCard: View {
             }
             Text(f.text).font(.nt(size: first ? 16 : 14, weight: first ? .semibold : .regular)).foregroundColor(.ink).lineSpacing(3)
             if let a = ayah {
-                Text(a.ar).font(.nt(size: 19)).lineSpacing(8).foregroundColor(.indigo).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
-                Text("\"" + a.en + "\" (" + f.verseKey + ", Saheeh International)").font(.nt(size: 13)).foregroundColor(Color(argb: 0xFF3A3350))
+                Text(a.ar).font(.nt(size: 19)).lineSpacing(8).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                Text("\"" + a.en + "\" (" + f.verseKey + ", Saheeh International)").font(.nt(size: 13)).foregroundColor(Color.bodyInk)
             }
-            Text("Source: " + f.source).font(.nt(size: 12, weight: .semibold)).foregroundColor(.violet)
+            Text("Source: " + f.source).font(.nt(size: 12, weight: .semibold)).foregroundColor(.accentText)
                 .onTapGesture { Outbound.openUrl(f.url) }
         }
         .task(id: f.verseKey) { if !f.verseKey.isBlank { ayah = await KnowRepo.verse(f.verseKey) } }

@@ -30,7 +30,7 @@ struct WeatherScreen: View {
                         TagChip(r.placeName)
                         Spacer()
                         Button { choosePlace = true } label: {
-                            Text("Change").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                            Text("Change").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
                         }.buttonStyle(.plain)
                     }
                     HStack(spacing: 12) {
@@ -45,7 +45,7 @@ struct WeatherScreen: View {
                         .font(.nt(size: 13)).foregroundColor(.muted)
                     Text("UV \(Int(r.uv.rounded())) (\(Weather.uvWords(r.uv)))" + (r.visibility >= 0 ? " · Visibility \(visText(r.visibility))" : ""))
                         .font(.nt(size: 13)).foregroundColor(.muted)
-                    Text(Weather.tip(r)).font(.nt(size: 13)).foregroundColor(.indigo)
+                    Text(Weather.tip(r)).font(.nt(size: 13)).foregroundColor(.brandText)
                 }
                 if !r.hours.isEmpty {
                     NtCard {
@@ -57,7 +57,7 @@ struct WeatherScreen: View {
                                         Text(Weather.hourOf(h.time)).font(.nt(size: 12)).foregroundColor(.muted)
                                         Text(Weather.describe(h.code).0).font(.nt(size: 20))
                                         Text("\(Int(h.temp.rounded()))°").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
-                                        Text(h.rain >= 20 ? "\(h.rain)%" : " ").font(.nt(size: 11)).foregroundColor(.violet)
+                                        Text(h.rain >= 20 ? "\(h.rain)%" : " ").font(.nt(size: 11)).foregroundColor(.accentText)
                                     }
                                 }
                             }
@@ -102,7 +102,7 @@ struct WeatherScreen: View {
                 Empty("Weather is not available right now. Check your internet connection and try again.")
                 Pill(text: "Try again", icon: "arrow.clockwise", filled: false, expand: true) { Task { await reload(force: true) } }
             } else {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             }
         }
         .placeChooser(isPresented: $choosePlace)
@@ -138,10 +138,10 @@ struct HomeWeatherPill: View {
         Button(action: onOpen) {
             HStack(spacing: 0) {
                 Text(emoji).font(.nt(size: 14))
-                Text(label).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+                Text(label).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)   // 2.2.2: full place name ("Dubai", "Abu Dhabi")
             }
-            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.white))
+            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.cardBg))
         }
         .buttonStyle(.plain)
         .task(id: loc.place.code + String(loc.place.lat)) {

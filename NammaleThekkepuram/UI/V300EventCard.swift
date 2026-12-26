@@ -276,7 +276,7 @@ struct EventCardMaker300: View {
 
     private func picker(_ title: String, _ item: Binding<PhotosPickerItem?>, filled: Bool = false) -> some View {
         PhotosPicker(selection: item, matching: .images) {
-            Text(title).font(.nt(size: 14, weight: .semibold)).foregroundColor(filled ? .white : .indigo)
+            Text(title).font(.nt(size: 14, weight: .semibold)).foregroundColor(filled ? .white : .brandText)
                 .frame(maxWidth: .infinity, minHeight: 44).background(Capsule().fill(filled ? Color.indigo : Color.lavenderChip))
         }
     }
@@ -306,7 +306,7 @@ struct EventCardMaker300: View {
         ZStack {
             RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip).aspectRatio(0.8, contentMode: .fit)
             if let i = shown { Image(uiImage: i).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 16)).accessibilityLabel("Event card preview") }
-            else { ProgressView().tint(.violet) }
+            else { ProgressView().tint(.accentText) }
         }
         .task(id: stamp) { await draw() }
         styles
@@ -341,8 +341,8 @@ struct EventCardMaker300: View {
             HStack(spacing: 4) { ForEach(EventCardSpec.colors.indices, id: \.self) { i in swatch(i) } }
         }
         Text("Your own colour").font(.nt(size: 13)).foregroundColor(.muted)
-        Slider(value: Binding(get: { hue }, set: { hue = $0; ownColour() }), in: 0...1).tint(.violet).accessibilityLabel("Colour")
-        Slider(value: Binding(get: { light }, set: { light = $0; ownColour() }), in: 0...1).tint(.violet).accessibilityLabel("Brightness")
+        Slider(value: Binding(get: { hue }, set: { hue = $0; ownColour() }), in: 0...1).tint(.accentText).accessibilityLabel("Colour")
+        Slider(value: Binding(get: { light }, set: { light = $0; ownColour() }), in: 0...1).tint(.accentText).accessibilityLabel("Brightness")
     }
 
     private func swatch(_ i: Int) -> some View {
@@ -382,8 +382,8 @@ struct EventCardMaker300: View {
                 ForEach(EventCardSpec.icons.indices, id: \.self) { n in
                     let i = EventCardSpec.icons[n]
                     Button { adjust { $0.icon = i.id } } label: {
-                        VStack(spacing: 4) { NtIcon(i.id, 32); Text(i.name).font(.nt(size: 12)).foregroundColor(.indigo) }
-                            .padding(8).background(RoundedRectangle(cornerRadius: 14).fill(spec.icon == i.id ? Color.lavenderChip : Color.white))
+                        VStack(spacing: 4) { NtIcon(i.id, 32); Text(i.name).font(.nt(size: 12)).foregroundColor(.brandText) }
+                            .padding(8).background(RoundedRectangle(cornerRadius: 14).fill(spec.icon == i.id ? Color.lavenderChip : Color.cardBg))
                     }.buttonStyle(.plain)
                 }
             }
@@ -438,12 +438,12 @@ struct EventCardScreen: View {
             if let p = live.value {
                 ChipRow(options: ["Post", "WhatsApp status"], selected: tall ? "WhatsApp status" : "Post") { v in tall = v != "Post" }
                 if let i = img { Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel("Invite picture") }
-                else { ProgressView().tint(.violet).frame(maxWidth: .infinity).frame(height: 320) }
+                else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).frame(height: 320) }
                 PrimaryButton("Share on WhatsApp or other apps", enabled: img != nil) { share(p) }
                 Note("To keep it in Photos, choose Save Image in the share list.")
                 if p.posterUid == Graph.uid || Graph.isAdmin { SecondaryButton("Edit event card") { nav.go(.create(cat: nil, share: false, edit: p.id)) } }
             } else if live.loaded { Empty("This event is not available.") }
-            else { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
+            else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
         }
         .fab(Route?.none)
         .task(id: "\(live.value?.id ?? "")_\(live.value?.editedAt ?? 0)_\(tall)") { await make() }

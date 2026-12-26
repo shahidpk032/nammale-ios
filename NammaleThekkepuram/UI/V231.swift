@@ -10,8 +10,8 @@ import FirebaseAuth
 struct LinkText: View {
     let text: String
     var size: CGFloat = 15
-    var color: Color = Color(argb: 0xFF3A3350)
-    var body: some View { Text(LinkText.attributed(text, color: color)).font(.nt(size: size)).tint(.violet) }
+    var color: Color = Color.bodyInk
+    var body: some View { Text(LinkText.attributed(text, color: color)).font(.nt(size: size)).tint(.accentText) }
     static func attributed(_ s: String, color: Color) -> AttributedString {
         var a = AttributedString(s)
         a.foregroundColor = color
@@ -22,7 +22,7 @@ struct LinkText: View {
             let raw = ns.substring(with: m.range).lowercased()
             if !(raw.hasPrefix("http://") || raw.hasPrefix("https://") || raw.hasPrefix("www.")) { continue }
             a[ar].link = url
-            a[ar].foregroundColor = .violet
+            a[ar].foregroundColor = UIColor(Color.accentText)
             a[ar].underlineStyle = .single
         }
         return a
@@ -111,7 +111,7 @@ struct MemberMatchScreen: View {
                     ForEach(MATCH_INTERESTS, id: \.self) { t in
                         let on = interests.contains(t)
                         Button { if on { interests.remove(t) } else { interests.insert(t) } } label: {
-                            TagChip(on ? "✓ " + t : t, bg: on ? .indigo : .lavenderChip, fg: on ? .white : .indigo)
+                            TagChip(on ? "✓ " + t : t, bg: on ? .brandText : .lavenderChip, fg: on ? .white : .brandText)
                         }.buttonStyle(.plain)
                     }
                 }
@@ -145,12 +145,12 @@ struct MemberMatchScreen: View {
                     ForEach(0..<list.count, id: \.self) { i in
                         let m = list[i]
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(m["name"] as? String ?? "").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                            Text(m["name"] as? String ?? "").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                             Text([m["common"] as? String ?? "", m["emirate"] as? String ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.nt(size: 13)).foregroundColor(.muted)
                             let wa = Phone.digits(m["phone"] as? String ?? "")   // 2.8.2: normalised, trunk 0 removed
                             if !wa.isEmpty, let u = URL(string: "https://wa.me/" + wa) {
-                                Link("Say salaam on WhatsApp", destination: u).font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                                Link("Say salaam on WhatsApp", destination: u).font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -212,7 +212,7 @@ struct RamadanCard: View {
     private func box(_ t: String, _ v: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(t).font(.nt(size: 12)).foregroundColor(.muted)
-            Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+            Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
     }
 }

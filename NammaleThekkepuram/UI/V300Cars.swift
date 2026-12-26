@@ -40,7 +40,7 @@ struct CarsScreen: View {
                 ForEach(cars) { p in CarCard300(p: p) { nav.go(.post(p.id)) } }
             }
         } else {
-            ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+            ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
         }
     }
 }
@@ -61,15 +61,15 @@ private struct CarCard300: View {
             VStack(alignment: .leading, spacing: 0) {
                 Thumb300(p: p).frame(maxWidth: .infinity).frame(height: 190).clipped()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(money).font(.head(19)).foregroundColor(.indigo)
+                    Text(money).font(.head(19)).foregroundColor(.brandText)
                     Text(p.title).font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink).lineLimit(2)
-                    Text(line).font(.nt(size: 14)).foregroundColor(.violet)
+                    Text(line).font(.nt(size: 14)).foregroundColor(.accentText)
                     Text(place).font(.nt(size: 13)).foregroundColor(.muted)
                 }
                 .multilineTextAlignment(.leading).padding(14)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white)
+            .background(Color.cardBg)
             .clipShape(RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
         }.buttonStyle(.plain)
@@ -95,7 +95,7 @@ struct CarPhotos300: View {
                             }
                             .buttonStyle(.plain).accessibilityLabel("Car photo \(i + 1), tap to see it full screen")
                         }
-                        if list.count < n { ProgressView().tint(.violet).frame(width: 120, height: 210) }
+                        if list.count < n { ProgressView().tint(.accentText).frame(width: 120, height: 210) }
                     }
                 }
                 Note("\(n) photos. Swipe to see all.")
@@ -248,7 +248,7 @@ struct SellCarScreen: View {
 
     var body: some View {
         Screen(editId.isBlank ? "Sell your car" : "Edit your car", onBack: { nav.back() }) {
-            if vm.loading { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) } else {
+            if vm.loading { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) } else {
                 photos
                 car
                 history
@@ -289,7 +289,7 @@ struct SellCarScreen: View {
             }
             if vm.shots.count < CarLogic.maxPhotos {
                 PhotosPicker(selection: $picks, maxSelectionCount: CarLogic.maxPhotos - vm.shots.count, matching: .images) {
-                    Text("Add photos").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                    Text("Add photos").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                         .frame(maxWidth: .infinity, minHeight: 44).background(Capsule().fill(Color.lavenderChip))
                 }
             }

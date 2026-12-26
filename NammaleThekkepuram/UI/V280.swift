@@ -193,7 +193,7 @@ struct SportsScreen: View {
             }
             ChipRow(options: ["All", "Cricket", "Football", "Badminton", "Other"], selected: filter) { filter = $0 }
             if !list.loaded {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             } else if shown.isEmpty {
                 Empty("No games planned yet. Tap Post a game to invite members.")
             }
@@ -244,7 +244,7 @@ struct SportsScreen: View {
                         }
                         if expandedGameId == g.id {
                             if loadingJoinedId == g.id {
-                                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(8)
+                                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(8)
                             } else {
                                 let players = joinedByGame[g.id] ?? []
                                 if players.isEmpty {
@@ -328,7 +328,7 @@ struct SportsPostScreen: View {
                     if !gameTouched, let g = V280Quiet.guessGame(v) { game = g }   // quiet auto-fill
                 }))
                 DatePicker("Date and time", selection: $when, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                    .font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+                    .font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
                 Field("Location (ground, park or court)", $place)
                 LocationPicker(label: "Location pin", value: pin) { pin = $0 }
                 Field("Fee per person (optional)", $fee, placeholder: "e.g. AED 20 for the court")
@@ -375,7 +375,7 @@ struct V280SchoolPosts: View {
                     }
                     Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     let facts = [p.xs("subject"), p.xs("madrasaName"), p.xs("grade"), p.xs("ages"), p.xs("timings"), p.area].filter { !$0.isBlank }.joined(separator: " · ")
-                    if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.violet) }
+                    if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.accentText) }
                     if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
                     HStack(spacing: 10) {
                         Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(p.contactPhone) }
@@ -383,7 +383,7 @@ struct V280SchoolPosts: View {
                     }
                 }
             }
-        } else { ProgressView().tint(.violet) }
+        } else { ProgressView().tint(.accentText) }
     }
 }
 
@@ -393,7 +393,7 @@ struct V280DuaCard: View {
     var body: some View {
         NtCard(onClick: onOpen) {
             HStack(spacing: 14) {
-                Image(systemName: "book.fill").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo)
+                Image(systemName: "book.fill").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText)
                     .frame(width: 44, height: 44).background(Circle().fill(Tint.yellow.color))
                 Text("Dua & Adhkar").font(.nt(size: 17, weight: .semibold)).foregroundColor(.ink)
                 Spacer()

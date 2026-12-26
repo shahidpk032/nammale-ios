@@ -44,13 +44,13 @@ struct EventAttendeesScreen: View {
         let eventTitle = (post.value?.title ?? "").ifBlank("Event")
         Screen("Guest list", onBack: { nav.back() }) {
             if !post.loaded && !session.state.isAdmin {
-                ProgressView().tint(.violet)
+                ProgressView().tint(.accentText)
             } else if !canManage {
                 Empty("Only the event organiser and FCB Dubai admins can see the attendee list.")
             } else {
                 if let t = post.value?.title, !t.isBlank { Text(t).font(.nt(size: 18, weight: .bold)).foregroundColor(.ink) }
                 if (session.state.isAdmin && !regs.loaded) || (!session.state.isAdmin && enriched == nil) {
-                    ProgressView().tint(.violet)
+                    ProgressView().tint(.accentText)
                 } else {
                     let list: [Registration] = session.state.isAdmin ? regs.items : (enriched ?? []).map {
                         Registration(uid: $0.uid, name: $0.name, attending: $0.attending, people: $0.people, food: $0.food,
@@ -124,7 +124,7 @@ struct EventAttendeesScreen: View {
                                     ? "\(r.coupons.count) coupon\(r.coupons.count == 1 ? "" : "s")"
                                     : "Food coupon"
                                 Text("\(aN) Adult\(aN == 1 ? "" : "s")\(kN > 0 ? ", \(kN) Kid\(kN == 1 ? "" : "s")" : "")" + (askFood ? " · \(foodSummary)" : ""))
-                                    .font(.nt(size: 13)).foregroundColor(.violet)
+                                    .font(.nt(size: 13)).foregroundColor(.accentText)
                                 if !r.kidDetails.isEmpty {
                                     Note("Kids: " + r.kidDetails.map { "\($0.relation) (\($0.ageGroup))" }.joined(separator: ", "))
                                 }
@@ -157,7 +157,7 @@ struct EventAttendeesScreen: View {
                             }
                         }
                     default:
-                        if !log.loaded { ProgressView().tint(.violet) }
+                        if !log.loaded { ProgressView().tint(.accentText) }
                         else if log.items.isEmpty { Empty("No activity yet.") }
                         else {
                             NtCard {

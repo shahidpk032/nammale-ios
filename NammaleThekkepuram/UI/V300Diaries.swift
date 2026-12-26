@@ -95,7 +95,7 @@ struct DiariesScreen: View {
     var body: some View {
         Screen("Diaries", onBack: { nav.back() }) {
             if adding { form } else { PrimaryButton("Add photos") { adding = true } }
-            if let all = list { gallery(all) } else { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
+            if let all = list { gallery(all) } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
         }
         .fab(Route?.none)
         .task { await load() }
@@ -150,10 +150,10 @@ struct DiariesScreen: View {
         return Button { show = name } label: {
             VStack(spacing: 2) {
                 square(photos.first).frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 14))
-                Text(name).font(.nt(size: 13, weight: on ? .bold : .medium)).foregroundColor(.indigo).lineLimit(1)
+                Text(name).font(.nt(size: 13, weight: on ? .bold : .medium)).foregroundColor(.brandText).lineLimit(1)
                 Text("\(photos.count)").font(.nt(size: 12)).foregroundColor(.muted)
             }
-            .padding(4).frame(width: 96).background(RoundedRectangle(cornerRadius: 16).fill(on ? Color.lavenderChip : Color.white))
+            .padding(4).frame(width: 96).background(RoundedRectangle(cornerRadius: 16).fill(on ? Color.lavenderChip : Color.cardBg))
         }.buttonStyle(.plain)
     }
 

@@ -39,7 +39,7 @@ struct SpouseSuggestions295: View {
             if let c = picked, c.email == q.lowercased() {
                 Note("✓ \(c.fullName) selected as your spouse. Tap Save to link.")
             } else if !items.isEmpty {
-                Text("Suggested for you — tap to choose").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                Text("Suggested for you — tap to choose").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
                 ForEach(items) { s in
                     Pill(text: label(s), filled: s.addedYou) { picked = s; onPick(s.email) }
                 }

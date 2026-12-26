@@ -84,10 +84,10 @@ struct AdminAppVersionsSection: View {
                                         Text(r.version).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                                         Spacer()
                                         Text("\(r.total) \(r.total == 1 ? "member" : "members") (\(pct)%)")
-                                            .font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo)
+                                            .font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText)
                                     }
                                     ProgressView(value: all > 0 ? Double(r.total) / Double(all) : 0)
-                                        .tint(.indigo)
+                                        .tint(.brandText)
                                     if r.android + r.ios > 0 {
                                         Text("Android \(r.android) · iPhone \(r.ios)").font(.nt(size: 12)).foregroundColor(.muted)
                                     }

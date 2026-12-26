@@ -456,7 +456,7 @@ struct CommunityMapSection: View {
                     }
                 }
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.white).overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(argb: 0xFFFECACA), lineWidth: 1)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.cardBg).overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(argb: 0xFFFECACA), lineWidth: 1)))
             }
 
             ZStack(alignment: .bottomLeading) {
@@ -471,7 +471,7 @@ struct CommunityMapSection: View {
                 .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
 
                 if loading {
-                    ProgressView().tint(.violet).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView().tint(.accentText).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
 
                 Button(action: { showAdd = true }) {
@@ -567,7 +567,7 @@ struct CommunityMapSection: View {
                                     Spacer(minLength: 4)
                                     Image(systemName: "mappin.and.ellipse")
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundColor(isSel ? .indigo : .violet)
+                                        .foregroundColor(isSel ? .brandText : .accentText)
                                 }
                                 .padding(10)
                                 .background(RoundedRectangle(cornerRadius: 14).fill(isSel ? Color.lavenderChip.opacity(0.45) : Color.white))
@@ -591,7 +591,7 @@ struct CommunityMapSection: View {
                 .font(.nt(size: 12, weight: .semibold))
                 .foregroundColor(active ? .white : accent)
                 .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Capsule().fill(active ? accent : Color.white)
+                .background(Capsule().fill(active ? accent : Color.cardBg)
                     .overlay(Capsule().stroke(active ? accent : accent.opacity(0.25), lineWidth: 1)))
         }.buttonStyle(.plain)
     }

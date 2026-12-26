@@ -108,9 +108,9 @@ struct AdminAnnounceFab: View {
             Button { open = true } label: {
                 Image(systemName: "megaphone.fill")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.indigo)
+                    .foregroundColor(.brandText)
                     .frame(width: 48, height: 48)
-                    .background(Circle().fill(Color.white))
+                    .background(Circle().fill(Color.cardBg))
                     .overlay(Circle().stroke(Color.line, lineWidth: 1))
                     .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
             }
@@ -196,7 +196,7 @@ struct AnnouncementCard: View {
         // Tapping any announcement (with or without a link) opens the full announcement
         NtCard(onClick: { showDetail = true }) {
             HStack(spacing: 6) {
-                Image(systemName: "megaphone.fill").font(.system(size: 14)).foregroundColor(.indigo).accessibilityLabel("Announcement")
+                Image(systemName: "megaphone.fill").font(.system(size: 14)).foregroundColor(.brandText).accessibilityLabel("Announcement")
                 TagChip("Announcement")
                 Spacer()
                 Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
@@ -221,7 +221,7 @@ struct AnnouncementCard: View {
             Text(a.title).font(.nt(size: compact ? 14.5 : 16, weight: .bold)).foregroundColor(.ink).lineLimit(compact ? 1 : nil)
             if !a.body.isBlank { Text(a.body).font(.nt(size: compact ? 12.5 : 14)).foregroundColor(.ink).lineLimit(compact ? 2 : nil) }
             if !a.link.isBlank {
-                Text(a.link).font(.nt(size: 13)).foregroundColor(.indigo).underline().lineLimit(compact ? 1 : nil)
+                Text(a.link).font(.nt(size: 13)).foregroundColor(.brandText).underline().lineLimit(compact ? 1 : nil)
             }
         }
         .sheet(isPresented: $showDetail) { AnnouncementDetailSheet(a: a) }
@@ -236,7 +236,7 @@ struct AnnouncementDetailSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
-                Image(systemName: "megaphone.fill").font(.system(size: 16)).foregroundColor(.indigo).accessibilityLabel("Announcement")
+                Image(systemName: "megaphone.fill").font(.system(size: 16)).foregroundColor(.brandText).accessibilityLabel("Announcement")
                 TagChip("Announcement")
                 Spacer()
                 Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)

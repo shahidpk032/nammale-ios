@@ -115,7 +115,7 @@ struct PollFormFields: View {
             if options.count > PollLogic.minOptions { Pill(text: "- Option", filled: false, expand: true) { options.removeLast() } }
         }
         DatePicker("Poll ends", selection: $endsAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-            .font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+            .font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
     }
 }
 
@@ -139,7 +139,7 @@ struct PollCard: View {
         let total = counts.reduce(0, +)
         NtCard {
             HStack(spacing: 6) {
-                Image(systemName: "chart.bar.fill").font(.system(size: 14)).foregroundColor(.indigo).accessibilityLabel("Poll")
+                Image(systemName: "chart.bar.fill").font(.system(size: 14)).foregroundColor(.brandText).accessibilityLabel("Poll")
                 TagChip("Poll")
                 if pinned { TagChip("Pinned") }
                 Spacer()
@@ -181,7 +181,7 @@ struct PollCard: View {
                                 catch { sending = nil; Toast.show("Could not vote: \(error.localizedDescription)") }
                             }
                         } label: {
-                            Text(o).font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.indigo)
+                            Text(o).font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
                                 .lineLimit(1).minimumScaleFactor(0.85)
                                 .frame(maxWidth: .infinity, alignment: .center)
                                 .padding(.horizontal, 10).padding(.vertical, 7)
@@ -202,7 +202,7 @@ struct PollCard: View {
                                     catch { sending = nil; Toast.show("Could not vote: \(error.localizedDescription)") }
                                 }
                             } label: {
-                                Text(o).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                                Text(o).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 14).padding(.vertical, 9)
                                     .background(Capsule().fill(Color.lavenderChip))
@@ -211,11 +211,11 @@ struct PollCard: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
                                     Text((myVote == i ? "✓ " : "") + o).font(.nt(size: compact ? 12.5 : 14, weight: myVote == i ? .semibold : .regular))
-                                        .foregroundColor(myVote == i ? .indigo : .ink).lineLimit(1)
+                                        .foregroundColor(myVote == i ? .brandText : .ink).lineLimit(1)
                                     Spacer()
-                                    Text("\(i < pct.count ? pct[i] : 0)%").font(.nt(size: compact ? 12 : 13, weight: .semibold)).foregroundColor(.violet)
+                                    Text("\(i < pct.count ? pct[i] : 0)%").font(.nt(size: compact ? 12 : 13, weight: .semibold)).foregroundColor(.accentText)
                                 }
-                                ProgressView(value: Double(i < pct.count ? pct[i] : 0) / 100).tint(.violet)
+                                ProgressView(value: Double(i < pct.count ? pct[i] : 0) / 100).tint(.accentText)
                             }
                         }
                     }

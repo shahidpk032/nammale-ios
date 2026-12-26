@@ -119,7 +119,7 @@ struct TharavaduCornerScreen: View {
                                     Text(dp.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.headingInk)
                                     let sub = [dp.xs("deceasedName"), dp.xs("masjid"), dp.xs("prayerTime")].filter { !$0.isBlank }.joined(separator: " · ")
                                     if !sub.isEmpty { Text(sub).font(.nt(size: 12.5)).foregroundColor(.muted) }
-                                    Text("Tap to view details ›").font(.nt(size: 12, weight: .semibold)).foregroundColor(.violet)
+                                    Text("Tap to view details ›").font(.nt(size: 12, weight: .semibold)).foregroundColor(.accentText)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(12)

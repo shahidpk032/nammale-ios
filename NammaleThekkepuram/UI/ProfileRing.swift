@@ -19,7 +19,7 @@ struct ProfileRing: View {
                 Circle().trim(from: 0, to: shown).stroke(Color.onlineGreen, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .rotationEffect(.degrees(-90)).frame(width: 33, height: 33)
                 if done { Text("✓").font(.nt(size: 15, weight: .bold)).foregroundColor(.onlineGreen) }
-                else { Text("\(pct)%").font(.nt(size: 10, weight: .bold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.7) }
+                else { Text("\(pct)%").font(.nt(size: 10, weight: .bold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.7) }
             }
             .scaleEffect(pulse)
         }
@@ -44,7 +44,7 @@ struct ProfileCompletionCard: View {
         let done = pct >= 100
         NtCard {
             HStack {
-                Text(done ? PROFILE_FINISHED : "Your profile is \(pct)% done").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                Text(done ? PROFILE_FINISHED : "Your profile is \(pct)% done").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                 Spacer()
                 if done {
                     Text("✓").font(.nt(size: 14, weight: .bold)).foregroundColor(.white)
@@ -92,7 +92,7 @@ struct FamilyDetailsCard: View {
                 p.family = n
             }
             ForEach(Array(f.kids.enumerated()), id: \.offset) { i, kid in
-                Text("Child \(i + 1)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                Text("Child \(i + 1)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                 ChipRow(options: ["Daughter", "Son"], selected: kid.gender == Kid.son ? "Son" : "Daughter") { g in
                     var n = f; n.kids[i].gender = g == "Son" ? Kid.son : Kid.daughter; p.family = n
                 }
@@ -136,11 +136,11 @@ struct ProfileNudges: ViewModifier {
                         VStack(spacing: 14) {
                             Text("✓").font(.nt(size: 32, weight: .bold)).foregroundColor(.white)
                                 .frame(width: 64, height: 64).background(Circle().fill(Color.onlineGreen)).scaleEffect(scale)
-                            Text(PROFILE_FINISHED).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
-                            Button("OK") { celebrate = false }.font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                            Text(PROFILE_FINISHED).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
+                            Button("OK") { celebrate = false }.font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         }
                         .padding(24).frame(maxWidth: 300)
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg))
                         .onAppear { scale = 0.4; withAnimation(.spring(response: 0.5, dampingFraction: 0.45)) { scale = 1 } }
                     }
                 }

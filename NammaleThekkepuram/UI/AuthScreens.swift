@@ -79,7 +79,7 @@ struct WelcomeScreen: View {
                 Text("New members are approved by FCB Dubai admins").font(.nt(size: 13)).foregroundColor(.muted)
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }
-            Button("Privacy policy") { Outbound.openUrl(Links.privacy) }.font(.nt(size: 13)).foregroundColor(.violet).padding(8)
+            Button("Privacy policy") { Outbound.openUrl(Links.privacy) }.font(.nt(size: 13)).foregroundColor(.accentText).padding(8)
         }
     }
 }
@@ -204,7 +204,7 @@ struct OnboardingScreen: View {
 
         // ---------- 1. Required details (10 items) ----------
         NtCard {
-            Text("Required details").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Text("Required details").font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
             Field(edit ? "Full name (locked)" : "Full name *", bind(\.fullName, 60), error: vm.errors["fullName"], enabled: !edit)
             HStack(alignment: .top, spacing: 8) {
                 Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 96)
@@ -392,7 +392,7 @@ struct OnboardingScreen: View {
 
         // ---------- 2. Optional one-tap sections ----------
         NtCard {
-            Text("Optional details").font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Text("Optional details").font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
             Note("Quick one-tap options you can fill in now or anytime later.")
 
             // Emergency Contact (shown on Emergency side of Member Card + Admins only)
@@ -536,7 +536,7 @@ struct WaitingScreen: View {
                             if case .ok = await auth.sendVerification() { note = "Verification email sent." }
                             else { note = "Could not send the email right now." }
                         }
-                    }.font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    }.font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                 }
                 if let n = note { Note(n) }
             }
@@ -575,7 +575,7 @@ private struct BusinessMapPinSheet300: View {
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                     Image(systemName: "mappin.circle.fill")
                         .font(.system(size: 36))
-                        .foregroundColor(.indigo)
+                        .foregroundColor(.brandText)
                         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                         .offset(y: -16)
                 }
@@ -591,7 +591,7 @@ private struct BusinessMapPinSheet300: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Close") { dismiss() }.foregroundColor(.indigo)
+                    Button("Close") { dismiss() }.foregroundColor(.brandText)
                 }
             }
         }

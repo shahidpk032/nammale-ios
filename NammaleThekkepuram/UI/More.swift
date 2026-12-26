@@ -10,7 +10,6 @@ import SwiftUI
 // More
 // =====================================================================================
 struct MoreScreen: View {
-    @ObservedObject private var theme302 = ThemePref302.shared
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
@@ -18,16 +17,8 @@ struct MoreScreen: View {
     var body: some View {
         Screen("More", onBack: nil) {
             profile
-            SectionHead("Family")
-                RowList {
-                    ListRow("group", "My Tharavadu", "Private family corner", last: true) { nav.go(.tharavadu) }
-                }
-                NtCard {
-                    SwitchRow(label: "Dark mode", checked: theme302.dark, sub: "Switch between original Light purple and Dark theme") { on in
-                        theme302.dark = on
-                    }
-                }
-                SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
+            // 3.0.2: My Tharavadu lives only in the Home header pill; the Dark mode switch moved into Settings
+            SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
             SectionHead("My account")
             RowList {
                 ListRow("card", "Member Card") { nav.go(.memberCard) }
@@ -130,7 +121,7 @@ struct InviteScreen: View {
                 Heading("Your personal invite link")
                 Text("Share your link directly on WhatsApp — no email needed. When someone joins through your link, you are recorded as their inviter.")
                     .font(.nt(size: 13)).foregroundColor(.muted)
-                Text(personalLink).font(.nt(size: 12, weight: .medium)).foregroundColor(.indigo)
+                Text(personalLink).font(.nt(size: 12, weight: .medium)).foregroundColor(.brandText)
                 PrimaryButton("Share on WhatsApp") { Outbound.whatsAppGroup(personalShareText) }
                 HStack(spacing: 8) {
                     Pill(text: "Copy link", filled: false, expand: true) {
@@ -160,7 +151,7 @@ struct InviteScreen: View {
                     Note("Email links are sent up to the remaining daily limit (5 a day on the free plan). The rest are saved and can be sent through WhatsApp.")
                 }
             }
-            if let m = message, !m.isBlank { Text(m).font(.nt(size: 13)).foregroundColor(.indigo) }
+            if let m = message, !m.isBlank { Text(m).font(.nt(size: 13)).foregroundColor(.brandText) }
             if !viaWhatsApp.isEmpty {
                 NtCard {
                     Heading("Send through WhatsApp")
@@ -280,7 +271,7 @@ struct AskAiScreen: View {
                 NtCard(onClick: { if c.isBusiness { nav.go(.biz) } else { nav.go(.post(c.id)) } }) {
                     Text(c.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     Text(c.snippet.take(160)).font(.nt(size: 13)).foregroundColor(.muted)
-                    Text(c.isBusiness ? "Open Our Businesses" : "Open post").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    Text(c.isBusiness ? "Open Our Businesses" : "Open post").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                 }
             }
         }
@@ -361,6 +352,7 @@ struct BusinessSearchScreen: View {
 // Settings and notification settings
 // =====================================================================================
 struct SettingsScreen: View {
+    @ObservedObject private var theme302 = ThemePref302.shared   // 3.0.2 Dark mode switch (moved here from More)
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     @EnvironmentObject var auth: AuthManager
@@ -376,6 +368,11 @@ struct SettingsScreen: View {
                 Text([me?.houseName ?? "", me?.email ?? ""].filter { !$0.isBlank }.joined(separator: " · ")).font(.nt(size: 13)).foregroundColor(.muted)
                 SecondaryButton("Edit my profile") { nav.go(.profile) }
                 Note("Your profile is visible only to you and the FCB Dubai admins.")
+            }
+            NtCard {
+                SwitchRow(label: "Dark mode", checked: theme302.dark, sub: "Switch between original Light purple and Dark theme") { on in
+                    theme302.dark = on
+                }
             }
             RowList {
                 ListRow("bell", "Notifications", "Choose what you are alerted about") { nav.go(.notifications) }

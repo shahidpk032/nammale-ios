@@ -108,7 +108,7 @@ struct JoinedMemberRow: View {
                 .font(.nt(size: 14, weight: .semibold))
                 .foregroundColor(.ink)
             if let extra = extraSub, !extra.isBlank {
-                Text(extra).font(.nt(size: 12, weight: .medium)).foregroundColor(.violet)
+                Text(extra).font(.nt(size: 12, weight: .medium)).foregroundColor(.accentText)
             }
             let parts = [member.tharavad.isBlank ? nil : "Tharavad: \(member.tharavad)", member.phone.isBlank ? nil : member.phone].compactMap { $0 }
             if !parts.isEmpty {
@@ -130,7 +130,7 @@ struct JoinedMemberRow: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(argb: 0xFFFAF8FE))
+        .background(Color.cardBg)
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }
@@ -163,7 +163,7 @@ struct OrganiserPushSheet: View {
                 }
                 if !message.trimmed.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Preview · \(target.title)").font(.nt(size: 12, weight: .bold)).foregroundColor(.indigo)
+                        Text("Preview · \(target.title)").font(.nt(size: 12, weight: .bold)).foregroundColor(.brandText)
                         Text(message.trimmed).font(.nt(size: 12)).foregroundColor(.ink)
                     }
                     .padding(10)
@@ -210,7 +210,7 @@ struct OrganiserSearchBar: View {
     var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundColor(.violet)
+                Image(systemName: "magnifyingglass").foregroundColor(.accentText)
                 TextField("Search name, phone or tharavad...", text: $query)
                     .font(.nt(size: 14))
                     .foregroundColor(.ink)
@@ -224,7 +224,7 @@ struct OrganiserSearchBar: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Color.white)
+            .background(Color.cardBg)
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(query.isEmpty ? Color.line : Color.violet, lineWidth: 1.5))
             .clipShape(RoundedRectangle(cornerRadius: 14))
             if !query.trimmed.isEmpty {

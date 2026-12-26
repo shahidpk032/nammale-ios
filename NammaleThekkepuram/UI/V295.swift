@@ -153,7 +153,7 @@ struct MyRelativesScreen: View {
             }
 
             if busy {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(16)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(16)
             } else if searched, let r = result {
                 if r.fatherSide.isEmpty && r.motherSide.isEmpty {
                     NtCard {
@@ -203,7 +203,7 @@ private struct RelativeCard295: View {
                 if !loc.isEmpty {
                     Text(loc).font(.nt(size: 12)).foregroundColor(.muted)
                 }
-                Text("\(side) · \(rel.matchNote)").font(.nt(size: 12, weight: .medium)).foregroundColor(.indigo)
+                Text("\(side) · \(rel.matchNote)").font(.nt(size: 12, weight: .medium)).foregroundColor(.brandText)
             }
             if !rel.phone.isBlank {
                 HStack(spacing: 8) {
@@ -269,7 +269,7 @@ struct ZakatCalculatorCard295: View {
     var body: some View {
         NtCard(onClick: onOpen) {
             HStack(spacing: 14) {
-                Image(systemName: "function").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo)
+                Image(systemName: "function").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText)
                     .frame(width: 44, height: 44).background(Circle().fill(Tint.lav.color))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Zakat Calculator").font(.nt(size: 17, weight: .semibold)).foregroundColor(.ink)
@@ -395,7 +395,7 @@ struct ZakatScreen295: View {
             KeyValue("Total gold value", "AED \(fmtMoney295(res.totalAed)) · ₹\(fmtMoney295(res.totalInr))")
             if res.isEligible {
                 Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
-                    .font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                    .font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                 Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.nt(size: 13)).foregroundColor(.muted)
             } else {
                 Text("Below Nisab (85g of 24K gold) — No Zakat due.")
@@ -409,7 +409,7 @@ struct ZakatScreen295: View {
         NtCard {
             Heading("Salary & Monthly Expenses Zakat")
             Text("Your salary and expenses are not saved anywhere — nobody can see them.")
-                .font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo)
+                .font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Tint.lav.color))
             Field("Monthly Salary (AED)", Binding(get: { salaryStr }, set: { salaryStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
@@ -441,7 +441,7 @@ struct ZakatScreen295: View {
             KeyValue("Nisab (85g 24K gold)", "AED \(fmtMoney295(res.nisabAed))")
             if res.isEligible {
                 Text("Zakat Due (2.5%): AED \(fmtMoney295(res.zakatAed))")
-                    .font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                    .font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                 Text("≈ ₹\(fmtMoney295(res.zakatInr))").font(.nt(size: 13)).foregroundColor(.muted)
             } else {
                 Text("Below Nisab — No Zakat due.")
@@ -502,7 +502,7 @@ struct FridaySunnahCard295: View {
                 let doneCount = FridaySunnahLogic295.items.filter { checked[$0.id] == true }.count
                 NtCard {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Friday Sunnah").font(.nt(size: 17, weight: .bold)).foregroundColor(.indigo)
+                        Text("Friday Sunnah").font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText)
                         Text("Jumu'ah Mubarak · \(doneCount) of \(FridaySunnahLogic295.items.count) completed")
                             .font(.nt(size: 12)).foregroundColor(.muted)
                     }
@@ -510,7 +510,7 @@ struct FridaySunnahCard295: View {
                         let isDone = checked[item.id] == true
                         HStack(spacing: 10) {
                             Image(systemName: isDone ? "checkmark.square.fill" : "square")
-                                .font(.system(size: 20)).foregroundColor(isDone ? .indigo : .muted)
+                                .font(.system(size: 20)).foregroundColor(isDone ? .brandText : .muted)
                             Text(item.label)
                                 .font(.nt(size: 14))
                                 .foregroundColor(isDone ? .muted : .ink)

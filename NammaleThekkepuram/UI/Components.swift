@@ -22,15 +22,36 @@ extension Color {
     }
     static let indigo = Color(argb: 0xFF20025A)
     static let violet = Color(argb: 0xFF50139E)
-    static let pageBg = dyn(0xFFFFFFFF, 0xFF120D24)
-    static let cardBg = dyn(0xFFFFFFFF, 0xFF1D1536)
-    static let headingInk = dyn(0xFF20025A, 0xFFE3D4FF)
-    static let lavender = dyn(0xFFF6F3FC, 0xFF261C45)   // 3.0.2: exact original light colour, adapts cleanly in dark mode
-    static let lavenderChip = dyn(0xFFEDE6FA, 0xFF322559)
-    static let line = dyn(0xFFE6DFF3, 0xFF3A2D63)
-    static let muted = dyn(0xFF625B78, 0xFFB7AECB)
+    static let pageBg = dyn(0xFFFFFFFF, 0xFF0F0A1F)
+    static let cardBg = dyn(0xFFFFFFFF, 0xFF1C1535)
+    /// 3.0.2 Dark mode: top bar, bottom tab bar and sheets (#16102B); white in Light mode
+    static let barBg = dyn(0xFFFFFFFF, 0xFF16102B)
+    /// 3.0.2 Dark mode: subtle card border (#2F2552)
+    static let cardBorder = dyn(0xFFE6DFF3, 0xFF2F2552)
+    /// 3.0.2 Dark mode: hairline above/below the bars (#2A204A)
+    static let barLine = dyn(0xFFE6DFF3, 0xFF2A204A)
+    /// 3.0.2 brand text/icons: original indigo in Light mode, bright soft lavender in Dark mode
+    static let brandText = dyn(0xFF20025A, 0xFFCBB8FF)
+    /// 3.0.2 accent text/links: original violet in Light mode, soft lavender in Dark mode
+    static let accentText = dyn(0xFF50139E, 0xFFCBB8FF)
+    /// 3.0.2 primary filled buttons: original indigo in Light mode, bright purple in Dark mode
+    static let primaryFill = dyn(0xFF20025A, 0xFF7C4DFF)
+    /// 3.0.2 body copy that was a fixed dark slate (#3A3350)
+    static let bodyInk = dyn(0xFF3A3350, 0xFFE2DCF2)
+    /// 3.0.2 inactive bottom-tab icons/labels
+    static let tabInactive = dyn(0xFF625B78, 0xFF8F84B3)
+    /// 3.0.2 Emergency tab: original red in Light mode, softer red in Dark mode
+    static let emergencyTint = dyn(0xFFC62828, 0xFFFF6B6B)
+    /// 3.0.2 Home header gradient stops (Dark mode: deep glossy purple; Light mode: original indigo)
+    static let heroTop = dyn(0xFF20025A, 0xFF2D0E6E)
+    static let heroBottom = dyn(0xFF20025A, 0xFF1B0747)
+    static let headingInk = dyn(0xFF20025A, 0xFFCBB8FF)
+    static let lavender = dyn(0xFFF6F3FC, 0xFF271E47)   // 3.0.2: exact original light colour, adapts cleanly in dark mode
+    static let lavenderChip = dyn(0xFFEDE6FA, 0xFF2A1F4D)
+    static let line = dyn(0xFFE6DFF3, 0xFF2F2552)
+    static let muted = dyn(0xFF625B78, 0xFFB8AED6)
     static let urgentRed = Color(argb: 0xFFC62828)
-    static let ink = dyn(0xFF1C1530, 0xFFF4F1FA)
+    static let ink = dyn(0xFF1C1530, 0xFFF7F4FF)
 }
 
 extension Tint { var color: Color { Color(argb: rawValue) } }
@@ -116,8 +137,8 @@ struct LogoHeader: View {
             if let pct = profilePercent { ProfileRing(pct: pct) { onRing?() }; Spacer().frame(width: 8) }
             if let onBell = onBell {
                 Button(action: onBell) {
-                    Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.indigo)
-                        .frame(width: 42, height: 42).background(Circle().fill(Color.white))
+                    Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.brandText)
+                        .frame(width: 42, height: 42).background(Circle().fill(Color.cardBg))
                 }.accessibilityLabel("Notification settings")
             }
         }
@@ -176,7 +197,7 @@ struct NtCard<Content: View>: View {
     var onClick: (() -> Void)? = nil
     var bg: Color = .cardBg   // 2.3.3: card background (member-posted News uses a soft tint)
     @ViewBuilder var content: () -> Content
-    init(onClick: (() -> Void)? = nil, bg: Color = .white, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.bg = bg; self.content = content }
+    init(onClick: (() -> Void)? = nil, bg: Color = .cardBg, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.bg = bg; self.content = content }
     var body: some View {
         let inner = VStack(alignment: .leading, spacing: 8) { content() }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -255,8 +276,8 @@ struct CallWhatsAppRow: View {
 struct TagChip: View {
     let text: String
     var bg: Color = .lavenderChip
-    var fg: Color = .indigo
-    init(_ text: String, bg: Color = .lavenderChip, fg: Color = .indigo) { self.text = text; self.bg = bg; self.fg = fg }
+    var fg: Color = .brandText
+    init(_ text: String, bg: Color = .lavenderChip, fg: Color = .brandText) { self.text = text; self.bg = bg; self.fg = fg }
     var body: some View {
         Text(text).font(.nt(size: 12, weight: .semibold)).foregroundColor(fg)
             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(bg))
@@ -326,7 +347,7 @@ struct PostCard: View {
         ReadStateCard(postId: p.id) { card }
     }
     private var card: some View {
-        NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .white) {
+        NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .cardBg) {
             HStack(spacing: 6) {
                 TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
                 if p.isSeeker { TagChip("Looking for work") }   // 2.8.4: existing TagChip, lavender
@@ -340,7 +361,7 @@ struct PostCard: View {
             // 2.2.0: the uploaded photo shows right inside the feed card
             if !p.photoUrl.isBlank || p.inlinePhoto { PostPhoto(p: p) }
             let facts = postFacts(p)
-            if !facts.isBlank { Text(facts).font(.nt(size: 13, weight: .medium)).foregroundColor(.violet) }
+            if !facts.isBlank { Text(facts).font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText) }
             let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
             if !place.isBlank {
                 HStack(spacing: 2) {
@@ -406,7 +427,7 @@ struct Field: View {
             .autocorrectionDisabled(keyboard == .emailAddress || keyboard == .phonePad)
             .font(.nt(size: 16)).foregroundColor(.ink)
             .padding(.horizontal, 14).padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 14).fill(enabled ? Color.white : Color.lavenderChip))
+            .background(RoundedRectangle(cornerRadius: 14).fill(enabled ? Color.cardBg : Color.lavenderChip))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
             .disabled(!enabled)
             if let e = error { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
@@ -447,7 +468,7 @@ struct Dropdown: View {
                     Image(systemName: "chevron.down").foregroundColor(.muted)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBg))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
             }
             if let e = error { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
@@ -485,7 +506,7 @@ struct ChoiceChip: View {
     let on: Bool
     let action: () -> Void
     var body: some View {
-        Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .indigo)
+        Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .brandText)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
             .onTapGesture(perform: action)
@@ -519,7 +540,7 @@ struct RectOptionCard: View {
         Button(action: action) {
             Text(text)
                 .font(.nt(size: 13, weight: .semibold))
-                .foregroundColor(on ? .white : .indigo)
+                .foregroundColor(on ? .white : .brandText)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.84)
@@ -578,7 +599,7 @@ struct PrimaryButton: View {
                 if busy { ProgressView().tint(.white) } else { Text(text).font(.nt(size: 15, weight: .semibold)) }
             }
             .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: 50)
-            .background(Capsule().fill(enabled && !busy ? Color.indigo : Color.indigo.opacity(0.4)))
+            .background(Capsule().fill(enabled && !busy ? Color.primaryFill : Color.primaryFill.opacity(0.4)))
         }.buttonStyle(.plain).disabled(!enabled || busy)
     }
 }
@@ -591,7 +612,7 @@ struct SecondaryButton: View {
     init(_ text: String, enabled: Bool = true, onClick: @escaping () -> Void) { self.text = text; self.enabled = enabled; self.onClick = onClick }
     var body: some View {
         Button(action: onClick) {
-            Text(text).font(.nt(size: 15, weight: .semibold)).foregroundColor(enabled ? .indigo : .muted)
+            Text(text).font(.nt(size: 15, weight: .semibold)).foregroundColor(enabled ? .brandText : .muted)
                 .frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(Color.lavenderChip))
         }.buttonStyle(.plain).disabled(!enabled)
     }
@@ -612,7 +633,7 @@ struct Note: View {
 struct Heading: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.head(17)).foregroundColor(.indigo) }
+    var body: some View { Text(text).font(.head(17)).foregroundColor(.brandText) }
 }
 
 struct KeyValue: View {
@@ -646,7 +667,7 @@ struct SwitchRow: View {
                 if let s = sub { Text(s).font(.nt(size: 12)).foregroundColor(.muted) }
             }
             Spacer()
-            Toggle("", isOn: Binding(get: { checked }, set: onChange)).labelsHidden().tint(.indigo).disabled(!enabled)
+            Toggle("", isOn: Binding(get: { checked }, set: onChange)).labelsHidden().tint(.brandText).disabled(!enabled)
         }
     }
 }

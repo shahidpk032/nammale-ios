@@ -119,7 +119,7 @@ struct MemberCardScreen: View {
                                     Image(systemName: "phone.fill").font(.system(size: 11, weight: .bold))
                                     Text("Call").font(.nt(size: 12, weight: .bold))
                                 }
-                                .foregroundColor(.indigo)
+                                .foregroundColor(.brandText)
                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                 .background(Capsule().fill(Color.white))
                             }.buttonStyle(.plain)
@@ -162,7 +162,7 @@ struct AdminDuplicatesScreen: View {
                 NtCard {
                     Text(p.title).font(.nt(size: 16, weight: .bold))
                     Text("By " + p.posterName).font(.nt(size: 12)).foregroundColor(.muted)
-                    Text("Looks like an existing post. Tap to compare ›").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    Text("Looks like an existing post. Tap to compare ›").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                         .onTapGesture { nav.go("post/" + p.aiDuplicateOf) }
                     HStack(spacing: 10) {
                         PrimaryButton("Approve") { launch { try? await Graph.admin.approvePost(p); await reload() } }

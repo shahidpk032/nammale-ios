@@ -11,7 +11,7 @@ import FirebaseFirestore
 //    existing Home header text after 3+ days away (one per return). Smart search in the existing search field.
 // Every Gemini call goes through AI.call (aiUsage caps + 30-day aiCache); on a cap or a failure the content stays as is.
 
-private let bodyColor = Color(argb: 0xFF3A3350)
+private let bodyColor = Color.bodyInk
 
 enum V260Lang {
     /// Main script of a text: Malayalam, Arabic or English (Latin / anything else).
@@ -75,7 +75,7 @@ struct PostBody260: View {
         if !text.isBlank { LinkText(text: text) }   // 2.3.1 #66 live links
         if cleaned != nil && !p.description.isBlank {
             Button(original ? "Cleaned text" : "Original") { original.toggle() }
-                .font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).buttonStyle(.plain)
+                .font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).buttonStyle(.plain)
         }
         TranslateLink(key: p.id, text: [p.title, text].filter { !$0.isBlank }.joined(separator: "\n"))
     }
@@ -104,7 +104,7 @@ struct TranslateLink: View {
                     if let r = r { translated = r; showing = true } else { failed = true }
                 }
             }
-            .font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).buttonStyle(.plain)
+            .font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).buttonStyle(.plain)
             .onChange(of: text) { _ in translated = nil; showing = false; failed = false }
         }
     }
@@ -148,7 +148,7 @@ struct JobMatchLine: View {
     var body: some View {
         if !skills.isEmpty {
             Text("Matches your skills: " + skills.joined(separator: ", "))
-                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo).padding(.leading, 4)
+                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText).padding(.leading, 4)
         }
     }
 }

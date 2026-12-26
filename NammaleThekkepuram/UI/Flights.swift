@@ -92,7 +92,7 @@ struct FlightsScreen: View {
                 Pill(text: depart.map { "Depart \(rangeText($0))" } ?? "Departure dates", filled: false, expand: true) { picking = "depart" }
                 if isReturn { Pill(text: ret.map { "Return \(rangeText($0))" } ?? "Return dates", filled: false, expand: true) { picking = "return" } }
             }
-            if searching { ProgressView().tint(.violet).frame(maxWidth: .infinity) }
+            if searching { ProgressView().tint(.accentText).frame(maxWidth: .infinity) }
             if let e = searchError { Note(e) }
             if let list = vm.routes {
                 ForEach(list) { r in
@@ -111,7 +111,7 @@ struct FlightsScreen: View {
                 }
                 if !list.contains(where: { $0.available }) { Note("Fares appear here once they have been fetched. You can still tap Book to search.") }
             } else {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             }
             Note("Prices are indicative and may change")
         }
@@ -144,23 +144,23 @@ private struct FlightCard: View {
                     Text("\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to)) (\(r.to))").font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     if let rf = range {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Text("\(rf.currency) \(Int(rf.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.indigo)
+                            Text("\(rf.currency) \(Int(rf.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.brandText)
                             Text(isReturn ? " return" : " one-way").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         let back = isReturn && !FlightsRepo.fmtDay(rf.returnAt).isBlank ? "back \(FlightsRepo.fmtDay(rf.returnAt))" : ""
                         Text([Airlines.name(rf.airline), FlightsRepo.stops(rf.transfers), FlightsRepo.fmtDay(rf.departAt), back]
                                 .filter { !$0.isBlank }.joined(separator: " · "))
-                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.violet)
+                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText)
                     } else if searched {
                         Text("No fare found for these dates").font(.nt(size: 14)).foregroundColor(.muted)
                     } else if let f = r.best {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Text("\(r.currency) \(Int(f.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.indigo)
+                            Text("\(r.currency) \(Int(f.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.brandText)
                             Text(" one-way").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Text([Airlines.name(f.airline), FlightsRepo.stops(f.transfers), FlightsRepo.fmtDay(f.departAt)]
                                 .filter { !$0.isBlank }.joined(separator: " · "))
-                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.violet)
+                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText)
                         if r.updatedAt > 0 { Text("Updated \(timeAgo(r.updatedAt))").font(.nt(size: 12)).foregroundColor(.muted) }
                     } else {
                         Text("Fare not available yet").font(.nt(size: 14)).foregroundColor(.muted)
@@ -197,7 +197,7 @@ private struct FlightAlertSheet: View {
                             Toggle("", isOn: Binding(get: { a.on }, set: { on in
                                 var c = a; c.on = on
                                 launch { try? await Graph.flights.saveAlert(c, currentPrice: r.best?.price) }
-                            })).labelsHidden().tint(.indigo)
+                            })).labelsHidden().tint(.brandText)
                             Button("Delete") { launch { try? await Graph.flights.deleteAlert(a.id) } }.foregroundColor(.urgentRed)
                         }
                     }
@@ -245,8 +245,8 @@ private struct RangePickerSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Heading(title)
-                DatePicker("From", selection: $a, in: today...last, displayedComponents: .date).tint(.indigo)
-                DatePicker("To", selection: $b, in: a...min(last, Calendar.current.date(byAdding: .day, value: 30, to: a)!), displayedComponents: .date).tint(.indigo)
+                DatePicker("From", selection: $a, in: today...last, displayedComponents: .date).tint(.brandText)
+                DatePicker("To", selection: $b, in: a...min(last, Calendar.current.date(byAdding: .day, value: 30, to: a)!), displayedComponents: .date).tint(.brandText)
                 PrimaryButton("OK") {
                     func noon(_ d: Date) -> Int64 {
                         Int64((Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: d) ?? d).timeIntervalSince1970 * 1000)

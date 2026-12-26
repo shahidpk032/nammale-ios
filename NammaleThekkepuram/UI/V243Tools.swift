@@ -103,7 +103,7 @@ private struct BigValue: View {
     var body: some View {
         NtCard {
             VStack(spacing: 2) {
-                Text(value).font(.nt(size: 40, weight: .bold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.5)
+                Text(value).font(.nt(size: 40, weight: .bold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.5)
                 Text(label).font(.nt(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
             }.frame(maxWidth: .infinity)
         }
@@ -124,7 +124,7 @@ struct ToolsScreen: View {
                         NtCard(onClick: { nav.go(.tool(t.id)) }) {
                             VStack(spacing: 2) {
                                 ToolCircle(emoji: t.emoji, tint: tint)
-                                Text(t.title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(.top, 6)
+                                Text(t.title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, 6)
                                 Text(t.sub).font(.nt(size: 12)).foregroundColor(.muted)
                             }.frame(maxWidth: .infinity)
                         }
@@ -178,7 +178,7 @@ private struct LevelTool: View {
                         p.move(to: CGPoint(x: cx, y: cy - rr)); p.addLine(to: CGPoint(x: cx, y: cy + rr))
                         ctx.stroke(p, with: .color(.line), lineWidth: 1)
                         let bx = CGFloat(max(-1, min(1, -ax / 20))) * (rr - 14), by = CGFloat(max(-1, min(1, ay / 20))) * (rr - 14)
-                        ctx.fill(Path(ellipseIn: CGRect(x: cx + bx - 12, y: cy + by - 12, width: 24, height: 24)), with: .color(level ? .onlineGreen : .violet))
+                        ctx.fill(Path(ellipseIn: CGRect(x: cx + bx - 12, y: cy + by - 12, width: 24, height: 24)), with: .color(level ? .onlineGreen : .accentText))
                     }.frame(height: 260)
                 }
                 BigValue(value: level ? "Level ✓" : Tools.f(abs(ax), 1) + "° · " + Tools.f(abs(ay), 1) + "°", label: "Left-right · front-back tilt")
@@ -194,7 +194,7 @@ private struct LevelTool: View {
                         p.move(to: CGPoint(x: w / 2 + 20, y: cy - 14)); p.addLine(to: CGPoint(x: w / 2 + 20, y: cy + 14))
                         ctx.stroke(p, with: .color(.line), lineWidth: 2)
                         let bx = w / 2 + CGFloat(max(-1, min(1, off / 15))) * (w / 2 - 16)
-                        ctx.fill(Path(ellipseIn: CGRect(x: bx - 11, y: cy - 11, width: 22, height: 22)), with: .color(level ? .onlineGreen : .violet))
+                        ctx.fill(Path(ellipseIn: CGRect(x: bx - 11, y: cy - 11, width: 22, height: 22)), with: .color(level ? .onlineGreen : .accentText))
                     }.frame(height: 90)
                 }
                 BigValue(value: level ? "Level ✓" : Tools.f(abs(off), 1) + "°", label: "Hold the iPhone's long edge on the surface")
@@ -239,7 +239,7 @@ private struct CompassTool: View {
                         var p = Path()
                         p.move(to: CGPoint(x: cx + (rr - l) * CGFloat(sin(a)), y: cy - (rr - l) * CGFloat(cos(a))))
                         p.addLine(to: CGPoint(x: cx + rr * CGFloat(sin(a)), y: cy - rr * CGFloat(cos(a))))
-                        ctx.stroke(p, with: .color(i == 0 ? .urgentRed : .indigo), lineWidth: i % 18 == 0 ? 3 : 1.5)
+                        ctx.stroke(p, with: .color(i == 0 ? .urgentRed : .brandText), lineWidth: i % 18 == 0 ? 3 : 1.5)
                     }
                     if qibla {
                         let a = Tools.rad(target + rot)
@@ -433,7 +433,7 @@ private struct MagnifierTool: View {
                 NtCard {
                     CameraPreview(session: cam.session).frame(height: 380).clipShape(RoundedRectangle(cornerRadius: 14))
                 }
-                Text("Zoom").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                Text("Zoom").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                 Slider(value: $zoom, in: 0...1).tint(Color.violet).onChange(of: zoom) { cam.zoom($0) }
                 SecondaryButton(light ? "Light off" : "Light on") { light.toggle(); cam.light(light) }
             }

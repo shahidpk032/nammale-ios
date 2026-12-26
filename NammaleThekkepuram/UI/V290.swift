@@ -23,7 +23,7 @@ struct SulaimaniHalwaOverlay: View {
                 VStack(spacing: 6) {
                     Text("☕  🍬").font(.nt(size: 24))
                     Text("Kozhikode to UAE — Nammale Thekkepuram!")
-                        .font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                        .font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                         .multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity)
             }.padding(.horizontal, 24)
@@ -73,7 +73,7 @@ struct HeritageMemoryCard: View {
         NtCard {
             HStack(spacing: 6) {
                 TagChip("Heritage", bg: Color(argb: 0xFFFDD95E).opacity(0.45))
-                Text("Old Kuttichira & Thekkepuram").font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo)
+                Text("Old Kuttichira & Thekkepuram").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText)
             }
             Text(SurprisesLogic290.heritageFact(for: query, seed: seed))
                 .font(.nt(size: 13)).foregroundColor(.ink)
@@ -87,7 +87,7 @@ struct AdaptiveTipCard: View {
     var body: some View {
         NtCard {
             TagChip(tip.tag, bg: .lavenderChip)
-            Text(tip.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+            Text(tip.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
             Text(tip.body).font(.nt(size: 13)).foregroundColor(.ink)
         }
     }
@@ -108,7 +108,7 @@ struct Where2LiveEntryCard: View {
                         .foregroundColor(Color(argb: 0xFF20025A))
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Where to Live UAE").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                    Text("Where to Live UAE").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                     Text("Find affordable UAE areas by salary & rent").font(.nt(size: 12)).foregroundColor(.muted).lineLimit(2)
                 }
                 Spacer()
@@ -129,17 +129,17 @@ struct Where2LiveScreen: View {
                 Button(action: {
                     if let w = webRef, w.canGoBack { w.goBack() } else { nav.back() }
                 }) {
-                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.indigo).frame(width: 48, height: 48)
+                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.brandText).frame(width: 48, height: 48)
                 }.accessibilityLabel("Back")
-                Text("Where to Live UAE").font(.nt(size: 19, weight: .bold)).foregroundColor(.indigo).lineLimit(1)
+                Text("Where to Live UAE").font(.nt(size: 19, weight: .bold)).foregroundColor(.brandText).lineLimit(1)
                 Spacer()
             }
             .padding(.horizontal, 8)
-            .background(Color(argb: 0xFFF7F4FC))
-            if loading { ProgressView().progressViewStyle(.linear).tint(.indigo) }
+            .background(Color.lavender)
+            if loading { ProgressView().progressViewStyle(.linear).tint(.brandText) }
             Where2LiveWebView(loading: $loading, webRef: $webRef)
         }
-        .background(Color.white)
+        .background(Color.pageBg)
         .fab(Route?.none)
     }
 }
@@ -190,7 +190,7 @@ struct MemberPickRecommendRow: View {
         HStack(spacing: 8) {
             Text(count == 1 ? "Recommended by 1 member" : (count > 1 ? "Recommended by \(count) members" : "Be the first to recommend"))
                 .font(.nt(size: 12, weight: .semibold))
-                .foregroundColor(.indigo)
+                .foregroundColor(.brandText)
                 .lineLimit(1)
             Spacer(minLength: 4)
             Button(action: {
@@ -201,7 +201,7 @@ struct MemberPickRecommendRow: View {
             }) {
                 Text(mine ? "Recommended" : "Recommend")
                     .font(.nt(size: 12, weight: .semibold))
-                    .foregroundColor(mine ? .white : .indigo)
+                    .foregroundColor(mine ? .white : .brandText)
                     .lineLimit(1)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
@@ -232,7 +232,7 @@ struct JanazahDetailsBlock: View {
     var body: some View {
         if p.cat == .demise && (hasDetails || canEdit) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Janazah Prayer").font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo)
+                Text("Janazah Prayer").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText)
                 if !time.isBlank { Text("Time: \(time)").font(.nt(size: 13, weight: .medium)).foregroundColor(.ink) }
                 if !masjid.isBlank { Text("Masjid: \(masjid)").font(.nt(size: 13)).foregroundColor(.ink) }
                 if !loc.isBlank {

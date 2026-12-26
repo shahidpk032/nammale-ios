@@ -76,8 +76,10 @@ enum EventSafeguards302 {
 
     static func couponUnlockMs(_ p: Post) -> Int64? {
         guard let (y, mo, d) = parseYmd(p.xs("eventDate")) else { return nil }
-        let rawTime = [p.xs("eventTime"), p.xs("startTime"), p.xs("time")]
-            .first(where: { !$0.trimmed.isEmpty })?.trimmed ?? ""
+        // 3.0.2: the poster's / admin's optional Food coupon unlock time wins; otherwise the event start time
+        let custom = p.xs("couponUnlockTime").trimmed
+        let rawTime = !custom.isEmpty ? custom : ([p.xs("eventTime"), p.xs("startTime"), p.xs("time")]
+            .first(where: { !$0.trimmed.isEmpty })?.trimmed ?? "")
         var hour = 0
         var minute = 0
         if let ampm = try? NSRegularExpression(pattern: #"(\d{1,2})(?::(\d{2}))?\s*([aApP][mM])"#),

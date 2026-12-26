@@ -99,7 +99,7 @@ struct AdminTopMemberScreen: View {
                 if let p = pending, p.status == "pending" {
                     NtCard {
                         Text("Week from " + p.weekId).font(.nt(size: 12)).foregroundColor(.muted)
-                        Text(p.name).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+                        Text(p.name).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
                         if !p.stats.isEmpty { Text(p.stats).font(.nt(size: 12)).foregroundColor(.muted) }
                     }
                     if p.candidates.count > 1 {
@@ -135,7 +135,7 @@ struct AdminTopMemberScreen: View {
                 if let l = live {
                     Heading("Live now")
                     NtCard {
-                        Text(l.name).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                        Text(l.name).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         Text(l.reason).font(.nt(size: 13))
                     }
                 }

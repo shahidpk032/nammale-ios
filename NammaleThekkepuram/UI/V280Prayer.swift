@@ -53,7 +53,7 @@ struct V280NearbyMasjids: View {
         NtCard {
             Heading("Nearby masjids")
             if loading {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(8)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(8)
             } else if items.isEmpty {
                 Text("No masjids found nearby right now.").font(.nt(size: 14)).foregroundColor(.muted)
             } else {

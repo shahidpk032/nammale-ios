@@ -228,7 +228,7 @@ struct UaeGuideScreen: View {
                 let on = done.contains(g.id)
                 NtCard {
                     Heading((on ? "✓ " : "") + g.en)
-                    Text(g.ml).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                    Text(g.ml).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                     Text(g.textMl).font(.nt(size: 13)).foregroundColor(.ink)
                     Note(g.textEn)
                     HStack(spacing: 10) {

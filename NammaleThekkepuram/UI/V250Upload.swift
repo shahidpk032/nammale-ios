@@ -132,7 +132,7 @@ struct PodcastUploadScreen: View {
                     Spacer(minLength: 0)
                     if file != nil && !recorder.recording { TagChip("Ready") }
                 }
-                if busy { ProgressView(value: progress).tint(.indigo) }
+                if busy { ProgressView(value: progress).tint(.brandText) }
                 if source == "Record on phone" {
                     Pill(text: recorder.recording ? "Stop recording" : "Start recording", icon: recorder.recording ? "stop.fill" : "mic.fill",
                          filled: recorder.recording, expand: true) {
@@ -202,7 +202,7 @@ enum RamadanMode {
 private func ramadanBox(_ t: String, _ v: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
         Text(t).font(.nt(size: 12)).foregroundColor(.muted)
-        Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+        Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
     }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
 }
 
@@ -226,7 +226,7 @@ struct RamadanHomeCard: View {
                 HStack { Heading("Ramadan Mubarak"); Spacer(); TagChip("Day \(day)") }
                 HStack(alignment: .lastTextBaseline, spacing: 0) {
                     Text(iftarNext ? "Iftar in " : "Sehri ends in ").font(.nt(size: 13)).foregroundColor(.muted)
-                    Text(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left)m").font(.nt(size: 24, weight: .bold)).foregroundColor(.indigo)
+                    Text(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left)m").font(.nt(size: 24, weight: .bold)).foregroundColor(.brandText)
                 }
                 HStack(spacing: 10) { ramadanBox("Sehri ends", Prayer.hm(t.fajr)); ramadanBox("Iftar", Prayer.hm(t.maghrib)) }
                 Text("Juz \(DuaStore.localJuz(RamadanMode.year()).count) of 30 read · today's dua ›").font(.nt(size: 12)).foregroundColor(.muted)
@@ -265,7 +265,7 @@ struct RamadanScreen: View {
                             ForEach(1...6, id: \.self) { col in
                                 let j = row * 6 + col
                                 let on = done.contains(j)
-                                Text("\(j)").font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .indigo)
+                                Text("\(j)").font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .brandText)
                                     .frame(width: 42, height: 42)
                                     .background(Circle().fill(on ? Color.indigo : Color.lavenderChip))
                                     .overlay(Circle().stroke(Color.violet, lineWidth: j == day ? 2 : 0))

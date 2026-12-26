@@ -164,9 +164,9 @@ private struct AdminPostCard<Actions: View>: View {
                 if p.status == "pending" && HomeImportant.requestedImportant(p) { TagChip("Requested Important", bg: Color(argb: 0xFFE58A86), fg: .white) }
             }
             Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
-            if !p.description.isBlank { Text(p.description.take(240)).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            if !p.description.isBlank { Text(p.description.take(240)).font(.nt(size: 14)).foregroundColor(Color.bodyInk) }
             let facts = postFacts(p)
-            if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.violet) }
+            if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.accentText) }
             Text("By \(p.posterName) · \(fmtDateTime(p.createdAt))").font(.nt(size: 12)).foregroundColor(.muted)
             if !p.aiDuplicateOf.isBlank { Note("AI: looks like a duplicate of an earlier post by the same member.") }
             if p.aiSpamScore >= 0.6 { Note("AI: spam score \(fmt2(p.aiSpamScore)) (1 = spam).") }
@@ -288,7 +288,7 @@ struct AdminBulkScreen: View {
                 let remaining = q.recipients.filter { !q.sentTo.contains($0.str("uid")) }
                 NtCard {
                     Heading("Sending: \(q.sentTo.count) of \(q.recipients.count)")
-                    ProgressView(value: q.recipients.isEmpty ? 0 : Double(q.sentTo.count) / Double(q.recipients.count)).tint(.indigo)
+                    ProgressView(value: q.recipients.isEmpty ? 0 : Double(q.sentTo.count) / Double(q.recipients.count)).tint(.brandText)
                     Text(q.text).font(.nt(size: 14)).foregroundColor(.muted)
                     if let next = remaining.first {
                         Text("Next: \(next.str("name"))").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
@@ -298,7 +298,7 @@ struct AdminBulkScreen: View {
                         SecondaryButton("Skip this member") { mark(q, next.str("uid")) }
                         Button("Stop and start a new message") { queue = nil }.font(.nt(size: 13)).foregroundColor(.muted).padding(6)
                     } else {
-                        Text("All done.").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        Text("All done.").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                         SecondaryButton("New message") { queue = nil }
                     }
                 }
@@ -328,7 +328,7 @@ struct AdminBulkScreen: View {
                 }
                 Note("This is a free assisted sender, not the paid WhatsApp Business API: you send each message yourself with one tap.")
             } else {
-                ProgressView().tint(.violet)
+                ProgressView().tint(.accentText)
             }
         }
         .task {
@@ -510,7 +510,7 @@ struct AdminMembersScreen: View {
                     }
                 }
             } else {
-                ProgressView().tint(.violet)
+                ProgressView().tint(.accentText)
             }
         }
         .task { await reload() }

@@ -80,7 +80,7 @@ private struct CommitteeNotes300: View {
         Screen("Committee", onBack: { nav.back() }, subtitle: "Private, between admins") {
             if writing { form } else { PrimaryButton("New note to admins") { writing = true } }
             Note("Only admins can open this page. To tell all members, use Announce on Home.")
-            if !notes.loaded { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
+            if !notes.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
             else if notes.items.isEmpty { Empty("No notes yet.") }
             else { ForEach(notes.items) { n in card(n) } }
             if !before.isEmpty {

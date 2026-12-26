@@ -36,7 +36,7 @@ struct CarpoolScreen: View {
                              onWhatsApp: { Outbound.whatsApp(p.contactPhone, Outbound.introFor(p)) })
                 }
             } else {
-                ProgressView().tint(.violet)
+                ProgressView().tint(.accentText)
             }
             Note("For safety, meet in public places and share your trip with family. Pick-up & drop for school children is under School.")
         }

@@ -116,6 +116,15 @@ enum AppLinks {
             if !email.isBlank { Graph.local.pendingInviteEmail = email }
             if !by.isBlank { Graph.local.pendingInviteBy = by }
             if !refUid.isBlank { Graph.local.pendingInviteByUid = refUid }
+        case let .coupon(code):
+            // 3.0.2: open the event and offer to claim the shared food coupon
+            Task { @MainActor in
+                if let sc = await SharedCoupons302.shared.load(code) {
+                    SharedCoupons302.shared.pendingCode = code
+                    Graph.local.pendingPostId = sc.postId
+                    if Session.shared.state.gate == .approved { NavBus.shared.go("post/\(sc.postId)") }
+                } else { Toast.show("This food coupon code was not found.") }
+            }
         case .none:
             break
         }

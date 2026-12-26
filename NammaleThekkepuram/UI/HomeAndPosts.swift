@@ -239,7 +239,7 @@ private struct CategoryList: View {
                             Pill(text: "Paste a WhatsApp message", filled: false, expand: true) { nav.go(.paste) }   // 3.0.0
                         }
                         if cat == .demise {
-                            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 18)).foregroundColor(.indigo)
+                            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 18)).foregroundColor(.brandText)
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
@@ -277,11 +277,11 @@ private struct CategoryList: View {
                         }
                         if visibleCount < list.count {
                             Button("Load more") { visibleCount = min(visibleCount + V301.pageSize, list.count) }
-                                .font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                                .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                                 .frame(maxWidth: .infinity).padding(.vertical, 8)
                         }
                     } else {
-                        ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                        ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
                     }
                 }
             }
@@ -332,7 +332,7 @@ struct PostDetailScreen: View {
     var body: some View {
         Screen("Back to posts", onBack: { nav.back() }) {
             if !live.loaded {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             } else if let p = live.value {
                 detail(p)
             } else {
@@ -370,14 +370,14 @@ struct PostDetailScreen: View {
             }
             if let s = statusLabel(p), mine || session.state.isAdmin { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
             if p.pinned || p.resolved { HStack(spacing: 6) { PostTopChips(p: p) } }
-            if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.indigo).modifier(NoAdsWhileShown()) }   // 2.7.0 #111
+            if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.brandText).modifier(NoAdsWhileShown()) }   // 2.7.0 #111
             Text(p.title).font(.nt(size: 21, weight: .bold)).foregroundColor(.ink)
             if CarLogic.isCar(p) { CarPhotos300(p: p) } else { PostPhoto(p: p) }   // 3.0.0
             SuggestedCategoryLabel(p: p)   // 2.6.0 #102 (nothing when missing or the same)
             PostBody260(p: p)   // 2.3.1 #66 links; 2.6.0 cleaned_text + "Original", translate link
             SkillChips(p: p) { s in nav.go(.catSearch("jobs", s)) }   // 2.6.0 #102 extracted_skills
             PostAiLines(p: p, mine: mine, isAdmin: session.state.isAdmin)   // 2.7.0 #111 quiet AI lines + #104 soft warning (nothing when missing)
-            if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.nt(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.nt(size: 15)).foregroundColor(Color.bodyInk) }
             DetailFacts(p: p)
             // 2.0.7: auto news links to the full story (same style as the Govt page's "Official link")
             if !p.xs("link").isBlank {
@@ -521,7 +521,7 @@ struct PostAdminSection300: View {
                         Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: 13, weight: .semibold)).foregroundColor(.headingInk)
                         Text(isAdmin ? "Admin tools" : "Your post").font(.head(14.5)).foregroundColor(.headingInk)
                         Spacer()
-                        Text(expanded ? "Hide ▴" : "Show ▾").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.violet)
+                        Text(expanded ? "Hide ▴" : "Show ▾").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.accentText)
                     }
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain)
@@ -546,9 +546,7 @@ struct PostAdminSection300: View {
                             launch { try? await Graph.engage.pin(p, on) }
                         }
                         if p.cat == .events {
-                            SwitchRow(label: "Pin to Upcoming Events on Home", checked: p.pinnedHomeEvent, sub: "Featured in the 2-card Home strip") { on in
-                                launch { try? await Graph.engage.pinHomeEvent(p, on) }
-                            }
+                            // 3.0.2: "Pin to Upcoming Events on Home" toggle removed; Home shows all open upcoming events automatically
                             SwitchRow(label: "Auto attendance by location", checked: autoOn,
                                       sub: "Members who stay at the venue for 15 minutes are marked attending" + (p.lat == nil ? ". Add a map location to this event first." : "")) { v in
                                 autoOn = v
@@ -698,9 +696,9 @@ struct HomeBadgesPill: View {
         Button { open = true } label: {
             HStack(spacing: 0) {
                 NtIcon("medal", 18)
-                Text(" \(count) Badges").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.8)
+                Text(" \(count) Badges").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.white))
+            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.cardBg))
         }.buttonStyle(.plain)
         .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (FirstMember.isFirst(uid) ? 1 : 0) } }
         .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }

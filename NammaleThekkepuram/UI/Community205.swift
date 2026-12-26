@@ -12,7 +12,7 @@ private struct DateTimeRow: View {
             set: { at = Int64($0.timeIntervalSince1970 * 1000) }), displayedComponents: [.date, .hourAndMinute])
             // 2.3.0 #51: start with the shown default (today at defaultHour) so Create is enabled at once
             .onAppear { if at == 0 { at = Int64((Calendar.current.date(bySettingHour: defaultHour, minute: 0, second: 0, of: Date()) ?? Date()).timeIntervalSince1970 * 1000) } }
-            .font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+            .font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
     }
 }
 
@@ -40,7 +40,7 @@ struct VolunteerScreen: View {
                     .font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
             }
             if session.state.isAdmin { PrimaryButton("Post a volunteer need") { creating = true } }
-            if !needs.loaded { ProgressView().tint(.violet) }
+            if !needs.loaded { ProgressView().tint(.accentText) }
             else if needs.items.isEmpty { Empty("No volunteer needs right now.") }
             else { ForEach(needs.items) { n in VolunteerCard(n: n, admin: session.state.isAdmin, onList: { openList = n }, onPush: { pushTarget = PushTarget289(kind: "volunteer", id: n.id, title: n.title, count: n.count) }) } }
         }
@@ -74,9 +74,9 @@ private struct VolunteerCard: View {
                 Text(n.slots > 0 ? "\(n.count) of \(n.slots)" : "\(n.count) joined").font(.nt(size: 12)).foregroundColor(.muted)
             }
             Text(n.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
-            if n.startAt > 0 { Text("\(whenText(n.startAt))").font(.nt(size: 13, weight: .medium)).foregroundColor(.violet) }
+            if n.startAt > 0 { Text("\(whenText(n.startAt))").font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText) }
             if !n.place.isBlank { Text("\(n.place)").font(.nt(size: 13)).foregroundColor(.muted).onTapGesture { Outbound.openAddress(n.place) } }   // 2.3.2 #78
-            if !n.notes.isBlank { Text(n.notes).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            if !n.notes.isBlank { Text(n.notes).font(.nt(size: 14)).foregroundColor(Color.bodyInk) }
             Divider().background(Color.line)
             if mine.value == true {
                 Pill(text: "Withdraw", filled: false, expand: true) { launch { try? await Graph.volunteer.withdraw(n) } }
@@ -221,7 +221,7 @@ struct GovtScreen: View {
                 }
             }
             ForEach(mine.items) { g in GovCard(g: g) { TagChip("Waiting for approval", bg: Color(argb: 0xFFFDD95E).opacity(0.5)) } }
-            if !items.loaded { ProgressView().tint(.violet) }
+            if !items.loaded { ProgressView().tint(.accentText) }
             else if items.items.isEmpty { Empty("No announcements yet.") }
             else { ForEach(items.items) { g in GovCard(g: g) { EmptyView() } } }
         }
@@ -314,7 +314,7 @@ struct WalkersScreen: View {
                 if !steps.healthAvailable && !steps.motionAvailable { Note("This phone has no step counter.") }
                 else if !steps.granted {
                     NtCard {
-                        Text("Count your steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                        Text("Count your steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                         Text("Walkers reads your step count from Apple Health (your iPhone's pedometer). Steps only. No location is used.")
                             .font(.nt(size: 13)).foregroundColor(.muted)
                         PrimaryButton("Allow step count") { launch { await steps.requestAccess(); days = Graph.local205.stepDays() } }
@@ -363,11 +363,11 @@ struct WalkersScreen: View {
                     let r = rows.items[i]
                     NtCard {
                         HStack {
-                            Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .indigo)
+                            Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .brandText)
                                 .frame(width: 30, height: 30).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
                             Text(r.name).font(.nt(size: 15, weight: .semibold)).padding(.leading, 10)
                             Spacer()
-                            Text("\(n(r.weekTotal)) steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+                            Text("\(n(r.weekTotal)) steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                         }
                     }
                 }
@@ -457,7 +457,7 @@ struct SavedScreen: View {
                     PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
                              onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
                 }
-            } else { ProgressView().tint(.violet) }
+            } else { ProgressView().tint(.accentText) }
         }
         .task(id: st.saved) { posts = await Graph.engage.posts(st.saved) }
     }

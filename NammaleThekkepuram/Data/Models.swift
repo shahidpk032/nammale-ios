@@ -361,7 +361,7 @@ struct Post: Identifiable {
         "pickCategory", "flightNumber", "airline", "travelRoute", "adminExpiry", "janazahTime", "janazahMasjid", "janazahLocation", "janazahUpdatedAt",   // 2.9.4
         "pinnedHomeEvent", "pinnedHomeEventAt",   // 2.9.6
         "bloodGroup", "hospital", "unitsNeeded", "rent", "roomType", "filled", "role", "company", "skills",
-        "eventDate", "registrationLastDate", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
+        "eventDate", "registrationLastDate", "couponUnlockTime", "venue", "deceasedName", "masjid", "prayerTime", "mapPin", "familyContact",
         "shop", "offer", "validity", "ladiesCategory",
         "grade", "school", "curriculum", "subject", "condition", "mode", "size",
         "madrasaName", "ages", "timings",   // 2.8.0 Home Tuition / Madrasa

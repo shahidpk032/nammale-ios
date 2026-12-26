@@ -29,6 +29,10 @@ struct EventDetails296Card: View {
     @StateObject private var mineDoc: LiveDoc<Registration>
     @StateObject private var countObs: LiveList<RsvpRow>
     @State private var showRegSheet = false
+    @ObservedObject private var sharedCoupons302 = SharedCoupons302.shared
+    @State private var shareTarget302: SharedCoupon302? = nil
+    @State private var showClaim302 = false
+    @State private var claimCode302 = ""
 
     init(p: Post, isAdmin: Bool, onAttendees: @escaping () -> Void) {
         self.p = p
@@ -62,7 +66,7 @@ struct EventDetails296Card: View {
                     Text("COMMUNITY EVENT")
                         .font(.nt(size: 10, weight: .heavy))
                         .tracking(0.5)
-                        .foregroundColor(Color(argb: 0xFF20025A))
+                        .foregroundColor(.brandText)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(Capsule().fill(Color(argb: 0xFFFDD95E)))
@@ -128,9 +132,9 @@ struct EventDetails296Card: View {
                             Image(systemName: "person.2.fill").font(.system(size: 10.5))
                             Text("\(goingTotal) going").font(.nt(size: 11.5, weight: .bold))
                         }
-                        .foregroundColor(Color(argb: 0xFF20025A))
+                        .foregroundColor(.brandText)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(Color(argb: 0xFFEDE6FA)))
+                        .background(Capsule().fill(Color.lavenderChip))
                     }
 
                     Spacer(minLength: 0)
@@ -139,9 +143,9 @@ struct EventDetails296Card: View {
                 // Date & Venue info rows
                 if !dateStr.isEmpty {
                     HStack(spacing: 10) {
-                        Image(systemName: "calendar").font(.system(size: 15, weight: .semibold)).foregroundColor(Color(argb: 0xFF20025A))
+                        Image(systemName: "calendar").font(.system(size: 15, weight: .semibold)).foregroundColor(.brandText)
                             .frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFEDE6FA)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.lavenderChip))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(fmtDate).font(.nt(size: 14, weight: .bold)).foregroundColor(.ink)
                             Text("Community Event").font(.nt(size: 11.5)).foregroundColor(.muted)
@@ -152,9 +156,9 @@ struct EventDetails296Card: View {
 
                 if !venue.isEmpty {
                     HStack(spacing: 10) {
-                        Image(systemName: "mappin.and.ellipse").font(.system(size: 15, weight: .semibold)).foregroundColor(Color(argb: 0xFF20025A))
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: 15, weight: .semibold)).foregroundColor(.brandText)
                             .frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFEDE6FA)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.lavenderChip))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(venue).font(.nt(size: 14, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                             Text("Tap View Map for directions").font(.nt(size: 11.5)).foregroundColor(.muted)
@@ -169,7 +173,7 @@ struct EventDetails296Card: View {
                 if !closeDate302.isEmpty {
                     Text(regClosed302 ? "Registration closed" : "Registration closes on \(formatEventDate296(closeDate302))")
                         .font(.nt(size: 12.5, weight: .semibold))
-                        .foregroundColor(regClosed302 ? .urgentRed : .indigo)
+                        .foregroundColor(regClosed302 ? .urgentRed : .brandText)
                 }
 
                 if let r = mine, r.attending {
@@ -208,12 +212,27 @@ struct EventDetails296Card: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Text("Food Coupons (\(coupons.count))")
-                                        .font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
+                                        .font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
                                     Spacer()
                                     Text("Scratch at counter").font(.nt(size: 11, weight: .semibold)).foregroundColor(.muted)
                                 }
                                 ForEach(coupons) { c in
-                                    ScratchFoodCouponCard300(postId: p.id, coupon: c, allCoupons: coupons, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p))
+                                    // 3.0.2: a coupon shared away is no longer usable on the sender's phone
+                                    if let sharedOut = sharedCoupons302.sentFor(postId: p.id, couponId: c.id) {
+                                        if !sharedOut.claimed { SharedAwayCouponCard302(sc: sharedOut) { shareTarget302 = sharedOut } }
+                                        // claimed: permanently moved to the other member, no longer shown here
+                                    } else {
+                                        ScratchFoodCouponCard300(postId: p.id, coupon: c, allCoupons: coupons, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p),
+                                                                 onShare: c.redeemedAt > 0 ? nil : {
+                                                                     Task {
+                                                                         if let sc = await sharedCoupons302.share(postId: p.id, eventTitle: p.title, regName: r.name, regNumber: regBadge, coupon: c) { shareTarget302 = sc }
+                                                                         else { Toast.show("Could not share this coupon. Please try again.") }
+                                                                     }
+                                                                 })
+                                    }
+                                }
+                                ForEach(sharedCoupons302.received[p.id] ?? []) { rc in
+                                    ReceivedCouponCard302(sc: rc, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p))
                                 }
                             }
                             .padding(.top, 4)
@@ -253,9 +272,35 @@ struct EventDetails296Card: View {
                     }
                 }
 
+                // 3.0.2: food coupons other members shared with this member (also shown when this member is not registered)
+                if !(mine?.attending ?? false) && !(sharedCoupons302.received[p.id] ?? []).isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Food Coupons").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
+                        ForEach(sharedCoupons302.received[p.id] ?? []) { rc in
+                            ReceivedCouponCard302(sc: rc, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p))
+                        }
+                    }
+                }
+                if p.asksFood {
+                    Pill(text: "Claim Food Coupon", icon: "qrcode.viewfinder", filled: false, expand: true) { showClaim302 = true }
+                }
+
                 if OrganiserLogic.canManage(ownerUid: p.posterUid, myUid: Graph.uid ?? "", isAdmin: isAdmin) {
                     Pill(text: "Guest list", filled: false, expand: true, onClick: onAttendees)   // 3.0.0: the organiser too
                 }
+            }
+        }
+        .task(id: p.id) {
+            await sharedCoupons302.refresh(postId: p.id)
+            if let code = sharedCoupons302.pendingCode { sharedCoupons302.pendingCode = nil; claimCode302 = code; showClaim302 = true }
+        }
+        .onChange(of: sharedCoupons302.pendingCode) { code in
+            if let code = code { sharedCoupons302.pendingCode = nil; claimCode302 = code; showClaim302 = true }
+        }
+        .sheet(item: $shareTarget302) { sc in ShareCouponSheet302(sc: sc) }
+        .sheet(isPresented: $showClaim302) {
+            ClaimCouponSheet302(postId: p.id, myName: session.state.user?.fullName ?? "", initialCode: claimCode302) { sc in
+                Task { await sharedCoupons302.refresh(postId: sc.postId) }
             }
         }
         .task(id: mineDoc.value?.updatedAt ?? 0) {   // reminder on this phone, set as soon as the reply is known
@@ -283,6 +328,7 @@ private struct ScratchFoodCouponCard300: View {
     let allCoupons: [EventFoodCoupon]
     var locked: Bool = false
     var unlockLabel: String = ""
+    var onShare: (() -> Void)? = nil   // 3.0.2: share this coupon with another member
 
     @State private var localRedeemedAt: Int64 = 0
     @State private var scratchDistance: CGFloat = 0
@@ -333,6 +379,20 @@ private struct ScratchFoodCouponCard300: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(badgeBg))
             }
 
+            if let onShare = onShare, !done {
+                HStack {
+                    Spacer()
+                    Button(action: onShare) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold))
+                            Text("Share").font(.nt(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundColor(.brandText)
+                        .padding(.horizontal, 12).frame(minHeight: 32)
+                        .background(Capsule().fill(Color.lavenderChip))
+                    }.buttonStyle(.plain)
+                }
+            }
             if locked && !done {
                 HStack(spacing: 6) {
                     Text("🔒 Unlocks on \(unlockLabel.isBlank ? "event day" : unlockLabel)")
@@ -376,7 +436,7 @@ private struct ScratchFoodCouponCard300: View {
                         Text(progress > 0.05 ? "Keep scratching… \(Int(progress * 100))%" : "Scratch here at food counter")
                             .font(.nt(size: 12.5, weight: .bold))
                     }
-                    .foregroundColor(.indigo)
+                    .foregroundColor(.brandText)
                 }
                 .frame(height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -397,7 +457,7 @@ private struct ScratchFoodCouponCard300: View {
             }
         }
         .padding(11)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.cardBg))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 1))
     }
 }
@@ -470,11 +530,11 @@ private struct TwoTapRegisterSheet296: View {
                 Spacer()
                 HStack(spacing: 12) {
                     Button { syncAdults(adults - 1) } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(adults > 1 ? .indigo : .line)
+                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(adults > 1 ? .brandText : .line)
                     }.disabled(adults <= 1)
                     Text("\(adults)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
                     Button { syncAdults(adults + 1) } label: {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(adults < 10 ? .indigo : .line)
+                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(adults < 10 ? .brandText : .line)
                     }.disabled(adults >= 10)
                 }
             }
@@ -492,18 +552,18 @@ private struct TwoTapRegisterSheet296: View {
                 Spacer()
                 HStack(spacing: 12) {
                     Button { syncKids(kids.count - 1) } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count > 0 ? .indigo : .line)
+                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count > 0 ? .brandText : .line)
                     }.disabled(kids.isEmpty)
                     Text("\(kids.count)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
                     Button { syncKids(kids.count + 1) } label: {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count < 10 ? .indigo : .line)
+                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count < 10 ? .brandText : .line)
                     }.disabled(kids.count >= 10)
                 }
             }
             ForEach(0..<kids.count, id: \.self) { idx in
                 VStack(alignment: .leading, spacing: 8) {
                     Divider()
-                    Text("Kid \(idx + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(.indigo)
+                    Text("Kid \(idx + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
                     HStack(spacing: 8) {
                         ForEach(EventKidDetail.relations, id: \.self) { rel in
                             RectOptionCard(text: rel, on: kids[idx].relation == rel) { kids[idx].relation = rel }
@@ -594,7 +654,7 @@ private struct TwoTapRegisterSheet296: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Close") { dismiss() }.foregroundColor(.indigo)
+                    Button("Close") { dismiss() }.foregroundColor(.brandText)
                 }
             }
             .onAppear {
@@ -618,5 +678,41 @@ private struct TwoTapRegisterSheet296: View {
                 }
             }
         }
+    }
+}
+
+
+/// 3.0.2: a coupon this member shared away. It can no longer be scratched here. No take-back.
+private struct SharedAwayCouponCard302: View {
+    let sc: SharedCoupon302
+    let onShowQr: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(sc.label.isEmpty ? "Food coupon" : sc.label).font(.nt(size: 13.5, weight: .bold)).foregroundColor(.ink)
+                Spacer()
+                Text("FOOD COUPON").font(.nt(size: 11.5, weight: .bold)).foregroundColor(.accentText)
+                    .padding(.horizontal, 9).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 8).fill(Color.lavenderChip))
+            }
+            HStack(spacing: 8) {
+                Image(systemName: sc.redeemedAt > 0 ? "checkmark.seal.fill" : "square.and.arrow.up").foregroundColor(.muted)
+                Text(sc.redeemedAt > 0 ? "Used by \(sc.claimedByName.isEmpty ? "the other member" : sc.claimedByName)"
+                     : sc.claimed ? "Shared with \(sc.claimedByName.isEmpty ? "another member" : sc.claimedByName)"
+                     : "Shared · waiting to claim")
+                    .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
+                Spacer()
+                if !sc.claimed && sc.redeemedAt <= 0 {
+                    Button(action: onShowQr) {
+                        Text("Show QR").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
+                            .padding(.horizontal, 12).frame(minHeight: 32).background(Capsule().fill(Color.lavenderChip))
+                    }.buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.soft))
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.cardBg))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 1))
     }
 }

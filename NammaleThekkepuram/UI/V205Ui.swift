@@ -68,12 +68,12 @@ struct MembersPill: View {
     }
     var body: some View {
         HStack(spacing: 0) {
-            Text("\(f(members))").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+            Text("\(f(members))").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
             Rectangle().fill(Color.line).frame(width: 1, height: 14).padding(.horizontal, 8)
             Circle().fill(Color.onlineGreen).frame(width: 7, height: 7)
-            Text(" \(f(online.map { max($0, 1) }))").font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).lineLimit(1)
+            Text(" \(f(online.map { max($0, 1) }))").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
         }
-        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
+        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.cardBg))
         .onAppear { homeShown = true }
         .onDisappear { homeShown = false }
         .task(id: scenePhase) {
@@ -136,7 +136,7 @@ struct AchievementsSheet: View {
                 let l = l0.filter { $0 != .creator }
                 if l.isEmpty && !FirstMember.isFirst(uid) { Text("No achievements yet.").foregroundColor(.muted) }
                 ForEach(l, id: \.self) { AchievementRow(b: $0) }
-            } else { ProgressView().tint(.violet) }
+            } else { ProgressView().tint(.accentText) }
             Spacer()
             SecondaryButton("Close") { dismiss() }
         }
@@ -152,7 +152,7 @@ struct AchievementRow: View {
         HStack(spacing: 10) {
             Text(b.emoji).font(.nt(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
             VStack(alignment: .leading, spacing: 2) {
-                Text(b.label).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                Text(b.label).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                 Text(b.how).font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
@@ -187,14 +187,14 @@ struct PostFooterLine: View {
             if p.cat == .demise {
                 let mine = st.tick >= 0 && Graph.local205.ameened(p.id)
                 Button { st.ameen(p) } label: {
-                    Text("🤲 Ameen" + (p.ameen > 0 ? " · \(p.ameen)" : "")).font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo)
+                    Text("🤲 Ameen" + (p.ameen > 0 ? " · \(p.ameen)" : "")).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText)
                         .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(mine ? Color.lavenderChip : Color.clear))
                 }.buttonStyle(.plain).disabled(mine)
             }
             Spacer()
             let on = st.saved.contains(p.id)
             Button { st.toggleSave(p.id) } label: {
-                Text(on ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(on ? .indigo : .muted)
+                Text(on ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(on ? .brandText : .muted)
                     .padding(.horizontal, 8).padding(.vertical, 2)
             }.buttonStyle(.plain)
         }
@@ -207,7 +207,7 @@ struct NewSinceDivider: View {
     var body: some View {
         HStack(spacing: 0) {
             Rectangle().fill(Color.violet.opacity(0.4)).frame(height: 1)
-            Text("  New since your last visit  ").font(.nt(size: 12, weight: .semibold)).foregroundColor(.violet).fixedSize()
+            Text("  New since your last visit  ").font(.nt(size: 12, weight: .semibold)).foregroundColor(.accentText).fixedSize()
             Rectangle().fill(Color.violet.opacity(0.4)).frame(height: 1)
         }.padding(.vertical, 2)
     }
@@ -294,11 +294,7 @@ struct PostDetail205: View {
                     SwitchRow(label: "Pin to the top of \(Tabs.forCat(p.cat).label)", checked: p.pinned, sub: "One pinned post per tab") { on in
                         launch { try? await Graph.engage.pin(p, on) }
                     }
-                    if p.cat == .events {
-                        SwitchRow(label: "Pin to Upcoming Events on Home", checked: p.pinnedHomeEvent, sub: "Featured in the 2-card Home strip") { on in
-                            launch { try? await Graph.engage.pinHomeEvent(p, on) }
-                        }
-                    }
+                    // 3.0.2: "Pin to Upcoming Events on Home" toggle removed; Home shows all open upcoming events automatically
                     HStack {
                         Text(p.noExpiry ? "Show until: No expiry" : "Show until: \(fmtDateTime(p.expiresAt))")
                             .font(.nt(size: 13)).foregroundColor(.muted)
@@ -332,7 +328,7 @@ struct ShowUntilSheet: View {
     var body: some View {
         VStack(spacing: 12) {
             Heading("Show until")
-            DatePicker("", selection: $date, in: Date()..., displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().tint(.indigo)
+            DatePicker("", selection: $date, in: Date()..., displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().tint(.brandText)
             PrimaryButton("Show until this date") {
                 let end = Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: date) ?? date
                 onPick(Int64(end.timeIntervalSince1970 * 1000))
@@ -406,13 +402,13 @@ struct HouseRulesScreen: View {
                         Heading("Our house rules")
                         ForEach(text.rules.indices, id: \.self) { i in
                             HStack(alignment: .top, spacing: 10) {
-                                Text("\(i + 1)").font(.nt(size: 12, weight: .bold)).foregroundColor(.indigo)
+                                Text("\(i + 1)").font(.nt(size: 12, weight: .bold)).foregroundColor(.brandText)
                                     .frame(width: 26, height: 26).background(Circle().fill(Color.lavenderChip))
                                 Text(text.rules[i]).font(.nt(size: 14)).foregroundColor(.ink).padding(.top, 3)
                             }
                         }
                     }
-                    Text(text.closing).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                    Text(text.closing).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                     if let e = err { Text(e).font(.nt(size: 13)).foregroundColor(.urgentRed) }
                     if let onAgreed = onAgreed {
@@ -440,8 +436,8 @@ struct ProfileProgressRow: View {
     var body: some View {
         if let pct = me?.profilePercent, pct < 100 {
             NtCard(onClick: onOpen) {
-                Text("Your profile is \(pct)% done").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                ProgressView(value: Double(pct) / 100).tint(.indigo)
+                Text("Your profile is \(pct)% done").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
+                ProgressView(value: Double(pct) / 100).tint(.brandText)
                 Text("Tap to complete it").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
@@ -468,11 +464,11 @@ struct QuietHoursCard: View {
             if on {
                 HStack(spacing: 10) {
                     DatePicker("From \(hm(start))", selection: Binding(get: { dateFor(start) }, set: { start = minutes($0); Graph.local205.quietStart = start }),
-                               displayedComponents: .hourAndMinute).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+                               displayedComponents: .hourAndMinute).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
                 }
                 HStack(spacing: 10) {
                     DatePicker("To \(hm(end))", selection: Binding(get: { dateFor(end) }, set: { end = minutes($0); Graph.local205.quietEnd = end }),
-                               displayedComponents: .hourAndMinute).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo).tint(.indigo)
+                               displayedComponents: .hourAndMinute).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
                 }
             }
         }

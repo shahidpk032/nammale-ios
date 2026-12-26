@@ -34,8 +34,9 @@ struct NtIcon: View {
     var size: CGFloat = 28
     var white = false
     init(_ id: String, _ size: CGFloat = 28, white: Bool = false) { self.id = id; self.size = size; self.white = white }
+    @ObservedObject private var theme302 = ThemePref302.shared   // 3.0.2: dark-mode icon set (light lavender strokes)
     var body: some View {
-        Image((white ? "ntw_" : "nt_") + id).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+        Image((white ? "ntw_" : (theme302.dark ? "ntdk_" : "nt_")) + id).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -248,10 +249,10 @@ struct PlainBar<Actions: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 if let back = onBack {
-                    RoundButton(label: "Back", bg: .soft, onClick: back) { Image(systemName: "arrow.left").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo) }
+                    RoundButton(label: "Back", bg: .soft, onClick: back) { Image(systemName: "arrow.left").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText) }
                 } else { Spacer().frame(width: 4) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.head(20)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                    Text(title).font(.head(20)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                     if let s = sub, !s.isBlank { Text(s).font(.nt(size: 13)).foregroundColor(.muted).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
@@ -260,7 +261,7 @@ struct PlainBar<Actions: View>: View {
             .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 60)
             Rectangle().fill(Color.line).frame(height: 1)
         }
-        .background(Color.white.ignoresSafeArea(edges: .top))
+        .background(Color.barBg.ignoresSafeArea(edges: .top))
     }
 }
 
@@ -290,7 +291,7 @@ struct TabStrip300: View {
             .frame(height: TabStrip300.height - 1)
             Rectangle().fill(Color.line).frame(height: 1)
         }
-        .background(Color.white)
+        .background(Color.barBg)
     }
 
     private func chip(_ p: V3.Page) -> some View {
@@ -299,7 +300,7 @@ struct TabStrip300: View {
         return Button { if !on { opened300(p); nav.swap(p.route) } } label: {
             HStack(spacing: 6) {
                 if !on { NtIcon(p.icon, 22) }
-                Text(p.label).font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .indigo).lineLimit(1).fixedSize()
+                Text(p.label).font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .brandText).lineLimit(1).fixedSize()
                 if new { Circle().fill(Color.urgentRed).frame(width: 8, height: 8) }
             }
             .padding(.leading, on ? 14 : 10).padding(.trailing, 14).frame(height: 42)
@@ -363,7 +364,7 @@ struct HeroPage300<Actions: View, Content: View>: View {
                 if strip > 0 { TabStrip300(page: page) }
             }
         }
-        .background(Color.white)
+        .background(Color.pageBg)
     }
 }
 
@@ -397,8 +398,8 @@ struct Tile300: View {
 
     @ViewBuilder private var badge: some View {
         if let on = pin {
-            Image(systemName: on ? "checkmark" : "plus").font(.system(size: 11, weight: .bold)).foregroundColor(on ? .indigo : .white)
-                .frame(width: 24, height: 24).background(Circle().fill(on ? Color(argb: V3.yellow) : Color.indigo))
+            Image(systemName: on ? "checkmark" : "plus").font(.system(size: 11, weight: .bold)).foregroundColor(on ? .brandText : .white)
+                .frame(width: 24, height: 24).background(Circle().fill(on ? Color(argb: V3.yellow) : .brandText))
         } else if locked {
             Image(systemName: "lock.fill").font(.system(size: 10)).foregroundColor(.white)
                 .frame(width: 22, height: 22).background(Circle().fill(Color.indigo))
@@ -436,11 +437,11 @@ struct SectionHead: View {
     init(_ title: String, action: String? = nil, onAction: @escaping () -> Void = {}) { self.title = title; self.action = action; self.onAction = onAction }
     var body: some View {
         HStack {
-            Text(title).font(.head(17)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.85).accessibilityAddTraits(.isHeader)
+            Text(title).font(.head(17)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.85).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if let a = action {
                 Button(action: onAction) {
-                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.violet).padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
+                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         }
@@ -454,9 +455,9 @@ struct RowList<Content: View>: View {
     init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+            .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg))
             .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.cardBorder, lineWidth: 1))
     }
 }
 

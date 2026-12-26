@@ -40,11 +40,11 @@ private struct RankRow: View {
     let i: Int, r: BoardRow, text: String, me: Bool
     var body: some View {
         HStack {
-            Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .indigo)
+            Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .brandText)
                 .frame(width: 30, height: 30).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
             Text(r.name.ifBlank("Member") + (me ? " (you)" : "")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink).padding(.leading, 10)
             Spacer()
-            Text(text).font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo)
+            Text(text).font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
         }
     }
 }
@@ -84,7 +84,7 @@ struct FuntimeScreen: View {
                         HStack {
                             EmojiCircle(emoji: Fun.emoji(c.game), tint: .sky, size: 40)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(c.fromName.ifBlank("A member")) challenged you").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                                Text("\(c.fromName.ifBlank("A member")) challenged you").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                                 Text("\(Fun.label(c.game)): beat " + (Fun.lowerWins(c.game) ? Fun.secs(c.fromScore) : nf(c.fromScore)))
                                     .font(.nt(size: 13)).foregroundColor(.muted)
                             }.padding(.leading, 10)
@@ -102,7 +102,7 @@ struct FuntimeScreen: View {
                 HStack {
                     EmojiCircle(emoji: "🧠", tint: .yellow)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("5 questions a day").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                        Text("5 questions a day").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         Text("UAE · Islamic · Kerala · General knowledge").font(.nt(size: 12)).foregroundColor(.muted)
                     }.padding(.leading, 12)
                 }
@@ -123,7 +123,7 @@ struct FuntimeScreen: View {
                         NtCard(onClick: { nav.go(.funWq(t)) }) {
                             VStack(spacing: 2) {
                                 EmojiCircle(emoji: WeeklyQuiz.emoji(t), tint: tints[j % 3])
-                                Text(WeeklyQuiz.title(t)).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(.top, 4)
+                                Text(WeeklyQuiz.title(t)).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, 4)
                                 let st = wq[t]
                                 Text(st == nil ? "…" : st!.0 == nil ? "Coming Friday" : st!.1 >= 0 ? "Done · \(st!.1) pts" : "\(st!.0!.qs.count) questions")
                                     .font(.nt(size: 12)).foregroundColor((st?.1 ?? -1) >= 0 ? correctFg : .muted).lineLimit(1)
@@ -139,7 +139,7 @@ struct FuntimeScreen: View {
             NtCard(onClick: { nav.go(.funBoards) }) {
                 if let c = champ, c.isEmpty { Text("No scores yet. Be the first!").foregroundColor(.muted) }
                 ForEach(Array((champ ?? []).prefix(3).enumerated()), id: \.offset) { i, r in RankRow(i: i, r: r, text: "\(nf(r.score)) pts", me: r.uid == me) }
-                Text("See all leaderboards").font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                Text("See all leaderboards").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
             }
 
             let sent = inbox.outgoing.items.filter { $0.status == "open" && $0.game == Fun.quiz }
@@ -151,7 +151,7 @@ struct FuntimeScreen: View {
                 ForEach(results) { c in
                     NtCard {
                         Text("\(Fun.label(c.game)) with \((c.from == me ? c.toName : c.fromName).ifBlank("a member"))")
-                            .font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                            .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         HStack(spacing: 6) {
                             if let w = c.winner {
                                 if w.isEmpty { TagChip("Draw") }
@@ -196,11 +196,11 @@ struct MemberPickerSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Heading(title)
                 Field("Search by name", $q)
-                if all == nil { ProgressView().tint(.violet) }
+                if all == nil { ProgressView().tint(.accentText) }
                 else if list.isEmpty { Note("No members found. Members appear here after they open Funtime.") }
                 ForEach(list) { r in
                     Button { onPick(r); dismiss() } label: {
-                        Text(r.name.ifBlank("Member")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.indigo)
+                        Text(r.name.ifBlank("Member")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.horizontal, 6).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     Divider().background(Color.line)
@@ -264,7 +264,7 @@ struct QuizScreen: View {
         let local = FunRepo.shared.local
         let already = ch.isEmpty && local.quizDoneOn(day)
         Screen("Funtime · Daily Quiz", onBack: { nav.back() }) {
-            if qs == nil { ProgressView().tint(.violet) }
+            if qs == nil { ProgressView().tint(.accentText) }
             else if qs!.isEmpty { Empty("The quiz could not be loaded. Please try again later.") }
             else if already && !finished {
                 Note("Today's quiz is done. A new quiz comes at midnight (UAE time).")
@@ -284,7 +284,7 @@ struct QuizScreen: View {
                 ForEach(q.o.indices, id: \.self) { k in
                     let bg: Color = picked < 0 ? .white : (k == q.a ? correctBg : (k == picked ? Color.urgentRed.opacity(0.12) : .white))
                     Button { if picked < 0 { picked = k; if k == q.a { score += 1 } } } label: {
-                        Text(q.o[k]).font(.nt(size: 15, weight: .semibold)).foregroundColor(picked >= 0 && k == q.a ? correctFg : .indigo)
+                        Text(q.o[k]).font(.nt(size: 15, weight: .semibold)).foregroundColor(picked >= 0 && k == q.a ? correctFg : .brandText)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14)
                             .background(Capsule().fill(bg))
                     }.buttonStyle(.plain)
@@ -326,7 +326,7 @@ struct FunBoardsScreen: View {
             if tab == "All time" {
                 Note("Lifelong points from every Weekly Quiz (10 for each correct answer). Never resets.")
                 NtCard {
-                    if life == nil { ProgressView().tint(.violet) }
+                    if life == nil { ProgressView().tint(.accentText) }
                     else if life!.isEmpty { Text("No scores yet. Be the first!").foregroundColor(.muted) }
                     ForEach(Array((life ?? []).enumerated()), id: \.offset) { i, r in RankRow(i: i, r: r, text: nf(r.score) + " pts", me: r.uid == me) }
                     if lifeMine.1 > 0 && !(life ?? []).contains(where: { $0.uid == me }) {
@@ -336,7 +336,7 @@ struct FunBoardsScreen: View {
                 }
             } else {
                 NtCard {
-                    if rows == nil { ProgressView().tint(.violet) }
+                    if rows == nil { ProgressView().tint(.accentText) }
                     else if rows!.isEmpty { Text("No scores yet. Be the first!").foregroundColor(.muted) }
                     ForEach(Array((rows ?? []).enumerated()), id: \.offset) { i, r in RankRow(i: i, r: r, text: Fun.scoreText(Fun.quiz, r.score), me: r.uid == me) }
                     if mine.1 > 0 && !(rows ?? []).contains(where: { $0.uid == me }) {
@@ -380,7 +380,7 @@ struct WeeklyQuizScreen: View {
     var body: some View {
         let title = WeeklyQuiz.title(topic)
         Screen("Funtime · " + title + " Quiz", onBack: { nav.back() }) {
-            if !loaded { ProgressView().tint(.violet) }
+            if !loaded { ProgressView().tint(.accentText) }
             else if set == nil || set!.qs.isEmpty { Empty("This week's " + title + " quiz is not ready yet. Please check again soon.") }
             else if done {
                 GradientCard {
@@ -398,15 +398,15 @@ struct WeeklyQuizScreen: View {
                 }
                 NtCard { Text(q.q).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink) }
                 ForEach(q.o.indices, id: \.self) { k in
-                    let bg: Color = res == nil ? (k == picked ? .lavenderChip : .white)
+                    let bg: Color = res == nil ? (k == picked ? .lavenderChip : .cardBg)
                         : (k == res!.correct ? correctBg : (k == picked ? Color.urgentRed.opacity(0.12) : .white))
                     Button { tap(k, s) } label: {
-                        Text(q.o[k]).font(.nt(size: 15, weight: .semibold)).foregroundColor(res != nil && k == res!.correct ? correctFg : .indigo)
+                        Text(q.o[k]).font(.nt(size: 15, weight: .semibold)).foregroundColor(res != nil && k == res!.correct ? correctFg : .brandText)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14)
                             .background(Capsule().fill(bg))
                     }.buttonStyle(.plain).disabled(picked >= 0 || busy)
                 }
-                if busy { ProgressView().tint(.violet) }
+                if busy { ProgressView().tint(.accentText) }
                 if let e = err { Note(e) }
                 if let r = res {
                     Text(r.right ? "Correct! ✓" : "The answer is: " + (r.correct >= 0 && r.correct < q.o.count ? q.o[r.correct] : ""))

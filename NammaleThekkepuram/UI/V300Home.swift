@@ -126,7 +126,7 @@ private struct RatesBar300: View {
 private struct HomeHeaderBg300: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Color.indigo
+            LinearGradient(colors: [.heroTop, .heroBottom], startPoint: .top, endPoint: .bottom)
             Circle()
                 .stroke(Color.violet.opacity(0.75), lineWidth: 56)
                 .frame(width: 420, height: 420)
@@ -433,7 +433,7 @@ struct HomeScreen: View {
 
     var body: some View {
         ZStack {
-            VStack(spacing: 0) { Color.indigo; Color.white }.ignoresSafeArea()
+            VStack(spacing: 0) { Color.heroTop; Color.pageBg }.ignoresSafeArea()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     HomeTop300(
@@ -455,7 +455,7 @@ struct HomeScreen: View {
                     .padding(.bottom, 84)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .onReceive(importantTick) { _ in importantNow = nowMs() }
-                    .background(TopRound300(radius: 24).fill(Color.white))
+                    .background(TopRound300(radius: 24).fill(Color.pageBg))
                     .padding(.top, -22)
                 }
             }
@@ -494,7 +494,7 @@ struct HomeScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { nav.go(.find) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundColor(.indigo)
+                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundColor(.brandText)
                     Text("Search pages, posts or ask").font(.nt(size: 14.5)).foregroundColor(.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                 }
@@ -532,7 +532,7 @@ struct HomeScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Circle().fill(Color(argb: 0xFFE58A86)).frame(width: 10, height: 10)
-                    Text("Important").font(.head(17)).foregroundColor(.indigo).accessibilityAddTraits(.isHeader)
+                    Text("Important").font(.head(17)).foregroundColor(.brandText).accessibilityAddTraits(.isHeader)
                 }
                 HStack(spacing: 4) {
                     Image(systemName: "clock").font(.system(size: 11)).foregroundColor(.muted)
@@ -614,7 +614,7 @@ struct HomeScreen: View {
                 .frame(height: 230)
             }
         } else {
-            ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(20)
+            ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(20)
         }
     }
 
@@ -622,7 +622,7 @@ struct HomeScreen: View {
         Button { nav.go(.cat("all")) } label: {
             VStack(spacing: 8) {
                 NtIcon("bulk", 38)
-                Text("View all posts").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.indigo)
+                Text("View all posts").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.brandText)
             }
             .frame(width: 142, height: 226).background(RoundedRectangle(cornerRadius: 20).fill(Color.soft))
         }.buttonStyle(.plain)
@@ -654,14 +654,14 @@ private struct EventTile300: View {
                     Text(p.title).font(.head(14.5)).foregroundColor(.ink).lineLimit(3).minimumScaleFactor(0.88)
                     if !place.isBlank { Text(place).font(.nt(size: 12.5)).foregroundColor(.muted).lineLimit(2) }
                     Spacer(minLength: 0)
-                    Text("Open and register").font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.violet).lineLimit(1).minimumScaleFactor(0.85)
+                    Text("Open and register").font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .multilineTextAlignment(.leading)
                 .padding(11)
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .topLeading)
             }
             .frame(width: cardWidth, height: 168)
-            .background(Color.white)
+            .background(Color.cardBg)
             .clipShape(RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
         }.buttonStyle(.plain)
@@ -696,13 +696,13 @@ private struct FeedTile300: View {
                     if let p = r.post, p.isUrgent { UrgentBadge(p: p) }
                 }
                 Text(r.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.ink).lineLimit(2)
-                if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.violet).lineLimit(1) }
+                if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.accentText).lineLimit(1) }
                 Text(timeAgo(r.at)).font(.nt(size: 11.5)).foregroundColor(.muted)
             }
             .multilineTextAlignment(.leading).padding(10)
         }
         .frame(width: cardWidth, height: 226, alignment: .topLeading)
-        .background(Color.white)
+        .background(Color.cardBg)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
     }
@@ -718,8 +718,8 @@ struct TopMemberCard300: View {
                 .padding(.top, 10).padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    TagChip("Top Member", bg: .white, fg: .indigo)
-                    Text("This week").font(.nt(size: 11.5, weight: .semibold)).foregroundColor(.indigo.opacity(0.75))
+                    TagChip("Top Member", bg: .cardBg, fg: .brandText)
+                    Text("This week").font(.nt(size: 11.5, weight: .semibold)).foregroundColor(Color.brandText.opacity(0.75))
                     Spacer(minLength: 28)
                 }
                 NameWithBadge(prefix: "", name: t.name, uid: t.uid, size: 15.5)
@@ -816,7 +816,7 @@ struct CategoriesScreen300: View {
         return Button { open(p) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 NtIcon(p.icon, 40, white: true)
-                Text(p.label).font(.head(16)).foregroundColor(.indigo).padding(.top, 4)
+                Text(p.label).font(.head(16)).foregroundColor(.brandText).padding(.top, 4)
                 Text(inside(p)).font(.nt(size: 13)).foregroundColor(Color(argb: 0xFF3A2A66))
                 Spacer(minLength: 0)
             }
@@ -955,19 +955,19 @@ private struct ImportantTile300: View {
                         TagChip(p.cat.label)
                         TagChip("IMPORTANT", bg: coral, fg: .white)
                     }
-                    Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.indigo).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText).lineLimit(2).multilineTextAlignment(.leading)
                     let facts = postFacts(p)
-                    if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.violet).lineLimit(1) }
+                    if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.accentText).lineLimit(1) }
                     HStack {
                         Text(timeAgo(HomeImportant.since(p))).font(.nt(size: 11.5)).foregroundColor(.muted)
                         Spacer(minLength: 6)
-                        Text("Tap to open ›").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.violet)
+                        Text("Tap to open ›").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.accentText)
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
             }
             .frame(width: cardWidth, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color.cardBg))
             .clipShape(RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(coral.opacity(0.45), lineWidth: 1))
         }.buttonStyle(.plain)

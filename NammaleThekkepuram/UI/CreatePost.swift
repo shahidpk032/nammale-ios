@@ -364,7 +364,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded", "neededBy"]
         case .rooms: keys = ["rent", "roomType"]
         case .jobs: keys = f("jobType") == JobsLogic.seeker ? ["role", "experience", "profession"] : ["role", "company", "profession"]   // 2.8.4
-        case .events: keys = ["eventDate", "registrationLastDate", "venue"]
+        case .events: keys = ["eventDate", "registrationLastDate", "couponUnlockTime", "venue"]
         case .demise: keys = ["deceasedName", "masjid", "prayerTime", "janazahLocation", "familyContact"]
         case .ladies: keys = ["ladiesCategory"]
         case .ladiesDiscount: keys = ["shop", "offer", "validity"]
@@ -399,6 +399,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             m["familyContact"] = familyNumber()
             m["familyCountry"] = familyDial()
         }
+        if cat == .events { m["couponUnlockTime"] = f("couponUnlockTime").trimmed.take(5) }   // 3.0.2: saved even when empty, so Clear on edit clears it
         if cat == .jobs { m["jobType"] = JobsLogic.typeOf(f("jobType")) }   // 2.8.4 vacancy | seeker
         if cat == .jobs { m["contactEmail"] = String(f("contactEmail").trimmed.prefix(120)) }   // 2.5.0 (saved even when empty, so clearing it on edit clears it)
         if cat == .jobs { m["skills"] = Array(f("skills").split(separator: ",").map { String($0).trimmed }.filter { !$0.isBlank }.prefix(8)) }
@@ -640,7 +641,7 @@ struct CreatePostScreen: View {
             }
             HStack(spacing: 10) {
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    Text(vm.photo == nil ? "Choose photo" : "Change photo").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                    Text(vm.photo == nil ? "Choose photo" : "Change photo").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                         .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 40)
                         .background(Capsule().fill(Color.lavenderChip))
                 }
@@ -653,7 +654,7 @@ struct CreatePostScreen: View {
         let cat = vm.cat
         Screen(vm.editId != nil ? "Edit post" : share ? "Review draft" : "Create post", onBack: { nav.back() }) {
             if vm.loading {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             } else {
                 // 3.0.0: read a WhatsApp message
                 if vm.editId == nil && !vm.catLocked { Pill(text: "Paste a WhatsApp message", filled: false, expand: true) { nav.swap("paste") } }
@@ -663,9 +664,9 @@ struct CreatePostScreen: View {
                         HStack(spacing: 10) {
                             if vm.recording { Pill(text: "Stop recording", filled: true, expand: true) { vm.stopRecording() } }
                             else { Pill(text: "Speak in Malayalam", filled: false, enabled: !vm.aiBusy, expand: true) { vm.toggleRecording() } }
-                            if vm.aiBusy { ProgressView().tint(.violet) }
+                            if vm.aiBusy { ProgressView().tint(.accentText) }
                         }
-                        if let m = vm.aiMessage { Text(m).font(.nt(size: 13)).foregroundColor(vm.aiDraft ? .indigo : .muted) }
+                        if let m = vm.aiMessage { Text(m).font(.nt(size: 13)).foregroundColor(vm.aiDraft ? .brandText : .muted) }
                     }
                 }
 
@@ -818,6 +819,7 @@ private struct CategoryFields: View {
         case .events:
             F("eventDate", "Event date (YYYY-MM-DD)")
             F("registrationLastDate", "Registration close date (YYYY-MM-DD, optional — defaults to event day)")
+            CouponUnlockTimeField302(value: vm.bindX("couponUnlockTime"))   // 3.0.2: optional food coupon unlock time (poster or admin)
             F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
             Text("Ask attendees about food?").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
@@ -825,7 +827,7 @@ private struct CategoryFields: View {
                 vm.setX("askFood", v == "No" ? "no" : "yes")
             }
         case .demise:
-            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.indigo)
+            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.brandText)
             F("deceasedName", "Name of the deceased")
             F("masjid", "Masjid (optional)")
             F("prayerTime", "Janaza prayer time (optional, e.g. Today after Asr, 3:45 PM)")
@@ -888,7 +890,7 @@ private struct CategoryFields: View {
             F("canCarry", "What you can carry (small parcels, documents…)")
             Note("Free help only, no payments. Members contact you on WhatsApp. This post stays inside Carry for me (not on Home) and disappears on your travel date.")
         case .memberPicks:   // 2.9.4 Member Picks (30d expiry, hidden from Home)
-            Text("Category").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            Text("Category").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(MEMBER_PICK_TAGS, id: \.self) { tag in
@@ -1038,7 +1040,7 @@ private struct CreatePostAdminExpiryCard: View {
     @ObservedObject var vm: CreatePostModel
     var body: some View {
         NtCard {
-            Text("Post duration (Admin)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            Text("Post duration (Admin)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(["Default", "2 days", "5 days", "10 days", "30 days", "Pick date", "No expiry"], id: \.self) { ch in
@@ -1097,5 +1099,69 @@ private actor DemiseDupBox302 {
         guard !resumed else { return }
         resumed = true
         cont.resume(returning: found)
+    }
+}
+
+
+/// 3.0.2: optional "Food coupon unlock time" on the event create/edit form (poster and admins).
+/// Stored as "HH:mm" (24-hour, Asia/Dubai). Blank = food coupons unlock at the event start time.
+struct CouponUnlockTimeField302: View {
+    @Binding var value: String
+    @State private var picking = false
+
+    private var dubai: TimeZone { TimeZone(identifier: "Asia/Dubai") ?? .current }
+
+    private var parsed: (Int, Int)? {
+        let parts = value.trimmed.split(separator: ":")
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0...23).contains(h), (0...59).contains(m) else { return nil }
+        return (h, m)
+    }
+
+    private var shown: String {
+        guard let (h, m) = parsed else { return "" }
+        let h12 = h % 12 == 0 ? 12 : h % 12
+        return String(format: "%d:%02d %@", h12, m, h < 12 ? "AM" : "PM")
+    }
+
+    private var picked: Binding<Date> {
+        Binding(get: {
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = dubai
+            let (h, m) = parsed ?? (12, 0)
+            return cal.date(bySettingHour: h, minute: m, second: 0, of: Date()) ?? Date()
+        }, set: { d in
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = dubai
+            let c = cal.dateComponents([.hour, .minute], from: d)
+            value = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Food coupon unlock time (optional)").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+            HStack(spacing: 8) {
+                Button { picking.toggle() } label: {
+                    HStack {
+                        Image(systemName: "clock").foregroundColor(.brandText)
+                        Text(shown.isEmpty ? "Choose a time" : shown).font(.nt(size: 15)).foregroundColor(shown.isEmpty ? .muted : .ink)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 48)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBg))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
+                }.buttonStyle(.plain)
+                if !shown.isEmpty {
+                    Button { value = ""; picking = false } label: {
+                        Text("Clear").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).padding(.horizontal, 10).frame(minHeight: 44)
+                    }.buttonStyle(.plain)
+                }
+            }
+            if picking {
+                DatePicker("", selection: picked, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden()
+                    .environment(\.timeZone, dubai)
+                    .frame(maxWidth: .infinity)
+            }
+            Note(shown.isEmpty ? "Leave blank to unlock food coupons at the event start time." : "Food coupons can be scratched from \(shown) on the event day (Dubai time).")
+        }
     }
 }

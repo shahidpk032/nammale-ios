@@ -114,18 +114,18 @@ struct RamadanKhatamCard302: View {
         NtCard {
             Button(action: onOpen) {
                 HStack(spacing: 10) {
-                    Image(systemName: "book.closed.fill").font(.system(size: 20)).foregroundColor(.violet)
+                    Image(systemName: "book.closed.fill").font(.system(size: 20)).foregroundColor(.accentText)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ramadan Quran Khatam Helper").font(.nt(size: 15, weight: .bold)).foregroundColor(.headingInk)
                         Text("\(done) / 30 Juz completed · \(pagesLeft) pages remaining (~20 pages/day)")
                             .font(.nt(size: 12.5)).foregroundColor(.muted)
                     }
                     Spacer()
-                    Text("Open ›").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+                    Text("Open ›").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                 }
             }.buttonStyle(.plain)
             ProgressView(value: Double(done), total: 30.0)
-                .tint(.violet)
+                .tint(.accentText)
         }
     }
 }
@@ -158,10 +158,10 @@ struct RamadanKhatamScreen302: View {
                     Spacer()
                     VStack(alignment: .trailing) {
                         Text("Remaining").font(.nt(size: 12)).foregroundColor(.muted)
-                        Text("\(pagesLeft) pages · \(30 - done) Juz").font(.nt(size: 16, weight: .bold)).foregroundColor(.violet)
+                        Text("\(pagesLeft) pages · \(30 - done) Juz").font(.nt(size: 16, weight: .bold)).foregroundColor(.accentText)
                     }
                 }
-                ProgressView(value: Double(done), total: 30.0).tint(.violet)
+                ProgressView(value: Double(done), total: 30.0).tint(.accentText)
                 Text("Suggested daily target: \((pagesLeft + daysLeft - 1) / daysLeft) pages/day").font(.nt(size: 12.5)).foregroundColor(.muted)
             }
 
@@ -206,7 +206,7 @@ struct QuranBookmarksSection302: View {
                     HStack {
                         Button { nav.go(.knowledgeSurah(s, a)) } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: "bookmark.fill").foregroundColor(.violet)
+                                Image(systemName: "bookmark.fill").foregroundColor(.accentText)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("\(name) · Ayah \(a)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.headingInk)
                                     Text("Surah \(s), Ayah \(a)").font(.nt(size: 12)).foregroundColor(.muted)
@@ -250,7 +250,7 @@ struct CategorizedHadithStudySection302: View {
                 Text(h.english).font(.nt(size: 14.5)).foregroundColor(.ink)
                 Text(h.malayalam).font(.nt(size: 13.5)).foregroundColor(.muted)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Daily life tip").font(.nt(size: 12, weight: .bold)).foregroundColor(.violet)
+                    Text("Daily life tip").font(.nt(size: 12, weight: .bold)).foregroundColor(.accentText)
                     Text(h.lifeTip).font(.nt(size: 13)).foregroundColor(.ink)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -274,7 +274,7 @@ struct DailyReflectionCard302: View {
             Text("\(r.quranRef): “\(r.quranText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
             Divider().background(Color.line)
             Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
-            Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.violet)
+            Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
         }
     }
 }

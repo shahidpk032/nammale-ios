@@ -98,7 +98,7 @@ struct DuaCard: View {
     @State private var count = 0
     var body: some View {
         NtCard {
-            Text(d.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+            Text(d.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
             Text(d.arabic).font(.nt(size: 22)).foregroundColor(.ink).lineSpacing(10)
                 .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
             Text(d.translit).font(.nt(size: 13)).foregroundColor(.muted)
@@ -107,10 +107,10 @@ struct DuaCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Hadith").font(.nt(size: 12)).foregroundColor(.muted)
                     Text(d.hadith).font(.nt(size: 13)).foregroundColor(.ink)
-                    if !d.ref.isEmpty { Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo) }
+                    if !d.ref.isEmpty { Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText) }
                 }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
             } else if !d.ref.isEmpty {
-                Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.indigo)
+                Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText)
             }
             HStack {
                 Spacer()
@@ -434,7 +434,7 @@ struct V250Cover: View {
             if !b64.isEmpty, let d = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), let img = UIImage(data: d) {
                 Image(uiImage: img).resizable().scaledToFill()
             } else {
-                Image(systemName: "mic.fill").font(.system(size: size * 0.42)).foregroundColor(.indigo)
+                Image(systemName: "mic.fill").font(.system(size: size * 0.42)).foregroundColor(.brandText)
             }
         }.frame(width: size, height: size).clipShape(Circle())
     }
@@ -477,7 +477,7 @@ struct PodcastScreen: View {
                 ForEach(feed.pending.sorted { $0.createdAt < $1.createdAt }) { e in
                     NtCard {
                         Text(e.title).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink)
-                        if !e.desc.isEmpty { Text(String(e.desc.prefix(240))).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF3A3350)) }
+                        if !e.desc.isEmpty { Text(String(e.desc.prefix(240))).font(.nt(size: 14)).foregroundColor(Color.bodyInk) }
                         Text("By \(e.host) · \(e.minutes) min · \(String(format: "%.1f", Double(e.sizeBytes) / 1048576.0)) MB · \(timeAgo(e.createdAt))")
                             .font(.nt(size: 12)).foregroundColor(.muted)
                         Pill(text: "▶ Listen", filled: false, expand: true) { nav.go(.podcastEp(e.id)) }
@@ -511,8 +511,8 @@ struct PodcastScreen: View {
                     HStack(spacing: 0) {
                         Button { nav.go(.podcastEp(first.id)) } label: {
                             HStack(spacing: 4) {
-                                Image(systemName: "play.fill").font(.system(size: 14)).foregroundColor(.indigo)
-                                Text("Play").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                                Image(systemName: "play.fill").font(.system(size: 14)).foregroundColor(.brandText)
+                                Text("Play").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                             }.padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white)).overlay(Capsule().stroke(Color.line, lineWidth: 1))
                         }.buttonStyle(.plain)
                         Text("   \(first.minutes) min").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
@@ -521,7 +521,7 @@ struct PodcastScreen: View {
             }
             Heading("All episodes")
             if feed.approved == nil {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             } else if list.isEmpty {
                 Empty("No episodes yet. Tap Upload to share the first one.")
             }
@@ -536,7 +536,7 @@ struct PodcastScreen: View {
                             Text("Available until " + v250Dmy(e.availableUntil)).font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "play.circle.fill").font(.system(size: 34)).foregroundColor(.indigo)
+                        Image(systemName: "play.circle.fill").font(.system(size: 34)).foregroundColor(.brandText)
                     }
                     HStack(spacing: 8) {
                         TagChip("🎧 \(e.listens) listened"); TagChip("❤️ \(e.likes)")
@@ -567,7 +567,7 @@ struct PodcastPlayerScreen: View {
         Screen("Thekkepuram Podcast", onBack: { nav.back() }) {
             if let e = ep { content(e) }
             else if gone { Empty("This episode is no longer available.") }
-            else { ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24) }
+            else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
         }
         .onAppear { Graph.local205.markOpened("podcast") }   // 3.0.0 (build 46): opening an episode also clears the Podcast "new" badge
         .task {
@@ -584,14 +584,14 @@ struct PodcastPlayerScreen: View {
         NtCard {
             VStack(spacing: 6) {
                 V250Cover(tint: ep.tint, size: 140, b64: ep.coverB64)
-                Text(ep.title).font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo).multilineTextAlignment(.center).padding(.top, 8)
+                Text(ep.title).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText).multilineTextAlignment(.center).padding(.top, 8)
                 Text(ep.host + " · " + v250Dmy(ep.postedAt)).font(.nt(size: 13)).foregroundColor(.muted)
                 Text(ep.status == "approved" ? "Available until " + v250Dmy(ep.availableUntil) : "Waiting for admin approval").font(.nt(size: 12)).foregroundColor(.muted)
             }.frame(maxWidth: .infinity)
             Slider(value: Binding(get: { scrub ?? (dur > 0 ? min(1, max(0, Double(pos) / Double(dur))) : 0) }, set: { scrub = $0 }),
                    in: 0...1, onEditingChanged: { editing in
                        if !editing, let s = scrub { if mineNow { pl.seekTo(Int64(s * Double(dur))) }; scrub = nil }
-                   }).tint(.indigo)
+                   }).tint(.brandText)
             HStack {
                 Text(v250Mmss(pos)).font(.nt(size: 12)).foregroundColor(.muted)
                 Spacer()

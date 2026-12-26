@@ -58,7 +58,7 @@ struct PostPhoto: View {
                     }
                 } else if !failed {
                     RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip).frame(maxWidth: .infinity).frame(height: 180)
-                        .overlay(ProgressView().tint(.violet))
+                        .overlay(ProgressView().tint(.accentText))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -166,7 +166,7 @@ struct ImproveSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Improved text").font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo)
+                Text("Improved text").font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
                 NtCard {
                     if !r.title.isBlank {
                         Text("Title").font(.nt(size: 12)).foregroundColor(.muted)
@@ -177,7 +177,7 @@ struct ImproveSheet: View {
                 }
                 if !r.missing.isEmpty {
                     NtCard {
-                        Text("Add these for faster replies").font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+                        Text("Add these for faster replies").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                         ForEach(r.missing, id: \.self) { m in Text("• " + m).font(.nt(size: 14)).foregroundColor(.ink) }
                     }
                 }
@@ -186,7 +186,7 @@ struct ImproveSheet: View {
             }
             .padding(16)
         }
-        .background(Color(argb: 0xFFF4F5F8).ignoresSafeArea())
+        .background(Color.pageBg.ignoresSafeArea())
     }
 }
 
@@ -216,11 +216,11 @@ struct EmojiPickerSheet: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("React with any emoji").font(.nt(size: 18, weight: .bold)).foregroundColor(.indigo).padding(.top, 16)
+            Text("React with any emoji").font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText).padding(.top, 16)
             HStack(spacing: 8) {
                 TextField("Type or paste any emoji", text: $typed)
                     .font(.nt(size: 16)).padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBg))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
                 if let e = typedEmoji { Pill(text: "React " + e, filled: true) { onPick(e) } }
             }
@@ -228,7 +228,7 @@ struct EmojiPickerSheet: View {
                 HStack(spacing: 6) {
                     ForEach(EMOJI_CATS.indices, id: \.self) { i in
                         Text(EMOJI_CATS[i].0).font(.nt(size: 13, weight: .semibold))
-                            .foregroundColor(tab == i ? .white : .indigo)
+                            .foregroundColor(tab == i ? .white : .brandText)
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(Capsule().fill(tab == i ? Color.indigo : Color.lavenderChip))
                             .onTapGesture { tab = i }
@@ -245,7 +245,7 @@ struct EmojiPickerSheet: View {
             }
         }
         .padding(.horizontal, 16)
-        .background(Color(argb: 0xFFF4F5F8).ignoresSafeArea())
+        .background(Color.pageBg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
     }
 }

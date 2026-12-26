@@ -75,7 +75,7 @@ struct RateDetailScreen: View {
                         Toggle("", isOn: Binding(get: { a.on }, set: { on in
                             var b = a; b.on = on
                             launch { try? await Graph.rates.saveAlert(b) }
-                        })).labelsHidden().tint(.indigo)
+                        })).labelsHidden().tint(.brandText)
                         Button("Delete") { launch { try? await Graph.rates.deleteAlert(a.id) } }.foregroundColor(.urgentRed)
                     }
                 }
@@ -185,7 +185,7 @@ struct SchoolScreen: View {
                         Text(timeAgo(p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
-                    Text(postFacts(p)).font(.nt(size: 13)).foregroundColor(.violet)
+                    Text(postFacts(p)).font(.nt(size: 13)).foregroundColor(.accentText)
                     if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
                     HStack(spacing: 10) {
                         Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(p.contactPhone) }
@@ -193,7 +193,7 @@ struct SchoolScreen: View {
                     }
                 }
             }
-        } else { ProgressView().tint(.violet) }
+        } else { ProgressView().tint(.accentText) }
     }
 
     @ViewBuilder private var rideTab: some View {
@@ -252,7 +252,7 @@ private struct RideCard: View {
             Text([p.xs("homeArea").ifBlank(p.xs("routeArea")), anyText(t["kind"]), anyText(t["time"]), anyText(t["days"]),
                   children.isBlank ? "" : "\(children) children", seats.isBlank ? "" : "\(seats) seats free"]
                 .filter { !$0.isBlank }.joined(separator: " · "))
-                .font(.nt(size: 13)).foregroundColor(.violet)
+                .font(.nt(size: 13)).foregroundColor(.accentText)
             if !p.posterName.isBlank { Text("Posted by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
             if p.posterUid != Graph.uid { CallWhatsAppRow(onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) }) }
         }
@@ -275,8 +275,8 @@ struct LadiesScreen: View {
             if !allowed {
                 NtCard {
                     HStack(spacing: 0) {
-                        Image(systemName: "lock.fill").foregroundColor(.indigo)
-                        Text("  Women members only").font(.nt(size: 17, weight: .bold)).foregroundColor(.indigo)
+                        Image(systemName: "lock.fill").foregroundColor(.brandText)
+                        Text("  Women members only").font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText)
                     }
                     Text("This section is open only to women members of the community and FCB Dubai admins.").foregroundColor(.muted)
                 }
@@ -287,7 +287,7 @@ struct LadiesScreen: View {
                     ForEach(list) { p in
                         PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) })
                     }
-                } else { ProgressView().tint(.violet) }
+                } else { ProgressView().tint(.accentText) }
                 if tab == 1 { Note("Discounts disappear after their validity date.") }
             }
         }
@@ -374,9 +374,9 @@ struct PrayerScreen: View {
                     let item = list[i]
                     let now = item.0 == next.0
                     HStack {
-                        Text(item.0).font(.nt(size: 16, weight: now ? .bold : .regular)).foregroundColor(now ? .indigo : .ink)
+                        Text(item.0).font(.nt(size: 16, weight: now ? .bold : .regular)).foregroundColor(now ? .brandText : .ink)
                         Spacer()
-                        Text(Prayer.hm(item.1)).font(.nt(size: 16, weight: now ? .bold : .medium)).foregroundColor(now ? .indigo : .ink)
+                        Text(Prayer.hm(item.1)).font(.nt(size: 16, weight: now ? .bold : .medium)).foregroundColor(now ? .brandText : .ink)
                     }.padding(.vertical, 4)
                 }
             }
@@ -432,8 +432,8 @@ struct EmergencyScreen: View {
         Button { Outbound.call(number) } label: {
             VStack(spacing: 3) {
                 NtIcon(icon, 40, white: true)
-                Text(number).font(.head(24)).foregroundColor(.indigo)
-                Text(label).font(.nt(size: 13, weight: .semibold)).foregroundColor(.indigo).multilineTextAlignment(.center).lineLimit(2)
+                Text(number).font(.head(24)).foregroundColor(.brandText)
+                Text(label).font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).multilineTextAlignment(.center).lineLimit(2)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 14).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 138)
@@ -478,7 +478,7 @@ struct EmergencyScreen: View {
                 ]
                 ForEach(steps.indices, id: \.self) { i in
                     HStack(alignment: .top, spacing: 0) {
-                        Text("\(i + 1)").font(.nt(size: 14, weight: .bold)).foregroundColor(.indigo).frame(width: 24, alignment: .leading)
+                        Text("\(i + 1)").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText).frame(width: 24, alignment: .leading)
                         Text(steps[i]).font(.nt(size: 14)).foregroundColor(.ink)
                     }
                 }
@@ -519,7 +519,7 @@ struct SupportScreen: View {
             ForEach(gtc.indices, id: \.self) { i in
                 let item = gtc[i]
                 NtCard {
-                    Text(item.0).font(.nt(size: 16, weight: .bold)).foregroundColor(.indigo)
+                    Text(item.0).font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                     Text(item.1).font(.nt(size: 14)).foregroundColor(.ink)
                 }
             }

@@ -44,12 +44,12 @@ struct MedalSheet: View {
             AnimatedMedal(m: m)
             Heading("You earned a medal!")
             TagChip("\(m.tier.label) medal")
-            Text("\(m.emoji) \(m.label)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.indigo).multilineTextAlignment(.center)
+            Text("\(m.emoji) \(m.label)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.brandText).multilineTextAlignment(.center)
             Text(m.how).font(.nt(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
             Pill(text: "Alhamdulillah!", filled: true, expand: true) { onDone() }
         }
         .padding(20).frame(maxWidth: .infinity)
-        .background(Color.white.ignoresSafeArea())
+        .background(Color.pageBg.ignoresSafeArea())
     }
 }
 

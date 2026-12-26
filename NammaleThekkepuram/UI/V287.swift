@@ -63,7 +63,7 @@ struct WeeklyGemsBody: View {
                     }
                 }
             } else {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             }
             Pill(text: "+ Post a place", filled: false, expand: true) { nav.go(Route.create(cat: "gems", share: false, edit: nil)) }
             Note("Prices and timings can change. Check the source before you go.")
@@ -77,7 +77,7 @@ struct GemCard: View {
     var body: some View {
         NtCard {
             Heading(g.name)
-            Text([g.area, g.emirate].filter { !$0.isEmpty }.joined(separator: ", ")).font(.nt(size: 14, weight: .semibold)).foregroundColor(.indigo)
+            Text([g.area, g.emirate].filter { !$0.isEmpty }.joined(separator: ", ")).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
             if !g.what.isEmpty { Text(g.what).font(.nt(size: 13)).foregroundColor(.ink) }
             if !g.why.isEmpty { Note("Why go: " + g.why) }
             ForEach([("Entry", g.price), ("Hours", g.hours), ("Best time", g.bestTime), ("Family", g.family)].filter { !$0.1.isEmpty }, id: \.0) { row in
