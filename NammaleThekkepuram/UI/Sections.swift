@@ -177,7 +177,7 @@ struct SchoolScreen: View {
             if shown.isEmpty {
                 Empty(tab == 0 ? "No books listed yet. Tap + Post to list a book to swap or give away." : "No uniforms listed yet. Tap + Post to list one.")
             }
-            ForEach(shown) { p in
+            PagedList(shown, resetKey: "\(tab)|\(query)|\(grade)") { p in
                 NtCard(onClick: { nav.go(.post(p.id)) }) {
                     HStack(spacing: 6) {
                         TagChip(p.xs("mode") == "giveaway" ? "Give away" : "Swap", bg: cat.tint.color.opacity(0.45))
@@ -227,10 +227,10 @@ struct SchoolScreen: View {
             }
             Heading("All requests and offers")
             if others.isEmpty { Empty("No requests or offers yet.") }
-            ForEach(others) { p in RideCard(p: p, tag: nil) }
+            PagedList(others) { p in RideCard(p: p, tag: nil) }
             if !mine.isEmpty {
                 Heading("Yours")
-                ForEach(mine) { p in RideCard(p: p, tag: statusLabel(p)) }
+                PagedList(mine) { p in RideCard(p: p, tag: statusLabel(p)) }
             }
         }
     }
@@ -284,7 +284,7 @@ struct LadiesScreen: View {
                 PillTabs(labels: ["Posts", "Discounts"], index: tab) { tab = $0 }
                 if let list = (tab == 0 ? posts.posts : discounts.posts) {
                     if list.isEmpty { Empty(tab == 0 ? "No posts yet. Tap + Post to start." : "No discounts yet. Tap + Post to share a shop offer.") }
-                    ForEach(list) { p in
+                    PagedList(list, resetKey: "\(tab)") { p in
                         PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) })
                     }
                 } else { ProgressView().tint(.accentText) }
@@ -537,7 +537,7 @@ struct SupportScreen: View {
                     Pill(text: "Mobile", icon: "phone.fill", filled: false, expand: true) { Outbound.call("+918921264942") }
                 }
             }
-            ForEach(vm.posts ?? []) { p in
+            PagedList(vm.posts ?? []) { p in
                 PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) })
             }
         }

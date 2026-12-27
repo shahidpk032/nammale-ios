@@ -176,18 +176,23 @@ struct GlassModifier<S: InsettableShape>: ViewModifier {
             ? LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom)
             : LinearGradient(colors: [Color.white, Color(argb: 0xFFDCD0F2)], startPoint: .top, endPoint: .bottom)
         let shade = night ? Color.black : Color.violet
-        let shadowSpec: (Double, CGFloat, CGFloat) = {
+        let shadowSpec: (Double, CGFloat, CGFloat)? = {
             switch level {
-            case .base: return (night ? 0.20 : 0.08, 8, 4)
-            case .raised: return (night ? 0.30 : 0.14, 14, 7)
-            case .float: return (night ? 0.40 : 0.22, 16, 8)
+            case .base: return nil   // 3.0.3: zero offscreen shadow pass on scrolling cards
+            case .raised: return (night ? 0.22 : 0.10, 8, 4)
+            case .float: return (night ? 0.30 : 0.16, 10, 4)
             }
         }()
         content
-            .background(shape.fill(fill))
+            .background {
+                if let sh = shadowSpec {
+                    shape.fill(fill).shadow(color: shade.opacity(sh.0), radius: sh.1, y: sh.2)
+                } else {
+                    shape.fill(fill)
+                }
+            }
             .overlay(shape.strokeBorder(rim, lineWidth: 1))
             .clipShape(shape)
-            .shadow(color: shade.opacity(shadowSpec.0), radius: shadowSpec.1, y: shadowSpec.2)
     }
 }
 

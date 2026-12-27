@@ -171,18 +171,21 @@ struct Screen<Content: View, Actions: View>: View {
                 PlainBar(title: title, sub: subtitle, onBack: onBack, actions: actions)
                 if scroll {
                     ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 12) {
+                        LazyVStack(alignment: .leading, spacing: 12) {
                             content()
                             Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.top, 14)
                     }
+                    .scrollIndicators(.hidden)
+                    .ignoresSafeArea(edges: .bottom)
                 } else {
                     VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).padding(.top, 12).frame(maxHeight: .infinity, alignment: .top)
                 }
             }
             .pageLight()
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 }
@@ -190,6 +193,63 @@ struct Screen<Content: View, Actions: View>: View {
 extension Screen where Actions == EmptyView {
     init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil, @ViewBuilder content: @escaping () -> Content) {
         self.init(title, onBack: onBack, scroll: scroll, subtitle: subtitle, actions: { EmptyView() }, content: content)
+    }
+}
+
+private struct PagedEntry<Item, ID: Hashable>: Identifiable {
+    let id: ID
+    let index: Int
+    let item: Item
+}
+
+/// Lazy, incrementally paged list so long menus open and scroll smoothly without building every card up front.
+struct PagedList<Item, ID: Hashable, Row: View>: View {
+    let items: [Item]
+    let id: KeyPath<Item, ID>
+    var pageSize: Int = V301.pageSize
+    var spacing: CGFloat = 12
+    var resetKey: String = ""
+    @ViewBuilder let row: (Int, Item) -> Row
+    @State private var visibleCount: Int
+
+    init(_ items: [Item], id: KeyPath<Item, ID>, pageSize: Int = V301.pageSize, spacing: CGFloat = 12, resetKey: String = "",
+         @ViewBuilder row: @escaping (Int, Item) -> Row) {
+        self.items = items; self.id = id; self.pageSize = pageSize; self.spacing = spacing; self.resetKey = resetKey; self.row = row
+        _visibleCount = State(initialValue: pageSize)
+    }
+
+    var body: some View {
+        let shownCount = min(visibleCount, items.count)
+        let entries = (0..<shownCount).map { i in PagedEntry(id: items[i][keyPath: id], index: i, item: items[i]) }
+        LazyVStack(alignment: .leading, spacing: spacing) {
+            ForEach(entries) { entry in
+                row(entry.index, entry.item)
+                    .onAppear {
+                        if entry.index >= shownCount - 2 && visibleCount < items.count {
+                            visibleCount = min(visibleCount + pageSize, items.count)
+                        }
+                    }
+            }
+            if visibleCount < items.count {
+                Button("Load more") {
+                    visibleCount = min(visibleCount + pageSize, items.count)
+                }
+                .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
+                .frame(maxWidth: .infinity).padding(.vertical, 8)
+            }
+        }
+        .onChange(of: resetKey) { _ in visibleCount = pageSize }
+    }
+}
+
+extension PagedList where Item: Identifiable, ID == Item.ID {
+    init(_ items: [Item], pageSize: Int = V301.pageSize, spacing: CGFloat = 12, resetKey: String = "",
+         @ViewBuilder row: @escaping (Item) -> Row) {
+        self.init(items, id: \.id, pageSize: pageSize, spacing: spacing, resetKey: resetKey, row: { _, item in row(item) })
+    }
+    init(indexed items: [Item], pageSize: Int = V301.pageSize, spacing: CGFloat = 12, resetKey: String = "",
+         @ViewBuilder row: @escaping (Int, Item) -> Row) {
+        self.init(items, id: \.id, pageSize: pageSize, spacing: spacing, resetKey: resetKey, row: row)
     }
 }
 

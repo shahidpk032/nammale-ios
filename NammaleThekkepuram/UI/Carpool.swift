@@ -31,7 +31,7 @@ struct CarpoolScreen: View {
                     (q.isEmpty || [p.title, p.description, p.area, postFacts(p)].contains { $0.localizedCaseInsensitiveContains(q) })
                 }.sorted { $0.createdAt > $1.createdAt }   // 19 Dec 2026 (Mohamed): newest first (was same emirate first)
                 if list.isEmpty { Empty("No carpool posts yet. Offer a ride or ask for one.") }
-                ForEach(list) { p in
+                PagedList(list, resetKey: "\(emirate)|\(filter)|\(q)") { p in
                     PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(p.contactPhone) },
                              onWhatsApp: { Outbound.whatsApp(p.contactPhone, Outbound.introFor(p)) })
                 }

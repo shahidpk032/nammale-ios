@@ -37,7 +37,7 @@ struct CarsScreen: View {
                     PrimaryButton("Sell your car") { nav.go(.carSell(nil)) }
                 }
             } else {
-                ForEach(cars) { p in CarCard300(p: p) { nav.go(.post(p.id)) } }
+                PagedList(cars, resetKey: "\(q)|\(price)") { p in CarCard300(p: p) { nav.go(.post(p.id)) } }
             }
         } else {
             ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)

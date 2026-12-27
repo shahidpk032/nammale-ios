@@ -92,6 +92,7 @@ enum Route: Hashable {
         case "ramadan": return .ramadan   // 2.5.0 #96
         case "tharavadu": return .tharavadu   // 3.0.2
         case "khatam": return .khatam
+        case "daily_quiz", "dailyQuiz": return .dailyQuiz   // 3.0.3
         case "adminProfileChanges": return .adminProfileChanges
         case "supermarket":   // 2.7.0 #109
             if seg.count > 2 && seg[1] == "item" { return .supermarketItem(seg[2]) }
@@ -165,23 +166,33 @@ final class Nav: ObservableObject {
 
     var current: Route { path.last ?? .home }
 
+    private func noAnim(_ body: () -> Void) {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx, body)
+    }
+
     func go(_ r: Route) {
         if r.isTab { tab(r); return }
         if path.last == r { return }          // launchSingleTop
-        // 3.0.0: a page opened from a bottom tab, a notification or a link gets its category underneath, so Back leads there
-        if path.last?.isTab ?? true, let g = V3.parentRoute(r.text300), let under = Route.parse(g), under.text300 != r.text300 { path.append(under) }
-        path.append(r)
+        noAnim {
+            // 3.0.0: a page opened from a bottom tab, a notification or a link gets its category underneath, so Back leads there
+            var next = path
+            if next.last?.isTab ?? true, let g = V3.parentRoute(r.text300), let under = Route.parse(g), under.text300 != r.text300 { next.append(under) }
+            next.append(r)
+            path = next
+        }
     }
     /// Neighbour page in the tab strip: takes the place of the current page, so Back still leads to the category.
     func swap(_ s: String) {
         guard let r = Route.parse(s) else { return }
         if path.isEmpty || r.isTab { go(r); return }
         if path.count > 1 && path[path.count - 2].text300 == r.text300 { back(); return }
-        path[path.count - 1] = r
+        noAnim { path[path.count - 1] = r }
     }
     func go(_ s: String) { if let r = Route.parse(s) { s.hasPrefix("tab:") ? tab(r) : go(r) } }
-    func back() { if path.isEmpty { return }; path.removeLast() }
-    func tab(_ r: Route) { path = r == .home ? [] : [r] }
+    func back() { if path.isEmpty { return }; noAnim { path.removeLast() } }
+    func tab(_ r: Route) { noAnim { path = r == .home ? [] : [r] } }
 }
 
 private struct ScreenRouteKey: EnvironmentKey { static let defaultValue: Route = .home }
@@ -260,16 +271,15 @@ struct MainShell: View {
     @State private var drawerOpen = false
     @State private var postMenuOpen = false
     @State private var shortcutTab: String? = nil
+    @State private var adLoaded = false
 
     private var showsAd: Bool {
         AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat)
     }
 
     private func toggleDrawer(_ open: Bool) {
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-            drawerOpen = open
-            if open { postMenuOpen = false; shortcutTab = nil }
-        }
+        drawerOpen = open
+        if open { postMenuOpen = false; shortcutTab = nil }
     }
 
     var body: some View {
@@ -282,7 +292,12 @@ struct MainShell: View {
                 LinearGradient(colors: [Color.heroTop, Color.heroBottom], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
                 NavDrawer310(user: session.state.user, isAdmin: session.state.isAdmin) { route in
-                    toggleDrawer(false)
+                    var tx = Transaction(); tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        drawerOpen = false
+                        postMenuOpen = false
+                        shortcutTab = nil
+                    }
                     nav.go(route)
                 }
             }
@@ -295,7 +310,8 @@ struct MainShell: View {
                             .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
                     }
                     .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
-                    if showsAd { AdBannerRow(route: nav.current) }
+                    .ignoresSafeArea(edges: .bottom)
+                    if showsAd { AdBannerRow(route: nav.current, isLoaded: $adLoaded) }
                 }
 
                 // Scrim for expanded Post menu or tab Shortcut card
@@ -303,7 +319,7 @@ struct MainShell: View {
                     Color(argb: 0xFF14003F).opacity(0.32)
                         .ignoresSafeArea()
                         .onTapGesture {
-                            withAnimation(.easeOut(duration: 0.16)) { postMenuOpen = false; shortcutTab = nil }
+                            postMenuOpen = false; shortcutTab = nil
                         }
                 }
 
@@ -311,7 +327,6 @@ struct MainShell: View {
                 VStack(spacing: 8) {
                     if let tab = shortcutTab {
                         ShortcutCard310(tab: tab, onClose: { shortcutTab = nil }, onPick: { nav.go($0) })
-                            .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
                     }
                     if let target = nav.fabs[nav.current] {
                         HStack(alignment: .bottom, spacing: 8) {
@@ -322,7 +337,7 @@ struct MainShell: View {
                                 open: nav.current == .home && postMenuOpen,
                                 onOpen: {
                                     if nav.current == .home {
-                                        withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) { postMenuOpen = true }
+                                        postMenuOpen = true
                                     } else {
                                         nav.go(target)
                                     }
@@ -344,12 +359,12 @@ struct MainShell: View {
                         },
                         onHold: { tabId in
                             postMenuOpen = false
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { shortcutTab = tabId }
+                            shortcutTab = tabId
                         },
                         onSearch: { nav.go(.find) }
                     )
                 }
-                .padding(.bottom, showsAd ? 56 : 0)
+                .padding(.bottom, (showsAd && adLoaded) ? 56 : 0)
 
                 if drawerOpen {
                     Color(argb: 0xFF14003F).opacity(0.28)
@@ -357,30 +372,7 @@ struct MainShell: View {
                         .onTapGesture { toggleDrawer(false) }
                 }
             }
-            .modifier(DrawerCardClip310(open: drawerOpen))
-            .shadow(color: Color.black.opacity(drawerOpen ? 0.32 : 0), radius: 20, x: -6)
-            .scaleEffect(drawerOpen ? 0.92 : 1.0, anchor: .leading)
             .offset(x: drawerOpen ? NavConst310.drawerWidth : 0)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 28, coordinateSpace: .local)
-                    .onEnded { v in
-                        guard abs(v.translation.width) > abs(v.translation.height) * 1.4 else { return }
-                        if drawerOpen && v.translation.width < -50 {
-                            toggleDrawer(false)
-                            return
-                        }
-                        guard !drawerOpen && nav.current.isTab else { return }
-                        if v.translation.width > 64 && nav.current == .home {
-                            toggleDrawer(true)
-                        } else if let idx = NavConst310.tabs.firstIndex(of: nav.current) {
-                            if v.translation.width < -64 && idx + 1 < NavConst310.tabs.count {
-                                nav.tab(NavConst310.tabs[idx + 1])
-                            } else if v.translation.width > 64 && idx > 0 {
-                                nav.tab(NavConst310.tabs[idx - 1])
-                            }
-                        }
-                    }
-            )
         }
         .environment(\.openDrawer310, { toggleDrawer(true) })
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,

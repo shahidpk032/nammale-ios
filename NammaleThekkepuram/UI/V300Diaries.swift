@@ -13,16 +13,44 @@ struct DiaryPhoto: Identifiable {
     var album = ""
 }
 
-/// Small pictures decoded once while the page is open.
+/// Small pictures decoded off the main thread and cached while the page is open.
 @MainActor
 private enum DiaryThumbs {
-    static var cache: [String: UIImage] = [:]
-    static func image(_ d: DiaryPhoto) -> UIImage? {
-        if let i = cache[d.id] { return i }
-        guard let i = DiaryImg.decode(d.thumb) else { return nil }
-        if cache.count > 300 { cache.removeAll() }
-        cache[d.id] = i
-        return i
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 300
+        return c
+    }()
+    static func cached(_ id: String) -> UIImage? { cache.object(forKey: id as NSString) }
+    static func load(_ d: DiaryPhoto) async -> UIImage? {
+        let k = d.id as NSString
+        if let i = cache.object(forKey: k) { return i }
+        let b64 = d.thumb
+        let decoded = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let raw = DiaryImg.decode(b64) else { return nil }
+            return raw.preparingForDisplay() ?? raw
+        }.value
+        if let i = decoded { cache.setObject(i, forKey: k) }
+        return decoded
+    }
+}
+
+private struct DiaryThumbView: View {
+    let photo: DiaryPhoto?
+    @State private var img: UIImage? = nil
+    var body: some View {
+        Color.lavenderChip
+            .overlay {
+                if let i = img ?? photo.flatMap({ DiaryThumbs.cached($0.id) }) {
+                    Image(uiImage: i).resizable().scaledToFill()
+                }
+            }
+            .clipped()
+            .task(id: photo?.id ?? "") {
+                guard let p = photo else { img = nil; return }
+                if let hit = DiaryThumbs.cached(p.id) { img = hit; return }
+                img = await DiaryThumbs.load(p)
+            }
     }
 }
 
@@ -158,7 +186,7 @@ struct DiariesScreen: View {
     }
 
     private func square(_ d: DiaryPhoto?) -> some View {
-        Color.lavenderChip.overlay { if let p = d, let i = DiaryThumbs.image(p) { Image(uiImage: i).resizable().scaledToFill() } }.clipped()
+        DiaryThumbView(photo: d)
     }
 
     private func cell(_ d: DiaryPhoto) -> some View {
@@ -224,7 +252,7 @@ private struct DiaryViewer300: View {
         VStack(alignment: .leading, spacing: 8) {
             TabView(selection: $at) {
                 ForEach(list) { d in
-                    ZStack { if let i = full[d.id] ?? DiaryThumbs.image(d) { Image(uiImage: i).resizable().scaledToFit() } }
+                    ZStack { if let i = full[d.id] ?? DiaryThumbs.cached(d.id) { Image(uiImage: i).resizable().scaledToFit() } }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .tag(d.id)
                         .task { await loadFull(d) }

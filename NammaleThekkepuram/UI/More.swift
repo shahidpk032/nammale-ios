@@ -326,7 +326,7 @@ struct BusinessSearchScreen: View {
                 Field("Search by name or area", $query)
             }
             if shown.isEmpty { Empty("No member businesses found for this type yet.") }
-            ForEach(shown) { b in
+            PagedList(shown, resetKey: "\(type)|\(query)") { b in
                 NtCard {
                     TagChip(b.businessType.ifBlank("Business"), bg: Color(argb: 0xFFFDD95E).opacity(0.5))
                     Text(b.businessName).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
@@ -337,7 +337,7 @@ struct BusinessSearchScreen: View {
             }
             let list = vm.posts ?? []
             if !list.isEmpty { Heading("Business posts") }
-            ForEach(list) { p in
+            PagedList(list) { p in
                 PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
                          onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
             }

@@ -622,15 +622,31 @@ final class AdminRepo {
         db.collection("users").whereField("status", isEqualTo: "pending").order(by: "createdAt", descending: true).limit(to: 200)
     }
 
-    func members() async throws -> [UserProfile] {
-        try await db.collection("users").limit(to: 3000).getDocuments().users()
+    private var cachedMembers: [UserProfile]? = nil
+    private var membersFetchedAt: Int64 = 0
+    private let membersTtlMs: Int64 = 5 * 60_000
+
+    func invalidateMembersCache() {
+        cachedMembers = nil
+        membersFetchedAt = 0
+    }
+
+    func members(force: Bool = false) async throws -> [UserProfile] {
+        if !force, let hit = cachedMembers, (nowMs() - membersFetchedAt) < membersTtlMs {
+            return hit
+        }
+        let fresh = try await db.collection("users").limit(to: 3000).getDocuments().users()
             .sorted { $0.fullName.lowercased() < $1.fullName.lowercased() }
+        cachedMembers = fresh
+        membersFetchedAt = nowMs()
+        return fresh
     }
 
     func setUserStatus(_ u: UserProfile, _ status: String) async throws {
         try await db.collection("users").document(u.uid).updateData([
             "status": status, "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp(),
         ])
+        invalidateMembersCache()
         if status == "approved" && !u.email.isBlank {
             try? await db.collection("invites").document(u.email.lowercased()).updateData(["status": "approved"])
         }
@@ -652,10 +668,12 @@ final class AdminRepo {
 
     func setBlocked(_ uid: String, _ blocked: Bool) async throws {
         try await db.collection("users").document(uid).updateData(["blocked": blocked])
+        invalidateMembersCache()
     }
 
     func setVerifiedParent(_ uid: String, _ v: Bool) async throws {
         try await db.collection("users").document(uid).updateData(["verifiedParent": v])
+        invalidateMembersCache()
     }
 
     func postsByStatus(_ status: String) -> Query {

@@ -107,6 +107,17 @@ struct OnlineMembersSheet303: View {
 // =====================================================================================
 // 2. Credit-Card Style Member Card (horizontal, white logo, glossy purple, live GST)
 // =====================================================================================
+private struct GstLiveClock303: View {
+    let font: Font
+    let color: Color
+    @State private var text = gstNowLabel303()
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    var body: some View {
+        Text(text).font(font).foregroundColor(color).lineLimit(1)
+            .onReceive(timer) { _ in text = gstNowLabel303() }
+    }
+}
+
 struct MemberCardCreditView303: View {
     @EnvironmentObject var session: Session
     var onOpenFull: (() -> Void)? = nil
@@ -114,8 +125,7 @@ struct MemberCardCreditView303: View {
     @State private var card: MemberCardInfo? = nil
     @State private var flipped = false
     @State private var enlargeQr = false
-    @State private var gstText = gstNowLabel303()
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    // 3.0.3: live clock isolated in GstLiveClock303 so the card and QR never re-render every second
 
     private var payload: String {
         guard let me = session.state.user else { return "" }
@@ -150,10 +160,7 @@ struct MemberCardCreditView303: View {
                             Spacer(minLength: 8)
                             HStack(spacing: 4) {
                                 Circle().fill(mintOnline303).frame(width: 6, height: 6)
-                                Text(gstText)
-                                    .font(.nt(size: 10, weight: .semibold))
-                                    .foregroundColor(.white)
-                                    .lineLimit(1)
+                                GstLiveClock303(font: .nt(size: 10, weight: .semibold), color: .white)
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
@@ -235,9 +242,7 @@ struct MemberCardCreditView303: View {
                                 .font(.nt(size: 12, weight: .bold))
                                 .foregroundColor(goldAccent303)
                             Spacer()
-                            Text(gstText)
-                                .font(.nt(size: 10))
-                                .foregroundColor(.white.opacity(0.8))
+                            GstLiveClock303(font: .nt(size: 10), color: .white.opacity(0.8))
                         }
                         HStack(alignment: .top, spacing: 14) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -274,7 +279,7 @@ struct MemberCardCreditView303: View {
         .task(id: me?.uid) {
             if me != nil { card = await V240Api.card() }
         }
-        .onReceive(timer) { _ in gstText = gstNowLabel303() }
+
         .sheet(isPresented: $enlargeQr) {
             VStack(spacing: 12) {
                 Text((me?.fullName ?? "").ifBlank("Member Card"))
@@ -288,9 +293,7 @@ struct MemberCardCreditView303: View {
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
                 }
-                Text(gstText)
-                    .font(.nt(size: 12, weight: .semibold))
-                    .foregroundColor(purpleGloss303)
+                GstLiveClock303(font: .nt(size: 12, weight: .semibold), color: purpleGloss303)
                 Pill(text: "Close", filled: true) { enlargeQr = false }
                     .padding(.top, 6)
             }
@@ -440,7 +443,7 @@ struct ExclusiveOffersSection303: View {
                     .frame(maxWidth: .infinity)
                 }
             } else {
-                ForEach(filtered) { offer in
+                PagedList(filtered, resetKey: selectedCat) { offer in
                     NtCard {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {

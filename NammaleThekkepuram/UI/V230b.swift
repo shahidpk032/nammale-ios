@@ -60,17 +60,25 @@ enum AdPages {
 struct AdBannerRow: View {
     /// Current route, so an empty banner (no fill / failed load) tries again when the member opens another page.
     var route: Route? = nil
+    @Binding var isLoaded: Bool
     var body: some View {
         ZStack {
-            Color.lavenderChip
-            AdBannerContainer(route: route).frame(width: 320, height: 50)
+            if isLoaded { Color.lavenderChip }
+            AdBannerContainer(route: route, onLoadedChange: { v in
+                if isLoaded != v { isLoaded = v }
+            })
+            .frame(width: 320, height: isLoaded ? 50 : 1)
+            .opacity(isLoaded ? 1 : 0)
         }
-        .frame(height: 50).frame(maxWidth: .infinity)
+        .frame(height: isLoaded ? 50 : 0)
+        .frame(maxWidth: .infinity)
+        .clipped()
     }
 }
 
 private struct AdBannerContainer: UIViewRepresentable {
     var route: Route? = nil
+    var onLoadedChange: (Bool) -> Void = { _ in }
     func makeCoordinator() -> Loader { Loader() }
 
     func makeUIView(context: Context) -> BannerView {
@@ -79,10 +87,12 @@ private struct AdBannerContainer: UIViewRepresentable {
         banner.rootViewController = AdBannerContainer.rootVC()
         banner.delegate = context.coordinator
         context.coordinator.banner = banner
+        context.coordinator.onLoadedChange = onLoadedChange
         context.coordinator.loadWhenReady()
         return banner
     }
     func updateUIView(_ uiView: BannerView, context: Context) {
+        context.coordinator.onLoadedChange = onLoadedChange
         if uiView.rootViewController == nil { uiView.rootViewController = AdBannerContainer.rootVC() }
         context.coordinator.loadWhenReady()   // loads once the SDK is started and a root view controller is available
         context.coordinator.routeChanged(route)   // 2.7.1: retry an empty banner when the page changes
@@ -99,6 +109,7 @@ private struct AdBannerContainer: UIViewRepresentable {
     /// and straight away when the page changes, until an ad is shown. Nothing retries once an ad has loaded.
     final class Loader: NSObject, BannerViewDelegate {
         weak var banner: BannerView?
+        var onLoadedChange: (Bool) -> Void = { _ in }
         private var requested = false
         private var retries = 0
         private var loaded = false
@@ -147,10 +158,12 @@ private struct AdBannerContainer: UIViewRepresentable {
         }
         func bannerViewDidReceiveAd(_ bannerView: BannerView) {
             loaded = true
+            DispatchQueue.main.async { [weak self] in self?.onLoadedChange(true) }
             print("NT AdMob banner loaded")
         }
         func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
             loaded = false
+            DispatchQueue.main.async { [weak self] in self?.onLoadedChange(false) }
             print("NT AdMob banner failed (attempt \(retries + 1)): \(error.localizedDescription)")
             scheduleRetry()
         }

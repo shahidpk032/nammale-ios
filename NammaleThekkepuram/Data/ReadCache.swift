@@ -57,9 +57,41 @@ enum ReadCache {
         return list.isEmpty ? nil : list
     }
 
+    private static let memLock = NSLock()
+    private static var memRev: String? = nil
+    private static var memPosts: [Post]? = nil
+
     static func diskPosts() -> [Post]? {
-        guard let data = V301.loadPostsJSON() else { return nil }
-        return decodePosts(data)
+        let rev = V301.loadRev()
+        memLock.lock()
+        if let hit = memPosts, memRev == rev {
+            memLock.unlock()
+            return hit
+        }
+        memLock.unlock()
+        guard let data = V301.loadPostsJSON(), let decoded = decodePosts(data) else { return nil }
+        memLock.lock()
+        memRev = rev
+        memPosts = decoded
+        memLock.unlock()
+        return decoded
+    }
+
+    static func diskPostsAsync() async -> [Post]? {
+        let rev = V301.loadRev()
+        memLock.lock()
+        if let hit = memPosts, memRev == rev {
+            memLock.unlock()
+            return hit
+        }
+        memLock.unlock()
+        return await Task.detached(priority: .userInitiated) {
+            diskPosts()
+        }.value
+    }
+
+    static func allPostsOnceAsync() async -> [Post] {
+        await diskPostsAsync() ?? []
     }
 
     static func stats() async -> Stats? {
@@ -79,14 +111,20 @@ enum ReadCache {
     }
 
     static func posts(force: Bool = false) async -> [Post]? {
-        if !force && localWriteRecent() { return diskPosts() }
-        let saved = diskPosts()
+        if !force && localWriteRecent() { return await diskPostsAsync() }
+        let saved = await diskPostsAsync()
         let rev = await V301.feedVersion()
         if !force, let saved = saved, let rev = rev, let local = V301.loadRev(), rev == local {
             return saved
         }
-        guard let data = await getData("posts"), let list = decodePosts(data) else { return saved }
+        guard let data = await getData("posts") else { return saved }
+        let list = await Task.detached(priority: .userInitiated) { decodePosts(data) }.value
+        guard let list = list else { return saved }
         V301.savePostsJSON(data, rev: rev)
+        memLock.lock()
+        memRev = rev
+        memPosts = list
+        memLock.unlock()
         return list
     }
 

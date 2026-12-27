@@ -135,8 +135,10 @@ struct AdminApprovalsScreen: View {
     @State private var rejecting: UserProfile? = nil   // 2.8.5 Reject request (3 chances, optional reason)
     var body: some View {
         AdminScreen(title: "Join approvals", secure: true) {
-            if users.items.isEmpty { Empty("No one is waiting for approval.") }
-            ForEach(users.items) { u in
+            if !users.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            else if users.items.isEmpty { Empty("No one is waiting for approval.") }
+            else {
+            PagedList(users.items) { u in
                 NtCard {
                     Text(u.fullName).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink)
                     ProfileBlock(u: u)
@@ -145,6 +147,7 @@ struct AdminApprovalsScreen: View {
                         Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "approved") } }
                     }
                 }
+            }
             }
         }
         .rejectRequestAlert($rejecting)
@@ -181,8 +184,10 @@ struct AdminPostsScreen: View {
     @StateObject private var posts = LiveList<Post>(Graph.admin.postsByStatus("pending")) { $0.posts() }
     var body: some View {
         AdminScreen(title: "Post approvals") {
-            if posts.items.isEmpty { Empty("No posts are waiting for approval.") }
-            ForEach(posts.items) { p in
+            if !posts.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            else if posts.items.isEmpty { Empty("No posts are waiting for approval.") }
+            else {
+            PagedList(posts.items) { p in
                 AdminPostCard(p: p) {
                     Pill(text: "Reject", filled: false, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", text: "Reject \"\(p.title)\"?", confirm: "Reject") { launch { try? await Graph.admin.rejectPost(p) } } }
                     if HomeImportant.eligible(p.cat) {
@@ -192,6 +197,7 @@ struct AdminPostsScreen: View {
                     }
                     Pill(text: "Approve", filled: true, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", text: "Approve and publish \"\(p.title)\"?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } }
                 }
+            }
             }
             Note("\"Important\" approves the post and marks its notification important, so members cannot skip it.")
         }
@@ -212,7 +218,7 @@ struct AdminReportsScreen: View {
             RulesFlaggedSection()   // 2.3.0 #57
             Heading("Hidden by 3 reports")
             if hidden.items.isEmpty { Empty("No hidden posts.") }
-            ForEach(hidden.items) { p in
+            PagedList(hidden.items) { p in
                 AdminPostCard(p: p) {
                     Pill(text: "Keep", filled: false, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", text: "Keep \"\(p.title)\" live?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } }
                     Pill(text: "Remove", filled: true, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", text: "Remove \"\(p.title)\" from the live feed?", confirm: "Remove") { launch { try? await Graph.admin.rejectPost(p) } } }
@@ -221,7 +227,7 @@ struct AdminReportsScreen: View {
             }
             Heading("Reported by members")
             if reports.items.isEmpty { Empty("No open reports.") }
-            ForEach(reports.items) { r in
+            PagedList(reports.items) { r in
                 NtCard(onClick: { nav.go(.post(r.postId)) }) {
                     Text(r.postTitle.ifBlank("Post")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     Text(r.reason.ifBlank("No reason given")).font(.nt(size: 14)).foregroundColor(.ink)
@@ -235,7 +241,7 @@ struct AdminReportsScreen: View {
             Heading("Flagged by AI (duplicate or spam)")
             let open = flagged.items.filter { $0.status != "rejected" }
             if open.isEmpty { Empty("Nothing flagged.") }
-            ForEach(open) { p in
+            PagedList(open) { p in
                 AdminPostCard(p: p) {
                     Pill(text: "Keep", filled: false, expand: true) { launch { try? await Graph.admin.clearFlag(p) } }
                     Pill(text: "Remove", filled: true, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", text: "Remove \"\(p.title)\" from the live feed?", confirm: "Remove") { launch { try? await Graph.admin.rejectPost(p); try? await Graph.admin.clearFlag(p) } } }
@@ -348,13 +354,16 @@ struct AdminFeedbackScreen: View {
     @StateObject private var items = LiveList<Feedback>(Graph.admin.feedbackQuery, map: AdminRepo.mapFeedback)
     var body: some View {
         AdminScreen(title: "Feedback inbox") {
-            if items.items.isEmpty { Empty("No feedback yet.") }
-            ForEach(items.items) { f in
+            if !items.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            else if items.items.isEmpty { Empty("No feedback yet.") }
+            else {
+            PagedList(items.items) { f in
                 NtCard {
                     Text(f.text).foregroundColor(.ink)
                     Text((f.anonymous ? "Anonymous" : f.senderName.ifBlank("Member")) + " · " + fmtDateTime(f.createdAt))
                         .font(.nt(size: 12)).foregroundColor(.muted)
                 }
+            }
             }
         }
     }
@@ -425,8 +434,10 @@ struct AdminInvitesScreen: View {
     @StateObject private var items = LiveList<Invite>(Graph.admin.inviteLogQuery) { $0.invites() }
     var body: some View {
         AdminScreen(title: "Invite log", secure: true) {
-            if items.items.isEmpty { Empty("No invites yet.") }
-            ForEach(items.items) { i in
+            if !items.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            else if items.items.isEmpty { Empty("No invites yet.") }
+            else {
+            PagedList(items.items) { i in
                 NtCard {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -437,6 +448,7 @@ struct AdminInvitesScreen: View {
                         TagChip(i.status.capitalizedFirst)
                     }
                 }
+            }
             }
         }
     }
@@ -452,7 +464,7 @@ struct AdminMembersScreen: View {
     @State private var openUid: String? = nil
     @State private var rejecting: UserProfile? = nil   // 2.8.5 Reject request
 
-    private func reload() async { members = (try? await Graph.admin.members()) ?? [] }
+    private func reload(force: Bool = false) async { members = (try? await Graph.admin.members(force: force)) ?? [] }
 
     var body: some View {
         AdminScreen(title: "Members", secure: true) {
@@ -472,8 +484,7 @@ struct AdminMembersScreen: View {
                 Dropdown(label: "Business type", value: type, options: ["Any business type"] + BUSINESS_TYPES) { type = $0 }
                 Text("\(shown.count) of \(all.count) members").font(.nt(size: 12)).foregroundColor(.muted)
                 Note("This list cannot be printed, exported or saved. It is hidden while the screen is being recorded.")
-                LazyVStack(spacing: 10) {
-                    ForEach(shown) { u in
+                PagedList(shown, pageSize: 20, spacing: 10, resetKey: "\(query)|\(status)|\(emirate)|\(type)") { u in
                         NtCard(onClick: { openUid = openUid == u.uid ? nil : u.uid }) {
                             HStack(spacing: 6) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -512,13 +523,13 @@ struct AdminMembersScreen: View {
                             }
                         }
                     }
-                }
             } else {
-                ProgressView().tint(.accentText)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
             }
         }
+        .refreshable { await reload(force: true) }
         .task { await reload() }
-        .rejectRequestAlert($rejecting) { launch { await reload() } }
+        .rejectRequestAlert($rejecting) { launch { await reload(force: true) } }
     }
 }
 
@@ -554,7 +565,7 @@ struct AdminProfileChangesScreen302: View {
             } else if items.isEmpty {
                 Empty("No pending Name or Tharavadu change requests.")
             } else {
-                ForEach(items) { req in
+                PagedList(items) { req in
                     NtCard {
                         Text("Current: \(req.currentName) · \(req.currentTharavad.isBlank ? "—" : req.currentTharavad)")
                             .font(.nt(size: 12.5)).foregroundColor(.muted)

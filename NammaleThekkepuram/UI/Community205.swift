@@ -42,7 +42,7 @@ struct VolunteerScreen: View {
             if session.state.isAdmin { PrimaryButton("Post a volunteer need") { creating = true } }
             if !needs.loaded { ProgressView().tint(.accentText) }
             else if needs.items.isEmpty { Empty("No volunteer needs right now.") }
-            else { ForEach(needs.items) { n in VolunteerCard(n: n, admin: session.state.isAdmin, onList: { openList = n }, onPush: { pushTarget = PushTarget289(kind: "volunteer", id: n.id, title: n.title, count: n.count) }) } }
+            else { PagedList(needs.items) { n in VolunteerCard(n: n, admin: session.state.isAdmin, onList: { openList = n }, onPush: { pushTarget = PushTarget289(kind: "volunteer", id: n.id, title: n.title, count: n.count) }) } }
         }
         .onAppear { Graph.local205.markOpened("volunteer") }
         .sheet(isPresented: $creating) { VolunteerCreateSheet() }
@@ -211,7 +211,7 @@ struct GovtScreen: View {
             Pill(text: "Share an official announcement", filled: false, expand: true) { submitting = true }
             if session.state.isAdmin && !pending.items.isEmpty {
                 Heading("Waiting for approval")
-                ForEach(pending.items) { g in
+                PagedList(pending.items) { g in
                     GovCard(g: g) {
                         HStack(spacing: 10) {
                             Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.gov.approve(g) } }
@@ -220,10 +220,10 @@ struct GovtScreen: View {
                     }
                 }
             }
-            ForEach(mine.items) { g in GovCard(g: g) { TagChip("Waiting for approval", bg: Color(argb: 0xFFFDD95E).opacity(0.5)) } }
+            PagedList(mine.items) { g in GovCard(g: g) { TagChip("Waiting for approval", bg: Color(argb: 0xFFFDD95E).opacity(0.5)) } }
             if !items.loaded { ProgressView().tint(.accentText) }
             else if items.items.isEmpty { Empty("No announcements yet.") }
-            else { ForEach(items.items) { g in GovCard(g: g) { EmptyView() } } }
+            else { PagedList(items.items) { g in GovCard(g: g) { EmptyView() } } }
         }
         .onAppear {
             Graph.local205.markOpened("govt")
@@ -359,8 +359,7 @@ struct WalkersScreen: View {
             case "Leaderboard":
                 if !optIn { Note("Join the leaderboard on My steps to appear here.") }
                 if rows.items.isEmpty { Empty("No walkers this week yet.") }
-                ForEach(rows.items.indices, id: \.self) { i in
-                    let r = rows.items[i]
+                PagedList(indexed: rows.items) { i, r in
                     NtCard {
                         HStack {
                             Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .brandText)
@@ -397,7 +396,7 @@ private struct WalkGroups: View {
             .font(.nt(size: 12)).foregroundColor(.muted)
         PrimaryButton("Start a walking group") { creating = true }
         if groups.items.isEmpty { Empty("No walking groups yet. Start one!") }
-        ForEach(groups.items) { g in
+        PagedList(groups.items, resetKey: ladies ? "1" : "0") { g in
             WalkGroupCardV230(g: g, joined: g.members.contains(Graph.uid ?? ""), canDelete: g.createdBy == (Graph.uid ?? "") || admin)   // 2.3.0 #50 #52
         }
         Color.clear.frame(height: 0).sheet(isPresented: $creating) { WalkGroupSheetV230(canLadies: canLadies) }   // 2.3.0 #51 #52
@@ -452,12 +451,15 @@ struct SavedScreen: View {
     var body: some View {
         Screen("Saved", onBack: { nav.back() }) {
             if let list = posts {
-                if list.isEmpty { Empty("Nothing saved yet. Tap Save on any post.") }
-                ForEach(list.filter { !st.blocked.keys.contains($0.posterUid) }) { p in
-                    PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
-                             onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+                let visible = list.filter { !st.blocked.keys.contains($0.posterUid) }
+                if visible.isEmpty { Empty("Nothing saved yet. Tap Save on any post.") }
+                else {
+                    PagedList(visible) { p in
+                        PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
+                                 onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+                    }
                 }
-            } else { ProgressView().tint(.accentText) }
+            } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
         }
         .task(id: st.saved) { posts = await Graph.engage.posts(st.saved) }
     }

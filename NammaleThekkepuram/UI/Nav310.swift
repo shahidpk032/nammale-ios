@@ -109,7 +109,7 @@ struct FloatingNav310: View {
                             .frame(width: 24, height: 24)
                             .foregroundColor(tint)
                             .scaleEffect(on ? 1.12 : 1.0)
-                            .animation(.spring(response: 0.32, dampingFraction: 0.55), value: on)
+                            
                         if !compact {
                             Text(t.label)
                                 .font(.nt(size: Ts.caption, weight: on ? .bold : .medium))
@@ -152,12 +152,12 @@ struct FloatingNav310: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Search the app")
-                .transition(.scale.combined(with: .opacity))
+                
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
-        .animation(.spring(response: 0.32, dampingFraction: 0.78), value: compact)
+        
     }
 }
 
@@ -247,7 +247,7 @@ struct PostButton310: View {
         }
         .background(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Color.primaryFill))
         .shadow(color: Color.black.opacity(0.24), radius: 10, y: 4)
-        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: open)
+        
     }
 }
 

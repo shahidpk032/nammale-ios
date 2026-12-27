@@ -336,46 +336,33 @@ struct HeroPage300<Actions: View, Content: View>: View {
     let scroll: Bool
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
-    /// 0 at rest, negative while scrolled up (down to -(open - folded)), positive while pulled down
-    @State private var y: CGFloat = 0
 
-    private var open: CGFloat { 146 }
-    private var folded: CGFloat { 60 }
+    private var headerHeight: CGFloat { 124 }
 
     var body: some View {
         let strip: CGFloat = TabStrip300.pages(page).count > 1 ? TabStrip300.height : 0
-        let h: CGFloat = max(folded, open + y)
-        let fold: CGFloat = min(1, max(0, (open - h) / (open - folded)))
-        ZStack(alignment: .top) {
+        VStack(spacing: 0) {
+            HeroHeader(page: page, title: title, sub: sub, onBack: onBack, fold: 0, height: headerHeight, actions: actions)
+            if strip > 0 { TabStrip300(page: page) }
             if scroll {
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        Color.clear.frame(height: open + strip)
-                            .background(GeometryReader { g in Color.clear.preference(key: ScrollY300.self, value: g.frame(in: .named("scr300")).minY) })
-                        VStack(alignment: .leading, spacing: 12) {
-                            content()
-                            Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16).padding(.top, 14)
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        content()
+                        Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 14)
                 }
-                .coordinateSpace(name: "scr300")
-                .onPreferenceChange(ScrollY300.self) { v in
-                    let c = max(v, folded - open)
-                    if c != y { y = c }
-                }
+                .scrollIndicators(.hidden)
+                .ignoresSafeArea(edges: .bottom)
             } else {
                 VStack(alignment: .leading, spacing: 12) { content() }
-                    .padding(.horizontal, 16).padding(.top, open + strip + 14)
+                    .padding(.horizontal, 16).padding(.top, 14)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            }
-            VStack(spacing: 0) {
-                HeroHeader(page: page, title: title, sub: sub, onBack: onBack, fold: fold, height: h, actions: actions)
-                if strip > 0 { TabStrip300(page: page) }
             }
         }
         .pageLight(tint: page.color)
+        .ignoresSafeArea(edges: .bottom)
     }
 }
 

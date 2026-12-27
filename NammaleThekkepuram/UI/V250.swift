@@ -424,19 +424,53 @@ final class PodcastPlayer: ObservableObject {
     }
 }
 
+@MainActor
+private enum V250CoverCache {
+    static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 80
+        return c
+    }()
+    static func key(_ b64: String) -> NSString {
+        (String(b64.count) + ":" + String(b64.prefix(32)) + ":" + String(b64.suffix(16))) as NSString
+    }
+    static func cached(_ b64: String) -> UIImage? {
+        b64.isEmpty ? nil : cache.object(forKey: key(b64))
+    }
+    static func load(_ b64: String) async -> UIImage? {
+        guard !b64.isEmpty else { return nil }
+        let k = key(b64)
+        if let hit = cache.object(forKey: k) { return hit }
+        let decoded = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let d = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
+                  let raw = UIImage(data: d) else { return nil }
+            return raw.preparingForDisplay() ?? raw
+        }.value
+        if let img = decoded { cache.setObject(img, forKey: k) }
+        return decoded
+    }
+}
+
 struct V250Cover: View {
     let tint: Tint
     var size: CGFloat = 54
     var b64: String = ""
+    @State private var img: UIImage? = nil
     var body: some View {
         ZStack {
             Circle().fill(tint.color)
-            if !b64.isEmpty, let d = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), let img = UIImage(data: d) {
-                Image(uiImage: img).resizable().scaledToFill()
+            if let shown = img ?? V250CoverCache.cached(b64) {
+                Image(uiImage: shown).resizable().scaledToFill()
             } else {
                 Image(systemName: "mic.fill").font(.system(size: size * 0.42)).foregroundColor(.brandText)
             }
-        }.frame(width: size, height: size).clipShape(Circle())
+        }
+        .frame(width: size, height: size).clipShape(Circle())
+        .task(id: b64) {
+            guard !b64.isEmpty else { img = nil; return }
+            if let hit = V250CoverCache.cached(b64) { img = hit; return }
+            img = await V250CoverCache.load(b64)
+        }
     }
 }
 

@@ -30,23 +30,54 @@ enum Pay {
     static func initials(_ n: String) -> String { n.split(separator: " ").compactMap { $0.first }.prefix(2).map(String.init).joined().uppercased() }
 }
 
-/// QR drawn with Core Image on the phone (no network).
-struct QrImage: View {
-    let payload: String
-    let size: CGFloat
-    var body: some View {
-        if let img = QrImage.make(payload) {
-            Image(uiImage: img).interpolation(.none).resizable().frame(width: size, height: size)
-        } else { Color.white.frame(width: size, height: size) }
+/// QR drawn with Core Image off the main thread and cached (zero UI freeze on Member Card / coupons).
+private enum QrCache303 {
+    static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+    static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 40
+        return c
+    }()
+    static func cached(_ s: String) -> UIImage? {
+        s.isEmpty ? nil : cache.object(forKey: s as NSString)
     }
-    static func make(_ s: String) -> UIImage? {
+    static func makeSync(_ s: String) -> UIImage? {
+        guard !s.isEmpty else { return nil }
+        if let hit = cache.object(forKey: s as NSString) { return hit }
         let f = CIFilter.qrCodeGenerator(); f.message = Data(s.utf8); f.correctionLevel = "M"
         guard let out = f.outputImage else { return nil }
         let tint = CIFilter.falseColor(); tint.inputImage = out
         tint.color0 = CIColor(red: 0x20 / 255.0, green: 0x02 / 255.0, blue: 0x5A / 255.0); tint.color1 = CIColor(red: 1, green: 1, blue: 1)
-        guard let t = tint.outputImage, let cg = CIContext().createCGImage(t, from: t.extent) else { return nil }
-        return UIImage(cgImage: cg)
+        guard let t = tint.outputImage, let cg = ciContext.createCGImage(t, from: t.extent) else { return nil }
+        let img = UIImage(cgImage: cg)
+        cache.setObject(img, forKey: s as NSString)
+        return img
     }
+    static func load(_ s: String) async -> UIImage? {
+        guard !s.isEmpty else { return nil }
+        if let hit = cache.object(forKey: s as NSString) { return hit }
+        return await Task.detached(priority: .userInitiated) { makeSync(s) }.value
+    }
+}
+
+struct QrImage: View {
+    let payload: String
+    let size: CGFloat
+    @State private var img: UIImage? = nil
+    var body: some View {
+        Group {
+            if let shown = img ?? QrCache303.cached(payload) {
+                Image(uiImage: shown).interpolation(.none).resizable().frame(width: size, height: size)
+            } else {
+                Color.white.frame(width: size, height: size)
+            }
+        }
+        .task(id: payload) {
+            if let hit = QrCache303.cached(payload) { img = hit; return }
+            img = await QrCache303.load(payload)
+        }
+    }
+    static func make(_ s: String) -> UIImage? { QrCache303.makeSync(s) }
 }
 
 private struct CardLine: View {

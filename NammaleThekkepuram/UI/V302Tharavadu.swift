@@ -141,15 +141,19 @@ private struct PickedTharavaduPhoto302: Identifiable {
 
 @MainActor
 private enum TharavaduPhotoStore302 {
-    static var cache: [String: UIImage] = [:]
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 64
+        return c
+    }()
 
     static func load(_ urlStr: String) async -> UIImage? {
-        if let hit = cache[urlStr] { return hit }
+        let k = urlStr as NSString
+        if let hit = cache.object(forKey: k) { return hit }
         guard let url = URL(string: urlStr),
               let data = await V301.photoData(from: url),
-              let img = UIImage(data: data) else { return nil }
-        if cache.count > 48 { cache.removeAll() }
-        cache[urlStr] = img
+              let img = await PhotoStore.decodeOffMain(data) else { return nil }
+        cache.setObject(img, forKey: k)
         return img
     }
 }
@@ -255,13 +259,8 @@ struct TharavaduCornerScreen: View {
     private var tharavadu: String { (me?.houseName ?? "").trimmed }
     private var tKey: String { TharavaduHelper302.keyOf(tharavadu) }
 
-    /// One-way Demise routing from already-loaded cached posts (zero extra Firestore reads).
-    private var routedDemise: [Post] {
-        guard !tharavadu.isEmpty else { return [] }
-        return Array(ReadCache.allPostsOnce().filter {
-            $0.cat == .demise && $0.status == "approved" && TharavaduHelper302.matchesTharavadu($0, tharavaduName: tharavadu)
-        }.prefix(10))
-    }
+    /// One-way Demise routing loaded once off the main thread (never re-read in body).
+    @State private var routedDemise: [Post] = []
 
     private var shouldShowDetails: Bool {
         postType != .update || showDetails
@@ -326,7 +325,7 @@ struct TharavaduCornerScreen: View {
                         if posts.isEmpty {
                             Empty("No family posts yet. Share an update, wedding invitation, house warming, or family photo above.")
                         } else {
-                            ForEach(posts) { p in
+                            PagedList(posts) { p in
                                 postCard(p, isCornerAdmin: isCornerAdmin)
                             }
                         }
@@ -335,7 +334,7 @@ struct TharavaduCornerScreen: View {
                             Empty("No other members listed under \(tharavadu) yet.")
                         } else {
                             NtCard {
-                                ForEach(Array(relatives.enumerated()), id: \.element.id) { idx, r in
+                                PagedList(indexed: relatives, pageSize: 20, spacing: 4) { idx, r in
                                     if idx > 0 { Divider().background(Color.line) }
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
@@ -354,7 +353,7 @@ struct TharavaduCornerScreen: View {
                             Heading("Tharavadu Admins")
                             Text("Internal admins manage private posts and can appoint other relatives from \(tharavadu) as co-admins.")
                                 .font(.nt(size: 13)).foregroundColor(.muted)
-                            ForEach(relatives) { r in
+                            PagedList(relatives, pageSize: 20, spacing: 4) { r in
                                 let isAdm = c.admins.contains(r.uid)
                                 HStack {
                                     Text(r.fullName).font(.nt(size: 14, weight: .medium)).foregroundColor(.ink)
@@ -400,7 +399,18 @@ struct TharavaduCornerScreen: View {
                 }
             }
         }
-        .task(id: tKey) { await reload() }
+        .task(id: tKey) {
+            await reload()
+            let tName = tharavadu
+            if !tName.isEmpty {
+                let all = await ReadCache.allPostsOnceAsync()
+                routedDemise = Array(all.filter {
+                    $0.cat == .demise && $0.status == "approved" && TharavaduHelper302.matchesTharavadu($0, tharavaduName: tName)
+                }.prefix(10))
+            } else {
+                routedDemise = []
+            }
+        }
         .onChange(of: pickerItems) { newItems in
             guard !newItems.isEmpty else { return }
             let remaining = max(0, 3 - pickedPhotos.count)

@@ -197,7 +197,7 @@ struct SportsScreen: View {
             } else if shown.isEmpty {
                 Empty("No games planned yet. Tap Post a game to invite members.")
             }
-            ForEach(shown) { g in
+            PagedList(shown, resetKey: "\(emirate)|\(game)") { g in
                 let joined = g.members.contains(me)
                 let full = g.maxPlayers > 0 && g.members.count >= g.maxPlayers && !joined
                 NtCard {
@@ -366,7 +366,7 @@ struct V280SchoolPosts: View {
                 Empty(cat == .schoolTuition ? "No home tuition posts yet. Tap + Post to offer tuition or find a tutor."
                       : "No madrasa posts yet. Tap + Post to share madrasa classes or ask for one.")
             }
-            ForEach(posts) { p in
+            PagedList(posts) { p in
                 NtCard(onClick: { nav.go(.post(p.id)) }) {
                     HStack(spacing: 6) {
                         TagChip(p.xs("mode") == "need" ? "Looking for" : (cat == .schoolTuition ? "Offering" : "Classes"), bg: cat.tint.color.opacity(0.45))

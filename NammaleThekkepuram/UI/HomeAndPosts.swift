@@ -69,7 +69,7 @@ final class FeedModel: ObservableObject {
     }
 
     private func runCache(cats: [String], limit: Int) async {
-        if let disk = ReadCache.diskPosts(), posts == nil {
+        if posts == nil, let disk = await ReadCache.diskPostsAsync() {
             cachedAll = disk
             posts = readCachePickPosts(disk, cats: cats, ladies: false, limit: limit)
         }
@@ -678,10 +678,15 @@ struct MyPostsScreen: View {
     @StateObject private var list = LiveList<Post>(Graph.posts.mineQuery()) { $0.posts() }
     var body: some View {
         Screen("My posts", onBack: { nav.back() }) {
-            if list.items.isEmpty { Empty("You have not posted anything yet.") }
-            ForEach(list.items) { p in
-                PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
-                         onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+            if !list.loaded {
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+            } else if list.items.isEmpty {
+                Empty("You have not posted anything yet.")
+            } else {
+                PagedList(list.items) { p in
+                    PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
+                             onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+                }
             }
         }
         .fab(Route.create(cat: nil, share: false, edit: nil))

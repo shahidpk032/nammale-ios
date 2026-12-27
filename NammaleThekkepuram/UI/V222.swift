@@ -10,19 +10,32 @@ import FirebaseFirestore
 // ---------------- #32 post photos ----------------
 @MainActor
 enum PhotoStore {
-    static var cache: [String: UIImage] = [:]
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 80
+        return c
+    }()
     static func key(_ p: Post) -> String { p.id + "|" + p.photoUrl + "|" + String(p.editedAt) }
+    static func cached(_ p: Post) -> UIImage? { cache.object(forKey: key(p) as NSString) }
+    static func decodeOffMain(_ data: Data) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            guard let raw = UIImage(data: data) else { return nil }
+            return raw.preparingForDisplay() ?? raw
+        }.value
+    }
     static func load(_ p: Post) async -> UIImage? {
-        let k = key(p)
-        if let i = cache[k] { return i }
+        let k = key(p) as NSString
+        if let i = cache.object(forKey: k) { return i }
         var img: UIImage? = nil
-        if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let d = await V301.photoData(from: u) { img = UIImage(data: d) }
+        if !p.photoUrl.isBlank, let u = URL(string: p.photoUrl), let d = await V301.photoData(from: u) {
+            img = await decodeOffMain(d)
+        }
         if img == nil && p.inlinePhoto {
             for _ in 0..<2 {
-                if let d = await Graph.posts.photoBytes(p.id), let i = UIImage(data: d) { img = i; break }
+                if let d = await Graph.posts.photoBytes(p.id), let i = await decodeOffMain(d) { img = i; break }
             }
         }
-        if let i = img { if cache.count > 40 { cache.removeAll() }; cache[k] = i }
+        if let i = img { cache.setObject(i, forKey: k) }
         return img
     }
 }
