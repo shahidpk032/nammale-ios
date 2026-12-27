@@ -579,8 +579,8 @@ struct PostAdminSection300: View {
                     // 3.0.2: duplicate "Remove" button removed; the single Delete button above (with confirmation + event backup) is the only delete action
                     if p.status == "flagged" || p.status != "approved" {
                         HStack(spacing: 8) {
-                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", message: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } } }
-                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", message: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } } }
+                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", text: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } } }
+                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", text: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } } }
                         }
                     }
                 }

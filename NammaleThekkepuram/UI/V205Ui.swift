@@ -283,7 +283,7 @@ struct PostDetail205: View {
                             Pill(text: "Let it go", filled: false, expand: true) {
                         confirmSpec303 = ConfirmSpec(
                             title: "Let this post go?",
-                            message: "Are you sure you want to close this post now? It will be removed from the live feed immediately.",
+                            text: "Are you sure you want to close this post now? It will be removed from the live feed immediately.",
                             confirm: "Yes, let it go"
                         ) { launch { try? await Graph.posts.close(p); onGone() } }
                     }

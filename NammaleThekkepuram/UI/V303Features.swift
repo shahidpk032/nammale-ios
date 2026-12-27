@@ -14,7 +14,7 @@ private func gstNowLabel303() -> String {
     return f.string(from: Date()) + " GST"
 }
 
-private func openDirections303(_ offer: MemberOffer303) {
+@MainActor private func openDirections303(_ offer: MemberOffer303) {
     let urlStr: String
     if offer.mapUrl.hasPrefix("http://") || offer.mapUrl.hasPrefix("https://") {
         urlStr = offer.mapUrl
@@ -373,7 +373,7 @@ struct ExclusiveOffersSection303: View {
                         Text("Pending Offer Approvals (\(pending.count))")
                             .font(.nt(size: 13.5, weight: .bold))
                             .foregroundColor(purpleGloss303)
-                        ForEach(pending) { o in
+                        ForEach(pending, id: \.id) { o in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(o.businessName) · \(o.category)").font(.nt(size: 13.5, weight: .bold)).foregroundColor(.headingInk)
                                 Text(o.title + (o.discount.isBlank ? "" : " (\(o.discount))")).font(.nt(size: 13)).foregroundColor(.headingInk)
@@ -383,7 +383,7 @@ struct ExclusiveOffersSection303: View {
                                     Pill(text: "Approve", filled: true, expand: true) {
                                         confirmSpec = ConfirmSpec(
                                             title: "Approve this offer?",
-                                            message: "Are you sure you want to publish \"\(o.title)\" by \(o.businessName) for all members?",
+                                            text: "Are you sure you want to publish \"\(o.title)\" by \(o.businessName) for all members?",
                                             confirm: "Approve"
                                         ) {
                                             Task {
@@ -396,7 +396,7 @@ struct ExclusiveOffersSection303: View {
                                     Pill(text: "Reject", filled: false, expand: true) {
                                         confirmSpec = ConfirmSpec(
                                             title: "Reject this offer?",
-                                            message: "Are you sure you want to reject \"\(o.title)\" by \(o.businessName)?",
+                                            text: "Are you sure you want to reject \"\(o.title)\" by \(o.businessName)?",
                                             confirm: "Reject"
                                         ) {
                                             Task {
@@ -475,7 +475,7 @@ struct ExclusiveOffersSection303: View {
                                     Pill(text: "Delete", filled: false) {
                                         confirmSpec = ConfirmSpec(
                                             title: "Delete this offer?",
-                                            message: "Are you sure you want to remove \"\(offer.title)\" by \(offer.businessName)? This cannot be undone.",
+                                            text: "Are you sure you want to remove \"\(offer.title)\" by \(offer.businessName)? This cannot be undone.",
                                             confirm: "Delete"
                                         ) {
                                             Task {
@@ -738,7 +738,7 @@ struct DailyQuizScreen303: View {
     }
 
     var body: some View {
-        Screen("Daily 60-Second Challenge", onBack: { nav.pop() }) {
+        Screen("Daily 60-Second Challenge", onBack: { nav.back() }) {
             HStack(spacing: 6) {
                 ForEach(Array(["Today's Quiz", "Top Members", "Tharavadu"].enumerated()), id: \.offset) { idx, label in
                     let active = tab == idx
