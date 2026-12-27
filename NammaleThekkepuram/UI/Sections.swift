@@ -177,7 +177,7 @@ struct SchoolScreen: View {
             if shown.isEmpty {
                 Empty(tab == 0 ? "No books listed yet. Tap + Post to list a book to swap or give away." : "No uniforms listed yet. Tap + Post to list one.")
             }
-            PagedList(shown, resetKey: "\(tab)|\(query)|\(grade)") { p in
+            PagedList(shown, resetKey: "\(tab)|\(school)|\(grade)|\(curriculum)") { p in
                 NtCard(onClick: { nav.go(.post(p.id)) }) {
                     HStack(spacing: 6) {
                         TagChip(p.xs("mode") == "giveaway" ? "Give away" : "Swap", bg: cat.tint.color.opacity(0.45))
