@@ -197,7 +197,7 @@ struct SportsScreen: View {
             } else if shown.isEmpty {
                 Empty("No games planned yet. Tap Post a game to invite members.")
             }
-            PagedList(shown, resetKey: "\(emirate)|\(game)") { g in
+            PagedList(shown, resetKey: filter) { g in
                 let joined = g.members.contains(me)
                 let full = g.maxPlayers > 0 && g.members.count >= g.maxPlayers && !joined
                 NtCard {

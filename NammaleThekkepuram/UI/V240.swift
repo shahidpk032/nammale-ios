@@ -33,11 +33,12 @@ enum Pay {
 /// QR drawn with Core Image off the main thread and cached (zero UI freeze on Member Card / coupons).
 private enum QrCache303 {
     static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-    static let cache: NSCache<NSString, UIImage> = {
+    static let cache: NSCache<NSString, UIImage> = QrCache303.makeCache()
+    static func makeCache() -> NSCache<NSString, UIImage> {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 40
         return c
-    }()
+    }
     static func cached(_ s: String) -> UIImage? {
         s.isEmpty ? nil : cache.object(forKey: s as NSString)
     }

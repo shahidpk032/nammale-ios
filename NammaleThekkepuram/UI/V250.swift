@@ -426,11 +426,12 @@ final class PodcastPlayer: ObservableObject {
 
 @MainActor
 private enum V250CoverCache {
-    static let cache: NSCache<NSString, UIImage> = {
+    static let cache: NSCache<NSString, UIImage> = V250CoverCache.makeCache()
+    static func makeCache() -> NSCache<NSString, UIImage> {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 80
         return c
-    }()
+    }
     static func key(_ b64: String) -> NSString {
         (String(b64.count) + ":" + String(b64.prefix(32)) + ":" + String(b64.suffix(16))) as NSString
     }

@@ -16,11 +16,12 @@ struct DiaryPhoto: Identifiable {
 /// Small pictures decoded off the main thread and cached while the page is open.
 @MainActor
 private enum DiaryThumbs {
-    private static let cache: NSCache<NSString, UIImage> = {
+    private static let cache: NSCache<NSString, UIImage> = DiaryThumbs.makeCache()
+    private static func makeCache() -> NSCache<NSString, UIImage> {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 300
         return c
-    }()
+    }
     static func cached(_ id: String) -> UIImage? { cache.object(forKey: id as NSString) }
     static func load(_ d: DiaryPhoto) async -> UIImage? {
         let k = d.id as NSString

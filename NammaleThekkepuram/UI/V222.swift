@@ -10,11 +10,12 @@ import FirebaseFirestore
 // ---------------- #32 post photos ----------------
 @MainActor
 enum PhotoStore {
-    private static let cache: NSCache<NSString, UIImage> = {
+    private static let cache: NSCache<NSString, UIImage> = PhotoStore.makeCache()
+    private static func makeCache() -> NSCache<NSString, UIImage> {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 80
         return c
-    }()
+    }
     static func key(_ p: Post) -> String { p.id + "|" + p.photoUrl + "|" + String(p.editedAt) }
     static func cached(_ p: Post) -> UIImage? { cache.object(forKey: key(p) as NSString) }
     static func decodeOffMain(_ data: Data) async -> UIImage? {

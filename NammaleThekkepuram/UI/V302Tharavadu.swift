@@ -141,11 +141,12 @@ private struct PickedTharavaduPhoto302: Identifiable {
 
 @MainActor
 private enum TharavaduPhotoStore302 {
-    private static let cache: NSCache<NSString, UIImage> = {
+    private static let cache: NSCache<NSString, UIImage> = TharavaduPhotoStore302.makeCache()
+    private static func makeCache() -> NSCache<NSString, UIImage> {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 64
         return c
-    }()
+    }
 
     static func load(_ urlStr: String) async -> UIImage? {
         let k = urlStr as NSString
