@@ -67,7 +67,7 @@ let today: Int64 = 1_800_000_000_000 - (1_800_000_000_000 % day)
 let now = today + 10 * 3_600_000
 expect(TravelLogic.expiry(today + 5 * day, now: now), today + 5 * day, "gone at the start of the travel day")
 expect(TravelLogic.expiry(today, now: now), today + day, "a trip today stays until tonight")
-expect(TravelLogic.error(nil, todayStart: today), "Enter your travel date as YYYY-MM-DD (required)" as String?, "date required")
+expect(TravelLogic.error(nil, todayStart: today), "Choose your travel date (required)" as String?, "date required")
 expect(TravelLogic.error(today - day, todayStart: today), "The travel date has already passed" as String?, "past date")
 expect(TravelLogic.error(today + 401 * day, todayStart: today), "Enter a travel date within the next 12 months" as String?, "too far")
 expect(TravelLogic.error(today, todayStart: today), nil as String?, "today is fine")
