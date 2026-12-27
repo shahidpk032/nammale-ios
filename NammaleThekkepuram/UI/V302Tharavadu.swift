@@ -24,6 +24,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
     case wedding = "wedding"
     case houseWarming = "house_warming"
     case gathering = "gathering"
+    case tharavaduReunion = "tharavadu_reunion"
     case babyNaming = "baby_naming"
     case celebration = "celebration"
     case customEvent = "custom_event"   // 3.0.2: member names their own occasion
@@ -36,6 +37,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
         case .wedding: return "Wedding"
         case .houseWarming: return "House Warming"
         case .gathering: return "Family Gathering"
+        case .tharavaduReunion: return "Tharavadu Reunion"
         case .babyNaming: return "Baby / Naming"
         case .celebration: return "Celebration"
         case .customEvent: return "Custom Event"
@@ -48,6 +50,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
         case .wedding: return "Wedding Invitation"
         case .houseWarming: return "House Warming"
         case .gathering: return "Family Gathering"
+        case .tharavaduReunion: return "Tharavadu Reunion"
         case .babyNaming: return "Baby / Naming"
         case .celebration: return "Celebration"
         case .customEvent: return "Custom Event"
@@ -60,6 +63,7 @@ enum TharavaduPostType302: String, CaseIterable, Identifiable {
         case .wedding: return "Title (e.g. Aisha & Bilal's Wedding)"
         case .houseWarming: return "Title (e.g. New Home House Warming)"
         case .gathering: return "Title (e.g. Family Get-Together)"
+        case .tharavaduReunion: return "Title (e.g. Annual Tharavadu Reunion)"
         case .babyNaming: return "Title (e.g. Baby Naming Ceremony)"
         case .celebration: return "Title (e.g. Family Celebration)"
         case .customEvent: return "Title (optional)"
@@ -701,19 +705,31 @@ struct TharavaduCornerScreen: View {
                         customEventLabel: ((m["customEventLabel"] as? String) ?? "").trimmed
                     )
                 }
-                let rSnap = try await Graph.db.collection("users")
-                    .whereField("status", isEqualTo: "approved")
-                    .whereField("houseName", isEqualTo: tharavadu)
-                    .limit(to: 100).getDocuments()
-                relatives = rSnap.documents.map { r in
-                    let m = r.data()
-                    return TharavaduRelative302(
-                        uid: r.documentID,
-                        fullName: ((m["fullName"] as? String) ?? "Member").ifBlank("Member"),
-                        area: (m["area"] as? String) ?? "",
-                        emirate: (m["emirate"] as? String) ?? ""
-                    )
-                }.sorted { $0.fullName.lowercased() < $1.fullName.lowercased() }
+                // 3.0.3: route My Tharavadu Relatives through cached Worker endpoint to avoid direct Firestore reads
+                if let cachedRels = await V303Api.tharavaduRelatives(house: tharavadu) {
+                    relatives = cachedRels.map { m in
+                        TharavaduRelative302(
+                            uid: m.uid,
+                            fullName: m.name.ifBlank("Member"),
+                            area: m.city,
+                            emirate: m.emirate
+                        )
+                    }.sorted { $0.fullName.lowercased() < $1.fullName.lowercased() }
+                } else {
+                    let rSnap = try await Graph.db.collection("users")
+                        .whereField("status", isEqualTo: "approved")
+                        .whereField("houseName", isEqualTo: tharavadu)
+                        .limit(to: 100).getDocuments()
+                    relatives = rSnap.documents.map { r in
+                        let m = r.data()
+                        return TharavaduRelative302(
+                            uid: r.documentID,
+                            fullName: ((m["fullName"] as? String) ?? "Member").ifBlank("Member"),
+                            area: (m["area"] as? String) ?? "",
+                            emirate: (m["emirate"] as? String) ?? ""
+                        )
+                    }.sorted { $0.fullName.lowercased() < $1.fullName.lowercased() }
+                }
             } else {
                 corner = nil
                 posts = []

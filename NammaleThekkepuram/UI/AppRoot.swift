@@ -38,7 +38,7 @@ enum Route: Hashable {
     case uaeGuide   // 2.8.6 New to the UAE starter guide (Help & Volunteer; keeps the bottom banner)
     case where2Live   // 2.9.4 Where to Live UAE in-app web (no bottom AdMob banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
-    case tharavadu, khatam, adminProfileChanges   // 3.0.2 Private Tharavadu Corner, Ramadan Khatam, Name & Tharavadu requests
+    case tharavadu, khatam, adminProfileChanges, dailyQuiz   // 3.0.2 Private Tharavadu Corner, Ramadan Khatam, Name & Tharavadu requests
 
     var isTab: Bool { [.home, .categories, .prayer, .emergency, .more].contains(self) }
 
@@ -438,6 +438,7 @@ struct RouteView: View {
         case .podcastUpload: PodcastUploadScreen()
         case .ramadan: RamadanScreen()
         case .tharavadu: TharavaduCornerScreen()
+        case .dailyQuiz: DailyQuizScreen303()
         case .khatam: RamadanKhatamScreen302()
         case .adminProfileChanges: AdminProfileChangesScreen302()   // 2.5.0 #96
         case .supermarket: SupermarketScreen()   // 2.7.0 #109

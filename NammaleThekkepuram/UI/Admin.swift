@@ -177,19 +177,20 @@ private struct AdminPostCard<Actions: View>: View {
 
 // ---------- Post approvals ----------
 struct AdminPostsScreen: View {
+    @State private var confirmSpec303: ConfirmSpec? = nil
     @StateObject private var posts = LiveList<Post>(Graph.admin.postsByStatus("pending")) { $0.posts() }
     var body: some View {
         AdminScreen(title: "Post approvals") {
             if posts.items.isEmpty { Empty("No posts are waiting for approval.") }
             ForEach(posts.items) { p in
                 AdminPostCard(p: p) {
-                    Pill(text: "Reject", filled: false, expand: true) { launch { try? await Graph.admin.rejectPost(p) } }
+                    Pill(text: "Reject", filled: false, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", message: "Reject \"\(p.title)\"?", confirm: "Reject") { launch { try? await Graph.admin.rejectPost(p) } } }
                     if HomeImportant.eligible(p.cat) {
                     Pill(text: "Important", filled: false, expand: true) {
                         launch { try? await Graph.admin.setImportant(p, true); try? await Graph.admin.approvePost(p) }
                     }
                     }
-                    Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } }
+                    Pill(text: "Approve", filled: true, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", message: "Approve and publish \"\(p.title)\"?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } }
                 }
             }
             Note("\"Important\" approves the post and marks its notification important, so members cannot skip it.")
@@ -211,8 +212,8 @@ struct AdminReportsScreen: View {
             if hidden.items.isEmpty { Empty("No hidden posts.") }
             ForEach(hidden.items) { p in
                 AdminPostCard(p: p) {
-                    Pill(text: "Keep", filled: false, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } }
-                    Pill(text: "Remove", filled: true, expand: true) { launch { try? await Graph.admin.rejectPost(p) } }
+                    Pill(text: "Keep", filled: false, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", message: "Keep \"\(p.title)\" live?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } }
+                    Pill(text: "Remove", filled: true, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", message: "Remove \"\(p.title)\" from the live feed?", confirm: "Remove") { launch { try? await Graph.admin.rejectPost(p) } } }
                 }
                 FlagReasons(postId: p.id)
             }
@@ -235,10 +236,11 @@ struct AdminReportsScreen: View {
             ForEach(open) { p in
                 AdminPostCard(p: p) {
                     Pill(text: "Keep", filled: false, expand: true) { launch { try? await Graph.admin.clearFlag(p) } }
-                    Pill(text: "Remove", filled: true, expand: true) { launch { try? await Graph.admin.rejectPost(p); try? await Graph.admin.clearFlag(p) } }
+                    Pill(text: "Remove", filled: true, expand: true) { confirmSpec303 = ConfirmSpec(title: "Are you sure?", message: "Remove \"\(p.title)\" from the live feed?", confirm: "Remove") { launch { try? await Graph.admin.rejectPost(p); try? await Graph.admin.clearFlag(p) } } }
                 }
             }
         }
+        .confirm($confirmSpec303)
     }
 }
 

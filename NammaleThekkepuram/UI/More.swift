@@ -13,9 +13,14 @@ struct MoreScreen: View {
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    @State private var offersTick = 0
 
     var body: some View {
         Screen("More", onBack: nil) {
+            // 3.0.3: Redesigned credit-card style Member Card prominently at the top of More
+            MemberCardCreditView303(onOpenFull: { nav.go(.memberCard) })
+            // 3.0.3: Exclusive Member Offers directly under the Member Card
+            ExclusiveOffersSection303(refreshTrigger: offersTick)
             profile
             // 3.0.2: My Tharavadu lives only in the Home header pill; the Dark mode switch moved into Settings
             SlimAchievementsCard()   // 2.3.0 (5) #60 + 2.8.3 medals
@@ -27,6 +32,7 @@ struct MoreScreen: View {
             }
             SectionHead("Community")
             RowList {
+                ListRow("medals", "Daily 60-Second Challenge", "5 daily questions & Tharavadu leaderboard") { nav.go(.dailyQuiz) }
                 ListRow("support", "Support Thekkepuram") { nav.go(.support) }
                 ListRow("invite", "Invite", "Share your personal link on WhatsApp") { nav.go(.invite) }
                 ListRow("feedback", "Feedback") { nav.go(.feedback) }
@@ -40,6 +46,7 @@ struct MoreScreen: View {
             }
             Note("An initiative by FCB Dubai · v" + version)
         }
+        .refreshable { offersTick += 1 }
         .fab(Route?.none)
     }
 

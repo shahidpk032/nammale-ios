@@ -145,28 +145,31 @@ private struct HomeMembersPillDark: View {
 
     private func f(_ n: Int?) -> String {
         guard let n = n else { return "–" }
-        if n < 1_000 { return "\(n)" }
-        if n < 10_000 {
-            let tenths = n / 100
-            return tenths % 10 == 0 ? "\(tenths / 10)K" : "\(tenths / 10).\(tenths % 10)K"
-        }
+        // 3.0.3: exact full counts up to 9999
+        if n < 10_000 { return "\(n)" }
         if n < 1_000_000 { return "\(n / 1_000)K" }
         let tenthsM = n / 100_000
         return tenthsM % 10 == 0 ? "\(tenthsM / 10)M" : "\(tenthsM / 10).\(tenthsM % 10)M"
     }
 
+    @State private var showOnline = false
+
     var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(Color(argb: 0xFF5CE1A8)).frame(width: 7, height: 7)
-            Text("\(f(members)) · \(f(online.map { max($0, 1) })) online")
-                .font(.nt(size: 12.5, weight: .semibold))
-                .foregroundColor(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+        Button { showOnline = true } label: {
+            HStack(spacing: 5) {
+                Circle().fill(Color(argb: 0xFF5CE1A8)).frame(width: 7, height: 7)
+                Text("\(f(members)) · \(f(online.map { max($0, 1) })) online")
+                    .font(.nt(size: 12.5, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Capsule().fill(Color.white.opacity(0.14)))
         }
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .background(Capsule().fill(Color.white.opacity(0.14)))
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showOnline) { OnlineMembersSheet303() }
         .onAppear { homeShown = true }
         .onDisappear { homeShown = false }
         .task(id: scenePhase) {
@@ -352,40 +355,39 @@ private struct HomeTop300: View {
                 .buttonStyle(.plain)
                 HomeMembersPillDark()
                 HomeBadgesPillDark(uid: session.state.user?.uid ?? "")
-                HomeTharavaduPillDark { nav.go(.tharavadu) }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
 
-            // Prayer row: two-colour mosque icon, next prayer + countdown, right arrow
-            Button { nav.go(.prayer) } label: {
-                HStack(spacing: 10) {
-                    Image("ntd_mosque")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 30, height: 30)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(next.0 + " at " + Prayer.hm(next.1))
-                            .font(.head(15.5))
-                            .foregroundColor(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                        Text(countdown(to: next.1))
-                            .font(.nt(size: 12.5))
-                            .foregroundColor(.onDark)
-                            .lineLimit(1)
+            // 3.0.3: Prayer row with My Tharavadu pill opposite the next prayer time
+            HStack(spacing: 8) {
+                Button { nav.go(.prayer) } label: {
+                    HStack(spacing: 10) {
+                        Image("ntd_mosque")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 30, height: 30)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(next.0 + " at " + Prayer.hm(next.1))
+                                .font(.head(15.5))
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Text(countdown(to: next.1))
+                                .font(.nt(size: 12.5))
+                                .foregroundColor(.onDark)
+                                .lineLimit(1)
+                        }
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.onDark)
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 2)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                Spacer(minLength: 6)
+                HomeTharavaduPillDark { nav.go(.tharavadu) }
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 2)
 
             // 4-column divided rates & weather bar
             RatesBar300(
@@ -466,6 +468,10 @@ struct HomeScreen: View {
                 }
             }
         }
+        .refreshable {
+            await extraFeed.refresh()
+            if let o = await Graph.community.onlineCount() { OnlineCache295.online = max(o, 1) }
+        }
         .clipped()
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
@@ -511,6 +517,7 @@ struct HomeScreen: View {
             }.buttonStyle(.plain)
             if showPlane { DxbToCcjPlaneBanner { showPlane = false } }
             RamadanHomeCard { nav.go(.ramadan) }
+            DailyQuizHomeCard303 { nav.go(.dailyQuiz) }
         }
     }
 

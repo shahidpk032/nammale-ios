@@ -323,7 +323,7 @@ final class EventsRepo {
             }
             return c
         }
-        try? await regs(postId).document(uid).updateData(["coupons": updated.map { $0.toMap() }])
+        try? await regs(postId).document(uid).updateData(["coupons": updated.map { $0.toMap() }, "updatedAt": FieldValue.serverTimestamp()])
         return ts
     }
 

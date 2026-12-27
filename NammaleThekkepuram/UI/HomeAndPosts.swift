@@ -510,6 +510,7 @@ struct PostAdminSection300: View {
     let onGone: () -> Void
     @EnvironmentObject var nav: Nav
     @State private var showUntil = false
+    @State private var adminConfirm303: ConfirmSpec? = nil
     @State private var autoOn: Bool = false
     @State private var expanded: Bool = false
 
@@ -578,8 +579,8 @@ struct PostAdminSection300: View {
                     // 3.0.2: duplicate "Remove" button removed; the single Delete button above (with confirmation + event backup) is the only delete action
                     if p.status == "flagged" || p.status != "approved" {
                         HStack(spacing: 8) {
-                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }
-                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } } }
+                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", message: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } } }
+                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", message: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } } }
                         }
                     }
                 }
@@ -602,7 +603,8 @@ struct PostAdminSection300: View {
                 DailyTips302.recordInterest(t)
             }
             .onChange(of: p.autoAttendance) { autoOn = $0 }
-            .sheet(isPresented: $showUntil) {
+            .confirm($adminConfirm303)
+        .sheet(isPresented: $showUntil) {
                 ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in
                     showUntil = false
                     launch { try? await Graph.engage.setShowUntil(p, ms) }

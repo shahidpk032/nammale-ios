@@ -430,6 +430,8 @@ struct OnboardingScreen: View {
                         .font(.nt(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFF15803D))
                 }
                 Note("Your business will appear at this exact spot on the Our Businesses Live Map.")
+                // 3.0.3: Optional Exclusive Member Offer toggle on Business Directory listing
+                BusinessOfferToggle303(profile: vm.p)
             }
         }
 
@@ -640,6 +642,58 @@ private struct BusinessMapPinSheet300: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Close") { dismiss() }.foregroundColor(.brandText)
+                }
+            }
+        }
+    }
+}
+
+
+private struct BusinessOfferToggle303: View {
+    let profile: UserProfile
+    @State private var includeOffer = false
+    @State private var offerTitle = ""
+    @State private var offerDiscount = ""
+    @State private var offerValid = ""
+    @State private var busy = false
+
+    var body: some View {
+        Divider().padding(.vertical, 4)
+        SwitchRow(label: "Include an Exclusive Member Offer", checked: includeOffer, sub: "Share a special discount under the Member Card (admin-approved)") {
+            includeOffer = $0
+        }
+        if includeOffer {
+            Field("Offer headline (e.g. 15% off for members)", $offerTitle)
+            HStack(spacing: 8) {
+                Field("Discount badge", $offerDiscount)
+                Field("Valid until", $offerValid)
+            }
+            Pill(text: busy ? "Sending offer…" : "Submit Offer for Approval", filled: false, expand: true) {
+                guard !busy else { return }
+                if profile.businessName.isBlank || offerTitle.isBlank {
+                    Toast.show("Enter your business name and offer headline first.")
+                    return
+                }
+                busy = true
+                Task {
+                    let cat = profile.businessType.isBlank ? "Home & Services" : profile.businessType
+                    let (ok, msg) = await V303Api.submitOffer(
+                        businessName: profile.businessName,
+                        title: offerTitle,
+                        discount: offerDiscount,
+                        category: cat,
+                        description: "",
+                        validUntil: offerValid,
+                        mapUrl: profile.businessMapUrl,
+                        lat: profile.businessLat,
+                        lng: profile.businessLng,
+                        phone: profile.phone,
+                        whatsapp: profile.phone,
+                        emirate: emirateName(profile.businessEmirate.isBlank ? profile.emirate : profile.businessEmirate)
+                    )
+                    busy = false
+                    Toast.show(msg)
+                    if ok { offerTitle = ""; offerDiscount = ""; offerValid = ""; includeOffer = false }
                 }
             }
         }

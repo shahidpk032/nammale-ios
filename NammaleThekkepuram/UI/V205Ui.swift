@@ -233,6 +233,7 @@ struct PostDetail205: View {
     @ObservedObject private var st = V205State.shared
     @StateObject private var helping: LiveDoc<Bool>
     @State private var showUntil = false
+    @State private var confirmSpec303: ConfirmSpec? = nil
 
     init(p: Post, mine: Bool, isAdmin: Bool, onGone: @escaping () -> Void) {
         self.p = p; self.mine = mine; self.isAdmin = isAdmin; self.onGone = onGone
@@ -279,7 +280,13 @@ struct PostDetail205: View {
                                     do { try await Graph.engage.extend(p) } catch { Toast.show("Could not extend. Please try again.") }
                                 }
                             }
-                            Pill(text: "Let it go", filled: false, expand: true) { launch { try? await Graph.posts.close(p); onGone() } }
+                            Pill(text: "Let it go", filled: false, expand: true) {
+                        confirmSpec303 = ConfirmSpec(
+                            title: "Let this post go?",
+                            message: "Are you sure you want to close this post now? It will be removed from the live feed immediately.",
+                            confirm: "Yes, let it go"
+                        ) { launch { try? await Graph.posts.close(p); onGone() } }
+                    }
                         }
                         if !canExtend { Note("A post can be extended once (+5 days, 10 days in all). Ask FCB Dubai if it needs longer.") }
                     }
@@ -310,6 +317,7 @@ struct PostDetail205: View {
             }
         }
         .task { if p.status == "approved" { await Graph.engage.markSeen(p) } }
+        .confirm($confirmSpec303)
         .sheet(isPresented: $showUntil) {
             ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in
                 showUntil = false
