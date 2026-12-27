@@ -192,7 +192,7 @@ struct MemberPickerSheet: View {
         let me = Graph.uid ?? ""
         let b = blockedUids()
         let list = (all ?? []).filter { $0.uid != me && !b.contains($0.uid) && (q.trimmed.isEmpty || $0.name.localizedCaseInsensitiveContains(q.trimmed)) }
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 8) {
                 Heading(title)
                 Field("Search by name", $q)

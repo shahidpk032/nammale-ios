@@ -87,7 +87,7 @@ struct HistoryReader: View {
     @State private var story = ""
     @State private var year = ""
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 if editing {
                     Field("Title", $title)
@@ -585,7 +585,7 @@ struct WalkGroupSheetV230: View {
     private let picks: [String] = ["5000", "8000", "10000"]
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Walking group").font(.nt(size: 22, weight: .bold)).foregroundColor(.brandText)
                 Text("Group effort · Walk anytime, anywhere\n(no fixed place needed)").font(.nt(size: 13)).foregroundColor(.muted)

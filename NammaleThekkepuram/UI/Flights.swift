@@ -188,7 +188,7 @@ private struct FlightAlertSheet: View {
     var body: some View {
         let title = "\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to))"
         NavigationStack {
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(existing) { a in
                         HStack {
@@ -242,7 +242,7 @@ private struct RangePickerSheet: View {
     var body: some View {
         let today = Calendar.current.startOfDay(for: Date())
         let last = Calendar.current.date(byAdding: .day, value: 330, to: today)!
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 Heading(title)
                 DatePicker("From", selection: $a, in: today...last, displayedComponents: .date).tint(.brandText)

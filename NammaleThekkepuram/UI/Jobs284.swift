@@ -123,7 +123,7 @@ private struct SeekerCheckSheet: View {
                 else if q.trimmed.count < 2 { Note("Type at least 2 letters of their name.") }
                 else if (list ?? []).isEmpty { Note("No members found.") }
                 else {
-                    ScrollView {
+                    ScrollView(showsIndicators: false) {
                         VStack(spacing: 0) {
                             ForEach(list ?? []) { m in
                                 Button { chosen = m } label: {

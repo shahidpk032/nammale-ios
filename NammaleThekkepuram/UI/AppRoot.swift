@@ -274,12 +274,17 @@ struct MainShell: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // 3.1.0: push-over menu drawer behind the page (holds everything that was on More)
-            LinearGradient(colors: [Color.heroTop, Color.heroBottom], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-            NavDrawer310(user: session.state.user, isAdmin: session.state.isAdmin) { route in
-                toggleDrawer(false)
-                nav.go(route)
+            // Base page background fills top & bottom safe areas cleanly when drawer is closed
+            Color.pageBg.ignoresSafeArea()
+
+            // 3.1.0: push-over menu drawer behind the page (only rendered while open, matching Android)
+            if drawerOpen {
+                LinearGradient(colors: [Color.heroTop, Color.heroBottom], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                NavDrawer310(user: session.state.user, isAdmin: session.state.isAdmin) { route in
+                    toggleDrawer(false)
+                    nav.go(route)
+                }
             }
 
             // Main app surface pushed aside when the menu opens
@@ -289,6 +294,7 @@ struct MainShell: View {
                         RouteView(route: .home)
                             .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
                     }
+                    .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
                     if showsAd { AdBannerRow(route: nav.current) }
                 }
 
@@ -351,7 +357,7 @@ struct MainShell: View {
                         .onTapGesture { toggleDrawer(false) }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: drawerOpen ? 24 : 0, style: .continuous))
+            .modifier(DrawerCardClip310(open: drawerOpen))
             .shadow(color: Color.black.opacity(drawerOpen ? 0.32 : 0), radius: 20, x: -6)
             .scaleEffect(drawerOpen ? 0.92 : 1.0, anchor: .leading)
             .offset(x: drawerOpen ? NavConst310.drawerWidth : 0)
@@ -379,6 +385,9 @@ struct MainShell: View {
         .environment(\.openDrawer310, { toggleDrawer(true) })
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
         // leaving the post detail clears it so the banner comes back on the other pages.
+        .onAppear { HomeStatusBar303.set(nav.current == .home) }
+        .onDisappear { HomeStatusBar303.set(false) }
+        .onChange(of: nav.current) { r in HomeStatusBar303.set(r == .home) }
         .onChange(of: nav.current) { r in
             if case .post = r { return }
             if adState.noAds { adState.noAds = false }
@@ -486,7 +495,24 @@ struct RouteView: View {
             .environment(\.screenRoute, route)
             .toolbar(.hidden, for: .navigationBar)
             .toolbarColorScheme(route == .home || ThemePref302.shared.dark ? .dark : .light, for: .navigationBar)
-            .background((route == .home ? Color.heroTop : Color.pageBg).ignoresSafeArea())
+            // 3.0.3: no visible scroll bars anywhere (global safety net, iOS 16+)
+            .scrollIndicators(.hidden)
+            // 3.0.3: Home used to paint heroTop behind the whole screen, which leaked purple into the bottom
+            // safe area under the floating tab bar. Base is pageBg; only the top strip (status bar + header) is heroTop.
+            .background(routeBackground.ignoresSafeArea())
+            // 3.0.3: white clock / signal / battery on Home's dark purple header (light mode kept on page content)
+            .onAppear { HomeStatusBar303.set(route == .home) }
+    }
+
+    @ViewBuilder private var routeBackground: some View {
+        if route == .home {
+            VStack(spacing: 0) {
+                Color.heroTop.frame(height: 160)
+                Color.pageBg
+            }
+        } else {
+            Color.pageBg
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -594,4 +620,87 @@ extension UINavigationController: UIGestureRecognizerDelegate {
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         viewControllers.count > 1
     }
+}
+
+private struct DrawerCardClip310: ViewModifier {
+    let open: Bool
+    func body(content: Content) -> some View {
+        if open {
+            content.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        } else {
+            content
+        }
+    }
+}
+
+/// 3.0.3: status bar text colour on Home.
+/// The navigation bar is hidden on every screen, so `.toolbarColorScheme(.dark)` never reaches the status bar and
+/// iOS draws dark clock / signal / battery icons over Home's dark purple header in Light mode.
+/// SwiftUI has no iOS 16 status-bar modifier, so the SwiftUI root hosting controller is wrapped once in a small
+/// public `UIViewController` container (`HomeStatusBarContainer303`) that forwards `preferredStatusBarStyle` to the
+/// hosting controller, except while Home is the current screen, when it answers `.lightContent`.
+/// Public UIKit API only (no runtime swizzling). Page content keeps its own colour scheme (Light mode stays light);
+/// in Dark mode the status bar is already light content.
+enum HomeStatusBar303 {
+    private(set) static var lightContent = false
+
+    static func set(_ on: Bool) {
+        if lightContent != on { lightContent = on }
+        install()
+        refresh()
+    }
+
+    private static func appWindows() -> [UIWindow] {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .filter { $0.windowLevel == .normal }
+    }
+
+    private static func refresh() {
+        for w in appWindows() { w.rootViewController?.setNeedsStatusBarAppearanceUpdate() }
+    }
+
+    private static func install() {
+        for w in appWindows() {
+            guard let root = w.rootViewController, !(root is HomeStatusBarContainer303) else { continue }
+            let container = HomeStatusBarContainer303(hosted: root)
+            w.rootViewController = container
+            // Keep the window showing the same content straight away (no blank frame).
+            container.view.setNeedsLayout()
+            container.view.layoutIfNeeded()
+        }
+    }
+}
+
+/// Public container: owns the SwiftUI hosting controller as its only child and decides the status bar style.
+final class HomeStatusBarContainer303: UIViewController {
+    let hosted: UIViewController
+
+    init(hosted: UIViewController) {
+        self.hosted = hosted
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = hosted.view.backgroundColor
+        addChild(hosted)
+        hosted.view.frame = view.bounds
+        hosted.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(hosted.view)
+        hosted.didMove(toParent: self)
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        if HomeStatusBar303.lightContent { return .lightContent }
+        return hosted.preferredStatusBarStyle
+    }
+
+    override var childForStatusBarHidden: UIViewController? { hosted }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { hosted.supportedInterfaceOrientations }
+    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { hosted.preferredInterfaceOrientationForPresentation }
 }

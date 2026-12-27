@@ -368,7 +368,7 @@ struct SurahScreen: View {
         let s: Surah? = surahs.count >= n ? surahs[n - 1] : nil
         Screen(s != nil ? "\(s!.n). \(s!.name)" : "Surah \(n)", onBack: { nav.back() }, scroll: false) {
             ScrollViewReader { proxy in
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         GradientCard {
                             VStack(spacing: 2) {

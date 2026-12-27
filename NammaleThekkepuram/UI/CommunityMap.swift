@@ -322,6 +322,8 @@ private struct LeafletMapView: UIViewRepresentable {
         wv.isOpaque = false
         wv.backgroundColor = UIColor(red: 0.93, green: 0.95, blue: 0.97, alpha: 1)
         wv.scrollView.isScrollEnabled = false
+        wv.scrollView.showsVerticalScrollIndicator = false
+        wv.scrollView.showsHorizontalScrollIndicator = false
         wv.loadHTMLString(buildLeafletHTML(pinsJson), baseURL: URL(string: "https://tile.openstreetmap.org/"))
         context.coordinator.lastJson = pinsJson
         return wv
@@ -618,7 +620,7 @@ private struct AddMapPinSheet: View {
 
     var body: some View {
         NavigationView {
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 12) {
                     PillTabs(labels: ["Traffic warning", "Interesting spot"], index: tab) { tab = $0 }
                     if tab == 0 {

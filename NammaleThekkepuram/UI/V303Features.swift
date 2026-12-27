@@ -77,6 +77,7 @@ struct OnlineMembersSheet303: View {
                         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     }
                     .listStyle(.plain)
+                    .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
                     .refreshable { data = await V303Api.online() }
                 } else {
                     VStack(spacing: 8) {
@@ -208,6 +209,7 @@ struct MemberCardCreditView303: View {
                                 Text("Enlarge QR")
                                     .font(.nt(size: 12, weight: .semibold))
                                     .foregroundColor(.white)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 7)
                                     .background(Capsule().fill(Color.white.opacity(0.16)))
@@ -217,6 +219,7 @@ struct MemberCardCreditView303: View {
                                 Text("Flip for Emergency")
                                     .font(.nt(size: 12, weight: .semibold))
                                     .foregroundColor(.white)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 7)
                                     .background(Capsule().fill(Color.white.opacity(0.16)))
@@ -255,6 +258,7 @@ struct MemberCardCreditView303: View {
                             Text("Back to Member Card")
                                 .font(.nt(size: 12, weight: .semibold))
                                 .foregroundColor(.white)
+                                .lineLimit(1).minimumScaleFactor(0.7)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 7)
                                 .background(Capsule().fill(Color.white.opacity(0.18)))
@@ -333,13 +337,16 @@ struct ExclusiveOffersSection303: View {
                         .font(.nt(size: 12))
                         .foregroundColor(.muted)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)   // 3.0.3: flexible text column beside the Post an Offer pill
+                Spacer(minLength: 8)
                 Button { showPostSheet = true } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
                             .font(.system(size: 12, weight: .bold))
                         Text("Post an Offer")
                             .font(.nt(size: 12.5, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundColor(.white)
                     .padding(.horizontal, 12)
@@ -357,6 +364,7 @@ struct ExclusiveOffersSection303: View {
                             Text(c)
                                 .font(.nt(size: 12, weight: active ? .semibold : .medium))
                                 .foregroundColor(active ? .white : .headingInk)
+                                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(Capsule().fill(active ? purpleGloss303 : Color.soft))
@@ -444,6 +452,8 @@ struct ExclusiveOffersSection303: View {
                                     Text(offer.discount)
                                         .font(.nt(size: 11.5, weight: .bold))
                                         .foregroundColor(purpleDeep303)
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                         .padding(.horizontal, 9)
                                         .padding(.vertical, 3)
                                         .background(Capsule().fill(purpleGloss303.opacity(0.12)))
@@ -553,6 +563,7 @@ struct PostOfferSheet303: View {
                                     Text(c)
                                         .font(.nt(size: 12, weight: active ? .semibold : .medium))
                                         .foregroundColor(active ? .white : .headingInk)
+                                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                         .padding(.horizontal, 11)
                                         .padding(.vertical, 6)
                                         .background(Capsule().fill(active ? purpleGloss303 : Color.soft))
@@ -599,6 +610,7 @@ struct PostOfferSheet303: View {
                     .disabled(busy)
                 }
             }
+            .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
             .navigationTitle("Post an Offer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -681,14 +693,16 @@ struct DailyQuizHomeCard303: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
-                .layoutPriority(1)
-                Spacer(minLength: 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Play")
                     .font(.nt(size: 12, weight: .bold))
                     .foregroundColor(purpleDeep303)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
                     .background(Capsule().fill(goldAccent303))
+                    .layoutPriority(2)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
@@ -751,6 +765,7 @@ struct DailyQuizScreen303: View {
                         Text(label)
                             .font(.nt(size: 12.5, weight: .semibold))
                             .foregroundColor(active ? .white : .headingInk)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                             .background(Capsule().fill(active ? purpleGloss303 : Color.soft))
@@ -821,7 +836,7 @@ struct DailyQuizScreen303: View {
                             Spacer()
                             HStack(spacing: 4) {
                                 Image(systemName: "clock.fill").font(.system(size: 11))
-                                Text("\(remainingSec)s").font(.nt(size: 12.5, weight: .bold))
+                                Text("\(remainingSec)s").font(.nt(size: 12.5, weight: .bold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                             }
                             .foregroundColor(.white)
                             .padding(.horizontal, 10)

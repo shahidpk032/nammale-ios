@@ -52,7 +52,7 @@ struct RejectedScreen: View {
 
     var body: some View {
         let me = session.state.user
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(spacing: 14) {
                 Spacer().frame(height: 48)
                 VStack(spacing: 4) {

@@ -46,7 +46,7 @@ struct MushafReaderView302: View {
                 Pill(text: "Exit Mushaf", filled: false, onClick: onExitMushaf)
             }
 
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(spacing: 12) {
                     if safeIdx == 0 {
                         VStack(spacing: 2) {

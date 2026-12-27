@@ -641,7 +641,7 @@ private struct TwoTapRegisterSheet296: View {
 
     var body: some View {
         NavigationView {
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     headerSection
                     adultsSection

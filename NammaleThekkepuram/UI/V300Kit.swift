@@ -348,7 +348,7 @@ struct HeroPage300<Actions: View, Content: View>: View {
         let fold: CGFloat = min(1, max(0, (open - h) / (open - folded)))
         ZStack(alignment: .top) {
             if scroll {
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: open + strip)
                             .background(GeometryReader { g in Color.clear.preference(key: ScrollY300.self, value: g.frame(in: .named("scr300")).minY) })
@@ -452,7 +452,7 @@ struct SectionHead: View {
             Spacer(minLength: 8)
             if let a = action {
                 Button(action: onAction) {
-                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
+                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).fixedSize(horizontal: true, vertical: false).padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         }

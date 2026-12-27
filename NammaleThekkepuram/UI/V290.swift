@@ -154,6 +154,9 @@ private struct Where2LiveWebView: UIViewRepresentable {
         let wv = WKWebView()
         wv.navigationDelegate = context.coordinator
         wv.allowsBackForwardNavigationGestures = true
+        // 3.0.3: no visible scroll bars
+        wv.scrollView.showsVerticalScrollIndicator = false
+        wv.scrollView.showsHorizontalScrollIndicator = false
         if let u = URL(string: "https://where2liveuae.com") { wv.load(URLRequest(url: u)) }
         DispatchQueue.main.async { self.webRef = wv }
         return wv
@@ -258,7 +261,7 @@ struct JanazahDetailsBlock: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
             .sheet(isPresented: $showSheet) {
                 NavigationView {
-                    ScrollView {
+                    ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 12) {
                             Field("Janazah prayer time (e.g. Monday 9:30 AM)", $editTime)
                             Field("Masjid name", $editMasjid)

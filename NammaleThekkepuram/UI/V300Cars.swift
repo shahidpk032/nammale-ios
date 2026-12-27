@@ -290,6 +290,7 @@ struct SellCarScreen: View {
             if vm.shots.count < CarLogic.maxPhotos {
                 PhotosPicker(selection: $picks, maxSelectionCount: CarLogic.maxPhotos - vm.shots.count, matching: .images) {
                     Text("Add photos").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 44).background(Capsule().fill(Color.lavenderChip))
                 }
             }

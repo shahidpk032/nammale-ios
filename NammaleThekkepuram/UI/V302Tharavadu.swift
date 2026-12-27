@@ -218,6 +218,7 @@ struct HomeTharavaduPillDark: View {
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .padding(.horizontal, 10)
             .frame(height: 30)

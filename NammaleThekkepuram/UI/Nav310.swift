@@ -212,6 +212,7 @@ struct PostButton310: View {
                         Text(label)
                             .font(.nt(size: Ts.body, weight: .semibold))
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundColor(.white)
                     .padding(.horizontal, 16)

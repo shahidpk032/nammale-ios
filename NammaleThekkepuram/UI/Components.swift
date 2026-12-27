@@ -170,7 +170,7 @@ struct Screen<Content: View, Actions: View>: View {
             VStack(spacing: 0) {
                 PlainBar(title: title, sub: subtitle, onBack: onBack, actions: actions)
                 if scroll {
-                    ScrollView {
+                    ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 12) {
                             content()
                             Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
@@ -279,6 +279,7 @@ struct TagChip: View {
     init(_ text: String, bg: Color = .lavenderChip, fg: Color = .brandText) { self.text = text; self.bg = bg; self.fg = fg }
     var body: some View {
         Text(text).font(.nt(size: 12, weight: .semibold)).foregroundColor(fg)
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // 3.0.3: badge never wraps mid-word
             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(bg))
     }
 }
@@ -506,6 +507,7 @@ struct ChoiceChip: View {
     let action: () -> Void
     var body: some View {
         Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .brandText)
+            .lineLimit(1).minimumScaleFactor(0.8)   // 3.0.3: chip label stays on one line
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
             .onTapGesture(perform: action)
@@ -595,7 +597,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: onClick) {
             ZStack {
-                if busy { ProgressView().tint(.white) } else { Text(text).font(.nt(size: 15, weight: .semibold)) }
+                if busy { ProgressView().tint(.white) } else { Text(text).font(.nt(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75) }
             }
             .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: 50)
             .background(Capsule().fill(enabled && !busy ? Color.primaryFill : Color.primaryFill.opacity(0.4)))
@@ -612,6 +614,7 @@ struct SecondaryButton: View {
     var body: some View {
         Button(action: onClick) {
             Text(text).font(.nt(size: 15, weight: .semibold)).foregroundColor(enabled ? .brandText : .muted)
+                .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(Color.lavenderChip))
         }.buttonStyle(.plain).disabled(!enabled)
     }

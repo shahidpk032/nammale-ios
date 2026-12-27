@@ -151,7 +151,7 @@ struct OrganiserPushSheet: View {
     @State private var error: String? = nil
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 Heading("Notify joined members")
                 Text("Type a custom push notification for all \(target.count) joined member\(target.count == 1 ? "" : "s") of \"\(target.title)\".")

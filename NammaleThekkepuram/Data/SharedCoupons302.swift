@@ -138,7 +138,7 @@ struct ShareCouponSheet302: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(spacing: 14) {
                 Text("Share Food Coupon").font(.head(20)).foregroundColor(.brandText).padding(.top, 18)
                 Text(sc.eventTitle).font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink).multilineTextAlignment(.center)

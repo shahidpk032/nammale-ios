@@ -164,7 +164,7 @@ struct ImproveSheet: View {
     let onApply: () -> Void
     let onClose: () -> Void
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Improved text").font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
                 NtCard {
@@ -235,7 +235,7 @@ struct EmojiPickerSheet: View {
                     }
                 }
             }
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                     ForEach(EMOJI_CATS[tab].1, id: \.self) { e in
                         Text(e).font(.nt(size: 30)).frame(width: 44, height: 44).contentShape(Rectangle())

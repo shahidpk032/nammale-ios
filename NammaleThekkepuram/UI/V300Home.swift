@@ -499,7 +499,8 @@ struct HomeScreen: View {
             await extraFeed.refresh()
             if let o = await Graph.community.onlineCount() { OnlineCache295.online = max(o, 1) }
         }
-        .clipped()
+        // 3.0.3: no .clipped() here — it clipped the hero/page backgrounds at the safe-area edges.
+        // Horizontal card rows are already clipped by their own ScrollViews.
         .fab(Route.create(cat: nil, share: false, edit: nil))
         .placeChooser(isPresented: $choosePlace)
         .onAppear(perform: appeared)

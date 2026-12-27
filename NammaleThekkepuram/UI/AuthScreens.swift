@@ -7,7 +7,7 @@ import AuthenticationServices
 private struct GateColumn<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(spacing: 14) { content() }.padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -266,7 +266,7 @@ struct OnboardingScreen: View {
                 }
                 .sheet(isPresented: $showChangeReq) {
                     NavigationView {
-                        ScrollView {
+                        ScrollView(showsIndicators: false) {
                             VStack(alignment: .leading, spacing: 12) {
                                 Field("Requested Full Name", Binding(get: { reqName }, set: { reqName = String($0.prefix(60)) }))
                                 Field("Requested Tharavadu", Binding(get: { reqTharavad }, set: { reqTharavad = String($0.prefix(60)) }))

@@ -135,7 +135,7 @@ struct AnnouncementSheet: View {
     @State private var endsAt = Date().addingTimeInterval(86_400)
     @State private var notifyAll = true
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 8) {
                 Heading(mode == "Poll" ? "Post poll" : "Post announcement")
                 ChipRow(options: ["Announcement", "Poll"], selected: mode) { mode = $0; error = nil }
@@ -241,7 +241,7 @@ struct AnnouncementDetailSheet: View {
                 Spacer()
                 Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
             }
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(a.title).font(.nt(size: 19, weight: .bold)).foregroundColor(.ink)
                         .fixedSize(horizontal: false, vertical: true)

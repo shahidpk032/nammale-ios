@@ -393,7 +393,7 @@ struct HouseRulesScreen: View {
         let text = live.value ?? WelcomeText()
         VStack(spacing: 0) {
             LogoHeader()
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 12) {
                     GradientCard {
                         if !text.bismillah.isBlank {

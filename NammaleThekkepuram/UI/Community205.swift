@@ -117,7 +117,7 @@ private struct VolunteerListSheet: View {
     }
     var body: some View {
         let items: [JoinedMember] = serverList ?? list.items.map { JoinedMember(uid: $0.uid, name: $0.name, phone: $0.phone) }
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 10) {
                 Heading("\(items.count) volunteer\(items.count == 1 ? "" : "s")")
                 if !items.isEmpty {
@@ -168,7 +168,7 @@ private struct VolunteerCreateSheet: View {
     @State private var at: Int64 = 0 // set in onAppear (2.3.0 #51)
     @State private var busy = false
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 8) {
                 Heading("Volunteer need")
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(120)) }))
@@ -259,7 +259,7 @@ private struct GovSubmitSheet: View {
     @State private var url = ""
     @State private var summary = ""
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 8) {
                 Heading("Share an announcement")
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(200)) }))
@@ -416,7 +416,7 @@ private struct WalkGroupSheet: View {
     @State private var ladies = false
     @State private var at: Int64 = 0 // set in onAppear (2.3.0 #51)
     var body: some View {
-        ScrollView {
+        ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 8) {
                 Heading("Walking group")
                 Field("Group name (e.g. Thekkepuram 10K Club)", Binding(get: { gname }, set: { gname = String($0.prefix(60)) }))
