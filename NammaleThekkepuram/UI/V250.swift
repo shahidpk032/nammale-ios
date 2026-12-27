@@ -433,7 +433,11 @@ private enum V250CoverCache {
         return c
     }
     static func key(_ b64: String) -> NSString {
-        (String(b64.count) + ":" + String(b64.prefix(32)) + ":" + String(b64.suffix(16))) as NSString
+        let countPart = String(b64.count)
+        let head = String(b64.prefix(32))
+        let tail = String(b64.suffix(16))
+        let joined = countPart + ":" + head + ":" + tail
+        return joined as NSString
     }
     static func cached(_ b64: String) -> UIImage? {
         b64.isEmpty ? nil : cache.object(forKey: key(b64))
