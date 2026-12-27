@@ -3,15 +3,15 @@ import Foundation
 /// 3.0.3 build 62: fluid logo opening. Same numbers as Android core/OpeningMath.kt.
 /// The opening always finishes by itself. It never waits for a touch, and it never waits for loading.
 enum OpeningMath {
-    static let total: Double = 1.90
-    static let safety: Double = 2.40
-    static let skip: Double = 0.22
+    static let total: Double = 1.45
+    static let safety: Double = 1.90
+    static let skip: Double = 0.18
 
-    static let dotsEnd = 0.45
-    static let logoStart = 0.35
-    static let logoEnd = 1.15
-    static let exitStart = 1.15
-    static let exitEnd = 1.85
+    static let dotsEnd = 0.38
+    static let logoStart = 0.28
+    static let logoEnd = 0.72
+    static let exitStart = 1.02
+    static let exitEnd = 1.40
 
     static let dots: [UInt32] = [0xFFFAB8DC, 0xFF7FDCFD, 0xFFFDD95E]
 
@@ -20,7 +20,7 @@ enum OpeningMath {
 
     static func spring(_ t: Double) -> Double {
         let x = min(1, max(0, t)) - 1
-        let c1 = 1.42
+        let c1 = 1.35
         let c3 = c1 + 1
         return 1 + c3 * x * x * x + c1 * x * x
     }
@@ -28,12 +28,15 @@ enum OpeningMath {
     static func dotsIn(_ sec: Double) -> Double { smooth(ramp(sec, 0, dotsEnd)) }
 
     static func dotsAlpha(_ sec: Double) -> Double {
-        let appear = smooth(ramp(sec, 0, 0.12))
-        let leave = 1 - smooth(ramp(sec, 0.55, 1.05))
+        let appear = smooth(ramp(sec, 0, 0.09))
+        let leave = 1 - smooth(ramp(sec, 0.42, 0.68))
         return appear * leave
     }
 
-    static func bloom(_ sec: Double) -> Double { smooth(ramp(sec, 0, 0.50)) }
+    static func bloom(_ sec: Double) -> Double { smooth(ramp(sec, 0, 0.40)) }
+
+    /// Gentle breathing of the bloom after it has opened.
+    static func bloomBreath(_ sec: Double) -> Double { 1 + 0.04 * sin(sec * 2.5) }
 
     static func logoReveal(_ sec: Double) -> Double { ramp(sec, logoStart, logoEnd) }
 
@@ -43,7 +46,7 @@ enum OpeningMath {
 
     static func logoScale(_ sec: Double) -> Double {
         let enter = 0.86 + 0.14 * spring(logoReveal(sec))
-        let exit = 1 + 0.08 * smooth(ramp(sec, exitStart, exitEnd))
+        let exit = 1 + 0.07 * smooth(ramp(sec, exitStart, exitEnd))
         return enter * exit
     }
 
@@ -53,7 +56,7 @@ enum OpeningMath {
         return enter + exit
     }
 
-    static func shimmer(_ sec: Double) -> Double { ramp(sec, 0.55, 1.12) }
+    static func shimmer(_ sec: Double) -> Double { ramp(sec, 0.48, 0.90) }
 
     static func curtain(_ sec: Double) -> Double { 1 - smooth(ramp(sec, exitStart, exitEnd)) }
 
@@ -65,13 +68,13 @@ enum OpeningMath {
     static func dotOffset(_ i: Int, _ sec: Double) -> (Double, Double) {
         let p = dotsIn(sec)
         let base = -Double.pi / 2 + Double(i) * (2 * Double.pi / 3)
-        let angle = base + (1 - p) * 1.15
-        let radius = 1.55 - 1.05 * p
+        let angle = base + (1 - p) * 1.35
+        let radius = 1.65 - 1.15 * p
         return (cos(angle) * radius, sin(angle) * radius)
     }
 
     static func dotPulse(_ i: Int, _ sec: Double) -> Double {
-        1 + 0.10 * sin(sec * 7 + Double(i) * 1.7)
+        1 + 0.10 * sin(sec * 8.0 + Double(i) * 1.7)
     }
 }
 
@@ -80,7 +83,7 @@ import SwiftUI
 // 3.0.3 build 62: fluid logo opening, same as Android ui/Opening320.kt.
 // A soft purple bloom and the three community dots glide in, the NAMMALE THEKKEPURAM logo springs in
 // with one glass shimmer, then the purple curtain dissolves into Home.
-// It always opens by itself after about 1.9 seconds (hard stop at 2.4 seconds). A tap skips it.
+// It always opens by itself after 1.45 seconds (hard stop at 1.9 seconds). A tap skips it.
 // It does not play with Reduce Motion, nor when a notification or link opened the app.
 
 @MainActor
@@ -210,7 +213,7 @@ private struct OpeningScene320: View {
                     endRadius: min(width, height) * 0.55
                 )
             )
-            .frame(width: min(width, height) * (0.55 + 0.55 * b), height: min(width, height) * (0.55 + 0.55 * b))
+            .frame(width: min(width, height) * (0.55 + 0.55 * b) * CGFloat(OpeningMath.bloomBreath(sec)), height: min(width, height) * (0.55 + 0.55 * b) * CGFloat(OpeningMath.bloomBreath(sec)))
             .blur(radius: 18)
             .opacity(b)
     }
