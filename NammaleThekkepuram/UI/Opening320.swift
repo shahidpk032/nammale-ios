@@ -3,15 +3,15 @@ import Foundation
 /// 3.0.3 build 62: fluid logo opening. Same numbers as Android core/OpeningMath.kt.
 /// The opening always finishes by itself. It never waits for a touch, and it never waits for loading.
 enum OpeningMath {
-    static let total: Double = 1.45
-    static let safety: Double = 1.90
-    static let skip: Double = 0.18
+    static let total: Double = 2.85
+    static let safety: Double = 3.40
+    static let skip: Double = 0.22
 
-    static let dotsEnd = 0.38
-    static let logoStart = 0.28
-    static let logoEnd = 0.72
-    static let exitStart = 1.02
-    static let exitEnd = 1.40
+    static let dotsEnd = 0.75
+    static let logoStart = 0.55
+    static let logoEnd = 1.45
+    static let exitStart = 2.05
+    static let exitEnd = 2.80
 
     static let dots: [UInt32] = [0xFFFAB8DC, 0xFF7FDCFD, 0xFFFDD95E]
 
@@ -28,12 +28,12 @@ enum OpeningMath {
     static func dotsIn(_ sec: Double) -> Double { smooth(ramp(sec, 0, dotsEnd)) }
 
     static func dotsAlpha(_ sec: Double) -> Double {
-        let appear = smooth(ramp(sec, 0, 0.09))
-        let leave = 1 - smooth(ramp(sec, 0.42, 0.68))
+        let appear = smooth(ramp(sec, 0, 0.18))
+        let leave = 1 - smooth(ramp(sec, 0.85, 1.35))
         return appear * leave
     }
 
-    static func bloom(_ sec: Double) -> Double { smooth(ramp(sec, 0, 0.40)) }
+    static func bloom(_ sec: Double) -> Double { smooth(ramp(sec, 0, 0.80)) }
 
     /// Gentle breathing of the bloom after it has opened.
     static func bloomBreath(_ sec: Double) -> Double { 1 + 0.04 * sin(sec * 2.5) }
@@ -56,7 +56,7 @@ enum OpeningMath {
         return enter + exit
     }
 
-    static func shimmer(_ sec: Double) -> Double { ramp(sec, 0.48, 0.90) }
+    static func shimmer(_ sec: Double) -> Double { ramp(sec, 0.95, 1.80) }
 
     static func curtain(_ sec: Double) -> Double { 1 - smooth(ramp(sec, exitStart, exitEnd)) }
 
@@ -74,7 +74,7 @@ enum OpeningMath {
     }
 
     static func dotPulse(_ i: Int, _ sec: Double) -> Double {
-        1 + 0.10 * sin(sec * 8.0 + Double(i) * 1.7)
+        1 + 0.10 * sin(sec * 5.2 + Double(i) * 1.7)
     }
 }
 
@@ -83,7 +83,7 @@ import SwiftUI
 // 3.0.3 build 62: fluid logo opening, same as Android ui/Opening320.kt.
 // A soft purple bloom and the three community dots glide in, the NAMMALE THEKKEPURAM logo springs in
 // with one glass shimmer, then the purple curtain dissolves into Home.
-// It always opens by itself after 1.45 seconds (hard stop at 1.9 seconds). A tap skips it.
+// It always opens by itself after 2.85 seconds (hard stop at 3.4 seconds). A tap skips it.
 // It does not play with Reduce Motion, nor when a notification or link opened the app.
 
 @MainActor
