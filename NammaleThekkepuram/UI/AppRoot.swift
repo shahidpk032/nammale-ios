@@ -40,7 +40,7 @@ enum Route: Hashable {
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
     case tharavadu, khatam, adminProfileChanges, dailyQuiz   // 3.0.2 Private Tharavadu Corner, Ramadan Khatam, Name & Tharavadu requests
 
-    var isTab: Bool { [.home, .categories, .prayer, .emergency, .more].contains(self) }
+    var isTab: Bool { NavConst310.tabs.contains(self) }
 
     /// Android route strings ("post/<id>", "school?tab=2", "create?cat=blood", "tab:prayer" ...).
     static func parse(_ s: String) -> Route? {
@@ -253,39 +253,130 @@ struct Splash: View {
 
 struct MainShell: View {
     @StateObject private var nav = Nav()
+    @EnvironmentObject var session: Session
     @ObservedObject private var bus = NavBus.shared
     @ObservedObject private var adState = V270AdState.shared   // 2.7.0 #111
     @Environment(\.scenePhase) private var phase
+    @State private var drawerOpen = false
+    @State private var postMenuOpen = false
+    @State private var shortcutTab: String? = nil
+
+    private var showsAd: Bool {
+        AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat)
+    }
+
+    private func toggleDrawer(_ open: Bool) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            drawerOpen = open
+            if open { postMenuOpen = false; shortcutTab = nil }
+        }
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            NavigationStack(path: $nav.path) {
-                RouteView(route: .home)
-                    .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
+        ZStack(alignment: .leading) {
+            // 3.1.0: push-over menu drawer behind the page (holds everything that was on More)
+            LinearGradient(colors: [Color.heroTop, Color.heroBottom], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            NavDrawer310(user: session.state.user, isAdmin: session.state.isAdmin) { route in
+                toggleDrawer(false)
+                nav.go(route)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if let target = nav.fabs[nav.current] {
-                    // 3.0.0: compact white circular Announce button side-by-side left of "+ Post"
-                    HStack(spacing: 10) {
-                        if nav.current == .home { AdminAnnounceFab() }
-                        Button { nav.go(target) } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                                Text(fabLabel300(target) ?? "Post").font(.nt(size: 13, weight: .semibold))   // 2.8.4 Jobs page labels
-                            }
-                            .foregroundColor(.white).padding(.horizontal, 18).frame(height: 48)
-                            .background(Capsule().fill(Color.indigo))
-                            .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
-                        }
+
+            // Main app surface pushed aside when the menu opens
+            ZStack(alignment: .bottom) {
+                VStack(spacing: 0) {
+                    NavigationStack(path: $nav.path) {
+                        RouteView(route: .home)
+                            .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
                     }
-                    .padding(.trailing, 16).padding(.bottom, 12)
+                    if showsAd { AdBannerRow(route: nav.current) }
+                }
+
+                // Scrim for expanded Post menu or tab Shortcut card
+                if postMenuOpen || shortcutTab != nil {
+                    Color(argb: 0xFF14003F).opacity(0.32)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            withAnimation(.easeOut(duration: 0.16)) { postMenuOpen = false; shortcutTab = nil }
+                        }
+                }
+
+                // Bottom floating chrome: "+ Post" / Announce above the floating pill
+                VStack(spacing: 8) {
+                    if let tab = shortcutTab {
+                        ShortcutCard310(tab: tab, onClose: { shortcutTab = nil }, onPick: { nav.go($0) })
+                            .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
+                    }
+                    if let target = nav.fabs[nav.current] {
+                        HStack(alignment: .bottom, spacing: 8) {
+                            Spacer(minLength: 0)
+                            if nav.current == .home && !postMenuOpen { AdminAnnounceFab() }
+                            PostButton310(
+                                label: fabLabel300(target) ?? "Post",
+                                open: nav.current == .home && postMenuOpen,
+                                onOpen: {
+                                    if nav.current == .home {
+                                        withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) { postMenuOpen = true }
+                                    } else {
+                                        nav.go(target)
+                                    }
+                                },
+                                onPick: { route in
+                                    postMenuOpen = false
+                                    nav.go(route)
+                                }
+                            )
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    FloatingNav310(
+                        current: nav.current,
+                        compact: false,
+                        onTab: { r in
+                            postMenuOpen = false; shortcutTab = nil
+                            nav.tab(r)
+                        },
+                        onHold: { tabId in
+                            postMenuOpen = false
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { shortcutTab = tabId }
+                        },
+                        onSearch: { nav.go(.find) }
+                    )
+                }
+                .padding(.bottom, showsAd ? 56 : 0)
+
+                if drawerOpen {
+                    Color(argb: 0xFF14003F).opacity(0.28)
+                        .ignoresSafeArea()
+                        .onTapGesture { toggleDrawer(false) }
                 }
             }
-            // 2.3.0 (5) #64: AdMob banner only on Gold, Fuel Price, Exchange, Flights, Jobs, UAE Govt; reserved row so nothing is overlapped
-            // 2.7.0 #111: never an ad on Demise News (the reserved row stays, so nothing moves)
-            if AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat) { AdBannerRow(route: nav.current) }   // 3.0.0: no empty strip where there is no ad
-            BottomBar(current: nav.current) { nav.tab($0) }
+            .clipShape(RoundedRectangle(cornerRadius: drawerOpen ? 24 : 0, style: .continuous))
+            .shadow(color: Color.black.opacity(drawerOpen ? 0.32 : 0), radius: 20, x: -6)
+            .scaleEffect(drawerOpen ? 0.92 : 1.0, anchor: .leading)
+            .offset(x: drawerOpen ? NavConst310.drawerWidth : 0)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 28, coordinateSpace: .local)
+                    .onEnded { v in
+                        guard abs(v.translation.width) > abs(v.translation.height) * 1.4 else { return }
+                        if drawerOpen && v.translation.width < -50 {
+                            toggleDrawer(false)
+                            return
+                        }
+                        guard !drawerOpen && nav.current.isTab else { return }
+                        if v.translation.width > 64 && nav.current == .home {
+                            toggleDrawer(true)
+                        } else if let idx = NavConst310.tabs.firstIndex(of: nav.current) {
+                            if v.translation.width < -64 && idx + 1 < NavConst310.tabs.count {
+                                nav.tab(NavConst310.tabs[idx + 1])
+                            } else if v.translation.width > 64 && idx > 0 {
+                                nav.tab(NavConst310.tabs[idx - 1])
+                            }
+                        }
+                    }
+            )
         }
+        .environment(\.openDrawer310, { toggleDrawer(true) })
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
         // leaving the post detail clears it so the banner comes back on the other pages.
         .onChange(of: nav.current) { r in

@@ -183,7 +183,16 @@ struct RoundButton<Icon: View>: View {
     @ViewBuilder var icon: () -> Icon
     var body: some View {
         Button(action: onClick) {
-            icon().frame(width: 44, height: 44).background(Circle().fill(bg)).contentShape(Circle())
+            icon()
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(bg.opacity(0.76)))
+                .overlay(
+                    Circle().strokeBorder(
+                        LinearGradient(colors: [Color.white.opacity(0.9), Color.white.opacity(0.2)], startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1
+                    )
+                )
+                .contentShape(Circle())
         }
         .buttonStyle(.plain).accessibilityLabel(label)
     }
@@ -221,7 +230,7 @@ struct HeroHeader<Actions: View>: View {
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
-        .background(page.color.ignoresSafeArea(edges: .top))
+        .background(HeaderLightBackground(color: page.color).ignoresSafeArea(edges: .top))
     }
 
     private var row: some View {
@@ -245,23 +254,25 @@ struct PlainBar<Actions: View>: View {
     let sub: String?
     let onBack: (() -> Void)?
     @ViewBuilder var actions: () -> Actions
+    @Environment(\.openDrawer310) private var openDrawer
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 if let back = onBack {
-                    RoundButton(label: "Back", bg: .soft, onClick: back) { Image(systemName: "arrow.left").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText) }
-                } else { Spacer().frame(width: 4) }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.head(20)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-                    if let s = sub, !s.isBlank { Text(s).font(.nt(size: 13)).foregroundColor(.muted).lineLimit(1) }
+                    RoundButton(label: "Back", bg: .lavenderChip, onClick: back) { Image(systemName: "arrow.left").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText) }
+                } else {
+                    RoundButton(label: "Open the menu", bg: .lavenderChip, onClick: openDrawer) { Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText) }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.head(onBack == nil ? Ts.page : Ts.section)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                    if let s = sub, !s.isBlank { Text(s).font(.nt(size: Ts.body)).foregroundColor(.muted).lineLimit(2) }
                 }
                 Spacer(minLength: 0)
                 actions()
             }
-            .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 60)
-            Rectangle().fill(Color.line).frame(height: 1)
+            .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 64)
+            Rectangle().fill(Color.line.opacity(0.6)).frame(height: 1)
         }
-        .background(Color.barBg.ignoresSafeArea(edges: .top))
     }
 }
 
@@ -343,7 +354,7 @@ struct HeroPage300<Actions: View, Content: View>: View {
                             .background(GeometryReader { g in Color.clear.preference(key: ScrollY300.self, value: g.frame(in: .named("scr300")).minY) })
                         VStack(alignment: .leading, spacing: 12) {
                             content()
-                            Spacer().frame(height: 88)    // room so the last item clears the floating Post button
+                            Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.top, 14)
@@ -364,7 +375,7 @@ struct HeroPage300<Actions: View, Content: View>: View {
                 if strip > 0 { TabStrip300(page: page) }
             }
         }
-        .background(Color.pageBg)
+        .pageLight(tint: page.color)
     }
 }
 

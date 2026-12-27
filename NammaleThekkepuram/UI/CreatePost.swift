@@ -25,6 +25,10 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
     @Published var schoolPin: Pin? = nil
     @Published var homePin: Pin? = nil
     @Published var photo: Data? = nil
+    @Published var morePhotos: [Data] = []       // 3.1.0 Classifieds: photos 2 to 4
+    @Published var photosTouched = false         // 3.1.0: the member added or removed a photo
+    @Published var photosLocked = false          // 3.1.0: saved photos could not be loaded, keep as is
+    var pics: [Data] { (photo.map { [$0] } ?? []) + morePhotos }
     @Published var existing: Post? = nil
     @Published var removePhoto = false            // 2.2.2: edit can drop the current photo
     @Published var improving = false              // 2.2.2: Improve with AI
@@ -134,6 +138,22 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         if p.cat == .events {
             // 3.0.0: the parts of a designed card, so it can be changed later
             if p.xs("cardKind") == "design" { logo = await Graph.posts.photoBytes(p.id + "_logo"); cardPhoto = await Graph.posts.photoBytes(p.id + "_bg") }
+        }
+        // 3.1.0: all saved photos of a Classifieds post, so each one can be kept or removed
+        if ClassifiedPhotos.on(p.cat, itemType: p.xs("itemType")) {
+            let n = ClassifiedPhotos.countOf(p)
+            var got: [Data] = []
+            if n >= 1 {
+                for idx in 1...n {
+                    if let b = await ClassifiedPhotos.load(p, index: idx) { got.append(b) }
+                }
+            }
+            if got.count == n {
+                photo = got.first
+                morePhotos = Array(got.dropFirst())
+            } else {
+                photosLocked = true
+            }
         }
         let timing = p.x.sub("timing")
         strings["kind"] = timing.str("kind"); strings["time"] = timing.str("time"); strings["days"] = timing.str("days")
@@ -292,6 +312,31 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         let bytes = data.flatMap { Images.compress($0) }
         photo = bytes
         error = bytes == nil ? "That photo could not be read." : nil
+    }
+
+    /// 3.1.0 Classifieds: up to 4 photos, picked together or one by one
+    func addPhotos(_ items: [Data]) {
+        let room = max(ClassifiedPhotos.max - pics.count, 0)
+        if items.count > room { error = "Up to \(ClassifiedPhotos.max) photos." }
+        for raw in items.prefix(room) {
+            if let b = Images.compress(raw) {
+                let list = ClassifiedPhotos.add(pics, picked: [b])
+                photo = list.first
+                morePhotos = Array(list.dropFirst())
+                photosTouched = true
+            } else {
+                error = "One photo could not be read."
+            }
+        }
+    }
+
+    func removePhotoAt(_ index: Int) {
+        var list = pics
+        guard list.indices.contains(index) else { return }
+        list.remove(at: index)
+        photo = list.first
+        morePhotos = Array(list.dropFirst())
+        photosTouched = true
     }
 
     // ---------- submit ----------
@@ -557,13 +602,24 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     let card = EventCardPainter.draw(EventCardPainter.data(title: title, x: self.x), logo: self.logo.flatMap { UIImage(data: $0) }, photo: self.cardPhoto.flatMap { UIImage(data: $0) })
                     picture = EventCardPainter.jpeg(card) ?? self.photo
                 }
+                let multi = ClassifiedPhotos.on(self.cat, itemType: self.f("itemType"))
+                let multiSave = multi && (self.editId == nil || (self.photosTouched && !self.photosLocked))
+                if multiSave {
+                    post.x["photoCount"] = NSNumber(value: Int64(self.pics.count))
+                    picture = self.pics.first
+                }
                 let savedId: String
                 if let id = self.editId {
-                    try await Graph.posts.update(post, photo: picture, before: self.existing, removePhoto: self.removePhoto && !designed)
+                    let dropMain = multiSave ? self.pics.isEmpty : (self.removePhoto && !designed)
+                    try await Graph.posts.update(post, photo: multiSave ? picture : picture, before: self.existing, removePhoto: dropMain)
                     savedId = id
                 } else {
                     savedId = try await Graph.posts.create(post, photo: picture, dailyDirectCount: todayCount, markImportant: self.markImportant)
                     PostLimit290.recordLocalPost(uid: Graph.uid ?? "")
+                }
+                if multiSave {
+                    let beforeCount = self.existing.map { ClassifiedPhotos.countOf($0) } ?? 0
+                    _ = await ClassifiedPhotos.saveRest(id: savedId, pics: self.pics, before: beforeCount, owner: self.existing?.posterUid)
                 }
                 // the logo and background are kept so the card can be changed later; the card itself is already saved
                 if designed {
@@ -611,6 +667,7 @@ struct CreatePostScreen: View {
     @EnvironmentObject var session: Session
     @StateObject private var vm = CreatePostModel()
     @State private var photoItem: PhotosPickerItem? = nil
+    @State private var multiPhotoItems: [PhotosPickerItem] = []   // 3.1.0 Classifieds: up to 4 photos
     @State private var showAdminExpiryPicker = false   // 2.9.4 admin custom expiry on create
 
     /// 2.3.0 #46 duplicate warning
@@ -624,6 +681,28 @@ struct CreatePostScreen: View {
     }
 
     private var photoCard: some View {
+        Group {
+            if ClassifiedPhotos.on(vm.cat, itemType: vm.f("itemType")) && !vm.photosLocked {
+                PhotoSlots310(pics: vm.pics, pickerItems: $multiPhotoItems) { idx in vm.removePhotoAt(idx) }
+                    .onChange(of: multiPhotoItems) { items in
+                        guard !items.isEmpty else { return }
+                        let picked = items
+                        multiPhotoItems = []
+                        Task {
+                            var datas: [Data] = []
+                            for it in picked {
+                                if let d = try? await it.loadTransferable(type: Data.self) { datas.append(d) }
+                            }
+                            vm.addPhotos(datas)
+                        }
+                    }
+            } else {
+                singlePhotoCard
+            }
+        }
+    }
+
+    private var singlePhotoCard: some View {
         NtCard {
             Text("Photo (optional)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             if let photo = vm.photo {

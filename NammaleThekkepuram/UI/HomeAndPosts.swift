@@ -372,7 +372,7 @@ struct PostDetailScreen: View {
             if p.pinned || p.resolved { HStack(spacing: 6) { PostTopChips(p: p) } }
             if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.brandText).modifier(NoAdsWhileShown()) }   // 2.7.0 #111
             Text(p.title).font(.nt(size: 21, weight: .bold)).foregroundColor(.ink)
-            if CarLogic.isCar(p) { CarPhotos300(p: p) } else { PostPhoto(p: p) }   // 3.0.0
+            if CarLogic.isCar(p) || ClassifiedPhotos.countOf(p) > 1 { CarPhotos300(p: p) } else { PostPhoto(p: p) }   // 3.1.0: Classifieds up to 4 photos
             SuggestedCategoryLabel(p: p)   // 2.6.0 #102 (nothing when missing or the same)
             PostBody260(p: p)   // 2.3.1 #66 links; 2.6.0 cleaned_text + "Original", translate link
             SkillChips(p: p) { s in nav.go(.catSearch("jobs", s)) }   // 2.6.0 #102 extracted_skills

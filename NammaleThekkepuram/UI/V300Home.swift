@@ -54,6 +54,9 @@ struct Thumb300: View {
             } else {
                 NtIcon(page.icon, 52, white: !has)
             }
+            if ClassifiedPhotos.countOf(p) > 1 {
+                VStack { Spacer(); HStack { Spacer(); PhotoCountChip310(n: ClassifiedPhotos.countOf(p)) } }
+            }
         }
         .task(id: PhotoStore.key(p)) { if has { img = await PhotoStore.load(p) } }
     }
@@ -260,6 +263,7 @@ private struct HomeTop300: View {
     let onPlane: () -> Void
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
+    @Environment(\.openDrawer310) private var openDrawer
     @ObservedObject private var loc = Loc.shared
     @ObservedObject private var egg = LogoEgg.shared
     @State private var weather: Weather.Report? = Weather.cached()
@@ -283,13 +287,23 @@ private struct HomeTop300: View {
     var body: some View {
         let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
         VStack(alignment: .leading, spacing: 9) {
-            // Top bar: white transparent logo + translucent bell + avatar progress ring
+            // Top bar: 48pt glass menu button + white logo + glass bell + avatar progress ring
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
+                Button(action: openDrawer) {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 48, height: 48)
+                        .heroGlassCircle(level: .base)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open the menu")
+                VStack(alignment: .leading, spacing: 4) {
                     Image("LogoWhite")
                         .resizable()
                         .scaledToFit()
-                        .frame(height: 34)
+                        .frame(height: 32)
                         .accessibilityLabel(S.appName)
                         .opacity(egg.active ? 0 : 1)
                         .background(
@@ -359,51 +373,61 @@ private struct HomeTop300: View {
             }
             .padding(.horizontal, 16)
 
-            // 3.0.3: Prayer row with My Tharavadu pill opposite the next prayer time
-            HStack(spacing: 8) {
-                Button { nav.go(.prayer) } label: {
-                    HStack(spacing: 10) {
-                        Image("ntd_mosque")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 30, height: 30)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(next.0 + " at " + Prayer.hm(next.1))
-                                .font(.head(15.5))
+            // 3.1.0: One glass panel — next prayer + My Tharavadu pill on top, 4 daily figures in darker inlay below
+            VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Button { nav.tab(.prayer) } label: {
+                        HStack(spacing: 8) {
+                            Image("ntd_mosque")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 24, height: 24)
+                                .accessibilityHidden(true)
+                            Text(next.0)
+                                .font(.nt(size: Ts.card, weight: .semibold))
                                 .foregroundColor(.white)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
                             Text(countdown(to: next.1))
-                                .font(.nt(size: 12.5))
+                                .font(.nt(size: Ts.body))
                                 .foregroundColor(.onDark)
                                 .lineLimit(1)
+                            Spacer(minLength: 0)
                         }
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    HStack(alignment: .center, spacing: 8) {
+                        Button { nav.tab(.prayer) } label: {
+                            Text(Prayer.hm(next.1))
+                                .font(.head(Ts.display))
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer(minLength: 0)
+                        HomeTharavaduPillDark { nav.go(.tharavadu) }
+                    }
                 }
-                .buttonStyle(.plain)
-                Spacer(minLength: 6)
-                HomeTharavaduPillDark { nav.go(.tharavadu) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 2)
+                .padding(8)
 
-            // 4-column divided rates & weather bar
-            RatesBar300(
-                rates: rates,
-                weatherCity: cityLabel,
-                weatherTemp: weatherTemp,
-                onOpen: { nav.go(.rate($0)) },
-                onWeather: { nav.go(.weather) },
-                onPlane: onPlane
-            )
+                RatesBar300(
+                    rates: rates,
+                    weatherCity: cityLabel,
+                    weatherTemp: weatherTemp,
+                    onOpen: { nav.go(.rate($0)) },
+                    onWeather: { nav.go(.weather) },
+                    onPlane: onPlane
+                )
+                .heroInlay(cornerRadius: Corner.item)
+            }
+            .padding(8)
+            .heroGlass(cornerRadius: Corner.card, level: .float)
             .padding(.horizontal, 16)
         }
         .padding(.top, 8)
-        .padding(.bottom, 34)
+        .padding(.bottom, 40)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HomeHeaderBg300().ignoresSafeArea(edges: .top))
+        .background(HeroLightBackground(nextPrayer: next.0).ignoresSafeArea(edges: .top))
         .background(HomePopupsHost())
         .task(id: loc.place.code + String(loc.place.lat)) {
             if let c = Weather.cached() { weather = c }
@@ -457,14 +481,17 @@ struct HomeScreen: View {
                         upcoming
                         latest
                         today
+                        // 3.0.3: Daily 60-Second Challenge sits directly below Community today (below Latest posts when Community today is hidden), above Categories
+                        DailyQuizHomeCard303 { nav.go(.dailyQuiz) }.padding(.horizontal, 16).padding(.vertical, 4)
                         categoriesGrid.padding(.horizontal, 16)
                     }
-                    .padding(.top, 14)
-                    .padding(.bottom, 84)
+                    .padding(.top, 16)
+                    .padding(.bottom, 72 + NavConst310.navClear)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .onReceive(importantTick) { _ in importantNow = nowMs() }
-                    .background(TopRound300(radius: 24).fill(Color.pageBg))
-                    .padding(.top, -22)
+                    .pageLight()
+                    .clipShape(TopRound300(radius: Corner.hero))
+                    .padding(.top, -28)
                 }
             }
         }
@@ -510,14 +537,13 @@ struct HomeScreen: View {
                     Text("Search pages, posts or ask").font(.nt(size: 14.5)).foregroundColor(.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .background(Capsule().fill(Color.soft))
+                .padding(.horizontal, 20)
+                .frame(height: 56)
+                .glassCapsule(level: .float)
                 .contentShape(Capsule())
             }.buttonStyle(.plain)
             if showPlane { DxbToCcjPlaneBanner { showPlane = false } }
             RamadanHomeCard { nav.go(.ramadan) }
-            DailyQuizHomeCard303 { nav.go(.dailyQuiz) }
         }
     }
 

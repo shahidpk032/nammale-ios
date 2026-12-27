@@ -160,7 +160,7 @@ private final class SellCarModel: ObservableObject {
         x = m
         let n = CarLogic.photoCount(p) ?? (p.inlinePhoto || !p.photoUrl.isBlank ? 1 : 0)
         for i in stride(from: 1, through: n, by: 1) {
-            if let b = await Graph.posts.photoBytes(i == 1 ? p.id : p.id + "_\(i)"), let img = UIImage(data: b) { shots.append(Shot300(bytes: b, image: img)) }
+            if let b = await ClassifiedPhotos.load(p, index: i), let img = UIImage(data: b) { shots.append(Shot300(bytes: b, image: img)) }
         }
         loading = false
     }

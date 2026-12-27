@@ -662,33 +662,38 @@ struct DailyQuizHomeCard303: View {
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.16)).frame(width: 44, height: 44)
+                    Circle().fill(Color.white.opacity(0.16)).frame(width: 36, height: 36)
                     Image(systemName: "trophy.fill")
-                        .font(.system(size: 20))
+                        .font(.system(size: 17))
                         .foregroundColor(goldAccent303)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Daily 60-Second Challenge")
-                        .font(.head(15.5))
+                        .font(.head(14))
                         .foregroundColor(.white)
-                    Text("5 daily questions · Kozhikode, Islam, UAE & Sports")
-                        .font(.nt(size: 12))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text("5 daily questions · Heritage, Islamic & UAE")
+                        .font(.nt(size: 11.5))
                         .foregroundColor(.white.opacity(0.84))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 4)
                 Text("Play")
-                    .font(.nt(size: 12.5, weight: .bold))
+                    .font(.nt(size: 12, weight: .bold))
                     .foregroundColor(purpleDeep303)
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 5)
                     .background(Capsule().fill(goldAccent303))
             }
-            .padding(16)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(LinearGradient(colors: [purpleDeep303, purpleGloss303], startPoint: .leading, endPoint: .trailing))
             )
         }

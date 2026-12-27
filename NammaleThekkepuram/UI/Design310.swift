@@ -1,0 +1,261 @@
+import SwiftUI
+
+// =====================================================================================
+// 3.1.0 design system (port of Android ui/Design310.kt).
+//  Grid   every padding, gap, size and corner is a multiple of 8 pt; 4 pt is the only half step.
+//  Type   12 caption, 14 body, 16 card title, 20 section title, 24 page title, 32 display.
+//  Light  ambient light from the logo colours (pink, sky, yellow) on brand indigo & violet.
+//  Glass  BASE = cards on the page, RAISED = lead cards, FLOAT = floating bars & panels.
+// =====================================================================================
+
+enum Ts {
+    static let caption: CGFloat = 12
+    static let body: CGFloat = 14
+    static let card: CGFloat = 16
+    static let section: CGFloat = 20
+    static let page: CGFloat = 24
+    static let display: CGFloat = 32
+}
+
+enum Grid {
+    static let half: CGFloat = 4
+    static let x1: CGFloat = 8
+    static let x2: CGFloat = 16
+    static let x3: CGFloat = 24
+    static let x4: CGFloat = 32
+    static let x5: CGFloat = 40
+    static let x6: CGFloat = 48
+    static let x7: CGFloat = 56
+    static let x8: CGFloat = 64
+}
+
+enum Corner {
+    static let small: CGFloat = 8
+    static let item: CGFloat = 16
+    static let card: CGFloat = 24
+    static let hero: CGFloat = 32
+}
+
+enum Glass { case base, raised, float }
+
+struct GlowSpec {
+    let color: Color
+    let x: CGFloat
+    let y: CGFloat
+    let reach: CGFloat
+}
+
+struct AmbientBackground: View {
+    let base: LinearGradient
+    let glows: [GlowSpec]
+    var ring: Color? = nil
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            let h = max(geo.size.height, 1)
+            ZStack {
+                base
+                if let ring {
+                    Circle()
+                        .stroke(
+                            LinearGradient(colors: [ring, ring.opacity(0.2)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 56
+                        )
+                        .frame(width: 416, height: 416)
+                        .position(x: w + 24, y: 184)
+                }
+                ForEach(Array(glows.enumerated()), id: \.offset) { _, g in
+                    RadialGradient(
+                        gradient: Gradient(stops: [
+                            .init(color: g.color, location: 0),
+                            .init(color: g.color.opacity(0.42), location: 0.45),
+                            .init(color: g.color.opacity(0), location: 1),
+                        ]),
+                        center: UnitPoint(x: g.x, y: g.y),
+                        startRadius: 0,
+                        endRadius: max(w * g.reach, 1)
+                    )
+                }
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct PageLightModifier: ViewModifier {
+    var tint: Color? = nil
+    @ObservedObject private var theme = ThemePref302.shared
+
+    func body(content: Content) -> some View {
+        let night = theme.dark
+        let lead = tint ?? Color(argb: V3.lilac)
+        let glows: [GlowSpec] = night ? [
+            GlowSpec(color: Color.violet.opacity(0.55), x: 0.95, y: 0.05, reach: 1.0),
+            GlowSpec(color: lead.opacity(0.10), x: 0.0, y: 0.30, reach: 0.9),
+            GlowSpec(color: Color(argb: V3.sky).opacity(0.06), x: 1.0, y: 0.85, reach: 0.9),
+        ] : [
+            GlowSpec(color: lead.opacity(0.42), x: 1.0, y: 0.10, reach: 1.0),
+            GlowSpec(color: Color(argb: V3.sky).opacity(0.20), x: 0.0, y: 0.45, reach: 0.9),
+            GlowSpec(color: Color(argb: V3.pink).opacity(0.22), x: 1.0, y: 0.85, reach: 1.0),
+        ]
+        content.background(
+            AmbientBackground(
+                base: LinearGradient(colors: [Color.pageBg, Color.pageBg], startPoint: .top, endPoint: .bottom),
+                glows: glows
+            )
+            .ignoresSafeArea()
+        )
+    }
+}
+
+struct HeroLightBackground: View {
+    let nextPrayer: String
+
+    var body: some View {
+        let pink = Color(argb: V3.pink)
+        let sky = Color(argb: V3.sky)
+        let warm = Color(argb: 0xFFFFB08A)
+        let pair: (Color, Color) = {
+            switch nextPrayer {
+            case "Fajr": return (sky.opacity(0.22), Color.violet.opacity(0.70))
+            case "Dhuhr": return (sky.opacity(0.34), warm.opacity(0.20))
+            case "Asr": return (warm.opacity(0.40), Color.violet.opacity(0.70))
+            case "Maghrib": return (pink.opacity(0.42), warm.opacity(0.26))
+            default: return (pink.opacity(0.24), Color.violet.opacity(0.80))
+            }
+        }()
+        AmbientBackground(
+            base: LinearGradient(colors: [Color.heroTop, Color.heroBottom], startPoint: .top, endPoint: .bottom),
+            glows: [
+                GlowSpec(color: pair.0, x: 0.98, y: 0.10, reach: 0.85),
+                GlowSpec(color: pair.1, x: 0.0, y: 0.95, reach: 0.95),
+            ],
+            ring: Color(argb: 0xFF6A22C4).opacity(0.62)
+        )
+    }
+}
+
+struct HeaderLightBackground: View {
+    let color: Color
+
+    var body: some View {
+        AmbientBackground(
+            base: LinearGradient(colors: [color, color], startPoint: .top, endPoint: .bottom),
+            glows: [
+                GlowSpec(color: Color.white.opacity(0.62), x: 0.05, y: 0.0, reach: 0.75),
+                GlowSpec(color: Color.violet.opacity(0.16), x: 1.0, y: 1.0, reach: 0.60),
+            ]
+        )
+    }
+}
+
+struct GlassModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let level: Glass
+    var tint: Color? = nil
+    @ObservedObject private var theme = ThemePref302.shared
+
+    func body(content: Content) -> some View {
+        let night = theme.dark
+        let fillAlpha: Double = {
+            if level == .float { return 1.0 }
+            if night && tint != nil { return 0.96 }
+            if level == .raised { return 0.86 }
+            return 0.72
+        }()
+        let bottomAlpha = level == .float ? 0.98 : max(fillAlpha - 0.10, 0.50)
+        let bodyColor = tint ?? (night ? Color(argb: 0xFF2A2050) : Color.white)
+        let fill = LinearGradient(
+            colors: [bodyColor.opacity(fillAlpha), bodyColor.opacity(bottomAlpha)],
+            startPoint: .top, endPoint: .bottom
+        )
+        let rim = night
+            ? LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+            : LinearGradient(colors: [Color.white, Color(argb: 0xFFDCD0F2)], startPoint: .top, endPoint: .bottom)
+        let shade = night ? Color.black : Color.violet
+        let shadowSpec: (Double, CGFloat, CGFloat) = {
+            switch level {
+            case .base: return (night ? 0.20 : 0.08, 8, 4)
+            case .raised: return (night ? 0.30 : 0.14, 14, 7)
+            case .float: return (night ? 0.40 : 0.22, 16, 8)
+            }
+        }()
+        content
+            .background(shape.fill(fill))
+            .overlay(shape.strokeBorder(rim, lineWidth: 1))
+            .clipShape(shape)
+            .shadow(color: shade.opacity(shadowSpec.0), radius: shadowSpec.1, y: shadowSpec.2)
+    }
+}
+
+struct HeroGlassModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let level: Glass
+
+    func body(content: Content) -> some View {
+        let top: Double = {
+            switch level {
+            case .base: return 0.16
+            case .raised: return 0.20
+            case .float: return 0.22
+            }
+        }()
+        content
+            .background(
+                shape.fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(top), Color.white.opacity(top * 0.45)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
+            )
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.42), Color.white.opacity(0.08)],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+            )
+            .clipShape(shape)
+    }
+}
+
+extension View {
+    func pageLight(tint: Color? = nil) -> some View {
+        modifier(PageLightModifier(tint: tint))
+    }
+
+    func glass(cornerRadius: CGFloat = Corner.card, level: Glass = .base, tint: Color? = nil) -> some View {
+        modifier(GlassModifier(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), level: level, tint: tint))
+    }
+
+    func glassCapsule(level: Glass = .float, tint: Color? = nil) -> some View {
+        modifier(GlassModifier(shape: Capsule(), level: level, tint: tint))
+    }
+
+    func glassCircle(level: Glass = .float, tint: Color? = nil) -> some View {
+        modifier(GlassModifier(shape: Circle(), level: level, tint: tint))
+    }
+
+    func heroGlass(cornerRadius: CGFloat = Corner.card, level: Glass = .base) -> some View {
+        modifier(HeroGlassModifier(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), level: level))
+    }
+
+    func heroGlassCapsule(level: Glass = .base) -> some View {
+        modifier(HeroGlassModifier(shape: Capsule(), level: level))
+    }
+
+    func heroGlassCircle(level: Glass = .base) -> some View {
+        modifier(HeroGlassModifier(shape: Circle(), level: level))
+    }
+
+    func heroInlay(cornerRadius: CGFloat = Corner.item) -> some View {
+        background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Color(argb: 0xFF14003F).opacity(0.42)))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+}

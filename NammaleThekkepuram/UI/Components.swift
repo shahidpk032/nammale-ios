@@ -173,7 +173,7 @@ struct Screen<Content: View, Actions: View>: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             content()
-                            Spacer().frame(height: 88)    // room so the last item clears the floating Post button
+                            Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.top, 14)
@@ -182,7 +182,7 @@ struct Screen<Content: View, Actions: View>: View {
                     VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).padding(.top, 12).frame(maxHeight: .infinity, alignment: .top)
                 }
             }
-            .background(Color.pageBg)
+            .pageLight()
         }
     }
 }
@@ -201,9 +201,8 @@ struct NtCard<Content: View>: View {
     var body: some View {
         let inner = VStack(alignment: .leading, spacing: 8) { content() }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20).fill(bg))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 20))
+            .glass(cornerRadius: Corner.card, level: .base, tint: bg == .cardBg ? nil : bg)
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         if let onClick = onClick { inner.onTapGesture(perform: onClick) } else { inner }
     }
 }

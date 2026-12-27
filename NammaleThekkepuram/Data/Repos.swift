@@ -158,12 +158,18 @@ final class UserRepo {
         var i = 0
         while i < docs.count {
             let b = db.batch()
-            for d in docs[i..<min(i + 200, docs.count)] {
+            for d in docs[i..<min(i + 60, docs.count)] {   // up to 7 deletes a post, 500 in a batch
                 b.deleteDocument(d.reference)
                 b.deleteDocument(db.collection("postPhotos").document(d.documentID))
+                let extra = ClassifiedPhotos.countOf(d.data()["photoCount"], hasPhoto: false)
+                if extra >= 2 {
+                    for k in 2...extra {
+                        b.deleteDocument(db.collection("postPhotos").document(d.documentID + "_\(k)"))
+                    }
+                }
             }
             try await b.commit()
-            i += 200
+            i += 60
         }
         try? await db.collection("businessDirectory").document(uid).delete()
         try? await db.collection("businessContact").document(uid).delete()
