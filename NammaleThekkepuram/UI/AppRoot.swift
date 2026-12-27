@@ -393,6 +393,7 @@ struct MainShell: View {
             #endif
         }
         .overlay { LogoEasterEggOverlay() }   // #91 hidden logo easter egg (covers the whole screen, no ad)
+        .overlay { AppUpdateOverlay303(onHome: nav.current == .home) }   // 3.0.3 Build 64: live App Store "Update Available" popup, only after the opening and only on Home
         // 2.1.1: profile reminders (10th open, then every 5) and the one-time "Your profile finished."
         .modifier(ProfileNudges { nav.go(.profile) })
         .modifier(EventAttendanceLoop())   // 2.7.0 #103: only while the app is open on screen
