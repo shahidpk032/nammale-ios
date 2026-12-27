@@ -54,7 +54,7 @@ enum EventReminderLogic {
         let raw = regLastDate.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.isEmpty { return nil }
         guard let reg = parseDubaiDate(raw) else {
-            return "Enter the last date to register as YYYY-MM-DD, or leave blank"
+            return "Choose the last date to register, or leave it empty"
         }
         if let ev = parseDubaiDate(eventDate),
            dubai9am(reg.0, reg.1, reg.2) > dubai9am(ev.0, ev.1, ev.2) {

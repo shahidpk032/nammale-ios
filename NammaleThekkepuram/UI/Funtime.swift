@@ -41,8 +41,8 @@ private struct RankRow: View {
     var body: some View {
         HStack {
             Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .brandText)
-                .frame(width: 30, height: 30).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
-            Text(r.name.ifBlank("Member") + (me ? " (you)" : "")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink).padding(.leading, 10)
+                .frame(width: fit(30), height: fit(30)).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
+            Text(r.name.ifBlank("Member") + (me ? " (you)" : "")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink).padding(.leading, fit(10))
             Spacer()
             Text(text).font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
         }
@@ -87,9 +87,9 @@ struct FuntimeScreen: View {
                                 Text("\(c.fromName.ifBlank("A member")) challenged you").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                                 Text("\(Fun.label(c.game)): beat " + (Fun.lowerWins(c.game) ? Fun.secs(c.fromScore) : nf(c.fromScore)))
                                     .font(.nt(size: 13)).foregroundColor(.muted)
-                            }.padding(.leading, 10)
+                            }.padding(.leading, fit(10))
                         }
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             Pill(text: "Not now", filled: false, expand: true) { launch { await repo.decline(c.id) } }
                             Pill(text: "Play", filled: true, expand: true) { nav.go(playRoute(c.game, seed: c.seed, level: c.level, ch: c.id)) }
                         }
@@ -104,9 +104,9 @@ struct FuntimeScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("5 questions a day").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         Text("UAE · Islamic · Kerala · General knowledge").font(.nt(size: 12)).foregroundColor(.muted)
-                    }.padding(.leading, 12)
+                    }.padding(.leading, fit(12))
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: fit(6)) {
                     if todayScore >= 0 { TagChip("Today: \(todayScore)/5", bg: correctBg, fg: correctFg) } else { TagChip("New quiz today") }
                     if local.streak > 0 { TagChip("🔥 \(local.streak)-day streak") }
                 }
@@ -117,13 +117,13 @@ struct FuntimeScreen: View {
             let topics = WeeklyQuiz.topics
             let tints: [Tint] = [.pink, .sky, .yellow]
             ForEach([0, 2, 4], id: \.self) { k in
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     ForEach(k..<min(k + 2, topics.count), id: \.self) { j in
                         let t = topics[j]
                         NtCard(onClick: { nav.go(.funWq(t)) }) {
                             VStack(spacing: 2) {
                                 EmojiCircle(emoji: WeeklyQuiz.emoji(t), tint: tints[j % 3])
-                                Text(WeeklyQuiz.title(t)).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, 4)
+                                Text(WeeklyQuiz.title(t)).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, fit(4))
                                 let st = wq[t]
                                 Text(st == nil ? "…" : st!.0 == nil ? "Coming Friday" : st!.1 >= 0 ? "Done · \(st!.1) pts" : "\(st!.0!.qs.count) questions")
                                     .font(.nt(size: 12)).foregroundColor((st?.1 ?? -1) >= 0 ? correctFg : .muted).lineLimit(1)
@@ -152,14 +152,14 @@ struct FuntimeScreen: View {
                     NtCard {
                         Text("\(Fun.label(c.game)) with \((c.from == me ? c.toName : c.fromName).ifBlank("a member"))")
                             .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                        HStack(spacing: 6) {
+                        HStack(spacing: fit(6)) {
                             if let w = c.winner {
                                 if w.isEmpty { TagChip("Draw") }
                                 else if w == me { TagChip("You won 🎉", bg: correctBg, fg: correctFg) }
                                 else { TagChip("\((w == c.from ? c.fromName : c.toName).ifBlank("They")) won") }
                             } else { TagChip("Declined") }
                             Spacer()
-                            Button("Remove") { launch { await repo.deleteChallenge(c.id) } }.font(.nt(size: 12)).foregroundColor(.muted).padding(4)
+                            Button("Remove") { launch { await repo.deleteChallenge(c.id) } }.font(.nt(size: 12)).foregroundColor(.muted).padding(fit(4))
                         }
                     }
                 }
@@ -193,7 +193,7 @@ struct MemberPickerSheet: View {
         let b = blockedUids()
         let list = (all ?? []).filter { $0.uid != me && !b.contains($0.uid) && (q.trimmed.isEmpty || $0.name.localizedCaseInsensitiveContains(q.trimmed)) }
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: fit(8)) {
                 Heading(title)
                 Field("Search by name", $q)
                 if all == nil { ProgressView().tint(.accentText) }
@@ -201,12 +201,11 @@ struct MemberPickerSheet: View {
                 ForEach(list) { r in
                     Button { onPick(r); dismiss() } label: {
                         Text(r.name.ifBlank("Member")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.horizontal, 6).contentShape(Rectangle())
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, fit(12)).padding(.horizontal, fit(6)).contentShape(Rectangle())
                     }.buttonStyle(.plain)
-                    Divider().background(Color.line)
                 }
                 SecondaryButton("Close") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }
         .background(Color.lavender.ignoresSafeArea())
         .task { all = await FunRepo.shared.players() }
@@ -222,7 +221,7 @@ private struct ResultCard: View {
     @State var msg: String? = nil
     @State var answered = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             GradientCard {
                 Text(ch.isEmpty ? "Well done!" : "Challenge finished").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
                 Text(scoreText).font(.nt(size: 30, weight: .bold)).foregroundColor(.white)
@@ -276,7 +275,7 @@ struct QuizScreen: View {
                            note: ch.isEmpty ? "🔥 \(local.streak)-day streak" + (saved == false ? " · score not saved (offline?)" : "") : nil)
             } else {
                 let q = qs![i]
-                HStack(spacing: 6) {
+                HStack(spacing: fit(6)) {
                     TagChip("Question \(i + 1) of \(qs!.count)")
                     TagChip(QuizBank.catLabel(q.cat), bg: Tint.yellow.color.opacity(0.5))
                 }
@@ -285,7 +284,7 @@ struct QuizScreen: View {
                     let bg: Color = picked < 0 ? .white : (k == q.a ? correctBg : (k == picked ? Color.urgentRed.opacity(0.12) : .white))
                     Button { if picked < 0 { picked = k; if k == q.a { score += 1 } } } label: {
                         Text(q.o[k]).font(.nt(size: 15, weight: .semibold)).foregroundColor(picked >= 0 && k == q.a ? correctFg : .brandText)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, fit(18)).padding(.vertical, fit(14))
                             .background(Capsule().fill(bg))
                     }.buttonStyle(.plain)
                 }
@@ -330,7 +329,6 @@ struct FunBoardsScreen: View {
                     else if life!.isEmpty { Text("No scores yet. Be the first!").foregroundColor(.muted) }
                     ForEach(Array((life ?? []).enumerated()), id: \.offset) { i, r in RankRow(i: i, r: r, text: nf(r.score) + " pts", me: r.uid == me) }
                     if lifeMine.1 > 0 && !(life ?? []).contains(where: { $0.uid == me }) {
-                        Divider().background(Color.line)
                         RankRow(i: lifeMine.1 - 1, r: BoardRow(uid: me, name: Graph.me.fullName, score: lifeMine.0), text: nf(lifeMine.0) + " pts", me: true)
                     }
                 }
@@ -340,7 +338,6 @@ struct FunBoardsScreen: View {
                     else if rows!.isEmpty { Text("No scores yet. Be the first!").foregroundColor(.muted) }
                     ForEach(Array((rows ?? []).enumerated()), id: \.offset) { i, r in RankRow(i: i, r: r, text: Fun.scoreText(Fun.quiz, r.score), me: r.uid == me) }
                     if mine.1 > 0 && !(rows ?? []).contains(where: { $0.uid == me }) {
-                        Divider().background(Color.line)
                         RankRow(i: mine.1 - 1, r: BoardRow(uid: me, name: Graph.me.fullName, score: mine.0), text: Fun.scoreText(Fun.quiz, mine.0), me: true)
                     }
                 }
@@ -392,7 +389,7 @@ struct WeeklyQuizScreen: View {
             } else {
                 let s = set!
                 let q = s.qs[min(i, s.qs.count - 1)]
-                HStack(spacing: 6) {
+                HStack(spacing: fit(6)) {
                     TagChip("Question \(i + 1) of \(s.qs.count)")
                     TagChip(title, bg: Tint.yellow.color.opacity(0.5))
                 }
@@ -402,7 +399,7 @@ struct WeeklyQuizScreen: View {
                         : (k == res!.correct ? correctBg : (k == picked ? Color.urgentRed.opacity(0.12) : .white))
                     Button { tap(k, s) } label: {
                         Text(q.o[k]).font(.nt(size: 15, weight: .semibold)).foregroundColor(res != nil && k == res!.correct ? correctFg : .brandText)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, fit(18)).padding(.vertical, fit(14))
                             .background(Capsule().fill(bg))
                     }.buttonStyle(.plain).disabled(picked >= 0 || busy)
                 }

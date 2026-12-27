@@ -53,22 +53,22 @@ struct EventDetails296Card: View {
 
         let fmtDate = formatEventDate296(dateStr, fallback: "Upcoming")
 
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             // Purple Hero Banner matching approved Event Details design
             ZStack(alignment: .topTrailing) {
                 Circle()
                     .fill(Color(argb: 0xFFFDD95E).opacity(0.28))
-                    .frame(width: 120, height: 120)
+                    .frame(width: fit(120), height: fit(120))
                     .blur(radius: 18)
                     .offset(x: 24, y: -24)
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: fit(10)) {
                     Text("COMMUNITY EVENT")
                         .font(.nt(size: 10, weight: .heavy))
                         .tracking(0.5)
                         .foregroundColor(.brandText)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, fit(10))
+                        .padding(.vertical, fit(4))
                         .background(Capsule().fill(Color(argb: 0xFFFDD95E)))
 
                     Text(p.title)
@@ -77,42 +77,35 @@ struct EventDetails296Card: View {
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
 
-                    HStack(spacing: 8) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+                    HStack(spacing: fit(8)) {
+                        HStack(spacing: fit(5)) {
+                            Image(systemName: "calendar").font(.system(size: fit(11), weight: .semibold))
                             Text(fmtDate).font(.nt(size: 11.5, weight: .semibold)).lineLimit(1)
                         }
                         .foregroundColor(.white)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .padding(.horizontal, fit(10)).padding(.vertical, fit(5))
                         .background(Capsule().fill(Color.white.opacity(0.18)))
                         .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
 
                         if !venue.isEmpty {
-                            HStack(spacing: 5) {
-                                Image(systemName: "mappin.and.ellipse").font(.system(size: 11, weight: .semibold))
+                            HStack(spacing: fit(5)) {
+                                Image(systemName: "mappin.and.ellipse").font(.system(size: fit(11), weight: .semibold))
                                 Text(venue).font(.nt(size: 11.5, weight: .semibold)).lineLimit(1)
                             }
                             .foregroundColor(.white)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .padding(.horizontal, fit(10)).padding(.vertical, fit(5))
                             .background(Capsule().fill(Color.white.opacity(0.18)))
                             .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
                         }
                     }
                 }
-                .padding(16)
+                .padding(fit(16))
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(argb: 0xFF20025A), Color(argb: 0xFF5E17EB)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                BrandGloss()
             )
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
 
             // 3.0.0: the automatic attendance switch was no longer reachable; admins turn it on here, members of such an event are asked for location
             // 3.0.0 (build 46): the admin switch moved to the bottom Admin section; only the member's own attendance note stays here
@@ -120,20 +113,20 @@ struct EventDetails296Card: View {
 
             NtCard {
                 // Status + Going
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Text("● Upcoming")
                         .font(.nt(size: 11.5, weight: .bold))
                         .foregroundColor(Color(argb: 0xFF1E7E45))
-                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .padding(.horizontal, fit(10)).padding(.vertical, fit(4))
                         .background(Capsule().fill(Color(argb: 0xFFE8F7EE)))
 
                     if goingTotal > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: "person.2.fill").font(.system(size: 10.5))
+                        HStack(spacing: fit(4)) {
+                            Image(systemName: "person.2").font(.system(size: fit(10.5)))
                             Text("\(goingTotal) going").font(.nt(size: 11.5, weight: .bold))
                         }
                         .foregroundColor(.brandText)
-                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .padding(.horizontal, fit(10)).padding(.vertical, fit(4))
                         .background(Capsule().fill(Color.lavenderChip))
                     }
 
@@ -142,10 +135,10 @@ struct EventDetails296Card: View {
 
                 // Date & Venue info rows
                 if !dateStr.isEmpty {
-                    HStack(spacing: 10) {
-                        Image(systemName: "calendar").font(.system(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                            .frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.lavenderChip))
+                    HStack(spacing: fit(10)) {
+                        Image(systemName: "calendar").font(.system(size: fit(15), weight: .semibold)).foregroundColor(.brandText)
+                            .frame(width: fit(34), height: fit(34))
+                            .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.lavenderChip))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(fmtDate).font(.nt(size: 14, weight: .bold)).foregroundColor(.ink)
                             Text("Community Event").font(.nt(size: 11.5)).foregroundColor(.muted)
@@ -155,10 +148,10 @@ struct EventDetails296Card: View {
                 }
 
                 if !venue.isEmpty {
-                    HStack(spacing: 10) {
-                        Image(systemName: "mappin.and.ellipse").font(.system(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                            .frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.lavenderChip))
+                    HStack(spacing: fit(10)) {
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: fit(15), weight: .semibold)).foregroundColor(.brandText)
+                            .frame(width: fit(34), height: fit(34))
+                            .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.lavenderChip))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(venue).font(.nt(size: 14, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                             Text("Tap View Map for directions").font(.nt(size: 11.5)).foregroundColor(.muted)
@@ -183,10 +176,10 @@ struct EventDetails296Card: View {
                     let kCount = max(r.kids, r.kidDetails.count)
                     let coupons = r.resolvedCoupons(postId: p.id)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: fit(10)) {
+                        HStack(spacing: fit(8)) {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 16)).foregroundColor(Color(argb: 0xFF1E7E45))
+                                .font(.system(size: fit(16))).foregroundColor(Color(argb: 0xFF1E7E45))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Registered · \(aCount) Adult\(aCount == 1 ? "" : "s")\(kCount > 0 ? ", \(kCount) Kid\(kCount == 1 ? "" : "s")" : "")")
                                     .font(.nt(size: 13.5, weight: .bold))
@@ -201,15 +194,15 @@ struct EventDetails296Card: View {
                                 Text(regBadge)
                                     .font(.nt(size: 18, weight: .heavy))
                                     .foregroundColor(.white)
-                                    .padding(.horizontal, 12).padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.indigo))
+                                    .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                                    .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.indigo))
                             }
                         }
 
                         if p.asksFood && !coupons.isEmpty {
                             let vegN = coupons.filter { $0.isVeg }.count
                             let nonVegN = coupons.count - vegN
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: fit(8)) {
                                 HStack {
                                     Text("Food Coupons (\(coupons.count))")
                                         .font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
@@ -235,10 +228,10 @@ struct EventDetails296Card: View {
                                     ReceivedCouponCard302(sc: rc, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p))
                                 }
                             }
-                            .padding(.top, 4)
+                            .padding(.top, fit(4))
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             if EventSafeguards302.isRegistrationLocked(p) {
                         Note("Registrations are locked within 7 days of the event so organisers can finalise arrangements.")
                     } else {
@@ -252,11 +245,11 @@ struct EventDetails296Card: View {
                             Outbound.whatsAppGroup(EventWhatsApp296.inviteText(p))
                         }
                     }
-                    .padding(12)
+                    .padding(fit(12))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color(argb: 0xFFE8F7EE)))
+                    .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color(argb: 0xFFE8F7EE)))
                 } else {
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         if regClosed302 {
                             // 3.0.2: no new registrations after the registration close date
                             Note("Registration closed")
@@ -274,7 +267,7 @@ struct EventDetails296Card: View {
 
                 // 3.0.2: food coupons other members shared with this member (also shown when this member is not registered)
                 if !(mine?.attending ?? false) && !(sharedCoupons302.received[p.id] ?? []).isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: fit(8)) {
                         Text("Food Coupons").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
                         ForEach(sharedCoupons302.received[p.id] ?? []) { rc in
                             ReceivedCouponCard302(sc: rc, locked: EventSafeguards302.isCouponLocked(p), unlockLabel: EventSafeguards302.couponUnlockLabel(p))
@@ -366,8 +359,8 @@ private struct ScratchFoodCouponCard300: View {
         let accent: Color = Color.violet
         let badgeBg: Color = Color.lavenderChip
 
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
+            HStack(spacing: fit(8)) {
                 Text(coupon.holderLabel)
                     .font(.nt(size: 13.5, weight: .bold))
                     .foregroundColor(.ink)
@@ -375,36 +368,36 @@ private struct ScratchFoodCouponCard300: View {
                 Text("FOOD COUPON")
                     .font(.nt(size: 11.5, weight: .bold))
                     .foregroundColor(accent)
-                    .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(badgeBg))
+                    .padding(.horizontal, fit(9)).padding(.vertical, fit(3))
+                    .background(RoundedRectangle(cornerRadius: fit(8)).fill(badgeBg))
             }
 
             if let onShare = onShare, !done {
                 HStack {
                     Spacer()
                     Button(action: onShare) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold))
+                        HStack(spacing: fit(4)) {
+                            Image(systemName: "square.and.arrow.up").font(.system(size: fit(12), weight: .semibold))
                             Text("Share").font(.nt(size: 12.5, weight: .semibold))
                         }
                         .foregroundColor(.brandText)
-                        .padding(.horizontal, 12).frame(minHeight: 32)
+                        .padding(.horizontal, fit(12)).frame(minHeight: fit(32))
                         .background(Capsule().fill(Color.lavenderChip))
                     }.buttonStyle(.plain)
                 }
             }
             if locked && !done {
-                HStack(spacing: 6) {
+                HStack(spacing: fit(6)) {
                     Text("🔒 Unlocks on \(unlockLabel.isBlank ? "event day" : unlockLabel)")
                         .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
                     Spacer()
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.soft))
+                .padding(.horizontal, fit(12)).padding(.vertical, fit(10))
+                .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.soft))
             } else if done {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 16))
+                        .font(.system(size: fit(16)))
                         .foregroundColor(Color(argb: 0xFF15803D))
                     Text("Redeemed ✓")
                         .font(.nt(size: 13.5, weight: .bold))
@@ -414,14 +407,14 @@ private struct ScratchFoodCouponCard300: View {
                         .font(.nt(size: 11.5, weight: .semibold))
                         .foregroundColor(.muted)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
+                .padding(.horizontal, fit(12)).padding(.vertical, fit(10))
                 .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFF0FDF4)))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(argb: 0xFF86EFAC), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color(argb: 0xFFF0FDF4)))
+                .overlay(RoundedRectangle(cornerRadius: fit(10)).stroke(Color(argb: 0xFF86EFAC), lineWidth: 1))
             } else {
                 let progress = min(1.0, scratchDistance / 110.0)
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: fit(10))
                         .fill(LinearGradient(colors: [Color(argb: 0xFFD6CBE8), Color(argb: 0xFFB8A6D9)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     Path { path in
                         for (idx, pt) in scratchPoints.enumerated() {
@@ -430,17 +423,17 @@ private struct ScratchFoodCouponCard300: View {
                     }
                     .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         Image(systemName: "hand.draw.fill")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: fit(13), weight: .semibold))
                         Text(progress > 0.05 ? "Keep scratching… \(Int(progress * 100))%" : "Scratch here at food counter")
                             .font(.nt(size: 12.5, weight: .bold))
                     }
                     .foregroundColor(.brandText)
                 }
-                .frame(height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.indigo.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .frame(height: fit(44))
+                .clipShape(RoundedRectangle(cornerRadius: fit(10)))
+                .overlay(RoundedRectangle(cornerRadius: fit(10)).stroke(Color.indigo.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 2)
@@ -456,9 +449,9 @@ private struct ScratchFoodCouponCard300: View {
                 )
             }
         }
-        .padding(11)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.cardBg))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 1))
+        .padding(fit(11))
+        .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.cardBg))
+        .overlay(RoundedRectangle(cornerRadius: fit(12)).stroke(Color.line, lineWidth: 1))
     }
 }
 
@@ -498,7 +491,7 @@ private struct TwoTapRegisterSheet296: View {
     }
 
     private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: fit(14)) {
             GradientCard {
                 Text(p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(2)
                 let d = (p.x["eventDate"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -508,15 +501,15 @@ private struct TwoTapRegisterSheet296: View {
                     Text(meta).font(.nt(size: 12)).foregroundColor(.white.opacity(0.9))
                 }
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: fit(3)) {
                 Text("Your details are pre-filled from your Profile").font(.nt(size: 11.5, weight: .semibold)).foregroundColor(.muted)
                 Text(memberName.isBlank ? "Member" : memberName).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
                 let sub = [memberPhone, memberEmirate].filter { !$0.isBlank }.joined(separator: " · ")
                 if !sub.isEmpty { Text(sub).font(.nt(size: 12.5)).foregroundColor(.muted) }
             }
-            .padding(12)
+            .padding(fit(12))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.soft))
+            .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.soft))
         }
     }
 
@@ -528,13 +521,13 @@ private struct TwoTapRegisterSheet296: View {
                     Text("Including you").font(.nt(size: 11.5)).foregroundColor(.muted)
                 }
                 Spacer()
-                HStack(spacing: 12) {
+                HStack(spacing: fit(12)) {
                     Button { syncAdults(adults - 1) } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(adults > 1 ? .brandText : .line)
+                        Image(systemName: "minus.circle.fill").font(.system(size: fit(26))).foregroundColor(adults > 1 ? .brandText : .line)
                     }.disabled(adults <= 1)
-                    Text("\(adults)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
+                    Text("\(adults)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: fit(24))
                     Button { syncAdults(adults + 1) } label: {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(adults < 10 ? .brandText : .line)
+                        Image(systemName: "plus.circle.fill").font(.system(size: fit(26))).foregroundColor(adults < 10 ? .brandText : .line)
                     }.disabled(adults >= 10)
                 }
             }
@@ -550,26 +543,26 @@ private struct TwoTapRegisterSheet296: View {
                     Text("Son or Daughter & age group").font(.nt(size: 11.5)).foregroundColor(.muted)
                 }
                 Spacer()
-                HStack(spacing: 12) {
+                HStack(spacing: fit(12)) {
                     Button { syncKids(kids.count - 1) } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count > 0 ? .brandText : .line)
+                        Image(systemName: "minus.circle.fill").font(.system(size: fit(26))).foregroundColor(kids.count > 0 ? .brandText : .line)
                     }.disabled(kids.isEmpty)
-                    Text("\(kids.count)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: 24)
+                    Text("\(kids.count)").font(.nt(size: 18, weight: .bold)).foregroundColor(.ink).frame(minWidth: fit(24))
                     Button { syncKids(kids.count + 1) } label: {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundColor(kids.count < 10 ? .brandText : .line)
+                        Image(systemName: "plus.circle.fill").font(.system(size: fit(26))).foregroundColor(kids.count < 10 ? .brandText : .line)
                     }.disabled(kids.count >= 10)
                 }
             }
             ForEach(0..<kids.count, id: \.self) { idx in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: fit(8)) {
                     Divider()
                     Text("Kid \(idx + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         ForEach(EventKidDetail.relations, id: \.self) { rel in
                             RectOptionCard(text: rel, on: kids[idx].relation == rel) { kids[idx].relation = rel }
                         }
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         ForEach(EventKidDetail.ageGroups, id: \.self) { ag in
                             RectOptionCard(text: ag, on: kids[idx].ageGroup == ag) { kids[idx].ageGroup = ag }
                         }
@@ -581,7 +574,7 @@ private struct TwoTapRegisterSheet296: View {
     }
 
     private var submitSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             if p.asksFood {
                 let plural = totalSeats == 1 ? "" : "s"
                 Note("\(totalSeats) individual one-time scratch food coupon\(plural) will be generated.")
@@ -642,13 +635,13 @@ private struct TwoTapRegisterSheet296: View {
     var body: some View {
         NavigationView {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: fit(14)) {
                     headerSection
                     adultsSection
                     kidsSection
                     submitSection
                 }
-                .padding(16)
+                .padding(fit(16))
             }
             .navigationTitle("Register for this event")
             .navigationBarTitleDisplayMode(.inline)
@@ -687,14 +680,14 @@ private struct SharedAwayCouponCard302: View {
     let sc: SharedCoupon302
     let onShowQr: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             HStack {
                 Text(sc.label.isEmpty ? "Food coupon" : sc.label).font(.nt(size: 13.5, weight: .bold)).foregroundColor(.ink)
                 Spacer()
                 Text("FOOD COUPON").font(.nt(size: 11.5, weight: .bold)).foregroundColor(.accentText)
-                    .padding(.horizontal, 9).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 8).fill(Color.lavenderChip))
+                    .padding(.horizontal, fit(9)).padding(.vertical, fit(3)).background(RoundedRectangle(cornerRadius: fit(8)).fill(Color.lavenderChip))
             }
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Image(systemName: sc.redeemedAt > 0 ? "checkmark.seal.fill" : "square.and.arrow.up").foregroundColor(.muted)
                 Text(sc.redeemedAt > 0 ? "Used by \(sc.claimedByName.isEmpty ? "the other member" : sc.claimedByName)"
                      : sc.claimed ? "Shared with \(sc.claimedByName.isEmpty ? "another member" : sc.claimedByName)"
@@ -704,15 +697,15 @@ private struct SharedAwayCouponCard302: View {
                 if !sc.claimed && sc.redeemedAt <= 0 {
                     Button(action: onShowQr) {
                         Text("Show QR").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
-                            .padding(.horizontal, 12).frame(minHeight: 32).background(Capsule().fill(Color.lavenderChip))
+                            .padding(.horizontal, fit(12)).frame(minHeight: fit(32)).background(Capsule().fill(Color.lavenderChip))
                     }.buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.soft))
+            .padding(.horizontal, fit(12)).padding(.vertical, fit(8))
+            .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.soft))
         }
-        .padding(11)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.cardBg))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 1))
+        .padding(fit(11))
+        .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.cardBg))
+        .overlay(RoundedRectangle(cornerRadius: fit(12)).stroke(Color.line, lineWidth: 1))
     }
 }

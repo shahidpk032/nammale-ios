@@ -121,7 +121,7 @@ struct AdminDuplicatesScreen: View {
                     Text("By " + p.posterName).font(.nt(size: 12)).foregroundColor(.muted)
                     Text("Looks like an existing post. Tap to compare ›").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
                         .onTapGesture { nav.go("post/" + p.aiDuplicateOf) }
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         PrimaryButton("Approve") { launch { try? await Graph.admin.approvePost(p); await reload() } }
                         SecondaryButton("Remove") { launch { try? await Graph.admin.rejectPost(p); await reload() } }
                     }

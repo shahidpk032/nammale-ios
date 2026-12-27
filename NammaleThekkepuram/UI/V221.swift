@@ -15,14 +15,14 @@ struct FirstPill: View {
     var size: CGFloat = 11
     var body: some View {
         Text("🥇 1st").font(.nt(size: size, weight: .bold)).foregroundColor(.white)
-            .padding(.horizontal, 8).padding(.vertical, 1).background(Capsule().fill(Color.indigo)).padding(.leading, 6)
+            .padding(.horizontal, fit(8)).padding(.vertical, 1).background(Capsule().fill(Color.indigo)).padding(.leading, fit(6))
     }
 }
 
 struct FirstAchievementRow: View {
     var body: some View {
-        HStack(spacing: 10) {
-            Text("🥇").font(.nt(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color(argb: 0xFFFDD95E)))
+        HStack(spacing: fit(10)) {
+            Text("🥇").font(.nt(size: 16)).frame(width: fit(36), height: fit(36)).background(Circle().fill(Color(argb: 0xFFFDD95E)))
             VStack(alignment: .leading, spacing: 2) {
                 Text("1st").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                 Text("First member of NAMMALE THEKKEPURAM").font(.nt(size: 12)).foregroundColor(.muted)
@@ -38,7 +38,7 @@ func tileSymbol(_ route: String) -> String {
     case "supermarket": return "cart.fill"   // 2.7.0 #109
     // 2.8.0 group tiles and Sports
     case "group/funfit": return "figure.walk"
-    case "group/ourthekkepuram": return "book.closed.fill"
+    case "group/ourthekkepuram": return "book.closed"
     case "group/market": return "bag.fill"
     case "group/helpvol": return "hand.raised.fill"
     case "group/roomsrides": return "bed.double.fill"
@@ -52,12 +52,12 @@ func tileSymbol(_ route: String) -> String {
     case "cat/events": return "calendar"
     case "cat/demise": return "moon.stars.fill"
     case "funtime": return "gamecontroller.fill"
-    case "cat/classifieds": return "megaphone.fill"   // 16 Dec: Classifieds icon changed from cart (owner request)
+    case "cat/classifieds": return "megaphone"   // 16 Dec: Classifieds icon changed from cart (owner request)
     case "cat/news": return "newspaper.fill"
     case "tab:emergency": return "cross.case.fill"
     case "cat/innovation": return "lightbulb.fill"
-    case "know/quran": return "book.closed.fill"   // 2.8.7 Knowledge tiles
-    case "know/hadith": return "book.fill"
+    case "know/quran": return "book.closed"   // 2.8.7 Knowledge tiles
+    case "know/hadith": return "book"
     case "know/tips": return "lightbulb.fill"
     case "know/dyk": return "questionmark"
     case "cat/hajj": return "moon.fill"   // 2.8.5 Hajj & Umrah companions
@@ -70,17 +70,17 @@ func tileSymbol(_ route: String) -> String {
     case "volunteer": return "hands.clap.fill"
     case "govt": return "building.columns.fill"
     case "walkers": return "figure.walk"
-    case "history": return "book.closed.fill"
-    case "relatives": return "person.3.fill"   // 2.9.5
+    case "history": return "book.closed"
+    case "relatives": return "person.3"   // 2.9.5
     case "zakat": return "function"   // 2.9.5
-    case "dua": return "book.fill"   // 2.5.0 #92
-    case "podcast": return "mic.fill"   // 2.5.0 #93
+    case "dua": return "book"   // 2.5.0 #92
+    case "podcast": return "mic"   // 2.5.0 #93
     case "uaeguide": return "safari.fill"   // 2.8.6 New to the UAE
     case "cat/member_picks": return "hand.thumbsup.fill"   // 2.9.4 Member Picks
     case "cat/senior_travel": return "airplane"   // 2.9.4 Senior Travel
     case "where2live": return "mappin.and.ellipse"   // 2.9.4 Where to Live UAE
     case "tools": return "wrench.and.screwdriver.fill"   // 2.8.3 Fun & Fitness tiles moved from More
-    case "match": return "person.2.fill"
+    case "match": return "person.2"
     default: return "star.fill"
     }
 }
@@ -123,43 +123,43 @@ struct ReactionBar: View {
         launch { try? await Reactions.set(post, k) }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             if bar {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 2) {
                         ForEach(QUICK_RX, id: \.self) { e in
                             let k = rxKey(e)
-                            Text(e).font(.nt(size: 24)).frame(width: 38, height: 38)
+                            Text(e).font(.nt(size: 24)).frame(width: fit(38), height: fit(38))
                                 .background(Circle().fill(mine == k ? Color.lavenderChip : Color.clear))
                                 .onTapGesture { bar = false; apply(mine == k ? nil : k) }
                         }
-                        Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundColor(.brandText)
-                            .frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
+                        Image(systemName: "plus").font(.system(size: fit(15), weight: .bold)).foregroundColor(.brandText)
+                            .frame(width: fit(36), height: fit(36)).background(Circle().fill(Color.lavenderChip))
                             .onTapGesture { bar = false; picker = true }
                     }
-                    .padding(.horizontal, 6).padding(.vertical, 3)
+                    .padding(.horizontal, fit(6)).padding(.vertical, fit(3))
                 }
                 .background(Capsule().fill(Color.white).shadow(color: Color.black.opacity(0.12), radius: 6, y: 2))
             }
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 let myEmoji: String? = mine.isEmpty ? nil : rxEmoji(mine)
                 Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.nt(size: 12, weight: .semibold))
                     .foregroundColor(myEmoji != nil ? .brandText : .muted)
-                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .padding(.horizontal, fit(8)).padding(.vertical, 2)
                     .background(Capsule().fill(myEmoji != nil ? Color.lavenderChip : Color.clear))
                     .onTapGesture { apply(mine.isEmpty ? "like" : nil) }
                     .onLongPressGesture { bar.toggle() }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         ForEach(local.filter { $0.value > 0 }.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map { $0.key }, id: \.self) { k in
                             Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.nt(size: 12)).foregroundColor(.brandText)
-                                .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
+                                .padding(.horizontal, fit(7)).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                                 .onTapGesture { apply(mine == k ? nil : k) }
                         }
                     }
                 }
                 Text("☺︎+").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
-                    .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
+                    .padding(.horizontal, fit(8)).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                     .onTapGesture { bar.toggle() }
             }
         }
@@ -241,7 +241,7 @@ struct HouseMatcher: View {
     @State private var family: [(String, String)] = []
     @State private var showFamily = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             if let s = HouseMatch.suggest(typed, houses) {
                 HStack(spacing: 0) {
                     Text("Did you mean ").font(.nt(size: 13)).foregroundColor(.muted)
@@ -299,8 +299,8 @@ struct ForYouCard: View {
                         Text(si.title).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                         Text(si.body).font(.nt(size: 12)).foregroundColor(.muted)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(8)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(si.read ? Color.clear : Color.lavender))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(fit(8))
+                    .background(RoundedRectangle(cornerRadius: fit(12)).fill(si.read ? Color.clear : Color.lavender))
                     .onTapGesture {
                         launch { await SmartInbox.markRead(si.id) }
                         if !si.postId.isEmpty { nav.go(.post(si.postId)) } else if let r = Route.parse(si.route) { nav.go(r) }
@@ -319,7 +319,7 @@ struct StillAvailableActions: View {
     var body: some View {
         if p.stillPingAt > 0 && p.stillOpenAt < p.stillPingAt && !p.closed && !done {
             Note("Still open, or has it been filled? Posts with no answer are archived 3 days after this reminder.")
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 Pill(text: "Keep it open", filled: true, expand: true) { launch { try? await SmartInbox.keep(p.id); done = true } }
                 Pill(text: "Mark filled", filled: false, expand: true) { launch { try? await Graph.posts.close(p); onGone() } }
             }
@@ -439,7 +439,7 @@ struct HistoryScreen: View {
                 if let l = memories {
                     if l.isEmpty { Note("No memories yet. Be the first to share a story from Thekkepuram.") }
                     ForEach(l) { m in
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: fit(4)) {
                             Text(m.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                                 .onTapGesture { reading = m }   // 2.3.0 #55 full-screen reader
                             HStack {
@@ -450,7 +450,6 @@ struct HistoryScreen: View {
                                         .onTapGesture { launch { try? await Graph.db.collection("history").document(m.id).delete(); await load() } }
                                 }
                             }
-                            Divider().background(Color.line)
                         }
                     }
                 } else { ProgressView().tint(.accentText) }
@@ -458,7 +457,7 @@ struct HistoryScreen: View {
         }
         .task { await load() }
         .sheet(isPresented: $write) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: fit(10)) {
                 Heading("Share a memory")
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(100)) }))
                 Field("Year or decade (optional)", Binding(get: { year }, set: { year = String($0.prefix(20)) }))
@@ -475,7 +474,7 @@ struct HistoryScreen: View {
                 }
                 SecondaryButton("Cancel") { write = false }
                 Spacer()
-            }.padding(20).background(Color.lavender.ignoresSafeArea())
+            }.padding(fit(20)).background(Color.lavender.ignoresSafeArea())
         }
     }
 }

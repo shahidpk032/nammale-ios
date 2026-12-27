@@ -179,7 +179,7 @@ struct SupermarketScreen: View {
             } else if failed {
                 Empty("Could not load prices right now. Please try again later.")
             } else {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             }
         }
         .task {
@@ -211,7 +211,7 @@ struct SupermarketScreen: View {
                     Text("Basket total · \(n)" + (n == 1 ? " essential" : " essentials")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
                     Text("Cheapest: " + best.key).font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
                     Text("AED " + aed2(best.value) + " for the basket").font(.nt(size: 14)).foregroundColor(.white)
-                    Spacer().frame(height: 4)
+                    Spacer().frame(height: fit(4))
                     ForEach(totals.sorted { $0.value < $1.value }, id: \.key) { kv in
                         let s = kv.key, v = kv.value
                         let on = s == best.key
@@ -252,7 +252,7 @@ struct SupermarketScreen: View {
                 ForEach(Array(liveDiscounts.enumerated()), id: \.offset) { _, o in
                     let pct = max(1, min(95, Int(((o.was - o.now) / o.was) * 100.0)))
                     NtCard(onClick: o.url.hasPrefix("https://") ? { Outbound.openUrl(o.url) } : nil) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             TagChip(o.store, bg: .lavenderChip)
                             TagChip("-\(pct)% OFF", bg: Color(argb: 0xFFDCFCE7))
                             Spacer()
@@ -349,15 +349,15 @@ private struct SmStoreRow: View {
         HStack(spacing: 0) {
             Text(store).font(.nt(size: fontSize, weight: cheap ? .semibold : .regular)).foregroundColor(cheap ? .brandText : .ink)
             Spacer()
-            if cheap { TagChip("Cheapest"); Spacer().frame(width: 8) }
-            else if trusted { TagChip("Trusted"); Spacer().frame(width: 8) }
+            if cheap { TagChip("Cheapest"); Spacer().frame(width: fit(8)) }
+            else if trusted { TagChip("Trusted"); Spacer().frame(width: fit(8)) }
             Text("AED " + aed2(price)).font(.nt(size: fontSize, weight: cheap ? .bold : .regular)).foregroundColor(cheap ? .brandText : .ink)
         }
         // 2.7.0 #109: where the price comes from (store website + date, or the member), tap opens the store page
         if let s = src { Text(smSource(s) + (s.size.isBlank ? "" : " · " + s.size)).font(.nt(size: 11)).foregroundColor(.muted) }
         }
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 10).fill(cheap ? Color.lavenderChip : Color.clear))
+        .padding(.horizontal, fit(8)).padding(.vertical, fit(4))
+        .background(RoundedRectangle(cornerRadius: fit(10)).fill(cheap ? Color.lavenderChip : Color.clear))
         .contentShape(Rectangle())
         .onTapGesture { if tappable { Outbound.openUrl(url) } }
         .allowsHitTesting(tappable)
@@ -373,10 +373,10 @@ private struct SmItemCard: View {
     var body: some View {
         if let e = SmLogic.essential(key), let best = SmLogic.cheapest(byStore) {
             NtCard(onClick: onOpen) {
-                HStack(spacing: 12) {
+                HStack(spacing: fit(12)) {
                     ZStack {
-                        Circle().fill(smTint(i)).frame(width: 44, height: 44)
-                        Image(systemName: smIcon(key)).font(.system(size: 20)).foregroundColor(.brandText)
+                        Circle().fill(smTint(i)).frame(width: fit(44), height: fit(44))
+                        Image(systemName: smIcon(key)).font(.system(size: fit(20))).foregroundColor(.brandText)
                     }.accessibilityLabel(e.name)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.name).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
@@ -388,7 +388,6 @@ private struct SmItemCard: View {
                         Text("at " + best.store).font(.nt(size: 12, weight: .semibold)).foregroundColor(.onlineGreen)
                     }
                 }
-                Divider().background(Color.line)
                 ForEach(byStore.values.sorted { SmLogic.packPrice($0) < SmLogic.packPrice($1) }, id: \.store) { p in
                     SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && byStore.count > 1, trusted: p.trusted, src: p)
                 }
@@ -430,8 +429,8 @@ struct SupermarketItemScreen: View {
                         }
                         Spacer()
                         ZStack {
-                            Circle().fill(Color.white.opacity(0.18)).frame(width: 64, height: 64)
-                            Image(systemName: smIcon(key)).font(.system(size: 28)).foregroundColor(.white)
+                            Circle().fill(Color.white.opacity(0.18)).frame(width: fit(64), height: fit(64))
+                            Image(systemName: smIcon(key)).font(.system(size: fit(28))).foregroundColor(.white)
                         }.accessibilityLabel(e.name)
                     }
                 }
@@ -439,20 +438,20 @@ struct SupermarketItemScreen: View {
                     Heading("Price by supermarket")
                     ForEach(m.values.sorted { SmLogic.packPrice($0) < SmLogic.packPrice($1) }, id: \.store) { p in
                         SmStoreRow(store: p.store, price: SmLogic.packPrice(p), cheap: p.store == best.store && m.count > 1, trusted: p.trusted, fontSize: 15, src: p)
-                        if p.fromWebsite && !p.productName.isBlank { Text(p.productName).font(.nt(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
-                        else if !p.branch.isBlank { Text(p.branch).font(.nt(size: 12)).foregroundColor(.muted).padding(.leading, 8) }
+                        if p.fromWebsite && !p.productName.isBlank { Text(p.productName).font(.nt(size: 12)).foregroundColor(.muted).padding(.leading, fit(8)) }
+                        else if !p.branch.isBlank { Text(p.branch).font(.nt(size: 12)).foregroundColor(.muted).padding(.leading, fit(8)) }
                     }
                 }
                 if let b = d.bestDays[key] { Note("Best time to buy: usually cheapest on " + b + ".") }
-                HStack(spacing: 8) {
-                    Pill(text: watch ? "Alert on" : "Price alert", icon: "bell.fill", filled: true, expand: true) {
+                HStack(spacing: fit(8)) {
+                    Pill(text: watch ? "Alert on" : "Price alert", icon: "bell", filled: true, expand: true) {
                         watch.toggle(); SmLocal.setWatch(key, watch); if watch { SmLocal.setSeen(key, SmLogic.packPrice(best)) }
                     }
                     Pill(text: "Post a price", filled: false, expand: true) { nav.go(.supermarketPost(key)) }
                 }
                 Note("Price alert tells you when this item gets cheaper.")
             } else if data == nil && e != nil {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             } else {
                 Empty("No prices for this item yet.")
                 Pill(text: "Post a price", filled: false, expand: true) { nav.go(.supermarketPost(key)) }
@@ -495,14 +494,14 @@ private struct SmOffers: View {
         } else {
             ForEach(items) { o in
                 NtCard {
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         TagChip(o.store, bg: Tint.sky.color.opacity(0.45))
                         Spacer()
                         if !o.until.isBlank { Text(o.until).font(.nt(size: 12)).foregroundColor(.muted) }
                     }
                     Text(o.item).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     if o.now > 0 {
-                        HStack(alignment: .lastTextBaseline, spacing: 8) {
+                        HStack(alignment: .lastTextBaseline, spacing: fit(8)) {
                             Text("AED " + aed2(o.now)).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
                             if o.was > o.now { Text("was AED " + aed2(o.was)).font(.nt(size: 12)).foregroundColor(.muted) }
                         }
@@ -519,10 +518,10 @@ private struct SmFlyerCard: View {
     var body: some View {
         NtCard(onClick: f.url.isBlank ? nil : { Outbound.openUrl(f.url) }) {
             if let u = URL(string: f.image), !f.image.isBlank {
-                AsyncImage(url: u) { img in img.resizable().scaledToFit() } placeholder: { Color.lavenderChip.frame(height: 160) }
-                    .frame(maxWidth: .infinity).frame(maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 14))
+                AsyncImage(url: u) { img in img.resizable().scaledToFit() } placeholder: { Color.lavenderChip.frame(height: fit(160)) }
+                    .frame(maxWidth: .infinity).frame(maxHeight: fit(260)).clipShape(RoundedRectangle(cornerRadius: fit(14)))
             }
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(f.store, bg: Tint.sky.color.opacity(0.45))
                 if f.pages > 0 { TagChip(f.pages == 1 ? "1 page" : "\(f.pages) pages") }
                 Spacer()
@@ -558,10 +557,10 @@ struct SupermarketPostScreen: View {
         Screen("Post a price", onBack: { nav.back() }) {
             Note("Saw a price in a supermarket? Share it so everyone can see where it is cheapest today.")
             NtCard(bg: .lavenderChip) {
-                HStack(spacing: 12) {
+                HStack(spacing: fit(12)) {
                     ZStack {
-                        Circle().fill(Tint.yellow.color).frame(width: 44, height: 44)
-                        Image(systemName: "doc.text.fill").font(.system(size: 20)).foregroundColor(.brandText)
+                        Circle().fill(Tint.yellow.color).frame(width: fit(44), height: fit(44))
+                        Image(systemName: "doc.text").font(.system(size: fit(20))).foregroundColor(.brandText)
                     }.accessibilityLabel("Receipt")
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Price tag or receipt photo").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
@@ -571,7 +570,7 @@ struct SupermarketPostScreen: View {
                     PhotosPicker(selection: $pick, matching: .images) {
                         // same look as Pill(filled: false)
                         Text(reading ? "Reading..." : "Add").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
-                            .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 40)
+                            .padding(.horizontal, fit(14)).padding(.vertical, fit(9)).frame(minHeight: fit(40))
                             .background(Capsule().fill(reading ? Color.line : Color.lavenderChip))
                     }.buttonStyle(.plain).disabled(reading)
                 }
@@ -752,7 +751,6 @@ struct AutoAttendanceRows: View {
     var body: some View {
         Group {
             if isAdmin && showAdminSwitch {
-                Divider().background(Color.line)
                 SwitchRow(label: "Auto attendance by location", checked: on,
                           sub: "Members who stay at the venue for 15 minutes are marked attending" + (p.lat == nil ? ". Add a map location to this event first." : "")) { v in
                     on = v
@@ -812,7 +810,7 @@ struct SuggestLine: View {
     var body: some View {
         if !shownMatch, let r = s.reasons[p.id] {
             Text("Suggested for you" + (r.isBlank ? "" : ": " + r))
-                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText).lineLimit(2).padding(.leading, 4)
+                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText).lineLimit(2).padding(.leading, fit(4))
         }
     }
 }
@@ -891,7 +889,7 @@ struct AdminAiModerationScreen: View {
                 if l.isEmpty { Empty("Nothing flagged right now.") }
                 ForEach(l) { p in
                     NtCard(onClick: { nav.go(.post(p.id)) }) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: fit(6)) {
                             TagChip(p.modStatus == "blocked" ? "Hidden" : "Flagged", bg: Color(argb: 0xFFFDD95E).opacity(0.5))
                             if !p.modKind.isBlank { TagChip(p.modKind) }
                             Spacer()
@@ -900,14 +898,14 @@ struct AdminAiModerationScreen: View {
                         Text(p.title.isBlank ? String(p.description.prefix(80)) : p.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                         if !p.modReason.isBlank { Note("Reason: " + p.modReason) }
                         if !p.modVerdict.isBlank { Note("You marked this " + p.modVerdict) }
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Pill(text: "Correct", filled: true, expand: true) { mark(p, "correct", "blocked") }
                             Pill(text: "Wrong", filled: false, expand: true) { mark(p, "wrong", "ok") }
                         }
                     }
                 }
             } else {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             }
         }
         .task(id: reload) {

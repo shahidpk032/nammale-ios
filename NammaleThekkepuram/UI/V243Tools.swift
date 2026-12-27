@@ -118,13 +118,13 @@ struct ToolsScreen: View {
             Heading("Phone tools")
             let rows = stride(from: 0, to: list.count, by: 2).map { Array(list[$0..<min($0 + 2, list.count)]) }
             ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     ForEach(Array(row.enumerated()), id: \.element.id) { k, t in
                         let tint: Tint = [.pink, .sky, .yellow][(r * 2 + k) % 3]
                         NtCard(onClick: { nav.go(.tool(t.id)) }) {
                             VStack(spacing: 2) {
                                 ToolCircle(emoji: t.emoji, tint: tint)
-                                Text(t.title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, 6)
+                                Text(t.title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, fit(6))
                                 Text(t.sub).font(.nt(size: 12)).foregroundColor(.muted)
                             }.frame(maxWidth: .infinity)
                         }
@@ -164,7 +164,7 @@ private struct LevelTool: View {
     @State private var mode = "Surface"
     var body: some View {
         let g = m.g; let x = g.0, y = g.1, z = g.2
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             ChipRow(options: ["Surface", "Edge"], selected: mode) { mode = $0 }
             if mode == "Surface" {
                 let ax = Tools.deg(atan2(x, z)), ay = Tools.deg(atan2(y, z))
@@ -179,7 +179,7 @@ private struct LevelTool: View {
                         ctx.stroke(p, with: .color(.line), lineWidth: 1)
                         let bx = CGFloat(max(-1, min(1, -ax / 20))) * (rr - 14), by = CGFloat(max(-1, min(1, ay / 20))) * (rr - 14)
                         ctx.fill(Path(ellipseIn: CGRect(x: cx + bx - 12, y: cy + by - 12, width: 24, height: 24)), with: .color(level ? .onlineGreen : .accentText))
-                    }.frame(height: 260)
+                    }.frame(height: fit(260))
                 }
                 BigValue(value: level ? "Level ✓" : Tools.f(abs(ax), 1) + "° · " + Tools.f(abs(ay), 1) + "°", label: "Left-right · front-back tilt")
             } else {
@@ -195,7 +195,7 @@ private struct LevelTool: View {
                         ctx.stroke(p, with: .color(.line), lineWidth: 2)
                         let bx = w / 2 + CGFloat(max(-1, min(1, off / 15))) * (w / 2 - 16)
                         ctx.fill(Path(ellipseIn: CGRect(x: bx - 11, y: cy - 11, width: 22, height: 22)), with: .color(level ? .onlineGreen : .accentText))
-                    }.frame(height: 90)
+                    }.frame(height: fit(90))
                 }
                 BigValue(value: level ? "Level ✓" : Tools.f(abs(off), 1) + "°", label: "Hold the iPhone's long edge on the surface")
             }
@@ -209,7 +209,7 @@ private struct AngleTool: View {
     var body: some View {
         let g = m.g; let x = g.0, y = g.1, z = g.2
         let d = 90 - Tools.deg(atan2(abs(z), sqrt(x * x + y * y)))
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             BigValue(value: Tools.f(d, 1) + "°", label: "Angle from level")
             BigValue(value: d >= 89.5 ? "—" : Tools.f(tan(Tools.rad(d)) * 100) + "%", label: "Slope (rise over run)")
             Note("Lay the iPhone flat on the slope, screen up. 0° is flat; 90° is vertical.")
@@ -227,7 +227,7 @@ private struct CompassTool: View {
         let lat = auto?.lat ?? here.lat, lng = auto?.lng ?? here.lng
         let target = qibla ? Tools.qiblaBearing(lat, lng) : 0
         let hd = h.heading
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             NtCard {
                 Canvas { ctx, size in
                     let cx = size.width / 2, cy = size.height / 2, rr = min(cx, cy) - 8
@@ -251,7 +251,7 @@ private struct CompassTool: View {
                     var top = Path(); top.move(to: CGPoint(x: cx, y: cy - rr + 4)); top.addLine(to: CGPoint(x: cx, y: cy - rr + 40))
                     ctx.stroke(top, with: .color(.violet), lineWidth: 5)
                     ctx.fill(Path(ellipseIn: CGRect(x: cx - 5, y: cy - 5, width: 10, height: 10)), with: .color(.indigo))
-                }.frame(height: 280)
+                }.frame(height: fit(280))
             }
             if let t = hd {
                 if qibla {
@@ -309,7 +309,7 @@ final class SoundMeter: ObservableObject {
 private struct SoundTool: View {
     @StateObject private var m = SoundMeter()
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             if m.denied {
                 Note("The sound meter needs the microphone. Allow it in Settings > NAMMALE THEKKEPURAM. Nothing is recorded or saved.")
             } else {
@@ -356,7 +356,7 @@ final class TorchCtl: ObservableObject {
 private struct TorchTool: View {
     @StateObject private var t = TorchCtl()
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             BigValue(value: t.sos ? "SOS" : (t.on ? "On" : "Off"), label: t.sos ? "Flashing · · · – – – · · ·" : "Torch")
             PrimaryButton(t.on ? "Turn off" : "Turn on") { t.toggle() }
             SecondaryButton(t.sos ? "Stop SOS" : "SOS signal") { t.toggleSos() }
@@ -370,7 +370,7 @@ private struct StepsTool: View {
     @EnvironmentObject var nav: Nav
     @ObservedObject private var s = Steps.shared
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             BigValue(value: Tools.grouped(Double(s.today)), label: "Steps today")
             if !s.granted { Note("Allow step counting in Walkers so the iPhone can count your steps.") }
             SecondaryButton("Open Walkers") { nav.go(.walkers) }
@@ -426,12 +426,12 @@ private struct MagnifierTool: View {
     @State private var zoom = 0.5
     @State private var light = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             if cam.denied {
                 Note("The magnifier shows the camera picture enlarged. Allow the camera in Settings > NAMMALE THEKKEPURAM. Nothing is photographed or saved.")
             } else {
                 NtCard {
-                    CameraPreview(session: cam.session).frame(height: 380).clipShape(RoundedRectangle(cornerRadius: 14))
+                    CameraPreview(session: cam.session).frame(height: fit(380)).clipShape(RoundedRectangle(cornerRadius: fit(14)))
                 }
                 Text("Zoom").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                 Slider(value: $zoom, in: 0...1).tint(Color.violet).onChange(of: zoom) { cam.zoom($0) }
@@ -457,7 +457,7 @@ private struct PressureTool: View {
     @StateObject private var b = Baro()
     var body: some View {
         let hPa = b.kPa.map { $0 * 10 }
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             BigValue(value: hPa == nil ? "…" : Tools.f(44330 * (1 - pow(hPa! / 1013.25, 1 / 5.255))) + " m", label: "Approximate altitude above sea level")
             KeyValue("Air pressure", hPa == nil ? "…" : Tools.f(hPa!, 1) + " hPa")
             Note("Altitude is estimated from air pressure and changes with the weather.")

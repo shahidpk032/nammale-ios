@@ -15,10 +15,10 @@ extension Font {
         case .medium: name = "DMSans-Medium"
         default: name = "DMSans-Regular"
         }
-        return .custom(name, fixedSize: size)
+        return .custom(name, fixedSize: fit(size))
     }
     /// Montserrat, for titles and big numbers
-    static func head(_ size: CGFloat) -> Font { .custom("Montserrat-Bold", fixedSize: size) }
+    static func head(_ size: CGFloat) -> Font { .custom("Montserrat-Bold", fixedSize: fit(size)) }
 }
 
 extension Color {
@@ -36,7 +36,7 @@ struct NtIcon: View {
     init(_ id: String, _ size: CGFloat = 28, white: Bool = false) { self.id = id; self.size = size; self.white = white }
     @ObservedObject private var theme302 = ThemePref302.shared   // 3.0.2: dark-mode icon set (light lavender strokes)
     var body: some View {
-        Image((white ? "ntw_" : (theme302.dark ? "ntdk_" : "nt_")) + id).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+        Image((white ? "ntw_" : (theme302.dark ? "ntdk_" : "nt_")) + id).resizable().scaledToFit().frame(width: fit(size), height: fit(size)).accessibilityHidden(true)
     }
 }
 
@@ -46,8 +46,8 @@ struct IconBox: View {
     var size: CGFloat = 44
     var bg: Color = .soft
     var body: some View {
-        NtIcon(id, size * 0.58).frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.32).fill(bg))
+        NtIcon(id, size * 0.58).frame(width: fit(size), height: fit(size))
+            .background(RoundedRectangle(cornerRadius: fit(size) * 0.32).fill(bg))
     }
 }
 
@@ -184,17 +184,12 @@ struct RoundButton<Icon: View>: View {
     var body: some View {
         Button(action: onClick) {
             icon()
-                .frame(width: 48, height: 48)
+                .frame(width: fit(48), height: fit(48))
                 .background(Circle().fill(bg.opacity(0.76)))
-                .overlay(
-                    Circle().strokeBorder(
-                        LinearGradient(colors: [Color.white.opacity(0.9), Color.white.opacity(0.2)], startPoint: .top, endPoint: .bottom),
-                        lineWidth: 1
-                    )
-                )
+                .overlay(Circle().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.9), Color.white.opacity(0.2)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain).accessibilityLabel(label)
+        .buttonStyle(PressStyle320()).accessibilityLabel(label)
     }
 }
 
@@ -222,10 +217,10 @@ struct HeroHeader<Actions: View>: View {
                     Text(title).font(.head(24)).foregroundColor(.indigo).lineLimit(1).minimumScaleFactor(0.66).accessibilityAddTraits(.isHeader)
                     Text(sub).font(.nt(size: 14)).foregroundColor(Color(argb: 0xFF2D1260)).lineLimit(2)
                 }
-                .padding(.leading, 4).padding(.trailing, 104)
+                .padding(.leading, fit(4)).padding(.trailing, fit(104))
                 .opacity(Double(max(0, 1 - fold * 1.6)))
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, fit(12))
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
@@ -234,17 +229,17 @@ struct HeroHeader<Actions: View>: View {
     }
 
     private var row: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             if let back = onBack {
-                RoundButton(label: "Back", onClick: back) { Image(systemName: "arrow.left").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo) }
+                RoundButton(label: "Back", onClick: back) { Image(systemName: "arrow.left").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.indigo) }
             }
             Text(title).font(.head(18)).foregroundColor(.indigo).lineLimit(1)
                 .opacity(Double(min(1, max(0, (fold - 0.5) * 2)))).accessibilityHidden(true)
             Spacer(minLength: 0)
             actions()
-            RoundButton(label: "Search the app", onClick: { nav.go(.find) }) { Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundColor(.indigo) }
+            RoundButton(label: "Search the app", onClick: { nav.go(.find) }) { Image(systemName: "magnifyingglass").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.indigo) }
         }
-        .frame(height: 60)
+        .frame(height: fit(60))
     }
 }
 
@@ -257,11 +252,11 @@ struct PlainBar<Actions: View>: View {
     @Environment(\.openDrawer310) private var openDrawer
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 if let back = onBack {
-                    RoundButton(label: "Back", bg: .lavenderChip, onClick: back) { Image(systemName: "arrow.left").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText) }
+                    RoundButton(label: "Back", bg: .lavenderChip, onClick: back) { Image(systemName: "arrow.left").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.brandText) }
                 } else {
-                    RoundButton(label: "Open the menu", bg: .lavenderChip, onClick: openDrawer) { Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText) }
+                    RoundButton(label: "Open the menu", bg: .lavenderChip, onClick: openDrawer) { Image(systemName: "line.3.horizontal").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.brandText) }
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.head(onBack == nil ? Ts.page : Ts.section)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
@@ -270,8 +265,7 @@ struct PlainBar<Actions: View>: View {
                 Spacer(minLength: 0)
                 actions()
             }
-            .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 64)
-            Rectangle().fill(Color.line.opacity(0.6)).frame(height: 1)
+            .padding(.horizontal, fit(16)).padding(.vertical, fit(8)).frame(minHeight: fit(64))
         }
     }
 }
@@ -282,7 +276,7 @@ struct TabStrip300: View {
     @EnvironmentObject var nav: Nav
     @ObservedObject private var feed = Feed300.shared
 
-    static let height: CGFloat = 59
+    static let height: CGFloat = 58
     static func pages(_ page: V3.Page) -> [V3.Page] {
         guard let parent = V3.parentOf(page.key) else { return [] }
         return (parent.hasPrefix("g_") ? [] : [V3.page(parent)]) + V3.children(parent)
@@ -292,32 +286,31 @@ struct TabStrip300: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         ForEach(TabStrip300.pages(page)) { p in chip(p).id(p.key) }
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .padding(.horizontal, fit(12)).padding(.vertical, fit(8))
                 }
                 .onAppear { proxy.scrollTo(page.key, anchor: .center) }
             }
-            .frame(height: TabStrip300.height - 1)
-            Rectangle().fill(Color.line).frame(height: 1)
+            .frame(height: TabStrip300.height)
         }
-        .background(Color.barBg)
+        .background(Color.pageBg)
     }
 
     private func chip(_ p: V3.Page) -> some View {
         let on = p.key == page.key
         let new = !on && p.tab != nil && (feed.unread[p.tab ?? ""] ?? 0) > 0
         return Button { if !on { opened300(p); nav.swap(p.route) } } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 if !on { NtIcon(p.icon, 22) }
                 Text(p.label).font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .brandText).lineLimit(1).fixedSize()
-                if new { Circle().fill(Color.urgentRed).frame(width: 8, height: 8) }
+                if new { Circle().fill(Color.urgentRed).frame(width: fit(8), height: fit(8)) }
             }
-            .padding(.leading, on ? 14 : 10).padding(.trailing, 14).frame(height: 42)
-            .background(Capsule().fill(on ? Color.indigo : Color.soft))
+            .padding(.leading, on ? 14 : 10).padding(.trailing, fit(14)).frame(height: fit(42))
+            .background(Capsule().fill(on ? Color.indigo : Color.cardBg))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle320())
         .accessibilityLabel(p.label + (on ? ", open" : new ? ", new" : ""))
     }
 }
@@ -346,18 +339,18 @@ struct HeroPage300<Actions: View, Content: View>: View {
             if strip > 0 { TabStrip300(page: page) }
             if scroll {
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: fit(12)) {
                         content()
                         Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.top, 14)
+                    .padding(.horizontal, fit(16)).padding(.top, fit(14))
                 }
                 .scrollIndicators(.hidden)
                 .ignoresSafeArea(edges: .bottom)
             } else {
-                VStack(alignment: .leading, spacing: 12) { content() }
-                    .padding(.horizontal, 16).padding(.top, 14)
+                VStack(alignment: .leading, spacing: fit(12)) { content() }
+                    .padding(.horizontal, fit(16)).padding(.top, fit(14))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
@@ -378,29 +371,29 @@ struct Tile300: View {
 
     var body: some View {
         Button(action: onClick) {
-            VStack(spacing: 5) {
-                NtIcon(page.icon, 30).frame(width: 56, height: 56)
-                    .background(RoundedRectangle(cornerRadius: 19).fill(Color.soft))
+            VStack(spacing: fit(5)) {
+                NtIcon(page.icon, 30).frame(width: fit(56), height: fit(56))
+                    .background(RoundedRectangle(cornerRadius: fit(19)).fill(Color.soft))
                     .overlay(alignment: .topTrailing) { badge.offset(x: 6, y: -5) }
                 Text(page.label).font(.nt(size: 12.5, weight: .medium)).foregroundColor(.ink)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 4).padding(.horizontal, 2)
+            .padding(.vertical, fit(4)).padding(.horizontal, 2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle320())
         .accessibilityLabel(spoken)
     }
 
     @ViewBuilder private var badge: some View {
         if let on = pin {
-            Image(systemName: on ? "checkmark" : "plus").font(.system(size: 11, weight: .bold)).foregroundColor(on ? .brandText : .white)
-                .frame(width: 24, height: 24).background(Circle().fill(on ? Color(argb: V3.yellow) : .brandText))
+            Image(systemName: on ? "checkmark" : "plus").font(.system(size: fit(11), weight: .bold)).foregroundColor(on ? .brandText : .white)
+                .frame(width: fit(24), height: fit(24)).background(Circle().fill(on ? Color(argb: V3.yellow) : .brandText))
         } else if locked {
-            Image(systemName: "lock.fill").font(.system(size: 10)).foregroundColor(.white)
-                .frame(width: 22, height: 22).background(Circle().fill(Color.indigo))
+            Image(systemName: "lock").font(.system(size: fit(10))).foregroundColor(.white)
+                .frame(width: fit(22), height: fit(22)).background(Circle().fill(Color.indigo))
         } else {
             UnreadBadge(n: count)
         }
@@ -439,11 +432,11 @@ struct SectionHead: View {
             Spacer(minLength: 8)
             if let a = action {
                 Button(action: onAction) {
-                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).fixedSize(horizontal: true, vertical: false).padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                    Text(a).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).fixedSize(horizontal: true, vertical: false).padding(.horizontal, fit(6)).frame(minHeight: fit(34)).contentShape(Rectangle())
+                }.buttonStyle(PressStyle320())
             }
         }
-        .padding(.top, 6)
+        .padding(.top, fit(6))
     }
 }
 
@@ -453,9 +446,7 @@ struct RowList<Content: View>: View {
     init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg))
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.cardBorder, lineWidth: 1))
+            .glass(cornerRadius: Corner.card, level: .base)
     }
 }
 
@@ -472,7 +463,7 @@ struct ListRow: View {
     var body: some View {
         VStack(spacing: 0) {
             Button(action: onClick) {
-                HStack(spacing: 12) {
+                HStack(spacing: fit(12)) {
                     IconBox(id: icon)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(label).font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
@@ -481,12 +472,11 @@ struct ListRow: View {
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if let t = tag { TagChip(t, bg: Color(argb: 0xFFFFF0B8)) }
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundColor(.muted)
+                    Image(systemName: "chevron.right").font(.system(size: fit(13), weight: .semibold)).foregroundColor(.muted)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 9).frame(minHeight: 60).contentShape(Rectangle())
+                .padding(.horizontal, fit(12)).padding(.vertical, fit(9)).frame(minHeight: fit(60)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            if !last { Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 68) }
+            .buttonStyle(PressStyle320())
         }
     }
 }

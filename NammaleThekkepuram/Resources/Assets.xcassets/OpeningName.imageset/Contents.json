@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "opening_name.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

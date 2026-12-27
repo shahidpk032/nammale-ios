@@ -231,7 +231,7 @@ struct UaeGuideScreen: View {
                     Text(g.ml).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                     Text(g.textMl).font(.nt(size: 13)).foregroundColor(.ink)
                     Note(g.textEn)
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         Pill(text: "Official site", filled: false, expand: true) { Outbound.openUrl(g.url) }
                         Pill(text: on ? "✓ Done" : "Mark done", filled: on, expand: true) { UaeGuide.setDone(g.id, !on); done = UaeGuide.done() }
                     }

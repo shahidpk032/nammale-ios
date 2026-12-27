@@ -20,13 +20,13 @@ struct SulaimaniHalwaOverlay: View {
                 }
             }.allowsHitTesting(false)
             NtCard {
-                VStack(spacing: 6) {
+                VStack(spacing: fit(6)) {
                     Text("☕  🍬").font(.nt(size: 24))
                     Text("Kozhikode to UAE — Nammale Thekkepuram!")
                         .font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                         .multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity)
-            }.padding(.horizontal, 24)
+            }.padding(.horizontal, fit(24))
         }
         .onAppear {
             fall = true
@@ -41,22 +41,21 @@ struct DxbToCcjPlaneBanner: View {
     @State private var flown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: fit(4)) {
             HStack {
                 Text("DXB").font(.nt(size: 12, weight: .bold)).foregroundColor(.white)
                 GeometryReader { g in
                     Text("✈️").font(.nt(size: 15))
                         .offset(x: flown ? max(0, g.size.width - 24) : 0)
                         .animation(.linear(duration: 2.1), value: flown)
-                }.frame(height: 18)
+                }.frame(height: fit(18))
                 Text("CCJ · 2,670 km").font(.nt(size: 12, weight: .bold)).foregroundColor(.white)
             }
             Text("Next trip home soon, InshaAllah.").font(.nt(size: 12)).foregroundColor(.white.opacity(0.92))
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(LinearGradient(colors: [.indigo, .violet], startPoint: .leading, endPoint: .trailing))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal, 12)
+        .padding(.horizontal, fit(14)).padding(.vertical, fit(10))
+        .background(BrandGloss(radius: 16))
+        .padding(.horizontal, fit(12))
         .onTapGesture(perform: onDismiss)
         .onAppear {
             flown = true
@@ -71,7 +70,7 @@ struct HeritageMemoryCard: View {
     @State private var seed = Int(Date().timeIntervalSince1970)
     var body: some View {
         NtCard {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip("Heritage", bg: Color(argb: 0xFFFDD95E).opacity(0.45))
                 Text("Old Kuttichira & Thekkepuram").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText)
             }
@@ -100,11 +99,11 @@ struct Where2LiveEntryCard: View {
     let onClick: () -> Void
     var body: some View {
         NtCard(onClick: onClick) {
-            HStack(spacing: 14) {
+            HStack(spacing: fit(14)) {
                 ZStack {
-                    Circle().fill(Color(argb: 0xFF7FDCFD)).frame(width: 48, height: 48)
+                    Circle().fill(Color(argb: 0xFF7FDCFD)).frame(width: fit(48), height: fit(48))
                     Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: fit(22), weight: .semibold))
                         .foregroundColor(Color(argb: 0xFF20025A))
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -112,7 +111,7 @@ struct Where2LiveEntryCard: View {
                     Text("Find affordable UAE areas by salary & rent").font(.nt(size: 12)).foregroundColor(.muted).lineLimit(2)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.muted)
+                Image(systemName: "chevron.right").font(.system(size: fit(14), weight: .semibold)).foregroundColor(.muted)
             }
         }
     }
@@ -129,12 +128,12 @@ struct Where2LiveScreen: View {
                 Button(action: {
                     if let w = webRef, w.canGoBack { w.goBack() } else { nav.back() }
                 }) {
-                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .medium)).foregroundColor(.brandText).frame(width: 48, height: 48)
+                    Image(systemName: "arrow.left").font(.system(size: fit(20), weight: .medium)).foregroundColor(.brandText).frame(width: fit(48), height: fit(48))
                 }.accessibilityLabel("Back")
                 Text("Where to Live UAE").font(.nt(size: 19, weight: .bold)).foregroundColor(.brandText).lineLimit(1)
                 Spacer()
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, fit(8))
             .background(Color.lavender)
             if loading { ProgressView().progressViewStyle(.linear).tint(.brandText) }
             Where2LiveWebView(loading: $loading, webRef: $webRef)
@@ -190,7 +189,7 @@ struct MemberPickRecommendRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             Text(count == 1 ? "Recommended by 1 member" : (count > 1 ? "Recommended by \(count) members" : "Be the first to recommend"))
                 .font(.nt(size: 12, weight: .semibold))
                 .foregroundColor(.brandText)
@@ -206,8 +205,8 @@ struct MemberPickRecommendRow: View {
                     .font(.nt(size: 12, weight: .semibold))
                     .foregroundColor(mine ? .white : .brandText)
                     .lineLimit(1)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, fit(11))
+                    .padding(.vertical, fit(5))
                     .background(Capsule().fill(mine ? Color.indigo : Color.lavenderChip))
             }.buttonStyle(.plain)
         }
@@ -234,7 +233,7 @@ struct JanazahDetailsBlock: View {
 
     var body: some View {
         if p.cat == .demise && (hasDetails || canEdit) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: fit(6)) {
                 Text("Janazah Prayer").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText)
                 if !time.isBlank { Text("Time: \(time)").font(.nt(size: 13, weight: .medium)).foregroundColor(.ink) }
                 if !masjid.isBlank { Text("Masjid: \(masjid)").font(.nt(size: 13)).foregroundColor(.ink) }
@@ -256,13 +255,13 @@ struct JanazahDetailsBlock: View {
                     }
                 }
             }
-            .padding(12)
+            .padding(fit(12))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
+            .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.lavenderChip))
             .sheet(isPresented: $showSheet) {
                 NavigationView {
                     ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: fit(12)) {
                             Field("Janazah prayer time (e.g. Monday 9:30 AM)", $editTime)
                             Field("Masjid name", $editMasjid)
                             Field("Masjid location or Maps link", $editLoc)
@@ -281,7 +280,7 @@ struct JanazahDetailsBlock: View {
                                     }
                                 }
                             }
-                        }.padding(16)
+                        }.padding(fit(16))
                     }
                     .navigationTitle(hasDetails ? "Update Janazah Details" : "Add Janazah Details")
                     .navigationBarTitleDisplayMode(.inline)

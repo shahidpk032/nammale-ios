@@ -46,7 +46,7 @@ struct WeeklyGemsBody: View {
     @EnvironmentObject var nav: Nav
     @State private var gems: [HiddenGem]? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             GradientCard {
                 Text("Hidden Gems in the UAE").font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                 Text("Fresh lesser-known UAE places added regularly, with real prices, timings and sources. Share your own good places under Member Places.")
@@ -63,7 +63,7 @@ struct WeeklyGemsBody: View {
                     }
                 }
             } else {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             }
             Pill(text: "+ Post a place", filled: false, expand: true) { nav.go(Route.create(cat: "gems", share: false, edit: nil)) }
             Note("Prices and timings can change. Check the source before you go.")
@@ -83,7 +83,7 @@ struct GemCard: View {
             ForEach([("Entry", g.price), ("Hours", g.hours), ("Best time", g.bestTime), ("Family", g.family)].filter { !$0.1.isEmpty }, id: \.0) { row in
                 Text(row.0 + ": " + row.1).font(.nt(size: 13)).foregroundColor(.ink)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 if !g.mapsUrl.isEmpty { Pill(text: "Open in Maps", filled: false, expand: true) { Outbound.openUrl(g.mapsUrl) } }
                 Pill(text: "Source", filled: false, expand: true) { Outbound.openUrl(g.sources[0].url) }
             }

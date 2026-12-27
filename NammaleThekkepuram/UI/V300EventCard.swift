@@ -437,7 +437,7 @@ struct EventCardScreen: View {
         Screen("Invite picture", onBack: { nav.back() }, subtitle: live.value?.title) {
             if let p = live.value {
                 ChipRow(options: ["Post", "WhatsApp status"], selected: tall ? "WhatsApp status" : "Post") { v in tall = v != "Post" }
-                if let i = img { Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel("Invite picture") }
+                if let i = img { Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: Corner.card)).accessibilityLabel("Invite picture") }
                 else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).frame(height: 320) }
                 PrimaryButton("Share on WhatsApp or other apps", enabled: img != nil) { share(p) }
                 Note("To keep it in Photos, choose Save Image in the share list.")

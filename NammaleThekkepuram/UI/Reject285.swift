@@ -53,11 +53,11 @@ struct RejectedScreen: View {
     var body: some View {
         let me = session.state.user
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 14) {
-                Spacer().frame(height: 48)
-                VStack(spacing: 4) {
-                    Image("LogoFull").resizable().scaledToFit().frame(width: 230)
-                        .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel(S.appName)
+            VStack(spacing: fit(14)) {
+                Spacer().frame(height: fit(48))
+                VStack(spacing: fit(4)) {
+                    Image("LogoFull").resizable().scaledToFit().frame(width: fit(230))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.card)).accessibilityLabel(S.appName)
                     Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
                 }
                 NtCard {
@@ -81,7 +81,7 @@ struct RejectedScreen: View {
                     launch { await session.refresh(); busy = false }
                 }
                 SecondaryButton("Sign out") { auth.signOut() }
-            }.padding(20)
+            }.padding(fit(20))
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.lavender.ignoresSafeArea())

@@ -55,7 +55,7 @@ struct SkillChips: View {
     var body: some View {
         if p.cat == .jobs && !p.extractedSkills.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: fit(6)) {
                     ForEach(p.extractedSkills, id: \.self) { s in
                         Button { onSkill(s) } label: { TagChip(s) }.buttonStyle(.plain)
                     }
@@ -148,7 +148,7 @@ struct JobMatchLine: View {
     var body: some View {
         if !skills.isEmpty {
             Text("Matches your skills: " + skills.joined(separator: ", "))
-                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText).padding(.leading, 4)
+                .font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText).padding(.leading, fit(4))
         }
     }
 }

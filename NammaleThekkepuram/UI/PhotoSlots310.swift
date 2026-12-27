@@ -11,9 +11,9 @@ struct PhotoSlots310: View {
         let room = max(ClassifiedPhotos.max - pics.count, 1)
         NtCard {
             Heading("Photos (\(pics.count) of \(ClassifiedPhotos.max))")
-            VStack(spacing: 8) {
+            VStack(spacing: fit(8)) {
                 ForEach([0, 2], id: \.self) { rowStart in
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         ForEach(rowStart..<(rowStart + 2), id: \.self) { i in
                             slot(i, room: room)
                         }
@@ -32,7 +32,7 @@ struct PhotoSlots310: View {
                     .resizable()
                     .scaledToFill()
                     .frame(maxWidth: .infinity)
-                    .frame(height: 112)
+                    .frame(height: fit(112))
                     .clipped()
                 if i == 0 {
                     VStack {
@@ -41,10 +41,10 @@ struct PhotoSlots310: View {
                             Text("Main")
                                 .font(.nt(size: Ts.caption, weight: .semibold))
                                 .foregroundColor(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
+                                .padding(.horizontal, fit(8))
+                                .padding(.vertical, fit(4))
                                 .background(RoundedRectangle(cornerRadius: Corner.small).fill(Color.indigo))
-                                .padding(8)
+                                .padding(fit(8))
                             Spacer()
                         }
                     }
@@ -54,12 +54,12 @@ struct PhotoSlots310: View {
                         Spacer()
                         Button { onRemove(i) } label: {
                             ZStack {
-                                Circle().fill(Color.indigo).frame(width: 24, height: 24)
+                                Circle().fill(Color.indigo).frame(width: fit(24), height: fit(24))
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: fit(11), weight: .bold))
                                     .foregroundColor(.white)
                             }
-                            .frame(width: 44, height: 44)
+                            .frame(width: fit(44), height: fit(44))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -69,21 +69,21 @@ struct PhotoSlots310: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 112)
+            .frame(height: fit(112))
             .background(Color.lavenderChip)
             .clipShape(RoundedRectangle(cornerRadius: Corner.item, style: .continuous))
         } else {
             PhotosPicker(selection: $pickerItems, maxSelectionCount: room, matching: .images) {
-                VStack(spacing: 4) {
+                VStack(spacing: fit(4)) {
                     Image(systemName: "plus")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: fit(22), weight: .semibold))
                         .foregroundColor(.brandText)
                     Text("Add photo")
                         .font(.nt(size: Ts.caption, weight: .semibold))
                         .foregroundColor(.brandText)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 112)
+                .frame(height: fit(112))
                 .background(Color.lavenderChip)
                 .overlay(RoundedRectangle(cornerRadius: Corner.item, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: Corner.item, style: .continuous))
@@ -101,10 +101,10 @@ struct PhotoCountChip310: View {
             Text("\(n) photos")
                 .font(.nt(size: Ts.caption, weight: .semibold))
                 .foregroundColor(.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.horizontal, fit(8))
+                .padding(.vertical, fit(4))
                 .background(Capsule().fill(Color(argb: 0xFF14003F).opacity(0.72)))
-                .padding(8)
+                .padding(fit(8))
         }
     }
 }

@@ -22,7 +22,7 @@ extension Color {
     }
     static let indigo = Color(argb: 0xFF20025A)
     static let violet = Color(argb: 0xFF50139E)
-    static let pageBg = dyn(0xFFFFFFFF, 0xFF0F0A1F)
+    static let pageBg = dyn(0xFFF5F1FC, 0xFF0F0A1F)
     static let cardBg = dyn(0xFFFFFFFF, 0xFF1C1535)
     /// 3.0.2 Dark mode: top bar, bottom tab bar and sheets (#16102B); white in Light mode
     static let barBg = dyn(0xFFFFFFFF, 0xFF16102B)
@@ -44,9 +44,9 @@ extension Color {
     static let emergencyTint = dyn(0xFFC62828, 0xFFFF6B6B)
     /// 3.0.2 Home header gradient stops (Dark mode: deep glossy purple; Light mode: original indigo)
     static let heroTop = dyn(0xFF20025A, 0xFF2D0E6E)
-    static let heroBottom = dyn(0xFF20025A, 0xFF1B0747)
+    static let heroBottom = dyn(0xFF50139E, 0xFF1B0747)
     static let headingInk = dyn(0xFF20025A, 0xFFCBB8FF)
-    static let lavender = dyn(0xFFF6F3FC, 0xFF271E47)   // 3.0.2: exact original light colour, adapts cleanly in dark mode
+    static let lavender = dyn(0xFFF5F1FC, 0xFF271E47)   // 3.0.2: exact original light colour, adapts cleanly in dark mode
     static let lavenderChip = dyn(0xFFEDE6FA, 0xFF2A1F4D)
     static let line = dyn(0xFFE6DFF3, 0xFF2F2552)
     static let muted = dyn(0xFF625B78, 0xFFB8AED6)
@@ -90,9 +90,9 @@ struct ToastOverlay: View {
             Spacer()
             if let m = t.message {
                 Text(m).font(.nt(size: 14)).foregroundColor(.white)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .padding(.horizontal, fit(16)).padding(.vertical, fit(10))
                     .background(Capsule().fill(Color(white: 0.2).opacity(0.92)))
-                    .padding(.bottom, 120).padding(.horizontal, 24)
+                    .padding(.bottom, fit(120)).padding(.horizontal, fit(24))
                     .transition(.opacity)
             }
         }
@@ -116,8 +116,8 @@ struct LogoHeader: View {
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
-                Image("LogoFull").resizable().scaledToFit().frame(height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(S.appName)
+                Image("LogoFull").resizable().scaledToFit().frame(height: fit(44))
+                    .clipShape(RoundedRectangle(cornerRadius: fit(10))).accessibilityLabel(S.appName)
                     .opacity(easterEgg && egg.active ? 0 : 1)
                     .background(
                         GeometryReader { g in
@@ -133,16 +133,16 @@ struct LogoHeader: View {
                 Text(S.initiatedBy).font(.nt(size: 11)).foregroundColor(.muted)
             }
             Spacer()
-            if showMembers { MembersPill(); Spacer().frame(width: 8) }
-            if let pct = profilePercent { ProfileRing(pct: pct) { onRing?() }; Spacer().frame(width: 8) }
+            if showMembers { MembersPill(); Spacer().frame(width: fit(8)) }
+            if let pct = profilePercent { ProfileRing(pct: pct) { onRing?() }; Spacer().frame(width: fit(8)) }
             if let onBell = onBell {
                 Button(action: onBell) {
-                    Image(systemName: "bell.fill").font(.system(size: 18)).foregroundColor(.brandText)
-                        .frame(width: 42, height: 42).background(Circle().fill(Color.cardBg))
+                    Image(systemName: "bell").font(.system(size: fit(18))).foregroundColor(.brandText)
+                        .frame(width: fit(42), height: fit(42)).background(Circle().fill(Color.cardBg))
                 }.accessibilityLabel("Notification settings")
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
+        .padding(.horizontal, fit(16)).padding(.vertical, fit(8))
     }
 }
 
@@ -171,17 +171,17 @@ struct Screen<Content: View, Actions: View>: View {
                 PlainBar(title: title, sub: subtitle, onBack: onBack, actions: actions)
                 if scroll {
                     ScrollView(showsIndicators: false) {
-                        LazyVStack(alignment: .leading, spacing: 12) {
+                        LazyVStack(alignment: .leading, spacing: fit(16)) {
                             content()
                             Spacer().frame(height: 72 + NavConst310.navClear)    // room so the last item clears the floating pill and Post button
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16).padding(.top, 14)
+                        .padding(.horizontal, fit(16)).padding(.top, fit(14))
                     }
                     .scrollIndicators(.hidden)
                     .ignoresSafeArea(edges: .bottom)
                 } else {
-                    VStack(alignment: .leading, spacing: 12) { content() }.padding(.horizontal, 16).padding(.top, 12).frame(maxHeight: .infinity, alignment: .top)
+                    VStack(alignment: .leading, spacing: fit(16)) { content() }.padding(.horizontal, fit(16)).padding(.top, fit(16)).frame(maxHeight: .infinity, alignment: .top)
                 }
             }
             .pageLight()
@@ -207,12 +207,12 @@ struct PagedList<Item, ID: Hashable, Row: View>: View {
     let items: [Item]
     let id: KeyPath<Item, ID>
     var pageSize: Int = V301.pageSize
-    var spacing: CGFloat = 12
+    var spacing: CGFloat = 16
     var resetKey: String = ""
     @ViewBuilder let row: (Int, Item) -> Row
     @State private var visibleCount: Int
 
-    init(_ items: [Item], id: KeyPath<Item, ID>, pageSize: Int = V301.pageSize, spacing: CGFloat = 12, resetKey: String = "",
+    init(_ items: [Item], id: KeyPath<Item, ID>, pageSize: Int = V301.pageSize, spacing: CGFloat = 16, resetKey: String = "",
          @ViewBuilder row: @escaping (Int, Item) -> Row) {
         self.items = items; self.id = id; self.pageSize = pageSize; self.spacing = spacing; self.resetKey = resetKey; self.row = row
         _visibleCount = State(initialValue: pageSize)
@@ -235,7 +235,7 @@ struct PagedList<Item, ID: Hashable, Row: View>: View {
                     visibleCount = min(visibleCount + pageSize, items.count)
                 }
                 .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                .frame(maxWidth: .infinity).padding(.vertical, fit(8))
             }
         }
         .onChange(of: resetKey) { _ in visibleCount = pageSize }
@@ -243,11 +243,11 @@ struct PagedList<Item, ID: Hashable, Row: View>: View {
 }
 
 extension PagedList where Item: Identifiable, ID == Item.ID {
-    init(_ items: [Item], pageSize: Int = V301.pageSize, spacing: CGFloat = 12, resetKey: String = "",
+    init(_ items: [Item], pageSize: Int = V301.pageSize, spacing: CGFloat = 16, resetKey: String = "",
          @ViewBuilder row: @escaping (Item) -> Row) {
         self.init(items, id: \.id, pageSize: pageSize, spacing: spacing, resetKey: resetKey, row: { _, item in row(item) })
     }
-    init(indexed items: [Item], pageSize: Int = V301.pageSize, spacing: CGFloat = 12, resetKey: String = "",
+    init(indexed items: [Item], pageSize: Int = V301.pageSize, spacing: CGFloat = 16, resetKey: String = "",
          @ViewBuilder row: @escaping (Int, Item) -> Row) {
         self.init(items, id: \.id, pageSize: pageSize, spacing: spacing, resetKey: resetKey, row: row)
     }
@@ -259,8 +259,8 @@ struct NtCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
     init(onClick: (() -> Void)? = nil, bg: Color = .cardBg, @ViewBuilder content: @escaping () -> Content) { self.onClick = onClick; self.bg = bg; self.content = content }
     var body: some View {
-        let inner = VStack(alignment: .leading, spacing: 8) { content() }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        let inner = VStack(alignment: .leading, spacing: fit(8)) { content() }
+            .padding(fit(16)).frame(maxWidth: .infinity, alignment: .leading)
             .glass(cornerRadius: Corner.card, level: .base, tint: bg == .cardBg ? nil : bg)
             .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         if let onClick = onClick { inner.onTapGesture(perform: onClick) } else { inner }
@@ -271,9 +271,9 @@ struct GradientCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content() }
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinearGradient(colors: [.indigo, .violet], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .clipShape(RoundedRectangle(cornerRadius: 22))
+            .padding(fit(18)).frame(maxWidth: .infinity, alignment: .leading)
+            .background(BrandGloss())
+            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
 
@@ -286,16 +286,16 @@ struct Pill: View {
     var compact: Bool = false
     let onClick: () -> Void
     var body: some View {
-        let fg: Color = filled ? .white : .indigo
+        let fg: Color = filled ? .white : .brandText
         Button(action: onClick) {
             HStack(spacing: compact ? 4 : 6) {
                 if let i = icon { Image(systemName: i).font(.system(size: compact ? 13 : 15)).foregroundColor(fg) }
                 Text(text).font(.nt(size: compact ? 12.5 : 14, weight: .semibold)).foregroundColor(fg).lineLimit(1).minimumScaleFactor(0.72)
             }
-            .padding(.horizontal, compact ? 10 : 14).padding(.vertical, 9).frame(minHeight: 40)
+            .padding(.horizontal, compact ? 10 : 14).padding(.vertical, fit(9)).frame(minHeight: fit(40))
             .frame(maxWidth: expand ? .infinity : nil)
             .background(Capsule().fill(enabled ? (filled ? Color.indigo : Color.lavenderChip) : Color.line))
-        }.buttonStyle(.plain).disabled(!enabled)
+        }.buttonStyle(PressStyle320()).disabled(!enabled)
     }
 }
 
@@ -311,11 +311,11 @@ struct CallWhatsAppRow: View {
     var showContact: Bool = true
     var body: some View {
         if let onShare = onShare {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 if showContact {
-                    Pill(text: "Call", icon: "phone.fill", filled: false, expand: false, compact: true, onClick: onCall)
+                    Pill(text: "Call", icon: "phone", filled: false, expand: false, compact: true, onClick: onCall)
                         .fixedSize(horizontal: true, vertical: false)
-                    Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, compact: true, onClick: onWhatsApp)
+                    Pill(text: waLabel ?? "WhatsApp", icon: "paperplane", filled: true, expand: true, compact: true, onClick: onWhatsApp)
                         .layoutPriority(1)
                 }
                 Pill(text: "Share", icon: "square.and.arrow.up", filled: false, expand: !showContact, compact: true, onClick: onShare)
@@ -324,9 +324,9 @@ struct CallWhatsAppRow: View {
         } else if !showContact {
             EmptyView()
         } else {
-            HStack(spacing: 10) {
-                Pill(text: "Call", icon: "phone.fill", filled: false, expand: true, onClick: onCall)
-                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane.fill", filled: true, expand: true, onClick: onWhatsApp)
+            HStack(spacing: fit(10)) {
+                Pill(text: "Call", icon: "phone", filled: false, expand: true, onClick: onCall)
+                Pill(text: waLabel ?? "WhatsApp", icon: "paperplane", filled: true, expand: true, onClick: onWhatsApp)
             }
         }
     }
@@ -340,7 +340,7 @@ struct TagChip: View {
     var body: some View {
         Text(text).font(.nt(size: 12, weight: .semibold)).foregroundColor(fg)
             .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // 3.0.3: badge never wraps mid-word
-            .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(bg))
+            .padding(.horizontal, fit(10)).padding(.vertical, fit(4)).background(Capsule().fill(bg))
     }
 }
 
@@ -369,21 +369,21 @@ func postFacts(_ p: Post) -> String {
     case .classifieds: parts = CarLogic.isCar(p) ? [CarLogic.facts(p)] : []   // 3.0.0
     case .rooms: parts = [p.xs("roomType"), opt(p.xs("rent")) { "AED \($0)" }]
     case .jobs: parts = p.isSeeker ? [p.xs("role"), p.xs("experience")] : [p.xs("role"), p.xs("company")]   // 2.8.4 Job Seekers
-    case .events: parts = [p.xs("eventDate"), opt(p.xs("registrationLastDate")) { "Register by \($0)" }, p.xs("venue")]
+    case .events: parts = [DateWords.short(p.xs("eventDate")), opt(p.xs("registrationLastDate")) { "Register by \(DateWords.short($0))" }, p.xs("venue")]
     case .demise: parts = [p.xs("masjid"), p.xs("prayerTime")]
-    case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \($0)" }]
+    case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \(DateWords.short($0))" }]
     case .schoolBook: parts = [p.xs("school"), opt(p.xs("grade")) { "Grade \($0)" }, p.xs("subject"), p.xs("condition"), p.xs("mode")]
     case .schoolUniform: parts = [p.xs("school"), opt(p.xs("size")) { "Size \($0)" }, p.xs("condition"), p.xs("mode")]
-    case .hajj: parts = [p.xs("tripType"), opt(p.xs("travelDate")) { "Travel \($0)" }, p.xs("groupName")]   // 2.8.5
+    case .hajj: parts = [p.xs("tripType"), opt(p.xs("travelDate")) { "Travel \(DateWords.short($0))" }, p.xs("groupName")]   // 2.8.5
     case .gems: parts = [opt(p.xs("price")) { "Entry: \($0)" }, p.xs("mapsUrl")]   // 2.8.7
-    case .seniorTravel: parts = [p.xs("direction").ifBlank(p.xs("travelRoute")), p.xs("flightNumber"), p.xs("airports"), p.xs("travelDate")]   // 2.9.4
+    case .seniorTravel: parts = [p.xs("direction").ifBlank(p.xs("travelRoute")), p.xs("flightNumber"), p.xs("airports"), DateWords.short(p.xs("travelDate"))]   // 2.9.4
     case .memberPicks: parts = [p.xs("pickCategory")]   // 2.9.4
-    case .carry: parts = [p.xs("direction"), opt(p.xs("travelDate")) { "Travel \($0)" }, p.xs("airports"), p.xs("canCarry")]
+    case .carry: parts = [p.xs("direction"), opt(p.xs("travelDate")) { "Travel \(DateWords.short($0))" }, p.xs("airports"), p.xs("canCarry")]
     case .schoolTuition, .schoolMadrasa: parts = [p.xs("subject"), p.xs("madrasaName"), p.xs("grade"), p.xs("ages"), p.xs("timings")]   // 2.8.0
     case .carpoolOffer, .carpoolRequest:
         let carpoolFor: String = p.xs("carpoolFor") == "work" ? "Work" : p.xs("carpoolFor") == "school" ? "School" : ""
         parts = [[p.xs("carpoolFrom"), p.xs("carpoolTo")].filter { !$0.isBlank }.joined(separator: " → "),
-                 p.xs("carpoolTime"), p.xs("carpoolDays"),
+                 DateWords.time(p.xs("carpoolTime")), p.xs("carpoolDays"),
                  p.cat == .carpoolOffer ? opt(p.xs("seatsFree")) { "\($0) seats free" } : opt(p.xs("seatsNeeded")) { "\($0) seats needed" },
                  carpoolFor]
     default: parts = []
@@ -408,7 +408,7 @@ struct PostCard: View {
     }
     private var card: some View {
         NtCard(onClick: onOpen, bg: memberNews ? .lavenderChip : .cardBg) {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
                 if p.isSeeker { TagChip("Looking for work") }   // 2.8.4: existing TagChip, lavender
                 if p.isUrgent { UrgentBadge(p: p) }
@@ -425,8 +425,8 @@ struct PostCard: View {
             let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
             if !place.isBlank {
                 HStack(spacing: 2) {
-                    Image(systemName: "mappin.and.ellipse").font(.system(size: 12)).foregroundColor(.muted)
-                    Text(" \(place)").font(.nt(size: 13)).foregroundColor(.muted).lineLimit(1)
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: fit(12))).foregroundColor(.muted)
+                    Text(" \(place)").font(.nt(size: 13)).foregroundColor(.muted)
                 }
             }
             if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid) }
@@ -440,7 +440,6 @@ struct PostCard: View {
             let showShare = p.cat != .ladies && p.cat != .ladiesDiscount
             // 2.9.4: News & Job posts always show 3 equal pills (Call, WhatsApp, Share), including automated posts
             if !p.isAuto || showShare {
-                Divider().background(Color.line)
                 CallWhatsAppRow(
                     onCall: onCall,
                     onWhatsApp: onWhatsApp,
@@ -471,24 +470,26 @@ struct Field: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.nt(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
+        let words = LabelWords.split(label)          // 3.2.0: the example moves from the label to the hint
+        let hint = placeholder ?? words.example ?? ""
+        VStack(alignment: .leading, spacing: fit(4)) {
+            Text(words.name).font(.nt(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted).lineLimit(1).minimumScaleFactor(0.8)
             Group {
                 if secure {
-                    SecureField(placeholder ?? "", text: $value)
+                    SecureField(hint, text: $value)
                 } else if singleLine {
-                    TextField(placeholder ?? "", text: $value)
+                    TextField(hint, text: $value)
                 } else {
-                    MultilineField(text: $value, placeholder: placeholder ?? "", minLines: minLines)
+                    MultilineField(text: $value, placeholder: hint, minLines: minLines)
                 }
             }
             .keyboardType(keyboard)
             .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .sentences)
             .autocorrectionDisabled(keyboard == .emailAddress || keyboard == .phonePad)
             .font(.nt(size: 16)).foregroundColor(.ink)
-            .padding(.horizontal, 14).padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 14).fill(enabled ? Color.cardBg : Color.lavenderChip))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
+            .padding(.horizontal, fit(14)).padding(.vertical, fit(14))
+            .background(RoundedRectangle(cornerRadius: Corner.item).fill(enabled ? Color.cardBg : Color.lavenderChip))
+            .overlay(RoundedRectangle(cornerRadius: Corner.item).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
             .disabled(!enabled)
             if let e = error { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
         }
@@ -517,7 +518,7 @@ struct Dropdown: View {
     var error: String? = nil
     let onPick: (String) -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: fit(4)) {
             Text(label).font(.nt(size: 12)).foregroundColor(error != nil ? .urgentRed : .muted)
             Menu {
                 ForEach(options, id: \.self) { o in Button(o) { onPick(o) } }
@@ -527,9 +528,9 @@ struct Dropdown: View {
                     Spacer()
                     Image(systemName: "chevron.down").foregroundColor(.muted)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBg))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
+                .padding(.horizontal, fit(14)).padding(.vertical, fit(14))
+                .background(RoundedRectangle(cornerRadius: Corner.item).fill(Color.cardBg))
+                .overlay(RoundedRectangle(cornerRadius: Corner.item).stroke(error != nil ? Color.urgentRed : Color.line, lineWidth: 1))
             }
             if let e = error { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
         }
@@ -568,7 +569,7 @@ struct ChoiceChip: View {
     var body: some View {
         Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .brandText)
             .lineLimit(1).minimumScaleFactor(0.8)   // 3.0.3: chip label stays on one line
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .padding(.horizontal, fit(14)).padding(.vertical, fit(8))
             .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
             .onTapGesture(perform: action)
     }
@@ -605,12 +606,12 @@ struct RectOptionCard: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.84)
-                .frame(maxWidth: .infinity, minHeight: 38, alignment: .center)
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color.indigo : Color.lavenderChip.opacity(0.65)))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? Color.indigo : Color.line, lineWidth: 1))
+                .frame(maxWidth: .infinity, minHeight: fit(38), alignment: .center)
+                .padding(.horizontal, fit(8)).padding(.vertical, fit(6))
+                .background(RoundedRectangle(cornerRadius: fit(10)).fill(on ? Color.indigo : Color.lavenderChip.opacity(0.65)))
+                .overlay(RoundedRectangle(cornerRadius: fit(10)).stroke(on ? Color.indigo : Color.line, lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle320())
     }
 }
 
@@ -622,7 +623,7 @@ struct RectOptionGrid: View {
     let onPick: (String) -> Void
     var body: some View {
         let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: max(columns, 1))
-        LazyVGrid(columns: cols, spacing: 8) {
+        LazyVGrid(columns: cols, spacing: fit(8)) {
             ForEach(options, id: \.self) { o in
                 RectOptionCard(text: o, on: o == selected) { onPick(o) }
             }
@@ -638,7 +639,7 @@ struct MultiRectOptionGrid: View {
     let onToggle: (String) -> Void
     var body: some View {
         let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: max(columns, 1))
-        LazyVGrid(columns: cols, spacing: 8) {
+        LazyVGrid(columns: cols, spacing: fit(8)) {
             ForEach(options, id: \.self) { o in
                 RectOptionCard(text: o, on: selected.contains(o)) { onToggle(o) }
             }
@@ -659,9 +660,9 @@ struct PrimaryButton: View {
             ZStack {
                 if busy { ProgressView().tint(.white) } else { Text(text).font(.nt(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75) }
             }
-            .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: fit(50))
             .background(Capsule().fill(enabled && !busy ? Color.primaryFill : Color.primaryFill.opacity(0.4)))
-        }.buttonStyle(.plain).disabled(!enabled || busy)
+        }.buttonStyle(PressStyle320()).disabled(!enabled || busy)
     }
 }
 
@@ -675,15 +676,15 @@ struct SecondaryButton: View {
         Button(action: onClick) {
             Text(text).font(.nt(size: 15, weight: .semibold)).foregroundColor(enabled ? .brandText : .muted)
                 .lineLimit(1).minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity, minHeight: 48).background(Capsule().fill(Color.lavenderChip))
-        }.buttonStyle(.plain).disabled(!enabled)
+                .frame(maxWidth: .infinity, minHeight: fit(48)).background(Capsule().fill(Color.lavenderChip))
+        }.buttonStyle(PressStyle320()).disabled(!enabled)
     }
 }
 
 struct Empty: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { NtCard { Text(text).foregroundColor(.muted).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading) } }
+    var body: some View { NtCard { Text(text).foregroundColor(.muted).padding(.vertical, fit(12)).frame(maxWidth: .infinity, alignment: .leading) } }
 }
 
 struct Note: View {
@@ -706,7 +707,7 @@ struct KeyValue: View {
     var body: some View {
         if !v.isBlank {
             HStack(alignment: .top, spacing: 0) {
-                Text(k).font(.nt(size: 13)).foregroundColor(.muted).frame(width: 120, alignment: .leading)
+                Text(k).font(.nt(size: 13)).foregroundColor(.muted).frame(width: fit(120), alignment: .leading)
                 Text(v).font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
             }
             .contentShape(Rectangle())
@@ -844,7 +845,7 @@ struct LogoEasterEggOverlay: View {
                     }
                     Image("LogoFull").resizable().scaledToFit()
                         .frame(width: w0, height: h0)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: fit(10)))
                         .scaleEffect(shown ? target : 1)
                         .position(shown ? endC : startC)
                         .accessibilityLabel(S.appName)

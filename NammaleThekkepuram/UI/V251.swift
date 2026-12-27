@@ -53,7 +53,7 @@ struct ReadStateCard<Content: View>: View {
         let isRead = store.isRead(postId) && store.ids.contains(postId)
         ZStack(alignment: .leading) {
             content().opacity(isRead ? 0.55 : 1)
-            if !isRead { Circle().fill(Color.indigo).frame(width: 7, height: 7).padding(.leading, 5) }
+            if !isRead { Circle().fill(Color.indigo).frame(width: fit(7), height: fit(7)).padding(.leading, fit(5)) }
         }
     }
 }

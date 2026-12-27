@@ -38,6 +38,7 @@ struct MoreScreen: View {
             SectionHead("App")
             RowList {
                 ListRow("bell", "Notifications") { nav.go(.notifications) }
+                ListRow("blocked", "Blocked members") { nav.go(.blocked) }
                 ListRow("settings", "Settings", last: true) { nav.go(.settings) }
             }
             Note("An initiative by FCB Dubai · v" + version)
@@ -50,7 +51,7 @@ struct MoreScreen: View {
         let me = session.state.user
         let pct = me?.profilePercent ?? 0
         return Button { nav.go(.profile) } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: fit(14)) {
                 ProfileRing(pct: pct) { nav.go(.profile) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text((me?.fullName ?? "").ifBlank("Your profile")).font(.head(19)).foregroundColor(.white)
@@ -58,9 +59,9 @@ struct MoreScreen: View {
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
+                Image(systemName: "chevron.right").font(.system(size: fit(14), weight: .semibold)).foregroundColor(.white)
             }
-            .padding(16).background(RoundedRectangle(cornerRadius: 20).fill(Color.indigo)).contentShape(Rectangle())
+            .padding(fit(16)).background(RoundedRectangle(cornerRadius: Corner.card).fill(Color.indigo)).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 
@@ -68,7 +69,6 @@ struct MoreScreen: View {
         SectionHead("Admin")
         RowList {
             ListRow("committee", "Committee", "Private, between admins") { nav.go(.committee) }
-            ListRow("blocked", "Blocked members") { nav.go(.blocked) }
             ListRow("members", "Members") { nav.go(.adminMembers) }
             ListRow("admin", "Admin panel", last: true) { nav.go(.admin) }
         }
@@ -126,7 +126,7 @@ struct InviteScreen: View {
                     .font(.nt(size: 13)).foregroundColor(.muted)
                 Text(personalLink).font(.nt(size: 12, weight: .medium)).foregroundColor(.brandText)
                 PrimaryButton("Share on WhatsApp") { Outbound.whatsAppGroup(personalShareText) }
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Pill(text: "Copy link", filled: false, expand: true) {
                         UIPasteboard.general.string = personalLink
                         Toast.show("Invite link copied")
@@ -172,7 +172,7 @@ struct InviteScreen: View {
             if invites.items.isEmpty { Empty("You have not invited anyone yet.") }
             ForEach(invites.items) { i in
                 NtCard {
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(i.email).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                             Text(fmtDate(i.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
@@ -365,33 +365,44 @@ struct SettingsScreen: View {
     var body: some View {
         let me = session.state.user
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        // 3.2.0: grouped by what a member looks for. Everything that was here is still here.
         Screen("Settings", onBack: { nav.back() }) {
-            NtCard {
-                HStack(spacing: 8) { Text(me?.fullName ?? "").font(.nt(size: 17, weight: .bold)).foregroundColor(.ink); VisitorChip() }
-                Text([me?.houseName ?? "", me?.email ?? ""].filter { !$0.isBlank }.joined(separator: " · ")).font(.nt(size: 13)).foregroundColor(.muted)
-                SecondaryButton("Edit my profile") { nav.go(.profile) }
-                Note("Your profile is visible only to you and the FCB Dubai admins.")
-            }
-            NtCard {
-                SwitchRow(label: "Dark mode", checked: theme302.dark, sub: "Switch between original Light purple and Dark theme") { on in
-                    theme302.dark = on
+            Group {
+                SectionHead("Account")
+                NtCard {
+                    HStack(spacing: fit(8)) { Text(me?.fullName ?? "").font(.nt(size: 17, weight: .bold)).foregroundColor(.ink); VisitorChip() }
+                    Text([me?.houseName ?? "", me?.email ?? ""].filter { !$0.isBlank }.joined(separator: " · ")).font(.nt(size: 13)).foregroundColor(.muted)
+                    SecondaryButton("Edit my profile") { nav.go(.profile) }
+                    Note("Your profile is visible only to you and the FCB Dubai admins.")
+                }
+                SectionHead("Look and language")
+                NtCard {
+                    SwitchRow(label: "Dark mode", checked: theme302.dark, sub: "Switch between the light and the dark look") { on in
+                        theme302.dark = on
+                    }
+                    Text("Language").font(.nt(size: 15)).foregroundColor(.ink).padding(.top, fit(8))
+                    Note("The app is in English. Posts can be written in English or Malayalam.")
                 }
             }
-            RowList {
-                ListRow("bell", "Notifications", "Choose what you are alerted about") { nav.go(.notifications) }
-                ListRow("rates", "Rate alerts", "Gold, petrol and INR price alerts") { nav.go(.rate("gold")) }
-                ListRow("privacy", "Privacy policy", last: true) { Outbound.openUrl(Links.privacy) }
-            }
-            NtCard {
-                Text("Language").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
-                Note("The app is in English. Posts can be written in English or Malayalam.")
+            Group {
+                SectionHead("Alerts")
+                RowList {
+                    ListRow("bell", "Notifications", "Choose what you are alerted about") { nav.go(.notifications) }
+                    ListRow("rates", "Rate alerts", "Gold, petrol and INR prices", last: true) { nav.go(.rate("gold")) }
+                }
+                SectionHead("Data and privacy")
+                RowList {
+                    ListRow("blocked", "Blocked members", "See and unblock") { nav.go(.blocked) }
+                    ListRow("privacy", "Privacy policy", last: true) { Outbound.openUrl(Links.privacy) }
+                }
+                SectionHead("Leave the app")
             }
             SecondaryButton("Sign out") { auth.signOut() }
             Button("Delete account") {
                 confirmSpec = ConfirmSpec(title: "Delete your account?",
                                           text: "Your profile, your posts and your sign-in will be removed. This cannot be undone.",
                                           confirm: "Delete account") { launch { message = await auth.deleteAccount() } }
-            }.font(.nt(size: 15, weight: .semibold)).foregroundColor(.urgentRed).padding(8)
+            }.font(.nt(size: 15, weight: .semibold)).foregroundColor(.emergencyTint).padding(fit(8))
             if let m = message { Text(m).font(.nt(size: 13)).foregroundColor(.urgentRed) }
             Note("NAMMALE THEKKEPURAM · v\(version) · \(S.initiatedBy)")
         }
@@ -428,20 +439,25 @@ struct NotificationSettingsScreen: View {
                           sub: "Go to everybody. Events that FCB Dubai marks important are always delivered.") { set(NotifKeys.events, $0) }
             }
             NtCard {
-                Heading("My choices")
+                Heading("Topics")
                 ForEach(NotifKeys.choices.indices, id: \.self) { i in
                     let c = NotifKeys.choices[i]
                     SwitchRow(label: c.0, checked: local.notif(c.1)) { set(c.1, $0) }
                 }
                 if Access.canSeeLadies() { SwitchRow(label: "Ladies Only", checked: local.notif(NotifKeys.ladies)) { set(NotifKeys.ladies, $0) } }
-                Divider().background(Color.line)
+            }
+            NtCard {
+                Heading("Rates")
                 SwitchRow(label: "Rate alerts", checked: local.notif(NotifKeys.rates), sub: "Gold, petrol and INR targets you set") { set(NotifKeys.rates, $0) }
                 SwitchRow(label: "Big rate moves", checked: local.notif(NotifKeys.bigmove), sub: "Gold or exchange rate moves more than 5% in a day, up or down") { set(NotifKeys.bigmove, $0) }   // 2.5.0 #94
+            }
+            NtCard {
+                Heading("Summaries and reminders")
                 DriveNudgeSwitch()   // 2.5.1 #98 long-drive podcast suggestion (on by default)
                 SwitchRow(label: "Daily morning digest", checked: local.notif(NotifKeys.digest), sub: "One summary around 7:30 am") { set(NotifKeys.digest, $0) }
                 // 2.8.0 quiet alerts
-                SwitchRow(label: "Bundle low-priority alerts into morning digest", checked: V280Quiet.bundle,
-                          sub: "Classifieds, Offers, Innovation, News and Govt come in the 7:30 am digest. Urgent alerts stay instant.") { on in
+                SwitchRow(label: "Bundle quiet alerts", checked: V280Quiet.bundle,
+                          sub: "Classifieds, Offers, Innovation, News and Govt come together in the morning digest. Urgent alerts stay instant.") { on in
                     V280Quiet.bundle = on; version += 1; Push.syncTopics()
                 }
                 if session.state.isAdmin {

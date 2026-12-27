@@ -205,8 +205,8 @@ private struct CategoryList: View {
     var body: some View {
         ScrollViewReader { proxy in
             Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil) {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                LazyVStack(alignment: .leading, spacing: fit(12)) {
+                    VStack(alignment: .leading, spacing: fit(8)) {
                         if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
                         if cat == .classifieds { ClassifiedsTiles300(); SectionHead("Items for sale") }   // 3.0.0: Classifieds holds cars, rooms, school, rides and the businesses
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
@@ -214,7 +214,7 @@ private struct CategoryList: View {
                         if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
                         if let tip = (id == "all" ? nil : SmartEngine290.categoryTip(id)), query.isBlank { AdaptiveTipCard(tip: tip) }
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: fit(8)) {
                                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in
                                     ChoiceChip(text: e, on: e == emirate) { emirate = e }
                                 }
@@ -223,7 +223,7 @@ private struct CategoryList: View {
                         if cat == .blood { ChipRow(options: ["Any"] + BLOOD_GROUPS, selected: group) { group = $0 } }
                         if cat == .memberPicks {
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
+                                HStack(spacing: fit(8)) {
                                     ForEach(["All"] + MEMBER_PICK_TAGS, id: \.self) { tag in
                                         ChoiceChip(text: tag, on: tag == pickTag) { pickTag = tag }
                                     }
@@ -278,10 +278,10 @@ private struct CategoryList: View {
                         if visibleCount < list.count {
                             Button("Load more") { visibleCount = min(visibleCount + V301.pageSize, list.count) }
                                 .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                                .frame(maxWidth: .infinity).padding(.vertical, fit(8))
                         }
                     } else {
-                        ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                        ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
                     }
                 }
             }
@@ -332,7 +332,7 @@ struct PostDetailScreen: View {
     var body: some View {
         Screen("Back to posts", onBack: { nav.back() }) {
             if !live.loaded {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             } else if let p = live.value {
                 detail(p)
             } else {
@@ -359,9 +359,9 @@ struct PostDetailScreen: View {
     private func detail(_ p: Post) -> some View {
         let mine = p.posterUid == Graph.uid
         // 3.0.0 (build 46): compact post page; every admin option sits together at the very bottom
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
         NtCard {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
                 if p.isSeeker { TagChip("Looking for work") }   // 2.8.4
                 if p.isUrgent { UrgentBadge(p: p) }
@@ -369,7 +369,7 @@ struct PostDetailScreen: View {
                 Text("Posted \(timeAgo(p.createdAt))" + (p.editedAt > 0 ? " · Edited" : "")).font(.nt(size: 12)).foregroundColor(.muted)
             }
             if let s = statusLabel(p), mine || session.state.isAdmin { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
-            if p.pinned || p.resolved { HStack(spacing: 6) { PostTopChips(p: p) } }
+            if p.pinned || p.resolved { HStack(spacing: fit(6)) { PostTopChips(p: p) } }
             if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.brandText).modifier(NoAdsWhileShown()) }   // 2.7.0 #111
             Text(p.title).font(.nt(size: 21, weight: .bold)).foregroundColor(.ink)
             if CarLogic.isCar(p) || ClassifiedPhotos.countOf(p) > 1 { CarPhotos300(p: p) } else { PostPhoto(p: p) }   // 3.1.0: Classifieds up to 4 photos
@@ -406,12 +406,10 @@ struct PostDetailScreen: View {
                 JanazahDetailsBlock(p: p, canEdit: mine || session.state.isAdmin)
             }
             if p.cat == .memberPicks && p.status == "approved" {
-                Divider().background(Color.line)
                 MemberPickRecommendRow(p: p)
             }
             let showShare = p.cat != .ladies && p.cat != .ladiesDiscount
             if !p.isAuto || showShare {
-                Divider().background(Color.line)
                 let phone = Outbound.contactFor(p)
                 CallWhatsAppRow(
                     onCall: { Outbound.call(phone) },
@@ -438,28 +436,28 @@ struct PostDetailScreen: View {
 
         // 3.0.0 (build 46): no "WhatsApp Preview" / "Auto intro" box in any category; the pre-filled intro goes straight into WhatsApp to edit there
         if p.status == "approved" && !p.isAuto {
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 // Demise News: the condolence goes only to the relative's number; hidden when none was entered
                 if Outbound.showsDirectContact(p) {
-                    Pill(text: p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
+                    Pill(text: p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp", icon: "paperplane", filled: true, expand: true) {
                         Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p))
                     }
                 }
                 // WhatsApp only (not a share sheet); the post link travels with the message
-                Pill(text: "Send to a WhatsApp group", icon: "person.3.fill", filled: false, expand: true) { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }
+                Pill(text: "Send to a WhatsApp group", icon: "person.3", filled: false, expand: true) { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }
             }
         }
 
         if !mine && !session.state.isAdmin && p.status == "approved" && !p.isAuto {
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 Button("Report this post") { reporting = true }
-                    .font(.nt(size: 13)).foregroundColor(.muted).padding(6)
+                    .font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                 if !p.posterUid.isBlank {
                     if v205.blocked[p.posterUid] != nil {
                         Button("Unblock this member") {
                             launch { await Graph.engage.unblock(p.posterUid); Toast.show("Member unblocked") }
                         }
-                        .font(.nt(size: 13)).foregroundColor(.muted).padding(6)
+                        .font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                     } else {
                         Button("Block this member") {
                             confirmSpec = ConfirmSpec(title: "Block this member?",
@@ -472,7 +470,7 @@ struct PostDetailScreen: View {
                                 }
                             }
                         }
-                        .font(.nt(size: 13)).foregroundColor(.muted).padding(6)
+                        .font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                     }
                 }
             }
@@ -518,8 +516,8 @@ struct PostAdminSection300: View {
         if mine || isAdmin {
             NtCard {
                 Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: 13, weight: .semibold)).foregroundColor(.headingInk)
+                    HStack(spacing: fit(6)) {
+                        Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: fit(13), weight: .semibold)).foregroundColor(.headingInk)
                         Text(isAdmin ? "Admin tools" : "Your post").font(.head(14.5)).foregroundColor(.headingInk)
                         Spacer()
                         Text(expanded ? "Hide ▴" : "Show ▾").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.accentText)
@@ -528,7 +526,7 @@ struct PostAdminSection300: View {
                 }.buttonStyle(.plain)
                 if !isAdmin || expanded {
 
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Pill(text: "Edit", filled: false, expand: true, onClick: onEdit)
                     if !p.deleteLocked302 { Pill(text: "Delete", filled: false, expand: true, onClick: onDelete) }   // 3.0.2: hidden on locked posts
                     if p.cat == .events {
@@ -542,7 +540,6 @@ struct PostAdminSection300: View {
 
                 if isAdmin {
                     if p.status == "approved" {
-                        Divider().background(Color.line)
                         SwitchRow(label: "Pin to the top of \(Tabs.forCat(p.cat).label)", checked: p.pinned, sub: "One pinned post per tab") { on in
                             launch { try? await Graph.engage.pin(p, on) }
                         }
@@ -569,7 +566,6 @@ struct PostAdminSection300: View {
                             }
                         }
                     }
-                    Divider().background(Color.line)
                     // Home Important: only Help, Blood and Demise can be marked Important
                     if HomeImportant.eligible(p.cat) {
                     SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off. Shows at the top of Home for 24 hours.") { v in
@@ -578,7 +574,7 @@ struct PostAdminSection300: View {
                     }
                     // 3.0.2: duplicate "Remove" button removed; the single Delete button above (with confirmation + event backup) is the only delete action
                     if p.status == "flagged" || p.status != "approved" {
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", text: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } } }
                             else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", text: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } } }
                         }
@@ -642,21 +638,21 @@ struct DetailFacts: View {
             return [("Price", n > 0 ? "AED " + CarLogic.group(n) : ""), ("Year", p.xs("carYear")), ("Kilometres", CarLogic.km(p)), ("Gearbox", p.xs("carGear")), ("Fuel", p.xs("carFuel")),
                     ("Specs", p.xs("carSpecs")), ("Owners", p.xs("carOwners")), ("Accidents", p.xs("carAccident")), ("Registered until", p.xs("carRegUntil"))]
         case .memberPicks: return [("Category", p.xs("pickCategory"))]
-        case .hajj: return [("Trip", p.xs("tripType")), ("Travel date", p.xs("travelDate")), ("Group", p.xs("groupName"))]
-        case .carry, .seniorTravel: return [("Direction", p.xs("direction").ifBlank(p.xs("travelRoute"))), ("Travel date", p.xs("travelDate")), ("Flight", p.xs("flightNumber")), ("Airports", p.xs("airports")), ("Can carry", p.xs("canCarry"))]
-        case .freebies: return [("Until", p.xs("eventDate"))]
+        case .hajj: return [("Trip", p.xs("tripType")), ("Travel date", DateWords.full(p.xs("travelDate"))), ("Group", p.xs("groupName"))]
+        case .carry, .seniorTravel: return [("Direction", p.xs("direction").ifBlank(p.xs("travelRoute"))), ("Travel date", DateWords.full(p.xs("travelDate"))), ("Flight", p.xs("flightNumber")), ("Airports", p.xs("airports")), ("Can carry", p.xs("canCarry"))]
+        case .freebies: return [("Until", DateWords.full(p.xs("eventDate")))]
         case .rooms: return [("Type", p.xs("roomType")), ("Rent", anyText(p.x["rent"]).isBlank ? "" : "AED \(anyText(p.x["rent"]))")]
         case .jobs: return [("Role", p.xs("role")), ("Company", p.xs("company")), ("Skills", anyText(p.x["skills"]))]
-        case .events: return [("Date", p.xs("eventDate")), ("Register by", p.xs("registrationLastDate")), ("Venue", p.xs("venue"))]
+        case .events: return [("Date", DateWords.full(p.xs("eventDate"))), ("Register by", DateWords.full(p.xs("registrationLastDate"))), ("Venue", p.xs("venue"))]
         case .demise: return [("Name", p.xs("deceasedName")), ("Masjid", p.xs("masjid")), ("Janaza prayer", p.xs("prayerTime")),
                               ("Family WhatsApp", Phone.display(p.xs("familyContact")))]   // 2.8.2: local form with 0
         case .carpoolOffer, .carpoolRequest:
             let forLabel = p.xs("carpoolFor") == "work" ? "Work" : p.xs("carpoolFor") == "school" ? "School" : ""
-            return [("From", p.xs("carpoolFrom")), ("To", p.xs("carpoolTo")), ("Time", p.xs("carpoolTime")), ("Days", p.xs("carpoolDays")),
+            return [("From", p.xs("carpoolFrom")), ("To", p.xs("carpoolTo")), ("Time", DateWords.time(p.xs("carpoolTime"))), ("Days", p.xs("carpoolDays")),
                     ("For", forLabel),
                     p.cat == .carpoolOffer ? ("Seats free", anyText(p.x["seatsFree"])) : ("Seats needed", anyText(p.x["seatsNeeded"]))]
         case .ladies: return [("Topic", p.xs("ladiesCategory"))]
-        case .ladiesDiscount: return [("Shop", p.xs("shop")), ("Offer", p.xs("offer")), ("Valid till", p.xs("validity"))]
+        case .ladiesDiscount: return [("Shop", p.xs("shop")), ("Offer", p.xs("offer")), ("Valid till", DateWords.full(p.xs("validity")))]
         case .schoolBook: return [("School", p.xs("school")), ("Curriculum", p.xs("curriculum")), ("Grade", anyText(p.x["grade"])),
                                   ("Subject", p.xs("subject")), ("Condition", p.xs("condition")), ("Swap / give away", p.xs("mode"))]
         case .schoolUniform: return [("School", p.xs("school")), ("Size", anyText(p.x["size"])), ("Condition", p.xs("condition")), ("Swap / give away", p.xs("mode"))]
@@ -679,7 +675,7 @@ struct MyPostsScreen: View {
     var body: some View {
         Screen("My posts", onBack: { nav.back() }) {
             if !list.loaded {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             } else if list.items.isEmpty {
                 Empty("You have not posted anything yet.")
             } else {
@@ -705,7 +701,7 @@ struct HomeBadgesPill: View {
                 NtIcon("medal", 18)
                 Text(" \(count) Badges").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.cardBg))
+            .padding(.horizontal, fit(10)).padding(.vertical, fit(8)).background(Capsule().fill(Color.cardBg))
         }.buttonStyle(.plain)
         .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (FirstMember.isFirst(uid) ? 1 : 0) } }
         .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }

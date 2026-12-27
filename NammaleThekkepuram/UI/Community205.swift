@@ -67,7 +67,7 @@ private struct VolunteerCard: View {
 
     var body: some View {
         NtCard {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(n.typeLabel, bg: Color(argb: 0xFFBFE6F7).opacity(0.6))
                 if n.full { TagChip("Full") }
                 Spacer()
@@ -77,7 +77,6 @@ private struct VolunteerCard: View {
             if n.startAt > 0 { Text("\(whenText(n.startAt))").font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText) }
             if !n.place.isBlank { Text("\(n.place)").font(.nt(size: 13)).foregroundColor(.muted).onTapGesture { Outbound.openAddress(n.place) } }   // 2.3.2 #78
             if !n.notes.isBlank { Text(n.notes).font(.nt(size: 14)).foregroundColor(Color.bodyInk) }
-            Divider().background(Color.line)
             if mine.value == true {
                 Pill(text: "Withdraw", filled: false, expand: true) { launch { try? await Graph.volunteer.withdraw(n) } }
             } else {
@@ -86,9 +85,9 @@ private struct VolunteerCard: View {
                 }
             }
             if OrganiserLogic.canManage(ownerUid: n.createdBy, myUid: Graph.uid ?? "", isAdmin: admin) {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Pill(text: "Volunteers (\(n.count))", filled: false, expand: true) { onList() }
-                    Pill(text: "Notify joined", icon: "bell.fill", filled: true, enabled: n.count > 0, expand: true) { onPush() }
+                    Pill(text: "Notify joined", icon: "bell", filled: true, enabled: n.count > 0, expand: true) { onPush() }
                 }
                 if admin {
                     Pill(text: "Delete", filled: false, expand: true) {
@@ -118,10 +117,10 @@ private struct VolunteerListSheet: View {
     var body: some View {
         let items: [JoinedMember] = serverList ?? list.items.map { JoinedMember(uid: $0.uid, name: $0.name, phone: $0.phone) }
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: fit(10)) {
                 Heading("\(items.count) volunteer\(items.count == 1 ? "" : "s")")
                 if !items.isEmpty {
-                    Pill(text: "Notify all joined (\(items.count))", icon: "bell.fill", filled: true, expand: true) { onPush() }
+                    Pill(text: "Notify all joined (\(items.count))", icon: "bell", filled: true, expand: true) { onPush() }
                 }
                 if items.isEmpty { Text("No one yet.").foregroundColor(.muted) }
                 ForEach(items) { v in
@@ -130,7 +129,7 @@ private struct VolunteerListSheet: View {
                     }
                 }
                 SecondaryButton("Close") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }
         .background(Color.lavender.ignoresSafeArea())
         .task { serverList = await V289Api.joined(kind: "volunteer", id: n.id) }
@@ -169,7 +168,7 @@ private struct VolunteerCreateSheet: View {
     @State private var busy = false
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: fit(8)) {
                 Heading("Volunteer need")
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(120)) }))
                 ChipRow(options: VolunteerRepo.types.map { $0.1 }, selected: type) { type = $0 }
@@ -188,7 +187,7 @@ private struct VolunteerCreateSheet: View {
                     }
                 }
                 SecondaryButton("Cancel") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }.background(Color.lavender.ignoresSafeArea())
     }
 }
@@ -213,7 +212,7 @@ struct GovtScreen: View {
                 Heading("Waiting for approval")
                 PagedList(pending.items) { g in
                     GovCard(g: g) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.gov.approve(g) } }
                             Pill(text: "Decline", filled: false, expand: true) { launch { try? await Graph.gov.reject(g) } }
                         }
@@ -238,7 +237,7 @@ private struct GovCard<Extra: View>: View {
     @ViewBuilder var extra: () -> Extra
     var body: some View {
         NtCard {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(g.source.ifBlank("Official"), bg: Color(argb: 0xFFF7C6DA).opacity(0.5))
                 Spacer()
                 if g.publishedAt > 0 { Text(fmtDate(g.publishedAt)).font(.nt(size: 12)).foregroundColor(.muted) }
@@ -260,7 +259,7 @@ private struct GovSubmitSheet: View {
     @State private var summary = ""
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: fit(8)) {
                 Heading("Share an announcement")
                 Field("Title", Binding(get: { title }, set: { title = String($0.prefix(200)) }))
                 Field("Source (e.g. ICP, MOHRE, RTA)", Binding(get: { source }, set: { source = String($0.prefix(80)) }))
@@ -275,7 +274,7 @@ private struct GovSubmitSheet: View {
                     }
                 }
                 SecondaryButton("Cancel") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }.background(Color.lavender.ignoresSafeArea())
     }
 }
@@ -324,7 +323,7 @@ struct WalkersScreen: View {
                     Text("Today").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
                     Text(n(steps.today)).font(.nt(size: 34, weight: .bold)).foregroundColor(.white)
                     ProgressView(value: min(max(Double(steps.today) / Double(max(goal, 1)), 0), 1)).tint(.white)
-                    Text("Goal \(n(goal)) steps").font(.nt(size: 12)).foregroundColor(.white.opacity(0.85)).padding(.top, 4)
+                    Text("Goal \(n(goal)) steps").font(.nt(size: 12)).foregroundColor(.white.opacity(0.85)).padding(.top, fit(4))
                     if steps.granted && !steps.source.isEmpty { Text("From \(steps.source)").font(.nt(size: 11)).foregroundColor(.white.opacity(0.7)) }
                 }
                 NtCard {
@@ -338,13 +337,13 @@ struct WalkersScreen: View {
                     HStack(alignment: .bottom, spacing: 0) {
                         ForEach(week, id: \.self) { d in
                             let v = days[d] ?? 0
-                            VStack(spacing: 4) {
-                                RoundedRectangle(cornerRadius: 6).fill(v >= goal ? Color.indigo : Color.lavenderChip)
+                            VStack(spacing: fit(4)) {
+                                RoundedRectangle(cornerRadius: fit(6)).fill(v >= goal ? Color.indigo : Color.lavenderChip)
                                     .frame(width: 18, height: CGFloat(max(90 * v / top, 2)))
                                 Text(dayLetter(d)).font(.nt(size: 11)).foregroundColor(.muted)
                             }.frame(maxWidth: .infinity)
                         }
-                    }.frame(height: 120, alignment: .bottom)
+                    }.frame(height: fit(120), alignment: .bottom)
                     Text("Week total \(n(week.reduce(0) { $0 + (days[$1] ?? 0) })) steps").font(.nt(size: 12)).foregroundColor(.muted)
                 }
                 NtCard {
@@ -363,8 +362,8 @@ struct WalkersScreen: View {
                     NtCard {
                         HStack {
                             Text("\(i + 1)").font(.nt(size: 13, weight: .bold)).foregroundColor(i < 3 ? .white : .brandText)
-                                .frame(width: 30, height: 30).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
-                            Text(r.name).font(.nt(size: 15, weight: .semibold)).padding(.leading, 10)
+                                .frame(width: fit(30), height: fit(30)).background(Circle().fill(i < 3 ? Color.indigo : Color.lavenderChip))
+                            Text(r.name).font(.nt(size: 15, weight: .semibold)).padding(.leading, fit(10))
                             Spacer()
                             Text("\(n(r.weekTotal)) steps").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                         }
@@ -416,10 +415,10 @@ private struct WalkGroupSheet: View {
     @State private var at: Int64 = 0 // set in onAppear (2.3.0 #51)
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: fit(8)) {
                 Heading("Walking group")
                 Field("Group name (e.g. Thekkepuram 10K Club)", Binding(get: { gname }, set: { gname = String($0.prefix(60)) }))
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Field("Daily steps", Binding(get: { daily }, set: { daily = String($0.filter { $0.isNumber }.prefix(6)) }), keyboard: .numberPad)
                     Field("Group milestone", Binding(get: { milestone }, set: { milestone = String($0.filter { $0.isNumber }.prefix(9)) }), keyboard: .numberPad)
                 }
@@ -436,7 +435,7 @@ private struct WalkGroupSheet: View {
                     }
                 }
                 SecondaryButton("Cancel") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }.background(Color.lavender.ignoresSafeArea())
     }
 }
@@ -459,7 +458,7 @@ struct SavedScreen: View {
                                  onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
                     }
                 }
-            } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
         }
         .task(id: st.saved) { posts = await Graph.engage.posts(st.saved) }
     }
@@ -476,7 +475,7 @@ struct BlockedScreen: View {
             if st.blocked.isEmpty { Empty("You have not blocked anyone. Open a post and tap Block this member.") }
             ForEach(st.blocked.keys.sorted(), id: \.self) { uid in
                 NtCard {
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         Text((st.blocked[uid] ?? "").ifBlank("Member")).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Pill(text: "Unblock", filled: false) { launch { await Graph.engage.unblock(uid) } }

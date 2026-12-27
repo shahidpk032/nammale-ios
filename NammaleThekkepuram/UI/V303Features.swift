@@ -53,9 +53,9 @@ struct OnlineMembersSheet303: View {
                     VStack { Spacer(); ProgressView(); Spacer() }
                 } else if let d = data, !d.members.isEmpty {
                     List(d.members) { m in
-                        HStack(spacing: 12) {
+                        HStack(spacing: fit(12)) {
                             ZStack {
-                                Circle().fill(purpleGloss303.opacity(0.14)).frame(width: 38, height: 38)
+                                Circle().fill(purpleGloss303.opacity(0.14)).frame(width: fit(38), height: fit(38))
                                 Text(Pay.initials(m.name).ifBlank("M"))
                                     .font(.head(13))
                                     .foregroundColor(purpleDeep303)
@@ -72,7 +72,7 @@ struct OnlineMembersSheet303: View {
                                 }
                             }
                             Spacer()
-                            Circle().fill(mintOnline303).frame(width: 8, height: 8)
+                            Circle().fill(mintOnline303).frame(width: fit(8), height: fit(8))
                         }
                         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     }
@@ -80,7 +80,7 @@ struct OnlineMembersSheet303: View {
                     .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
                     .refreshable { data = await V303Api.online() }
                 } else {
-                    VStack(spacing: 8) {
+                    VStack(spacing: fit(8)) {
                         Spacer()
                         Text("You are currently online.")
                             .font(.nt(size: 14))
@@ -135,54 +135,43 @@ struct MemberCardCreditView303: View {
 
     var body: some View {
         let me = session.state.user
-        VStack(spacing: 8) {
+        VStack(spacing: fit(8)) {
             ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [purpleDeep303, Color(argb: 0xFF390B82), purpleGloss303],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(Color.white.opacity(0.18), lineWidth: 1)
-                    )
+                BrandGloss()
 
                 if !flipped {
-                    VStack(spacing: 12) {
+                    VStack(spacing: fit(12)) {
                         HStack {
                             Image("LogoWhite")
                                 .resizable()
                                 .scaledToFit()
-                                .frame(height: 28)
+                                .frame(height: fit(28))
                             Spacer(minLength: 8)
-                            HStack(spacing: 4) {
-                                Circle().fill(mintOnline303).frame(width: 6, height: 6)
+                            HStack(spacing: fit(4)) {
+                                Circle().fill(mintOnline303).frame(width: fit(6), height: fit(6))
                                 GstLiveClock303(font: .nt(size: 10, weight: .semibold), color: .white)
                             }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, fit(9))
+                            .padding(.vertical, fit(4))
                             .background(Capsule().fill(Color.white.opacity(0.16)))
                         }
 
-                        HStack(alignment: .center, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 5) {
+                        HStack(alignment: .center, spacing: fit(12)) {
+                            VStack(alignment: .leading, spacing: fit(3)) {
+                                HStack(spacing: fit(5)) {
                                     Text((me?.fullName ?? "").ifBlank("Member"))
                                         .font(.head(18))
                                         .foregroundColor(.white)
-                                        .lineLimit(1)
+                                        .fixedSize(horizontal: false, vertical: true)   // 3.2.0: a long name wraps, it is never cut
                                     Image(systemName: "checkmark.seal.fill")
-                                        .font(.system(size: 14))
+                                        .font(.system(size: fit(14)))
                                         .foregroundColor(goldAccent303)
                                 }
                                 if let house = me?.houseName, !house.isBlank {
                                     Text(house)
                                         .font(.nt(size: 13, weight: .medium))
                                         .foregroundColor(.white.opacity(0.88))
-                                        .lineLimit(1)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 let loc = [me?.area ?? "", emirateName(me?.emirate ?? "")]
                                     .filter { !$0.isBlank }
@@ -198,45 +187,45 @@ struct MemberCardCreditView303: View {
                                 Text("ID: " + idLabel)
                                     .font(.nt(size: 11.5, weight: .bold))
                                     .foregroundColor(goldAccent303)
-                                    .padding(.top, 3)
+                                    .padding(.top, fit(3))
                             }
                             Spacer(minLength: 4)
                             if !payload.isBlank {
                                 Button { enlargeQr = true } label: {
                                     QrImage(payload: payload, size: 66)
-                                        .padding(5)
-                                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+                                        .padding(fit(5))
+                                        .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.white))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressStyle320())
                             }
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Button { enlargeQr = true } label: {
                                 Text("Enlarge QR")
                                     .font(.nt(size: 12, weight: .semibold))
                                     .foregroundColor(.white)
                                     .lineLimit(1).minimumScaleFactor(0.7)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 7)
+                                    .padding(.vertical, fit(7))
                                     .background(Capsule().fill(Color.white.opacity(0.16)))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle320())
                             Button { withAnimation(.easeInOut(duration: 0.25)) { flipped = true } } label: {
                                 Text("Flip for Emergency")
                                     .font(.nt(size: 12, weight: .semibold))
                                     .foregroundColor(.white)
                                     .lineLimit(1).minimumScaleFactor(0.7)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 7)
+                                    .padding(.vertical, fit(7))
                                     .background(Capsule().fill(Color.white.opacity(0.16)))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle320())
                         }
                     }
-                    .padding(16)
+                    .padding(fit(16))
                 } else {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: fit(10)) {
                         HStack {
                             Text("EMERGENCY INFO")
                                 .font(.nt(size: 12, weight: .bold))
@@ -244,7 +233,7 @@ struct MemberCardCreditView303: View {
                             Spacer()
                             GstLiveClock303(font: .nt(size: 10), color: .white.opacity(0.8))
                         }
-                        HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .top, spacing: fit(14)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Blood Group").font(.nt(size: 11)).foregroundColor(.white.opacity(0.7))
                                 Text((me?.bloodGroup ?? "").ifBlank("Not set")).font(.head(17)).foregroundColor(.white)
@@ -265,15 +254,15 @@ struct MemberCardCreditView303: View {
                                 .foregroundColor(.white)
                                 .lineLimit(1).minimumScaleFactor(0.7)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 7)
+                                .padding(.vertical, fit(7))
                                 .background(Capsule().fill(Color.white.opacity(0.18)))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle320())
                     }
-                    .padding(16)
+                    .padding(fit(16))
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 20))
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card))
             .onTapGesture { onOpenFull?() }
         }
         .task(id: me?.uid) {
@@ -281,7 +270,7 @@ struct MemberCardCreditView303: View {
         }
 
         .sheet(isPresented: $enlargeQr) {
-            VStack(spacing: 12) {
+            VStack(spacing: fit(12)) {
                 Text((me?.fullName ?? "").ifBlank("Member Card"))
                     .font(.head(18))
                     .foregroundColor(purpleDeep303)
@@ -290,14 +279,14 @@ struct MemberCardCreditView303: View {
                     .foregroundColor(.muted)
                 if !payload.isBlank {
                     QrImage(payload: payload, size: 230)
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
+                        .padding(fit(12))
+                        .background(RoundedRectangle(cornerRadius: fit(16)).fill(Color.white))
                 }
                 GstLiveClock303(font: .nt(size: 12, weight: .semibold), color: purpleGloss303)
                 Pill(text: "Close", filled: true) { enlargeQr = false }
-                    .padding(.top, 6)
+                    .padding(.top, fit(6))
             }
-            .padding(24)
+            .padding(fit(24))
             .presentationDetents([.medium])
         }
     }
@@ -330,7 +319,7 @@ struct ExclusiveOffersSection303: View {
             return all.filter { $0.category.caseInsensitiveCompare(selectedCat) == .orderedSame }
         }()
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: fit(10)) {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Exclusive Member Offers")
@@ -343,24 +332,24 @@ struct ExclusiveOffersSection303: View {
                 .frame(maxWidth: .infinity, alignment: .leading)   // 3.0.3: flexible text column beside the Post an Offer pill
                 Spacer(minLength: 8)
                 Button { showPostSheet = true } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: fit(4)) {
                         Image(systemName: "plus")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: fit(12), weight: .bold))
                         Text("Post an Offer")
                             .font(.nt(size: 12.5, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, fit(12))
+                    .padding(.vertical, fit(7))
                     .background(Capsule().fill(purpleGloss303))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle320())
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
+                HStack(spacing: fit(7)) {
                     ForEach(cats, id: \.self) { c in
                         let active = selectedCat.caseInsensitiveCompare(c) == .orderedSame
                         Button { selectedCat = c } label: {
@@ -368,11 +357,11 @@ struct ExclusiveOffersSection303: View {
                                 .font(.nt(size: 12, weight: active ? .semibold : .medium))
                                 .foregroundColor(active ? .white : .headingInk)
                                 .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, fit(12))
+                                .padding(.vertical, fit(6))
                                 .background(Capsule().fill(active ? purpleGloss303 : Color.soft))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle320())
                     }
                 }
             }
@@ -380,17 +369,17 @@ struct ExclusiveOffersSection303: View {
             // Admin pending offers
             if bundle?.isAdmin == true, let pending = bundle?.pendingOffers, !pending.isEmpty {
                 NtCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: fit(8)) {
                         Text("Pending Offer Approvals (\(pending.count))")
                             .font(.nt(size: 13.5, weight: .bold))
                             .foregroundColor(purpleGloss303)
                         ForEach(pending, id: \.id) { o in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: fit(4)) {
                                 Text("\(o.businessName) · \(o.category)").font(.nt(size: 13.5, weight: .bold)).foregroundColor(.headingInk)
                                 Text(o.title + (o.discount.isBlank ? "" : " (\(o.discount))")).font(.nt(size: 13)).foregroundColor(.headingInk)
                                 if !o.description.isBlank { Text(o.description).font(.nt(size: 12)).foregroundColor(.muted) }
                                 Text("Submitted by \(o.submittedByName)").font(.nt(size: 11)).foregroundColor(.muted)
-                                HStack(spacing: 8) {
+                                HStack(spacing: fit(8)) {
                                     Pill(text: "Approve", filled: true, expand: true) {
                                         confirmSpec = ConfirmSpec(
                                             title: "Approve this offer?",
@@ -418,20 +407,20 @@ struct ExclusiveOffersSection303: View {
                                         }
                                     }
                                 }
-                                .padding(.top, 4)
+                                .padding(.top, fit(4))
                             }
-                            .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+                            .padding(fit(10))
+                            .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
                         }
                     }
                 }
             }
 
             if loading && bundle == nil {
-                HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 16)
+                HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, fit(16))
             } else if filtered.isEmpty {
                 NtCard {
-                    VStack(spacing: 5) {
+                    VStack(spacing: fit(5)) {
                         Text("No offers in this category yet.")
                             .font(.nt(size: 14, weight: .semibold))
                             .foregroundColor(.headingInk)
@@ -445,7 +434,7 @@ struct ExclusiveOffersSection303: View {
             } else {
                 PagedList(filtered, resetKey: selectedCat) { offer in
                     NtCard {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: fit(6)) {
                             HStack {
                                 Text(offer.category)
                                     .font(.nt(size: 11, weight: .semibold))
@@ -457,8 +446,8 @@ struct ExclusiveOffersSection303: View {
                                         .foregroundColor(purpleDeep303)
                                         .lineLimit(1)
                                         .fixedSize(horizontal: true, vertical: false)
-                                        .padding(.horizontal, 9)
-                                        .padding(.vertical, 3)
+                                        .padding(.horizontal, fit(9))
+                                        .padding(.vertical, fit(3))
                                         .background(Capsule().fill(purpleGloss303.opacity(0.12)))
                                 }
                             }
@@ -474,7 +463,7 @@ struct ExclusiveOffersSection303: View {
                             if !meta.isBlank {
                                 Text(meta).font(.nt(size: 11.5)).foregroundColor(.muted)
                             }
-                            HStack(spacing: 8) {
+                            HStack(spacing: fit(8)) {
                                 Pill(text: "Directions", filled: true, expand: true) {
                                     openDirections303(offer)
                                 }
@@ -500,7 +489,7 @@ struct ExclusiveOffersSection303: View {
                                     }
                                 }
                             }
-                            .padding(.top, 4)
+                            .padding(.top, fit(4))
                         }
                     }
                 }
@@ -559,7 +548,7 @@ struct PostOfferSheet303: View {
                 }
                 Section("Category *") {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: fit(6)) {
                             ForEach(allCategories, id: \.self) { c in
                                 let active = selectedCategory.caseInsensitiveCompare(c) == .orderedSame
                                 Button { selectedCategory = c } label: {
@@ -567,11 +556,11 @@ struct PostOfferSheet303: View {
                                         .font(.nt(size: 12, weight: active ? .semibold : .medium))
                                         .foregroundColor(active ? .white : .headingInk)
                                         .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                                        .padding(.horizontal, 11)
-                                        .padding(.vertical, 6)
+                                        .padding(.horizontal, fit(11))
+                                        .padding(.vertical, fit(6))
                                         .background(Capsule().fill(active ? purpleGloss303 : Color.soft))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressStyle320())
                             }
                         }
                     }
@@ -677,11 +666,11 @@ struct DailyQuizHomeCard303: View {
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.16)).frame(width: 36, height: 36)
-                    Image(systemName: "trophy.fill")
-                        .font(.system(size: 17))
+                    Circle().fill(Color.white.opacity(0.16)).frame(width: fit(36), height: fit(36))
+                    Image(systemName: "trophy")
+                        .font(.system(size: fit(17)))
                         .foregroundColor(goldAccent303)
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -702,19 +691,18 @@ struct DailyQuizHomeCard303: View {
                     .foregroundColor(purpleDeep303)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, fit(14))
+                    .padding(.vertical, fit(6))
                     .background(Capsule().fill(goldAccent303))
                     .layoutPriority(2)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, fit(12))
+            .padding(.vertical, fit(10))
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [purpleDeep303, purpleGloss303], startPoint: .leading, endPoint: .trailing))
+                BrandGloss(light: goldAccent303)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle320())
     }
 }
 
@@ -760,8 +748,8 @@ struct DailyQuizScreen303: View {
     }
 
     var body: some View {
-        Screen("Daily 60-Second Challenge", onBack: { nav.back() }) {
-            HStack(spacing: 6) {
+        Screen("60-Second Challenge", onBack: { nav.back() }) {
+            HStack(spacing: fit(6)) {
                 ForEach(Array(["Today's Quiz", "Top Members", "Tharavadu"].enumerated()), id: \.offset) { idx, label in
                     let active = tab == idx
                     Button { tab = idx } label: {
@@ -770,15 +758,15 @@ struct DailyQuizScreen303: View {
                             .foregroundColor(active ? .white : .headingInk)
                             .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, fit(8))
                             .background(Capsule().fill(active ? purpleGloss303 : Color.soft))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle320())
                 }
             }
 
             if loading && today == nil {
-                HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 40)
+                HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, fit(40))
             } else if tab == 0 {
                 if let t = today {
                     if submitRes != nil || t.myAttempt != nil {
@@ -786,9 +774,9 @@ struct DailyQuizScreen303: View {
                         let cor = submitRes?.correct ?? t.myAttempt?.correct ?? 0
                         let tot = submitRes?.total ?? t.myAttempt?.total ?? 5
                         let sec = Int((submitRes?.elapsedMs ?? t.myAttempt?.elapsedMs ?? 0) / 1000)
-                        VStack(spacing: 6) {
+                        VStack(spacing: fit(6)) {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 34))
+                                .font(.system(size: fit(34)))
                                 .foregroundColor(mintOnline303)
                             Text("Today's Challenge Complete!").font(.head(18)).foregroundColor(.white)
                             Text("\(sc) pts").font(.head(32)).foregroundColor(goldAccent303)
@@ -796,16 +784,15 @@ struct DailyQuizScreen303: View {
                             Text("Come back tomorrow for 5 new questions!").font(.nt(size: 12)).foregroundColor(.white.opacity(0.72))
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(18)
+                        .padding(fit(18))
                         .background(
-                            RoundedRectangle(cornerRadius: 18)
-                                .fill(LinearGradient(colors: [purpleDeep303, purpleGloss303], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            BrandGloss()
                         )
 
                         ForEach(Array(t.questions.enumerated()), id: \.element.id) { idx, q in
                             let cIdx = (submitRes?.correctAnswers.indices.contains(idx) == true ? submitRes?.correctAnswers[idx] : nil) ?? q.correctIndex
                             NtCard {
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: fit(4)) {
                                     Text("\(idx + 1). \(q.topic)").font(.nt(size: 11, weight: .semibold)).foregroundColor(purpleGloss303)
                                     Text(q.q).font(.nt(size: 14, weight: .semibold)).foregroundColor(.headingInk)
                                     if let cIdx, q.opts.indices.contains(cIdx) {
@@ -816,7 +803,7 @@ struct DailyQuizScreen303: View {
                         }
                     } else if !started {
                         NtCard {
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: fit(10)) {
                                 Text("5 Shared Daily Questions").font(.head(17)).foregroundColor(.headingInk)
                                 Text("• Kozhikode & Thekkepuram heritage, Islamic knowledge, UAE facts, and Sports.").font(.nt(size: 13)).foregroundColor(.muted)
                                 Text("• 60 seconds total — scored on accuracy and speed.").font(.nt(size: 13)).foregroundColor(.muted)
@@ -837,17 +824,17 @@ struct DailyQuizScreen303: View {
                                 .font(.nt(size: 13.5, weight: .bold))
                                 .foregroundColor(purpleGloss303)
                             Spacer()
-                            HStack(spacing: 4) {
-                                Image(systemName: "clock.fill").font(.system(size: 11))
+                            HStack(spacing: fit(4)) {
+                                Image(systemName: "clock").font(.system(size: fit(11)))
                                 Text("\(remainingSec)s").font(.nt(size: 12.5, weight: .bold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                             }
                             .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, fit(10))
+                            .padding(.vertical, fit(4))
                             .background(Capsule().fill(remainingSec <= 10 ? Color(argb: 0xFFC62828) : purpleDeep303))
                         }
                         NtCard {
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: fit(10)) {
                                 Text(q.topic).font(.nt(size: 11.5, weight: .semibold)).foregroundColor(purpleGloss303)
                                 Text(q.q).font(.head(16.5)).foregroundColor(.headingInk)
                                 ForEach(Array(q.opts.enumerated()), id: \.offset) { optIdx, optText in
@@ -864,11 +851,11 @@ struct DailyQuizScreen303: View {
                                             .font(.nt(size: 14.5, weight: .medium))
                                             .foregroundColor(.headingInk)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 13)
-                                            .background(RoundedRectangle(cornerRadius: 14).fill(Color.soft))
+                                            .padding(.horizontal, fit(14))
+                                            .padding(.vertical, fit(13))
+                                            .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.soft))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(PressStyle320())
                                 }
                             }
                         }
@@ -883,11 +870,11 @@ struct DailyQuizScreen303: View {
                 } else {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { idx, r in
                         NtCard {
-                            HStack(spacing: 10) {
+                            HStack(spacing: fit(10)) {
                                 Text("#\(idx + 1)")
                                     .font(.head(15))
                                     .foregroundColor(idx < 3 ? purpleGloss303 : .muted)
-                                    .frame(width: 32, alignment: .leading)
+                                    .frame(width: fit(32), alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(r.name).font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.headingInk)
                                     if !r.houseName.isBlank { Text(r.houseName).font(.nt(size: 12)).foregroundColor(.muted) }
@@ -908,11 +895,11 @@ struct DailyQuizScreen303: View {
                 } else {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { idx, r in
                         NtCard {
-                            HStack(spacing: 10) {
+                            HStack(spacing: fit(10)) {
                                 Text("#\(idx + 1)")
                                     .font(.head(15))
                                     .foregroundColor(idx < 3 ? purpleGloss303 : .muted)
-                                    .frame(width: 32, alignment: .leading)
+                                    .frame(width: fit(32), alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(r.houseName).font(.nt(size: 15, weight: .bold)).foregroundColor(.headingInk)
                                     Text("\(r.membersCount) member(s) · avg \(r.avgScore) pts").font(.nt(size: 12)).foregroundColor(.muted)

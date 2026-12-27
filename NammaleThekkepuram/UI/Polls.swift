@@ -110,7 +110,7 @@ struct PollFormFields: View {
             Field("Option \(i + 1)" + (i >= PollLogic.minOptions ? " (optional)" : ""),
                   Binding(get: { i < options.count ? options[i] : "" }, set: { v in if i < options.count { options[i] = String(v.prefix(PollLogic.optionMax)) } }))
         }
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             if options.count < PollLogic.maxOptions { Pill(text: "+ Option", filled: false, expand: true) { options.append("") } }
             if options.count > PollLogic.minOptions { Pill(text: "- Option", filled: false, expand: true) { options.removeLast() } }
         }
@@ -138,8 +138,8 @@ struct PollCard: View {
         let pct = PollLogic.percents(counts)
         let total = counts.reduce(0, +)
         NtCard {
-            HStack(spacing: 6) {
-                Image(systemName: "chart.bar.fill").font(.system(size: 14)).foregroundColor(.brandText).accessibilityLabel("Poll")
+            HStack(spacing: fit(6)) {
+                Image(systemName: "chart.bar").font(.system(size: fit(14))).foregroundColor(.brandText).accessibilityLabel("Poll")
                 TagChip("Poll")
                 if pinned { TagChip("Pinned") }
                 Spacer()
@@ -161,8 +161,8 @@ struct PollCard: View {
                             }
                         } label: { Label("Deactivate poll", systemImage: "eye.slash") }
                     } label: {
-                        Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundColor(.muted)
-                            .frame(width: 30, height: 24).contentShape(Rectangle())
+                        Image(systemName: "ellipsis").font(.system(size: fit(15), weight: .bold)).foregroundColor(.muted)
+                            .frame(width: fit(30), height: fit(24)).contentShape(Rectangle())
                     }
                     .confirm($spec)
                 }
@@ -170,7 +170,7 @@ struct PollCard: View {
             Text(p.question).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
             if compact && !showResults {
                 let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: min(max(p.options.count, 1), 2))
-                LazyVGrid(columns: cols, spacing: 6) {
+                LazyVGrid(columns: cols, spacing: fit(6)) {
                     ForEach(Array(p.options.enumerated()), id: \.offset) { i, o in
                         Button {
                             guard sending == nil, Graph.uid != nil else { return }
@@ -184,8 +184,8 @@ struct PollCard: View {
                             Text(o).font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
                                 .lineLimit(1).minimumScaleFactor(0.85)
                                 .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.horizontal, 10).padding(.vertical, 7)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Color.lavenderChip))
+                                .padding(.horizontal, fit(10)).padding(.vertical, fit(7))
+                                .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.lavenderChip))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -204,7 +204,7 @@ struct PollCard: View {
                             } label: {
                                 Text(o).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .padding(.horizontal, fit(14)).padding(.vertical, fit(9))
                                     .background(Capsule().fill(Color.lavenderChip))
                             }.buttonStyle(.plain)
                         } else {

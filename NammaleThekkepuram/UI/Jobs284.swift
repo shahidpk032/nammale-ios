@@ -91,7 +91,7 @@ private struct SeekerCheckSheet: View {
     private func done() { JobsSeeker.shared.later.insert(p.id); dismiss() }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             switch step {
             case 1:
                 Heading("Are you still looking for work?")
@@ -128,13 +128,12 @@ private struct SeekerCheckSheet: View {
                             ForEach(list ?? []) { m in
                                 Button { chosen = m } label: {
                                     Text(m.name).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                                        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12).padding(.horizontal, 6)
-                                        .background(RoundedRectangle(cornerRadius: 12).fill(chosen == m ? Color.lavenderChip : Color.clear))
+                                        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, fit(12)).padding(.horizontal, fit(6))
+                                        .background(RoundedRectangle(cornerRadius: fit(12)).fill(chosen == m ? Color.lavenderChip : Color.clear))
                                 }.buttonStyle(.plain)
-                                Divider().background(Color.line)
                             }
                         }
-                    }.frame(maxHeight: 280)
+                    }.frame(maxHeight: fit(280))
                 }
                 PrimaryButton("Send thanks", enabled: chosen != nil) {
                     guard let m = chosen else { return }
@@ -149,7 +148,7 @@ private struct SeekerCheckSheet: View {
             }
             Spacer()
         }
-        .padding(20).background(Color.lavender.ignoresSafeArea())
+        .padding(fit(20)).background(Color.lavender.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .task(id: q) {
             let t = q.trimmed

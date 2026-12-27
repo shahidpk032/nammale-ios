@@ -65,10 +65,10 @@ struct AdminAppVersionsSection: View {
     @State private var rows: [AppVersionRow]? = nil
     @State private var loading = true
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             Heading("App versions")
             NtCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: fit(10)) {
                     if loading {
                         Text("Loading…").font(.nt(size: 13)).foregroundColor(.muted)
                     } else if let list = rows {
@@ -79,7 +79,7 @@ struct AdminAppVersionsSection: View {
                             Text("\(all) members").font(.nt(size: 12)).foregroundColor(.muted)
                             ForEach(list) { r in
                                 let pct = all > 0 ? Int((Double(r.total) * 100.0 / Double(all)).rounded()) : 0
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: fit(3)) {
                                     HStack {
                                         Text(r.version).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                                         Spacer()
@@ -102,7 +102,7 @@ struct AdminAppVersionsSection: View {
                         Text("Could not load right now. Please try again later.").font(.nt(size: 13)).foregroundColor(.muted)
                     }
                 }
-                .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, fit(12)).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .task { rows = await AppVersions.load(); loading = false }
@@ -123,14 +123,14 @@ private struct NudgeOlderVersions: View {
         }.reduce(0) { $0 + $1.total }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             Button {
                 confirm = true
             } label: {
                 Text(sending ? "Sending…" : "Nudge older versions")
                     .font(.nt(size: 15, weight: .semibold)).foregroundColor(.white)
-                    .frame(maxWidth: .infinity).padding(.vertical, 11)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(older > 0 && !sending ? Color.indigo : Color.muted))
+                    .frame(maxWidth: .infinity).padding(.vertical, fit(11))
+                    .background(RoundedRectangle(cornerRadius: fit(14)).fill(older > 0 && !sending ? Color.indigo : Color.muted))
             }
             .buttonStyle(.plain)
             .disabled(older == 0 || sending)

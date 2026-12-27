@@ -88,7 +88,7 @@ struct HistoryReader: View {
     @State private var year = ""
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: fit(12)) {
                 if editing {
                     Field("Title", $title)
                     Field("Year or decade (optional)", $year)
@@ -98,7 +98,7 @@ struct HistoryReader: View {
                     Text([m.year, m.name].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nt(size: 13)).foregroundColor(.accentText)
                     NtCard { Text(m.story).font(.nt(size: 16)).foregroundColor(.ink).lineSpacing(5) }
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     if editing {
                         Pill(text: "Save", filled: true, enabled: title.trimmed.count >= 3 && story.trimmed.count >= 10, expand: true) {
                             Task {
@@ -117,7 +117,7 @@ struct HistoryReader: View {
                         }
                     }
                 }
-            }.padding(20)
+            }.padding(fit(20))
         }.background(Color.lavender.ignoresSafeArea())
     }
 }
@@ -130,7 +130,7 @@ struct RulesFlaggedSection: View {
         items = (try? await Graph.db.collection("moderation").whereField("status", in: ["pending", "expired"]).limit(to: 50).getDocuments())?.documents ?? []
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             Heading("Flagged by community rules")
             if items.isEmpty { Note("Nothing flagged by the rules.") }
             ForEach(items, id: \.documentID) { d in
@@ -143,7 +143,7 @@ struct RulesFlaggedSection: View {
                     Text("Reason: " + (x["reason"] as? String ?? "")).font(.nt(size: 13)).foregroundColor(.ink)
                     Text(expired ? "Hidden automatically (not cleared within 2 hours)" : "Disappears 2 hours after flagging unless cleared")
                         .font(.nt(size: 12)).foregroundColor(expired ? .urgentRed : .accentText)
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         Pill(text: "Clear", filled: true, expand: true) {
                             Task {
                                 let b = Graph.db.batch()
@@ -213,9 +213,9 @@ struct SchoolSuggestions: View {
         let t = typed.trimmed.lowercased()
         let hits = Array((t.isEmpty ? all : all.filter { $0.lowercased().contains(t) && $0.lowercased() != t }).prefix(8))
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 ForEach(hits, id: \.self) { s in
-                    Text(s).font(.nt(size: 12)).foregroundColor(.brandText).padding(.horizontal, 12).padding(.vertical, 6)
+                    Text(s).font(.nt(size: 12)).foregroundColor(.brandText).padding(.horizontal, fit(12)).padding(.vertical, fit(6))
                         .background(Color.lavenderChip).clipShape(Capsule()).onTapGesture { onPick(s) }
                 }
             }
@@ -268,7 +268,7 @@ struct AttendanceToggles: View {
     let uid: String
     var body: some View {
         let a = store.map[uid] ?? (false, false)
-        HStack(spacing: 10) {
+        HStack(spacing: fit(10)) {
             Pill(text: a.0 ? "✓ Attended" : "Check in", filled: a.0, expand: true) { store.set(uid, attended: !a.0, paid: a.1) }
         }
     }
@@ -283,7 +283,7 @@ struct ChallengeGroupExtras: View {
     @State private var nudgeNote = ""
     var body: some View {
         let total = rows.reduce(0) { $0 + $1.2 }
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             if g.milestone > 0 {
                 Text("Group progress \(total) / \(g.milestone) steps").font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText)
                 ProgressView(value: min(1.0, Double(total) / Double(max(1, g.milestone)))).tint(.brandText)
@@ -411,7 +411,7 @@ struct WalkGroupCardV230: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             NtCard {
                 header
                 progress
@@ -423,7 +423,7 @@ struct WalkGroupCardV230: View {
     }
 
     @ViewBuilder private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: fit(6)) {
             Text(title).font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText).lineLimit(2)
             Spacer()
             if g.ladiesOnly { TagChip("Ladies only", bg: Color(argb: 0xFFF7C6DA).opacity(0.5)) }
@@ -447,7 +447,7 @@ struct WalkGroupCardV230: View {
                     Capsule().fill(LinearGradient(colors: [Color.indigo, Color.violet, walkGreen], startPoint: .leading, endPoint: .trailing))
                         .frame(width: geo.size.width * frac)
                 }
-            }.frame(height: 10)
+            }.frame(height: fit(10))
         }
         if g.daily > 0 { TagChip("Daily target: " + stepsFmt(g.daily) + " steps") }
         if !nudgeNote.isEmpty {
@@ -456,7 +456,7 @@ struct WalkGroupCardV230: View {
     }
 
     @ViewBuilder private var actions: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: fit(10)) {
             if joined {
                 Pill(text: nudged ? "Nudged today" : "Nudge group (1/day)", filled: true, enabled: !nudged, expand: true) { nudge() }
             } else {
@@ -465,7 +465,7 @@ struct WalkGroupCardV230: View {
             Pill(text: "+ Invite", filled: false, expand: true) { invite() }
         }
         if joined || canDelete {
-            HStack(spacing: 18) {
+            HStack(spacing: fit(18)) {
                 if joined {
                     Button(action: { joinGroup(false) }) { Text("Leave group").font(.nt(size: 13)).foregroundColor(.muted) }.buttonStyle(.plain)
                 }
@@ -555,11 +555,11 @@ private struct LeaderRowV230: View {
     private var medal: String { rank == 1 ? "🥇 " : rank == 2 ? "🥈 " : rank == 3 ? "🥉 " : "" }
     private var top: Bool { rank <= 3 }
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: fit(8)) {
             if rank > 1 { Rectangle().fill(Color.line).frame(height: 1) }
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 Text(String(rank)).font(.nt(size: 13, weight: .bold)).foregroundColor(top ? Color.white : .brandText)
-                    .frame(width: 30, height: 30)
+                    .frame(width: fit(30), height: fit(30))
                     .background(Circle().fill(top ? Color.indigo : Color.lavenderChip))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(medal + name).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink).lineLimit(1)
@@ -586,7 +586,7 @@ struct WalkGroupSheetV230: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: fit(12)) {
                 Text("Walking group").font(.nt(size: 22, weight: .bold)).foregroundColor(.brandText)
                 Text("Group effort · Walk anytime, anywhere\n(no fixed place needed)").font(.nt(size: 13)).foregroundColor(.muted)
                 Field("Group name", Binding(get: { gname }, set: { gname = String($0.prefix(60)) }), placeholder: "e.g. Thekkepuram 10K Club")
@@ -603,12 +603,12 @@ struct WalkGroupSheetV230: View {
                 Spacer(minLength: 24)
                 PrimaryButton("Create Group", enabled: !busy && gname.trimmed.count >= 2) { create() }
                 SecondaryButton("Cancel") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }.background(Color.lavender.ignoresSafeArea())
     }
 
     private var quickPick: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             Text("Quick pick").font(.nt(size: 12)).foregroundColor(.muted)
             ForEach(picks, id: \.self) { v in
                 Pill(text: stepsFmt(Int(v) ?? 0), filled: daily == v) { daily = v }
@@ -619,7 +619,7 @@ struct WalkGroupSheetV230: View {
     private var notice: some View {
         (Text("Notifies only ") + Text("Interested").bold() + Text(" Walkers members on create"))
             .font(.nt(size: 12)).foregroundColor(.brandText)
-            .padding(.horizontal, 12).padding(.vertical, 6)
+            .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
             .background(Capsule().fill(Color.cardBg)).overlay(Capsule().stroke(Color.line, lineWidth: 1))
             .overlay(Capsule().stroke(Color.line, lineWidth: 1))
     }

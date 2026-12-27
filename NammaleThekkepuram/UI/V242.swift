@@ -13,9 +13,9 @@ struct CompactHomeCard: View {
     }
     private var card: some View {
         NtCard(onClick: onOpen) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
+            HStack(spacing: fit(12)) {
+                VStack(alignment: .leading, spacing: fit(6)) {
+                    HStack(spacing: fit(6)) {
                         TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
                         if p.isUrgent { UrgentBadge(p: p) }
                         Spacer()
@@ -24,8 +24,8 @@ struct CompactHomeCard: View {
                     Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
                 }
                 if let t = thumb {
-                    Image(uiImage: t).resizable().scaledToFill().frame(width: 56, height: 56)
-                        .clipShape(RoundedRectangle(cornerRadius: 12)).background(RoundedRectangle(cornerRadius: 12).fill(Color.lavenderChip))
+                    Image(uiImage: t).resizable().scaledToFill().frame(width: fit(56), height: fit(56))
+                        .clipShape(RoundedRectangle(cornerRadius: fit(12))).background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.lavenderChip))
                 }
             }
         }

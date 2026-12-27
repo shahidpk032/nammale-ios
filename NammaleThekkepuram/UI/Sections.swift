@@ -8,7 +8,7 @@ struct PillTabs: View {
     let index: Int
     let onPick: (Int) -> Void
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             ForEach(labels.indices, id: \.self) { i in Pill(text: labels[i], filled: i == index, expand: true) { onPick(i) } }
         }
     }
@@ -60,7 +60,7 @@ struct RateDetailScreen: View {
                 let pts = r?.history ?? []
                 Heading("History (last \(pts.count) updates)")
                 if pts.count >= 2 {
-                    RateChart(points: pts).frame(height: 120)
+                    RateChart(points: pts).frame(height: fit(120))
                     ForEach(Array(pts.suffix(5).reversed().enumerated()), id: \.offset) { _, p in KeyValue(fmtDateTime(p.t), fmt2(p.v)) }
                 } else { Note("The chart appears after two or more updates.") }
             }
@@ -79,7 +79,6 @@ struct RateDetailScreen: View {
                         Button("Delete") { launch { try? await Graph.rates.deleteAlert(a.id) } }.foregroundColor(.urgentRed)
                     }
                 }
-                Divider().background(Color.line)
                 Text("New alert").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                 ChipRow(options: ["below", "above"], selected: condition) { condition = $0 }
                 Field("Target value (\(rateUnit(type)))", Binding(get: { target }, set: { v in
@@ -110,7 +109,7 @@ private struct RateChart: View {
                 Path { p in for i in points.indices { i == 0 ? p.move(to: pos(i)) : p.addLine(to: pos(i)) } }
                     .stroke(Color.indigo, lineWidth: 2)
                 ForEach(points.indices, id: \.self) { i in
-                    Circle().fill(Color.violet).frame(width: 4, height: 4).position(pos(i))
+                    Circle().fill(Color.violet).frame(width: fit(4), height: fit(4)).position(pos(i))
                 }
             }
         }
@@ -143,7 +142,7 @@ struct SchoolScreen: View {
         Screen("School", onBack: { nav.back() }, subtitle: sectionSubtitle("school")) {
             PillTabs(labels: ["Books", "Uniforms", "Pick-up & drop"], index: tab) { tab = $0 }
             // 2.8.0: Home Tuition and Madrasa posts (same pill style)
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Pill(text: "Home Tuition", filled: tab == 3) { tab = 3 }
                 Pill(text: "Madrasa", filled: tab == 4) { tab = 4 }
                 Spacer(minLength: 0)
@@ -162,7 +161,7 @@ struct SchoolScreen: View {
             Field("Filter by school", $school)
             SchoolSuggestions(typed: school) { school = $0 }   // 2.3.0 #54
             if tab == 0 {
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: fit(8)) {
                     Field("Grade", $grade)
                     Dropdown(label: "Curriculum", value: curriculum, options: ["Any"] + CURRICULA) { curriculum = $0 }
                 }
@@ -179,7 +178,7 @@ struct SchoolScreen: View {
             }
             PagedList(shown, resetKey: "\(tab)|\(school)|\(grade)|\(curriculum)") { p in
                 NtCard(onClick: { nav.go(.post(p.id)) }) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         TagChip(p.xs("mode") == "giveaway" ? "Give away" : "Swap", bg: cat.tint.color.opacity(0.45))
                         Spacer()
                         Text(timeAgo(p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
@@ -187,9 +186,9 @@ struct SchoolScreen: View {
                     Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     Text(postFacts(p)).font(.nt(size: 13)).foregroundColor(.accentText)
                     if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
-                    HStack(spacing: 10) {
-                        Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(p.contactPhone) }
-                        Pill(text: "Request", icon: "paperplane.fill", filled: true, expand: true) { request(p, tab == 0 ? "book" : "uniform") }
+                    HStack(spacing: fit(10)) {
+                        Pill(text: "Call", icon: "phone", filled: false, expand: true) { Outbound.call(p.contactPhone) }
+                        Pill(text: "Request", icon: "paperplane", filled: true, expand: true) { request(p, tab == 0 ? "book" : "uniform") }
                     }
                 }
             }
@@ -205,7 +204,7 @@ struct SchoolScreen: View {
             Heading("Parent pick-up & drop")
             Note(S.rideSafetyNote)
             if verified || isAdmin {
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     Pill(text: "I need a ride", filled: true, expand: true) { nav.go(.create(cat: Cat.schoolRideRequest.rawValue, share: false, edit: nil)) }
                     Pill(text: "I can offer seats", filled: false, expand: true) { nav.go(.create(cat: Cat.schoolRideOffer.rawValue, share: false, edit: nil)) }
                 }
@@ -242,7 +241,7 @@ private struct RideCard: View {
     @EnvironmentObject var nav: Nav
     var body: some View {
         NtCard(onClick: { nav.go(.post(p.id)) }) {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(p.cat == .schoolRideOffer ? "Offer" : "Request", bg: p.cat.tint.color.opacity(0.45))
                 if let t = tag { TagChip(t) }
             }
@@ -275,7 +274,7 @@ struct LadiesScreen: View {
             if !allowed {
                 NtCard {
                     HStack(spacing: 0) {
-                        Image(systemName: "lock.fill").foregroundColor(.brandText)
+                        Image(systemName: "lock").foregroundColor(.brandText)
                         Text("  Women members only").font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText)
                     }
                     Text("This section is open only to women members of the community and FCB Dubai admins.").foregroundColor(.muted)
@@ -332,7 +331,7 @@ struct PrayerScreen: View {
             }
             Group {
                 if starrySky {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: fit(4)) {
                         HStack {
                             Text("Next prayer").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
                             Spacer()
@@ -342,9 +341,9 @@ struct PrayerScreen: View {
                         let h = hijriToday()
                         Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
                     }
-                    .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(fit(18)).frame(maxWidth: .infinity, alignment: .leading)
                     .background(LinearGradient(colors: [Color(argb: 0xFF09021F), Color(argb: 0xFF1F0C5A), Color(argb: 0xFF3B1B8C)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.card))
                 } else {
                     GradientCard {
                         Text("Next prayer").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
@@ -377,7 +376,7 @@ struct PrayerScreen: View {
                         Text(item.0).font(.nt(size: 16, weight: now ? .bold : .regular)).foregroundColor(now ? .brandText : .ink)
                         Spacer()
                         Text(Prayer.hm(item.1)).font(.nt(size: 16, weight: now ? .bold : .medium)).foregroundColor(now ? .brandText : .ink)
-                    }.padding(.vertical, 4)
+                    }.padding(.vertical, fit(4))
                 }
             }
             Note("Calculated for UAE (Fajr & Isha 18.2°, Asr Shafi'i). Follow your local masjid for exact times.")
@@ -430,29 +429,29 @@ struct EmergencyScreen: View {
 
     private func call300(_ icon: String, _ label: String, _ number: String, _ color: UInt32) -> some View {
         Button { Outbound.call(number) } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: fit(3)) {
                 NtIcon(icon, 40, white: true)
                 Text(number).font(.head(24)).foregroundColor(.brandText)
                 Text(label).font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).multilineTextAlignment(.center).lineLimit(2)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 14).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 138)
-            .background(RoundedRectangle(cornerRadius: 22).fill(Color(argb: color)))
+            .padding(.vertical, fit(14)).padding(.horizontal, fit(6)).frame(maxWidth: .infinity, minHeight: fit(138))
+            .background(RoundedRectangle(cornerRadius: Corner.card).fill(Color(argb: color)))
         }
         .buttonStyle(.plain).accessibilityLabel("Call " + label + ", " + number)
     }
 
     private func row(_ label: String, _ number: String, wa: String? = nil) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             Text(label).font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
             if let w = wa { Pill(text: "WhatsApp", filled: true) { Outbound.whatsApp(w, "Assalamu Alaikum") } }
-            Pill(text: number, icon: "phone.fill", filled: false) { Outbound.call(number) }
+            Pill(text: number, icon: "phone", filled: false) { Outbound.call(number) }
         }
     }
 
     var body: some View {
         Screen("Emergency", onBack: nil, subtitle: "Tap a number to call") {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: fit(10)) {
                 call300("police", "Police", "999", V3.sky)
                 call300("ambulance", "Ambulance", "998", V3.pink)
                 call300("fire", "Fire / Civil Defence", "997", V3.yellow)
@@ -478,7 +477,7 @@ struct EmergencyScreen: View {
                 ]
                 ForEach(steps.indices, id: \.self) { i in
                     HStack(alignment: .top, spacing: 0) {
-                        Text("\(i + 1)").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText).frame(width: 24, alignment: .leading)
+                        Text("\(i + 1)").font(.nt(size: 14, weight: .bold)).foregroundColor(.brandText).frame(width: fit(24), alignment: .leading)
                         Text(steps[i]).font(.nt(size: 14)).foregroundColor(.ink)
                     }
                 }
@@ -532,9 +531,9 @@ struct SupportScreen: View {
             Heading("GTC, Calicut")
             NtCard {
                 Text("Sabah Masjid Compound, South Beach Road, Calicut 673001").font(.nt(size: 14)).foregroundColor(.ink)
-                HStack(spacing: 10) {
-                    Pill(text: "Office", icon: "phone.fill", filled: false, expand: true) { Outbound.call("+914953131610") }
-                    Pill(text: "Mobile", icon: "phone.fill", filled: false, expand: true) { Outbound.call("+918921264942") }
+                HStack(spacing: fit(10)) {
+                    Pill(text: "Office", icon: "phone", filled: false, expand: true) { Outbound.call("+914953131610") }
+                    Pill(text: "Mobile", icon: "phone", filled: false, expand: true) { Outbound.call("+918921264942") }
                 }
             }
             PagedList(vm.posts ?? []) { p in

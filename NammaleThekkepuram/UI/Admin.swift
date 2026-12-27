@@ -116,10 +116,10 @@ private struct ProfileBlock: View {
         if !u.maritalStatus.isBlank { KeyValue("Marital status", u.maritalStatus) }
         if !u.emergencyContactName.isBlank || !u.emergencyContactPhone.isBlank {
             let ecText = [[u.emergencyContactName, u.emergencyContactRelation.isBlank ? "" : "(\(u.emergencyContactRelation))"].filter { !$0.isBlank }.joined(separator: " "), u.emergencyContactPhone].filter { !$0.isBlank }.joined(separator: " · ")
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: fit(8)) {
                 KeyValue("Emergency contact", ecText)
                 if !u.emergencyContactPhone.isBlank {
-                    Pill(text: "Call", icon: "phone.fill", filled: true) { Outbound.call(u.emergencyContactPhone) }
+                    Pill(text: "Call", icon: "phone", filled: true) { Outbound.call(u.emergencyContactPhone) }
                 }
             }
         }
@@ -135,14 +135,14 @@ struct AdminApprovalsScreen: View {
     @State private var rejecting: UserProfile? = nil   // 2.8.5 Reject request (3 chances, optional reason)
     var body: some View {
         AdminScreen(title: "Join approvals", secure: true) {
-            if !users.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            if !users.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
             else if users.items.isEmpty { Empty("No one is waiting for approval.") }
             else {
             PagedList(users.items) { u in
                 NtCard {
                     Text(u.fullName).font(.nt(size: 17, weight: .bold)).foregroundColor(.ink)
                     ProfileBlock(u: u)
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         Pill(text: "Reject", filled: false, expand: true) { rejecting = u }   // 2.8.5: confirm + reason + chances
                         Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "approved") } }
                     }
@@ -160,7 +160,7 @@ private struct AdminPostCard<Actions: View>: View {
     @EnvironmentObject var nav: Nav
     var body: some View {
         NtCard(onClick: { nav.go(.post(p.id)) }) {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
                 if p.isUrgent { UrgentBadge(p: p) }
                 if p.aiFlagged { TagChip("AI flag", bg: Color(argb: 0xFFFDD95E)) }
@@ -173,7 +173,7 @@ private struct AdminPostCard<Actions: View>: View {
             Text("By \(p.posterName) · \(fmtDateTime(p.createdAt))").font(.nt(size: 12)).foregroundColor(.muted)
             if !p.aiDuplicateOf.isBlank { Note("AI: looks like a duplicate of an earlier post by the same member.") }
             if p.aiSpamScore >= 0.6 { Note("AI: spam score \(fmt2(p.aiSpamScore)) (1 = spam).") }
-            HStack(spacing: 8) { actions() }
+            HStack(spacing: fit(8)) { actions() }
         }
     }
 }
@@ -184,7 +184,7 @@ struct AdminPostsScreen: View {
     @StateObject private var posts = LiveList<Post>(Graph.admin.postsByStatus("pending")) { $0.posts() }
     var body: some View {
         AdminScreen(title: "Post approvals") {
-            if !posts.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            if !posts.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
             else if posts.items.isEmpty { Empty("No posts are waiting for approval.") }
             else {
             PagedList(posts.items) { p in
@@ -232,7 +232,7 @@ struct AdminReportsScreen: View {
                     Text(r.postTitle.ifBlank("Post")).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     Text(r.reason.ifBlank("No reason given")).font(.nt(size: 14)).foregroundColor(.ink)
                     Text(fmtDateTime(r.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         Pill(text: "Keep", filled: false, expand: true) { launch { try? await Graph.admin.resolveReport(r, remove: false) } }
                         Pill(text: "Remove", filled: true, expand: true) { launch { try? await Graph.admin.resolveReport(r, remove: true) } }
                     }
@@ -306,7 +306,7 @@ struct AdminBulkScreen: View {
                             Outbound.whatsApp(next.str("phone"), q.text); mark(q, next.str("uid"))
                         }
                         SecondaryButton("Skip this member") { mark(q, next.str("uid")) }
-                        Button("Stop and start a new message") { queue = nil }.font(.nt(size: 13)).foregroundColor(.muted).padding(6)
+                        Button("Stop and start a new message") { queue = nil }.font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                     } else {
                         Text("All done.").font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
                         SecondaryButton("New message") { queue = nil }
@@ -354,7 +354,7 @@ struct AdminFeedbackScreen: View {
     @StateObject private var items = LiveList<Feedback>(Graph.admin.feedbackQuery, map: AdminRepo.mapFeedback)
     var body: some View {
         AdminScreen(title: "Feedback inbox") {
-            if !items.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            if !items.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
             else if items.items.isEmpty { Empty("No feedback yet.") }
             else {
             PagedList(items.items) { f in
@@ -396,7 +396,7 @@ struct AdminRatesScreen: View {
             NtCard {
                 Heading("Gold (AED per gram)")
                 if let g = byType["gold"] { Note("Current: 22K \(fmt2(g.values["k22"] ?? g.value)) · 24K \(fmt2(g.values["k24"] ?? 0)) · \(fmtDateTime(g.updatedAt))") }
-                HStack(alignment: .top, spacing: 8) { clean($k22, "22K"); clean($k24, "24K") }
+                HStack(alignment: .top, spacing: fit(8)) { clean($k22, "22K"); clean($k24, "24K") }
                 PrimaryButton("Save gold", enabled: num(k22) != nil && num(k24) != nil) {
                     save("gold", num(k22)!, ["k22": num(k22)!, "k24": num(k24)!])
                 }
@@ -406,7 +406,7 @@ struct AdminRatesScreen: View {
                 if let p = byType["petrol"] {
                     Note("Current: Super 98 \(fmt2(p.values["super98"] ?? 0)) · Special 95 \(fmt2(p.values["special95"] ?? p.value)) · E-Plus \(fmt2(p.values["eplus91"] ?? 0))")
                 }
-                HStack(alignment: .top, spacing: 8) { clean($s98, "Super 98"); clean($s95, "Special 95"); clean($e91, "E-Plus") }
+                HStack(alignment: .top, spacing: fit(8)) { clean($s98, "Super 98"); clean($s95, "Special 95"); clean($e91, "E-Plus") }
                 PrimaryButton("Save petrol", enabled: num(s98) != nil && num(s95) != nil && num(e91) != nil) {
                     save("petrol", num(s95)!, ["super98": num(s98)!, "special95": num(s95)!, "eplus91": num(e91)!])
                 }
@@ -434,7 +434,7 @@ struct AdminInvitesScreen: View {
     @StateObject private var items = LiveList<Invite>(Graph.admin.inviteLogQuery) { $0.invites() }
     var body: some View {
         AdminScreen(title: "Invite log", secure: true) {
-            if !items.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            if !items.loaded { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
             else if items.items.isEmpty { Empty("No invites yet.") }
             else {
             PagedList(items.items) { i in
@@ -477,7 +477,7 @@ struct AdminMembersScreen: View {
                         .contains { $0.localizedCaseInsensitiveContains(query.trimmed) })
                 }
                 Field("Search name, house, email, phone", $query)
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: fit(8)) {
                     Dropdown(label: "Status", value: status, options: ["All", "Approved", "Pending", "Rejected", "Blocked"]) { status = $0 }
                     Dropdown(label: "Emirate", value: emirate, options: ["All emirates"] + EMIRATES.map { $0.name }) { emirate = $0 }
                 }
@@ -486,7 +486,7 @@ struct AdminMembersScreen: View {
                 Note("This list cannot be printed, exported or saved. It is hidden while the screen is being recorded.")
                 PagedList(shown, pageSize: 20, spacing: 10, resetKey: "\(query)|\(status)|\(emirate)|\(type)") { u in
                         NtCard(onClick: { openUid = openUid == u.uid ? nil : u.uid }) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: fit(6)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(u.fullName.ifBlank(u.email)).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                                     Text([u.houseName, emirateName(u.emirate)].filter { !$0.isBlank }.joined(separator: " · "))
@@ -508,7 +508,7 @@ struct AdminMembersScreen: View {
                                           sub: "Set automatically after 2 removed or hidden posts in 30 days") { v in
                                     launch { try? await Graph.admin.setNeedsApproval(u.uid, v); await reload() }
                                 }
-                                HStack(spacing: 10) {
+                                HStack(spacing: fit(10)) {
                                     if u.status != "approved" {
                                         Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.setUserStatus(u, "approved"); await reload() } }
                                     }
@@ -524,7 +524,7 @@ struct AdminMembersScreen: View {
                         }
                     }
             } else {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             }
         }
         .refreshable { await reload(force: true) }
@@ -574,7 +574,7 @@ struct AdminProfileChangesScreen302: View {
                         if !req.reason.isBlank {
                             Text("Reason: \(req.reason)").font(.nt(size: 13.5)).foregroundColor(.ink)
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Pill(text: "Approve", filled: true, expand: true) {
                                 launch {
                                     try? await ProfileChangeRepo302.approve(req)

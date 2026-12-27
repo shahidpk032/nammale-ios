@@ -51,7 +51,7 @@ struct TopMemberCard: View {
     @StateObject private var doc = LiveDoc<TopPick>(Graph.db.document("weeklyTop/live")) { TopPick.from($0.data()) }
     var body: some View {
         if let t = doc.value, t.status == "live", Date().timeIntervalSince(t.publishedAt ?? Date()) < 2 * 86400 {
-            TopMemberCardBody(t: t).padding(.horizontal, 16)
+            TopMemberCardBody(t: t).padding(.horizontal, fit(16))
         }
     }
 }
@@ -60,7 +60,7 @@ struct TopMemberCardBody: View {
     let t: TopPick
     var body: some View {
         NtCard {
-            HStack(spacing: 12) {
+            HStack(spacing: fit(12)) {
                 IconBox(id: "top")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Top member this week").font(.nt(size: 12)).foregroundColor(.muted)

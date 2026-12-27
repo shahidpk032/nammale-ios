@@ -8,8 +8,8 @@ import SwiftUI
 // =====================================================================================
 
 enum NavConst310 {
-    static let navClear: CGFloat = 88
-    static let drawerWidth: CGFloat = 296
+    static var navClear: CGFloat { fit(88) }
+    static var drawerWidth: CGFloat { fit(296) }
     static let tabs: [Route] = [.home, .categories, .prayer, .emergency]
 }
 
@@ -106,7 +106,7 @@ struct FloatingNav310: View {
                             .renderingMode(.template)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 24, height: 24)
+                            .frame(width: fit(24), height: fit(24))
                             .foregroundColor(tint)
                             .scaleEffect(on ? 1.12 : 1.0)
                             
@@ -123,7 +123,7 @@ struct FloatingNav310: View {
                         if on {
                             Capsule()
                                 .fill(Color.lavenderChip)
-                                .padding(6)
+                                .padding(fit(6))
                                 .matchedGeometryEffect(id: "navMarker", in: markerNs)
                         }
                     }
@@ -145,9 +145,9 @@ struct FloatingNav310: View {
             if compact {
                 Button(action: onSearch) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: fit(20), weight: .semibold))
                         .foregroundColor(.brandText)
-                        .frame(width: 56, height: 56)
+                        .frame(width: fit(56), height: fit(56))
                         .glassCircle(level: .float)
                 }
                 .buttonStyle(.plain)
@@ -155,8 +155,8 @@ struct FloatingNav310: View {
                 
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, fit(16))
+        .padding(.bottom, fit(8))
         
     }
 }
@@ -174,7 +174,7 @@ struct ShortcutCard310: View {
                     onClose()
                     onPick(s.route)
                 } label: {
-                    HStack(spacing: 16) {
+                    HStack(spacing: fit(16)) {
                         NtIcon(s.icon, 24)
                         Text(s.label)
                             .font(.nt(size: Ts.card, weight: .semibold))
@@ -182,15 +182,15 @@ struct ShortcutCard310: View {
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 48)
+                    .padding(.horizontal, fit(16))
+                    .frame(minHeight: fit(48))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 8)
-        .frame(width: 232)
+        .padding(.vertical, fit(8))
+        .frame(width: fit(232))
         .glass(cornerRadius: Corner.card, level: .float)
     }
 }
@@ -206,26 +206,26 @@ struct PostButton310: View {
         Group {
             if !open {
                 Button(action: onOpen) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: fit(16), weight: .semibold))
                         Text(label)
                             .font(.nt(size: Ts.body, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 16)
-                    .frame(height: 48)
+                    .padding(.horizontal, fit(16))
+                    .frame(height: fit(48))
                 }
                 .buttonStyle(.plain)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(NavMenus310.postMenu) { s in
                         Button { onPick(s.route) } label: {
-                            HStack(spacing: 16) {
+                            HStack(spacing: fit(16)) {
                                 ZStack {
-                                    Circle().fill(Color.white).frame(width: 32, height: 32)
+                                    Circle().fill(Color.white).frame(width: fit(32), height: fit(32))
                                     NtIcon(s.icon, 16, white: true)
                                 }
                                 Text(s.label)
@@ -234,15 +234,15 @@ struct PostButton310: View {
                                     .lineLimit(1)
                                 Spacer(minLength: 0)
                             }
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 48)
+                            .padding(.horizontal, fit(16))
+                            .frame(minHeight: fit(48))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.vertical, 8)
-                .frame(width: 232)
+                .padding(.vertical, fit(8))
+                .frame(width: fit(232))
             }
         }
         .background(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Color.primaryFill))
@@ -267,12 +267,12 @@ struct NavDrawer310: View {
                 Image("LogoWhite")
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 32)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
+                    .frame(height: fit(32))
+                    .padding(.horizontal, fit(16))
+                    .padding(.top, fit(16))
 
                 Button { onPick("profile") } label: {
-                    HStack(spacing: 16) {
+                    HStack(spacing: fit(16)) {
                         ProfileRing(pct: user?.profilePercent ?? 0) { onPick("profile") }
                         VStack(alignment: .leading, spacing: 2) {
                             Text((user?.fullName ?? "").ifBlank("Your profile"))
@@ -286,13 +286,13 @@ struct NavDrawer310: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(16)
+                    .padding(fit(16))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 SlimAchievementsCard()
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, fit(16))
 
                 drawerGroup("My account", [
                     NavShortcut310(icon: "card", label: "Member Card", route: "card"),
@@ -311,7 +311,6 @@ struct NavDrawer310: View {
                 if isAdmin {
                     drawerGroup("Admin", [
                         NavShortcut310(icon: "committee", label: "Committee", route: "committee"),
-                        NavShortcut310(icon: "blocked", label: "Blocked members", route: "blocked"),
                         NavShortcut310(icon: "members", label: "Members", route: "admin/members"),
                         NavShortcut310(icon: "admin", label: "Admin panel", route: "admin"),
                     ])
@@ -319,15 +318,16 @@ struct NavDrawer310: View {
 
                 drawerGroup("App", [
                     NavShortcut310(icon: "bell", label: "Notifications", route: "notifications"),
+                    NavShortcut310(icon: "blocked", label: "Blocked members", route: "blocked"),   // 3.2.0: every member can undo a block
                     NavShortcut310(icon: "settings", label: "Settings", route: "settings"),
                 ])
 
                 Text("An initiative by FCB Dubai · v" + version)
                     .font(.nt(size: Ts.caption))
                     .foregroundColor(.onDark)
-                    .padding(16)
+                    .padding(fit(16))
             }
-            .padding(.bottom, 32)
+            .padding(.bottom, fit(32))
         }
         .frame(width: NavConst310.drawerWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -338,15 +338,15 @@ struct NavDrawer310: View {
         Text(title)
             .font(.nt(size: Ts.body, weight: .semibold))
             .foregroundColor(.onDark)
-            .padding(.leading, 16)
-            .padding(.top, 24)
-            .padding(.bottom, 4)
+            .padding(.leading, fit(16))
+            .padding(.top, fit(24))
+            .padding(.bottom, fit(4))
             .accessibilityAddTraits(.isHeader)
         ForEach(items) { s in
             Button { onPick(s.route) } label: {
-                HStack(spacing: 16) {
+                HStack(spacing: fit(16)) {
                     ZStack {
-                        Circle().fill(Color.white).frame(width: 32, height: 32)
+                        Circle().fill(Color.white).frame(width: fit(32), height: fit(32))
                         NtIcon(s.icon, 16, white: true)
                     }
                     Text(s.label)
@@ -355,8 +355,8 @@ struct NavDrawer310: View {
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 48)
+                .padding(.horizontal, fit(16))
+                .frame(minHeight: fit(48))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

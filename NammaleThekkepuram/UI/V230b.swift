@@ -231,7 +231,7 @@ struct VisitorChip: View {
 struct SlimAchievementsCard: View {
     @ObservedObject var v = Visits.shared
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             HStack(spacing: 0) {
                 Text("Achievements").font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
                 Text(" · \(v.days) active \(v.days == 1 ? "day" : "days")").font(.nt(size: 12)).foregroundColor(.muted)
@@ -245,8 +245,8 @@ struct SlimAchievementsCard: View {
                 Text("Gold Frequent Visitor").font(.nt(size: 12)).foregroundColor(.muted)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+        .padding(.horizontal, fit(16)).padding(.vertical, fit(12)).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Corner.card).fill(Color.cardBg)).overlay(RoundedRectangle(cornerRadius: Corner.card).stroke(Color.line, lineWidth: 1))
         .background(MedalCelebrations(visitDays: v.days))   // medal animation once per newly earned achievement
     }
 }
@@ -264,7 +264,7 @@ struct FrequentVisitorCard: View {
             Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             Text("\(v.days) active \(v.days == 1 ? "day" : "days") in the app").font(.nt(size: 13)).foregroundColor(.accentText)
             progress
-            HStack(spacing: 8) { ForEach(VISIT_TIERS, id: \.name) { t in tierChip(t) } }
+            HStack(spacing: fit(8)) { ForEach(VISIT_TIERS, id: \.name) { t in tierChip(t) } }
         }
         .background(MedalCelebrations(visitDays: v.days))   // 2.8.3: medal animation once per newly earned achievement (no layout change)
     }
@@ -302,7 +302,7 @@ struct CollapsibleCard<Content: View>: View {
                 HStack {
                     Heading(title)
                     Spacer()
-                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundColor(.accentText)
+                    Image(systemName: "chevron.down").font(.system(size: fit(14), weight: .semibold)).foregroundColor(.accentText)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -322,7 +322,7 @@ struct CollapsibleItem: View {
                 HStack(alignment: .top) {
                     Text(title).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                     Spacer()
-                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 12)).foregroundColor(.muted)
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: fit(12))).foregroundColor(.muted)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             if open { Text(detail).font(.nt(size: 13)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true) }
@@ -342,14 +342,14 @@ struct CountStepper: View {
             Text(label).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             Spacer()
             stepButton("minus", enabled: value > range.lowerBound) { value -= 1 }
-            Text("\(value)").font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText).frame(minWidth: 34)
+            Text("\(value)").font(.nt(size: 17, weight: .bold)).foregroundColor(.brandText).frame(minWidth: fit(34))
             stepButton("plus", enabled: value < range.upperBound) { value += 1 }
         }
     }
     private func stepButton(_ icon: String, enabled: Bool, _ f: @escaping () -> Void) -> some View {
         Button(action: f) {
-            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundColor(enabled ? .brandText : .muted)
-                .frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
+            Image(systemName: icon).font(.system(size: fit(14), weight: .bold)).foregroundColor(enabled ? .brandText : .muted)
+                .frame(width: fit(36), height: fit(36)).background(Circle().fill(Color.lavenderChip))
         }.buttonStyle(.plain).disabled(!enabled)
     }
 }
@@ -401,7 +401,7 @@ struct FamilyCountsEditor: View {
     @Binding var kids: Int?
     private var baseAdults: Int { 1 + (fam.hasSpouse ? 1 : 0) + fam.adultKids }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             Text("Number of people coming").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
             CountStepper(label: "Adults", value: Binding(get: { adults ?? baseAdults }, set: { adults = $0; if kids == nil { kids = fam.childKids } }), range: 1...30)
             CountStepper(label: "Kids", value: Binding(get: { kids ?? fam.childKids }, set: { kids = $0; if adults == nil { adults = baseAdults } }), range: 0...30)

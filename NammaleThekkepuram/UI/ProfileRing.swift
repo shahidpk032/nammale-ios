@@ -14,10 +14,10 @@ struct ProfileRing: View {
         let done = pct >= 100
         Button(action: onTap) {
             ZStack {
-                Circle().fill(Color.white).frame(width: 42, height: 42)
-                Circle().stroke(Color.lavenderChip, lineWidth: 3.5).frame(width: 33, height: 33)
+                Circle().fill(Color.white).frame(width: fit(42), height: fit(42))
+                Circle().stroke(Color.lavenderChip, lineWidth: 3.5).frame(width: fit(33), height: fit(33))
                 Circle().trim(from: 0, to: shown).stroke(Color.onlineGreen, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90)).frame(width: 33, height: 33)
+                    .rotationEffect(.degrees(-90)).frame(width: fit(33), height: fit(33))
                 if done { Text("✓").font(.nt(size: 15, weight: .bold)).foregroundColor(.onlineGreen) }
                 else { Text("\(pct)%").font(.nt(size: 10, weight: .bold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.7) }
             }
@@ -48,7 +48,7 @@ struct ProfileCompletionCard: View {
                 Spacer()
                 if done {
                     Text("✓").font(.nt(size: 14, weight: .bold)).foregroundColor(.white)
-                        .frame(width: 26, height: 26).background(Circle().fill(Color.onlineGreen)).scaleEffect(pulse)
+                        .frame(width: fit(26), height: fit(26)).background(Circle().fill(Color.onlineGreen)).scaleEffect(pulse)
                 } else {
                     Text("\(pct)%").font(.nt(size: 14, weight: .bold)).foregroundColor(.onlineGreen)
                 }
@@ -59,7 +59,7 @@ struct ProfileCompletionCard: View {
                     Capsule().fill(Color.onlineGreen).frame(width: g.size.width * CGFloat(min(max(pct, 0), 100)) / 100)
                 }
             }
-            .frame(height: 8)
+            .frame(height: fit(8))
             .animation(.easeOut(duration: 0.7), value: pct)
             if !done { Note("Optional details such as family and spouse link count too.") }
         }
@@ -133,14 +133,14 @@ struct ProfileNudges: ViewModifier {
                 if celebrate {
                     ZStack {
                         Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { celebrate = false }
-                        VStack(spacing: 14) {
+                        VStack(spacing: fit(14)) {
                             Text("✓").font(.nt(size: 32, weight: .bold)).foregroundColor(.white)
-                                .frame(width: 64, height: 64).background(Circle().fill(Color.onlineGreen)).scaleEffect(scale)
+                                .frame(width: fit(64), height: fit(64)).background(Circle().fill(Color.onlineGreen)).scaleEffect(scale)
                             Text(PROFILE_FINISHED).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
                             Button("OK") { celebrate = false }.font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                         }
-                        .padding(24).frame(maxWidth: 300)
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg))
+                        .padding(fit(24)).frame(maxWidth: fit(300))
+                        .background(RoundedRectangle(cornerRadius: Corner.card).fill(Color.cardBg))
                         .onAppear { scale = 0.4; withAnimation(.spring(response: 0.5, dampingFraction: 0.45)) { scale = 1 } }
                     }
                 }

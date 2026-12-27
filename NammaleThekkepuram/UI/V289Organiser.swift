@@ -84,8 +84,8 @@ struct SoftDangerPill: View {
             Text(text)
                 .font(.nt(size: 13, weight: .semibold))
                 .foregroundColor(.urgentRed)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, fit(12))
+                .padding(.vertical, fit(8))
                 .background(Color(argb: 0xFFFDECEC))
                 .clipShape(Capsule())
         }
@@ -103,7 +103,7 @@ struct JoinedMemberRow: View {
     var onRemove: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             Text(member.name.ifBlank("Member"))
                 .font(.nt(size: 14, weight: .semibold))
                 .foregroundColor(.ink)
@@ -114,12 +114,12 @@ struct JoinedMemberRow: View {
             if !parts.isEmpty {
                 Text(parts.joined(separator: " · ")).font(.nt(size: 12)).foregroundColor(.muted)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 if showCall && !member.phone.isBlank {
-                    Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(member.phone) }
+                    Pill(text: "Call", icon: "phone", filled: false, expand: true) { Outbound.call(member.phone) }
                 }
                 if !member.phone.isBlank {
-                    Pill(text: "WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
+                    Pill(text: "WhatsApp", icon: "paperplane", filled: true, expand: true) {
                         Outbound.whatsApp(member.phone, OrganiserLogic.whatsAppGreeting(kind: kind, memberName: member.name, title: title))
                     }
                 }
@@ -128,11 +128,11 @@ struct JoinedMemberRow: View {
                 }
             }
         }
-        .padding(10)
+        .padding(fit(10))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.cardBg)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: fit(14)))
     }
 }
 
@@ -152,7 +152,7 @@ struct OrganiserPushSheet: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: fit(12)) {
                 Heading("Notify joined members")
                 Text("Type a custom push notification for all \(target.count) joined member\(target.count == 1 ? "" : "s") of \"\(target.title)\".")
                     .font(.nt(size: 13)).foregroundColor(.muted)
@@ -162,22 +162,22 @@ struct OrganiserPushSheet: View {
                     Text("\(message.count) / \(OrganiserLogic.maxPushLen)").font(.nt(size: 11)).foregroundColor(.muted)
                 }
                 if !message.trimmed.isEmpty {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: fit(3)) {
                         Text("Preview · \(target.title)").font(.nt(size: 12, weight: .bold)).foregroundColor(.brandText)
                         Text(message.trimmed).font(.nt(size: 12)).foregroundColor(.ink)
                     }
-                    .padding(10)
+                    .padding(fit(10))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.lavender)
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: fit(12)).stroke(Color.line, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: fit(12)))
                 }
                 if let e = error {
                     Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed)
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     Pill(text: "Cancel", filled: false, enabled: !busy, expand: true) { dismiss() }
-                    Pill(text: busy ? "Sending..." : "Send push", icon: "bell.fill", filled: true, enabled: !busy && !message.trimmed.isEmpty, expand: true) {
+                    Pill(text: busy ? "Sending..." : "Send push", icon: "bell", filled: true, enabled: !busy && !message.trimmed.isEmpty, expand: true) {
                         guard let clean = OrganiserLogic.validatePushMessage(message) else {
                             error = "Please type a message."
                             return
@@ -198,7 +198,7 @@ struct OrganiserPushSheet: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(fit(20))
         }
         .background(Color.lavender.ignoresSafeArea())
     }
@@ -208,8 +208,8 @@ struct OrganiserSearchBar: View {
     @Binding var query: String
     let matchCount: Int
     var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
+            HStack(spacing: fit(8)) {
                 Image(systemName: "magnifyingglass").foregroundColor(.accentText)
                 TextField("Search name, phone or tharavad...", text: $query)
                     .font(.nt(size: 14))
@@ -222,11 +222,11 @@ struct OrganiserSearchBar: View {
                         .foregroundColor(.muted)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, fit(12))
+            .padding(.vertical, fit(10))
             .background(Color.cardBg)
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(query.isEmpty ? Color.line : Color.violet, lineWidth: 1.5))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(query.isEmpty ? Color.line : Color.violet, lineWidth: 1.5))
+            .clipShape(RoundedRectangle(cornerRadius: fit(14)))
             if !query.trimmed.isEmpty {
                 TagChip("\(matchCount) found")
             }

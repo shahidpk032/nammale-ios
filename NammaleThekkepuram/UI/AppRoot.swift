@@ -241,6 +241,7 @@ struct AppRoot: View {
                 } else { MainShell() }
             }
             ToastOverlay()
+            OpeningOverlay320(ready: session.state.gate != .loading)   // 3.2.0: logo, name, waves; once per start
         }
         .environmentObject(session)
         .environmentObject(auth)
@@ -252,10 +253,10 @@ struct AppRoot: View {
 struct Splash: View {
     var body: some View {
         VStack(spacing: 0) {
-            Image("LogoFull").resizable().scaledToFit().frame(width: 220).accessibilityLabel(S.appName)
-            Spacer().frame(height: 8)
+            Image("LogoFull").resizable().scaledToFit().frame(width: fit(220)).accessibilityLabel(S.appName)
+            Spacer().frame(height: fit(8))
             Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
-            Spacer().frame(height: 24)
+            Spacer().frame(height: fit(24))
             ProgressView().tint(.accentText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -324,12 +325,12 @@ struct MainShell: View {
                 }
 
                 // Bottom floating chrome: "+ Post" / Announce above the floating pill
-                VStack(spacing: 8) {
+                VStack(spacing: fit(8)) {
                     if let tab = shortcutTab {
                         ShortcutCard310(tab: tab, onClose: { shortcutTab = nil }, onPick: { nav.go($0) })
                     }
                     if let target = nav.fabs[nav.current] {
-                        HStack(alignment: .bottom, spacing: 8) {
+                        HStack(alignment: .bottom, spacing: fit(8)) {
                             Spacer(minLength: 0)
                             if nav.current == .home && !postMenuOpen { AdminAnnounceFab() }
                             PostButton310(
@@ -348,7 +349,7 @@ struct MainShell: View {
                                 }
                             )
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, fit(16))
                     }
                     FloatingNav310(
                         current: nav.current,
@@ -457,7 +458,7 @@ struct BottomBar: View {
                 item(.emergency, "emergency", lit, "Emergency", "siren", red: true)
                 item(.more, "more", lit, "More", "more")
             }
-            .padding(.top, 7).padding(.bottom, 4)
+            .padding(.top, fit(7)).padding(.bottom, fit(4))
         }
         .background(Color.barBg.ignoresSafeArea(edges: .bottom))
     }
@@ -466,12 +467,12 @@ struct BottomBar: View {
         let on = lit == id
         let tint: Color = red ? .emergencyTint : on ? .brandText : .tabInactive
         return Button { if current != r { onTab(r) } } label: {
-            VStack(spacing: 3) {
-                Image((on ? "ntf_" : "ntu_") + icon).renderingMode(.template).resizable().scaledToFit().frame(width: 25, height: 25).foregroundColor(tint)
-                    .frame(width: 58, height: 32).background(Capsule().fill(on ? Color.lavenderChip : Color.clear))
+            VStack(spacing: fit(3)) {
+                Image((on ? "ntf_" : "ntu_") + icon).renderingMode(.template).resizable().scaledToFit().frame(width: fit(25), height: fit(25)).foregroundColor(tint)
+                    .frame(width: fit(58), height: fit(32)).background(Capsule().fill(on ? Color.lavenderChip : Color.clear))
                 Text(label).font(.nt(size: 11.5, weight: on ? .bold : .medium)).foregroundColor(tint).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: fit(50)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label).accessibilityAddTraits(on ? [.isSelected] : [])
@@ -499,7 +500,7 @@ struct RouteView: View {
     @ViewBuilder private var routeBackground: some View {
         if route == .home {
             VStack(spacing: 0) {
-                Color.heroTop.frame(height: 160)
+                Color.heroTop.frame(height: fit(160))
                 Color.pageBg
             }
         } else {
@@ -618,7 +619,7 @@ private struct DrawerCardClip310: ViewModifier {
     let open: Bool
     func body(content: Content) -> some View {
         if open {
-            content.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            content.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         } else {
             content
         }

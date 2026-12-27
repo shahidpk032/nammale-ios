@@ -22,6 +22,7 @@ final class NtAppCheckFactory: NSObject, AppCheckProviderFactory {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Fit320.start()   // 3.2.0: before the first page is drawn
         AppCheck.setAppCheckProviderFactory(NtAppCheckFactory())
         FirebaseApp.configure()
         let settings = FirestoreSettings()

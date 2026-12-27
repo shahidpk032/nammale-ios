@@ -33,7 +33,7 @@ struct WeatherScreen: View {
                             Text("Change").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
                         }.buttonStyle(.plain)
                     }
-                    HStack(spacing: 12) {
+                    HStack(spacing: fit(12)) {
                         Text(emoji).font(.nt(size: 40))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(Int(r.temp.rounded()))°C").font(.nt(size: 28, weight: .bold)).foregroundColor(.ink)
@@ -51,9 +51,9 @@ struct WeatherScreen: View {
                     NtCard {
                         Heading("Next 24 hours")
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) {
+                            HStack(spacing: fit(14)) {
                                 ForEach(r.hours, id: \.time) { h in
-                                    VStack(spacing: 4) {
+                                    VStack(spacing: fit(4)) {
                                         Text(Weather.hourOf(h.time)).font(.nt(size: 12)).foregroundColor(.muted)
                                         Text(Weather.describe(h.code).0).font(.nt(size: 20))
                                         Text("\(Int(h.temp.rounded()))°").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
@@ -68,7 +68,7 @@ struct WeatherScreen: View {
                     Heading("Next days")
                     ForEach(r.days, id: \.date) { d in
                         let (e, w) = Weather.describe(d.code)
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Text(dayName(d.date)).font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(e) \(w)").font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(Int(d.max.rounded()))° / \(Int(d.min.rounded()))°" + (d.rain >= 30 ? " · \(d.rain)%" : ""))
@@ -102,7 +102,7 @@ struct WeatherScreen: View {
                 Empty("Weather is not available right now. Check your internet connection and try again.")
                 Pill(text: "Try again", icon: "arrow.clockwise", filled: false, expand: true) { Task { await reload(force: true) } }
             } else {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             }
         }
         .placeChooser(isPresented: $choosePlace)
@@ -141,7 +141,7 @@ struct HomeWeatherPill: View {
                 Text(label).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)   // 2.2.2: full place name ("Dubai", "Abu Dhabi")
             }
-            .padding(.horizontal, 10).padding(.vertical, 8).background(Capsule().fill(Color.cardBg))
+            .padding(.horizontal, fit(10)).padding(.vertical, fit(8)).background(Capsule().fill(Color.cardBg))
         }
         .buttonStyle(.plain)
         .task(id: loc.place.code + String(loc.place.lat)) {

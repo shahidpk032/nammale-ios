@@ -357,10 +357,10 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         if cat == .demise && f("deceasedName").isBlank {
             return "Enter the name of the deceased"
         }
-        if cat == .events && parseDate(f("eventDate")) == nil { return "Enter the event date as YYYY-MM-DD" }
+        if cat == .events && parseDate(f("eventDate")) == nil { return "Choose the event date" }
         if cat == .events, let err = EventReminderLogic.validateRegistrationLastDate(f("registrationLastDate"), eventDate: f("eventDate")) { return err }
         if cat == .ladiesDiscount && (f("shop").isBlank || f("offer").isBlank) { return "Enter the shop and the offer" }
-        if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Enter the validity date as YYYY-MM-DD" }
+        if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Choose the date it is valid till" }
         if cat == .schoolUniform && (f("school").isBlank || f("size").isBlank) { return "Enter the school and the size" }
         if cat == .schoolBook && f("grade").isBlank { return "Enter the grade" }
         if cat == .demise && !familyNumber().isBlank && !Phone.isValid(familyNumber()) {
@@ -368,11 +368,11 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         if cat.isCarpool && (f("carpoolFrom").isBlank || f("carpoolTo").isBlank) { return "Enter where from and where to" }
         if cat.isCarpool && f("carpoolTime").trimmed.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) == nil {
-            return "Enter the time as HH:MM (24 hour), for example 07:15"
+            return "Choose the time"
         }
         if cat.isRide && f("school").isBlank { return "Enter the school" }
         if cat.isRide && f("time").trimmed.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) == nil {
-            return "Enter the time as HH:MM (24 hour), for example 07:15"
+            return "Choose the time"
         }
         if cat == .jobs && !f("contactEmail").isBlank && !Outbound.isEmail(f("contactEmail")) { return "Enter a valid contact email, or leave it empty" }
         if cat == .jobs && f("jobType") == JobsLogic.seeker && f("role").isBlank { return "Enter the job you are looking for" }   // 2.8.4
@@ -707,8 +707,8 @@ struct CreatePostScreen: View {
             Text("Photo (optional)").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             if let photo = vm.photo {
                 if let img = UIImage(data: photo) {
-                    Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(maxHeight: 200).clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(maxHeight: fit(200)).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: fit(14)))
                 }
                 Note("\(photo.count / 1024) KB after compression")
             } else if let e = vm.existing, e.inlinePhoto || !e.photoUrl.isBlank, !vm.removePhoto {
@@ -718,10 +718,10 @@ struct CreatePostScreen: View {
             } else if vm.removePhoto {
                 Note("The current photo will be removed when you save.")
             }
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 PhotosPicker(selection: $photoItem, matching: .images) {
                     Text(vm.photo == nil ? "Choose photo" : "Change photo").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
-                        .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 40)
+                        .padding(.horizontal, fit(14)).padding(.vertical, fit(9)).frame(maxWidth: .infinity, minHeight: fit(40))
                         .background(Capsule().fill(Color.lavenderChip))
                 }
                 if vm.photo != nil { Pill(text: "Remove", filled: false, expand: true) { vm.photo = nil } }
@@ -733,14 +733,14 @@ struct CreatePostScreen: View {
         let cat = vm.cat
         Screen(vm.editId != nil ? "Edit post" : share ? "Review draft" : "Create post", onBack: { nav.back() }) {
             if vm.loading {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             } else {
                 // 3.0.0: read a WhatsApp message
                 if vm.editId == nil && !vm.catLocked { Pill(text: "Paste a WhatsApp message", filled: false, expand: true) { nav.swap("paste") } }
                 // ---- AI helper: Malayalam voice ----
                 if vm.editId == nil && session.state.config.aiEnabled {
                     NtCard {
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             if vm.recording { Pill(text: "Stop recording", filled: true, expand: true) { vm.stopRecording() } }
                             else { Pill(text: "Speak in Malayalam", filled: false, enabled: !vm.aiBusy, expand: true) { vm.toggleRecording() } }
                             if vm.aiBusy { ProgressView().tint(.accentText) }
@@ -830,7 +830,7 @@ struct CreatePostScreen: View {
                               : vm.editId != nil ? "Save and send for approval" : "Send for approval",
                               enabled: !vm.aiBusy && !vm.recording, busy: vm.busy) { vm.submit() }
                 Note("Every post is checked by FCB Dubai admins before it becomes public.")
-                Spacer().frame(height: 32)   // 3.0.0 build 47: the last button stays fully visible above the bottom bar
+                Spacer().frame(height: fit(32))   // 3.0.0 build 47: the last button stays fully visible above the bottom bar
             }
         }
         .onAppear { vm.start(catId: catId, share: share, editId: editId, urgent: urgent, jobType: jobType) }
@@ -865,6 +865,9 @@ private struct CategoryFields: View {
     private func F(_ key: String, _ label: String, _ kb: UIKeyboardType = .default) -> some View {
         Field(label, vm.bindX(key), keyboard: kb)
     }
+    // 3.2.0: dates and times are picked, not typed; what is saved is the same yyyy-MM-dd and HH:mm
+    private func D(_ key: String, _ label: String, optional: Bool = false) -> some View { DateField(label: label, value: vm.bindX(key), optional: optional) }
+    private func T(_ key: String, _ label: String) -> some View { TimeField(label: label, value: vm.bindX(key)) }
 
     var body: some View {
         switch cat {
@@ -896,8 +899,9 @@ private struct CategoryFields: View {
                 F("contactEmail", "Contact email (optional)", .emailAddress)   // 2.5.0: members can apply by email
             }
         case .events:
-            F("eventDate", "Event date (YYYY-MM-DD)")
-            F("registrationLastDate", "Registration close date (YYYY-MM-DD, optional — defaults to event day)")
+            D("eventDate", "Event date")
+            D("registrationLastDate", "Registration closes (optional)", optional: true)
+            Note("Leave it empty to keep registration open until the event day.")
             CouponUnlockTimeField302(value: vm.bindX("couponUnlockTime"))   // 3.0.2: optional food coupon unlock time (poster or admin)
             F("venue", "Venue")
             // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
@@ -928,7 +932,7 @@ private struct CategoryFields: View {
         case .ladies:
             F("ladiesCategory", "Topic (e.g. tailoring, cooking, childcare)")
         case .ladiesDiscount:
-            F("shop", "Shop"); F("offer", "Offer"); F("validity", "Valid till (YYYY-MM-DD)")
+            F("shop", "Shop"); F("offer", "Offer"); D("validity", "Valid till")
         case .schoolBook:
             F("school", "School")
             Dropdown(label: "Curriculum", value: vm.f("curriculum"), options: CURRICULA) { vm.setX("curriculum", $0) }
@@ -947,7 +951,7 @@ private struct CategoryFields: View {
             LocationPicker(label: "Home location (used only for matching)", value: vm.homePin) { vm.homePin = $0 }
             Text("Timing").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             ChipRow(options: ["pickup", "drop", "both"], selected: vm.f("kind").ifBlank("both")) { vm.setX("kind", $0) }
-            F("time", "Time, 24 hour (e.g. 07:15)")
+            T("time", "Time")
             F("days", "Days (e.g. Mon to Fri)")
             if offer { F("seatsFree", "Seats free", .numberPad) } else { F("children", "Number of children", .numberPad) }
             Note(S.rideSafetyNote)
@@ -959,19 +963,19 @@ private struct CategoryFields: View {
             F("madrasaName", "Madrasa or masjid"); F("ages", "Ages or classes"); F("timings", "Days and timings")
         case .hajj:   // 2.8.5 Hajj & Umrah companions (info and contact only, no bookings or payments)
             ChipRow(options: TravelLogic.HAJJ_TYPES, selected: vm.f("tripType").ifBlank("Umrah")) { vm.setX("tripType", $0) }
-            F("travelDate", "Travel date (YYYY-MM-DD, required)")
+            D("travelDate", "Travel date")
             F("groupName", "Group or agency (optional)")
             Note("Your post shows on Home and disappears on your travel date.")
         case .carry:   // 2.8.5 Carry for me (free help only, no payments)
             ChipRow(options: TravelLogic.CARRY_DIRECTIONS, selected: vm.f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) { vm.setX("direction", $0) }
-            F("travelDate", "Travel date (YYYY-MM-DD, required)")
+            D("travelDate", "Travel date")
             F("airports", "Flight route (e.g. DXB to CCJ)")
             F("canCarry", "What you can carry (small parcels, documents…)")
             Note("Free help only, no payments. Members contact you on WhatsApp. This post stays inside Carry for me (not on Home) and disappears on your travel date.")
         case .memberPicks:   // 2.9.4 Member Picks (30d expiry, hidden from Home)
             Text("Category").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     ForEach(MEMBER_PICK_TAGS, id: \.self) { tag in
                         ChoiceChip(text: tag, on: vm.f("pickCategory").ifBlank("Doctors") == tag) { vm.setX("pickCategory", tag) }
                     }
@@ -983,10 +987,10 @@ private struct CategoryFields: View {
             ChipRow(options: TravelLogic.CARRY_DIRECTIONS, selected: vm.f("direction").ifBlank(TravelLogic.CARRY_DIRECTIONS[0])) { vm.setX("direction", $0) }
             F("flightNumber", "Airline & flight number (e.g. Air India Express IX 344)")
             F("airports", "Airports (e.g. DXB → CCJ)")
-            F("travelDate", "Travel date (YYYY-MM-DD, required)")
+            D("travelDate", "Travel date")
             Note("Find a fellow member on the same flight to assist elderly parents or first-time travellers. Disappears automatically on the travel date.")
         case .freebies:   // 2.9.4 Freebies optional end date
-            F("eventDate", "End date (YYYY-MM-DD, optional)")
+            D("eventDate", "End date (optional)", optional: true)
             Note("Free items, giveaways or free events. Stays inside Classifieds > Freebies (not on Home).")
         case .gems:   // 2.8.7 Hidden Gems: title = place name, description = what is there; photo optional
             F("price", "Entry price or ticket (e.g. AED 25, or Free)")
@@ -998,7 +1002,7 @@ private struct CategoryFields: View {
             ChipRow(options: ["Work", "School"], selected: vm.f("carpoolFor") == "school" ? "School" : "Work") { vm.setX("carpoolFor", $0.lowercased()) }
             F("carpoolFrom", "From (area or landmark)")
             F("carpoolTo", "To (area, office or school)")
-            F("carpoolTime", "Time, 24 hour (e.g. 07:15)")
+            T("carpoolTime", "Time")
             F("carpoolDays", "Days (e.g. Sun to Thu)")
             if offer { F("seatsFree", "Seats free", .numberPad) } else { F("seatsNeeded", "Seats needed", .numberPad) }
         default:
@@ -1056,7 +1060,7 @@ struct LocationPicker: View {
     @State private var locator: OneShotLocation? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             Text(label).font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
             if let v = value {
                 HStack {
@@ -1121,7 +1125,7 @@ private struct CreatePostAdminExpiryCard: View {
         NtCard {
             Text("Post duration (Admin)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     ForEach(["Default", "2 days", "5 days", "10 days", "30 days", "Pick date", "No expiry"], id: \.self) { ch in
                         ChoiceChip(text: ch, on: vm.adminExpiryChoice == ch) {
                             let now = nowMs()
@@ -1215,22 +1219,22 @@ struct CouponUnlockTimeField302: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             Text("Food coupon unlock time (optional)").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Button { picking.toggle() } label: {
                     HStack {
                         Image(systemName: "clock").foregroundColor(.brandText)
                         Text(shown.isEmpty ? "Choose a time" : shown).font(.nt(size: 15)).foregroundColor(shown.isEmpty ? .muted : .ink)
                         Spacer()
                     }
-                    .padding(.horizontal, 14).frame(minHeight: 48)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBg))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
+                    .padding(.horizontal, fit(14)).frame(minHeight: fit(48))
+                    .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.cardBg))
+                    .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
                 }.buttonStyle(.plain)
                 if !shown.isEmpty {
                     Button { value = ""; picking = false } label: {
-                        Text("Clear").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).padding(.horizontal, 10).frame(minHeight: 44)
+                        Text("Clear").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).padding(.horizontal, fit(10)).frame(minHeight: fit(44))
                     }.buttonStyle(.plain)
                 }
             }

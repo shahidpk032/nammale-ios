@@ -409,9 +409,9 @@ struct CommunityMapSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: fit(10)) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     mapChip("All (\(allPins.count))", active: filter == "all", accent: Color(argb: 0xFF5B21B6)) { filter = "all" }
                     mapChip("• Businesses (\(bizPins.count))", active: filter == "business", accent: Color(argb: 0xFF5B21B6)) { filter = "business" }
                     mapChip("• Traffic (\(trafficPins.count))", active: filter == "traffic", accent: Color(argb: 0xFFDC2626)) { filter = "traffic" }
@@ -420,11 +420,11 @@ struct CommunityMapSection: View {
             }
 
             if let top = trafficPins.first {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: fit(8)) {
+                    HStack(spacing: fit(10)) {
                         Text("⚠️").font(.nt(size: 18))
-                            .frame(width: 36, height: 36)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFFEF3C7)))
+                            .frame(width: fit(36), height: fit(36))
+                            .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color(argb: 0xFFFEF3C7)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text([top.title, top.area].filter { !$0.isBlank }.joined(separator: " · "))
                                 .font(.nt(size: 13, weight: .bold)).foregroundColor(.ink).lineLimit(1)
@@ -433,7 +433,7 @@ struct CommunityMapSection: View {
                         }
                         Spacer()
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         Button("Still there") {
                             Task {
                                 _ = await CommunityMapApi.vote(id: top.id, action: "still_there")
@@ -442,8 +442,8 @@ struct CommunityMapSection: View {
                             }
                         }
                         .font(.nt(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFFB91C1C))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFFEE2E2)))
+                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                        .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color(argb: 0xFFFEE2E2)))
                         Button("Cleared") {
                             Task {
                                 _ = await CommunityMapApi.vote(id: top.id, action: "cleared")
@@ -453,12 +453,12 @@ struct CommunityMapSection: View {
                             }
                         }
                         .font(.nt(size: 12, weight: .semibold)).foregroundColor(Color(argb: 0xFF15803D))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFDCFCE7)))
+                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                        .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color(argb: 0xFFDCFCE7)))
                     }
                 }
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.cardBg).overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(argb: 0xFFFECACA), lineWidth: 1)))
+                .padding(fit(12))
+                .background(RoundedRectangle(cornerRadius: fit(16)).fill(Color.cardBg).overlay(RoundedRectangle(cornerRadius: fit(16)).stroke(Color(argb: 0xFFFECACA), lineWidth: 1)))
             }
 
             ZStack(alignment: .bottomLeading) {
@@ -468,9 +468,9 @@ struct CommunityMapSection: View {
                     onSelect: { id in selected = allPins.first { $0.id == id } },
                     onTap: { lat, lng in tappedCoords = (lat, lng) }
                 )
-                .frame(height: 390)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+                .frame(height: fit(390))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card))
+                .overlay(RoundedRectangle(cornerRadius: Corner.card).stroke(Color.line, lineWidth: 1))
 
                 if loading {
                     ProgressView().tint(.accentText).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -480,15 +480,15 @@ struct CommunityMapSection: View {
                     Text("+ Pin / Report")
                         .font(.nt(size: 13, weight: .bold))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .padding(.horizontal, fit(16)).padding(.vertical, fit(10))
                         .background(Capsule().fill(Color(argb: 0xFF5B21B6)).shadow(radius: 4))
                 }
-                .padding(12)
+                .padding(fit(12))
             }
 
             if let pin = selected {
                 NtCard {
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         let badge: (String, Color) = pin.kind == "traffic"
                             ? ("Traffic Warning", Color(argb: 0xFFFEE2E2))
                             : (pin.kind == "spot" ? (pin.category.ifBlank("Member Spot"), Color(argb: 0xFFCCFBF1)) : ("Our Business", .lavenderChip))
@@ -505,21 +505,21 @@ struct CommunityMapSection: View {
                     if !sub.isBlank { Text(sub).font(.nt(size: 12)).foregroundColor(.muted) }
                     if !pin.description.isBlank {
                         Text(pin.description).font(.nt(size: 13)).foregroundColor(.ink)
-                            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Color(argb: 0xFFF8FAFC)))
+                            .padding(fit(10)).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color(argb: 0xFFF8FAFC)))
                     }
                     if pin.kind == "business" {
-                        HStack(spacing: 6) {
+                        HStack(spacing: fit(6)) {
                             if let b = pin.business {
-                                Pill(text: "Call", icon: "phone.fill", filled: false, expand: false, compact: true) { onCallBusiness(b) }.fixedSize(horizontal: true, vertical: false)
-                                Pill(text: "WhatsApp", icon: "paperplane.fill", filled: false, expand: true, compact: true) { onWhatsAppBusiness(b) }.layoutPriority(1)
+                                Pill(text: "Call", icon: "phone", filled: false, expand: false, compact: true) { onCallBusiness(b) }.fixedSize(horizontal: true, vertical: false)
+                                Pill(text: "WhatsApp", icon: "paperplane", filled: false, expand: true, compact: true) { onWhatsAppBusiness(b) }.layoutPriority(1)
                             }
                             Pill(text: "Directions", icon: "location.fill", filled: true, expand: false, compact: true) {
                                 Outbound.openMaps(pin.lat, pin.lng, label: pin.title)
                             }.fixedSize(horizontal: true, vertical: false)
                         }
                     } else if pin.kind == "traffic" {
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Pill(text: "Still there", filled: false, expand: true) {
                                 Task { _ = await CommunityMapApi.vote(id: pin.id, action: "still_there"); Toast.show("Traffic warning extended."); reload() }
                             }
@@ -528,7 +528,7 @@ struct CommunityMapSection: View {
                             }
                         }
                     } else {
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Pill(text: "Directions", icon: "location.fill", filled: true, expand: true) {
                                 Outbound.openMaps(pin.lat, pin.lng, label: pin.title)
                             }
@@ -545,22 +545,22 @@ struct CommunityMapSection: View {
             let listedBizPins = allPins.filter { $0.kind == "business" }.filter { p in
                 bizSearch.isBlank || [p.title, p.category, p.area, p.byName].contains { $0.localizedCaseInsensitiveContains(bizSearch.trimmed) }
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: fit(8)) {
                 Heading("Our Businesses on Map (\(listedBizPins.count))")
                 Field("Search businesses by name, type or area", $bizSearch)
                 if listedBizPins.isEmpty {
                     Note("No businesses match your search.")
                 } else {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: fit(8)) {
                         ForEach(listedBizPins) { bp in
                             let isSel = selected?.id == bp.id
                             Button {
                                 selected = bp
                             } label: {
-                                HStack(spacing: 10) {
-                                    Text("🏢").font(.system(size: 20))
-                                        .frame(width: 38, height: 38)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(isSel ? Color.indigo : Color.lavenderChip))
+                                HStack(spacing: fit(10)) {
+                                    Text("🏢").font(.system(size: fit(20)))
+                                        .frame(width: fit(38), height: fit(38))
+                                        .background(RoundedRectangle(cornerRadius: fit(10)).fill(isSel ? Color.indigo : Color.lavenderChip))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(bp.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.ink).lineLimit(1)
                                         Text([bp.category, bp.area].filter { !$0.isBlank }.joined(separator: " · "))
@@ -568,12 +568,12 @@ struct CommunityMapSection: View {
                                     }
                                     Spacer(minLength: 4)
                                     Image(systemName: "mappin.and.ellipse")
-                                        .font(.system(size: 14, weight: .semibold))
+                                        .font(.system(size: fit(14), weight: .semibold))
                                         .foregroundColor(isSel ? .brandText : .accentText)
                                 }
-                                .padding(10)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(isSel ? Color.lavenderChip.opacity(0.45) : Color.white))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(isSel ? Color.indigo : Color.line, lineWidth: isSel ? 1.5 : 1))
+                                .padding(fit(10))
+                                .background(RoundedRectangle(cornerRadius: fit(14)).fill(isSel ? Color.lavenderChip.opacity(0.45) : Color.white))
+                                .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(isSel ? Color.indigo : Color.line, lineWidth: isSel ? 1.5 : 1))
                             }
                             .buttonStyle(.plain)
                         }
@@ -592,7 +592,7 @@ struct CommunityMapSection: View {
             Text(title)
                 .font(.nt(size: 12, weight: .semibold))
                 .foregroundColor(active ? .white : accent)
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .padding(.horizontal, fit(12)).padding(.vertical, fit(7))
                 .background(Capsule().fill(active ? accent : Color.cardBg)
                     .overlay(Capsule().stroke(active ? accent : accent.opacity(0.25), lineWidth: 1)))
         }.buttonStyle(.plain)
@@ -621,7 +621,7 @@ private struct AddMapPinSheet: View {
     var body: some View {
         NavigationView {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: fit(12)) {
                     PillTabs(labels: ["Traffic warning", "Interesting spot"], index: tab) { tab = $0 }
                     if tab == 0 {
                         Note("Traffic warnings stay live for 2 hours and auto-clear automatically.")
@@ -653,7 +653,7 @@ private struct AddMapPinSheet: View {
                             }
                         }
                     }
-                }.padding(16)
+                }.padding(fit(16))
             }
             .navigationTitle("Add to Community Map")
             .navigationBarTitleDisplayMode(.inline)

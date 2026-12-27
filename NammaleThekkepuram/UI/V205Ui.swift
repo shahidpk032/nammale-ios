@@ -69,11 +69,11 @@ struct MembersPill: View {
     var body: some View {
         HStack(spacing: 0) {
             Text("\(f(members))").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
-            Rectangle().fill(Color.line).frame(width: 1, height: 14).padding(.horizontal, 8)
-            Circle().fill(Color.onlineGreen).frame(width: 7, height: 7)
+            Rectangle().fill(Color.line).frame(width: 1, height: fit(14)).padding(.horizontal, fit(8))
+            Circle().fill(Color.onlineGreen).frame(width: fit(7), height: fit(7))
             Text(" \(f(online.map { max($0, 1) }))").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).lineLimit(1)
         }
-        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.cardBg))
+        .padding(.horizontal, fit(14)).padding(.vertical, fit(8)).background(Capsule().fill(Color.cardBg))
         .onAppear { homeShown = true }
         .onDisappear { homeShown = false }
         .task(id: scenePhase) {
@@ -96,7 +96,7 @@ struct UnreadBadge: View {
     var body: some View {
         if n > 0 {
             Text(n > 9 ? "9+" : "\(n)").font(.nt(size: 10, weight: .bold)).foregroundColor(.white)
-                .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18).background(Capsule().fill(Color.urgentRed))
+                .padding(.horizontal, fit(4)).frame(minWidth: fit(18), minHeight: fit(18)).background(Capsule().fill(Color.urgentRed))
         }
     }
 }
@@ -129,7 +129,7 @@ struct AchievementsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var list: [Badge]? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             Heading(name.isBlank ? "Achievements" : "\(name)'s achievements")
             if FirstMember.isFirst(uid) { FirstAchievementRow() }
             if let l0 = list {
@@ -140,7 +140,7 @@ struct AchievementsSheet: View {
             Spacer()
             SecondaryButton("Close") { dismiss() }
         }
-        .padding(20).background(Color.lavender.ignoresSafeArea())
+        .padding(fit(20)).background(Color.lavender.ignoresSafeArea())
         .presentationDetents([.medium])
         .task { list = await Graph.community.badgesOf(uid) }
     }
@@ -149,8 +149,8 @@ struct AchievementsSheet: View {
 struct AchievementRow: View {
     let b: Badge
     var body: some View {
-        HStack(spacing: 10) {
-            Text(b.emoji).font(.nt(size: 16)).frame(width: 36, height: 36).background(Circle().fill(Color.lavenderChip))
+        HStack(spacing: fit(10)) {
+            Text(b.emoji).font(.nt(size: 16)).frame(width: fit(36), height: fit(36)).background(Circle().fill(Color.lavenderChip))
             VStack(alignment: .leading, spacing: 2) {
                 Text(b.label).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
                 Text(b.how).font(.nt(size: 12)).foregroundColor(.muted)
@@ -181,21 +181,21 @@ struct PostFooterLine: View {
     let p: Post
     @ObservedObject private var st = V205State.shared
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: fit(10)) {
             if let t = daysLeftText(p) { Text(t).font(.nt(size: 12)).foregroundColor(.muted) }
             if p.views > 0 { Text("Seen by \(p.views)").font(.nt(size: 12)).foregroundColor(.muted) }
             if p.cat == .demise {
                 let mine = st.tick >= 0 && Graph.local205.ameened(p.id)
                 Button { st.ameen(p) } label: {
                     Text("🤲 Ameen" + (p.ameen > 0 ? " · \(p.ameen)" : "")).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText)
-                        .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(mine ? Color.lavenderChip : Color.clear))
+                        .padding(.horizontal, fit(8)).padding(.vertical, 2).background(Capsule().fill(mine ? Color.lavenderChip : Color.clear))
                 }.buttonStyle(.plain).disabled(mine)
             }
             Spacer()
             let on = st.saved.contains(p.id)
             Button { st.toggleSave(p.id) } label: {
                 Text(on ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(on ? .brandText : .muted)
-                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .padding(.horizontal, fit(8)).padding(.vertical, 2)
             }.buttonStyle(.plain)
         }
         .modifier(SeenOnPause(p: p))   // 2.3.1 #67
@@ -253,7 +253,7 @@ struct PostDetail205: View {
                     launch { try? await Graph.engage.offerHelp(p); Toast.show("Thank you. Please call or WhatsApp them too.") }
                 }
             }
-            HStack(spacing: 10) {
+            HStack(spacing: fit(10)) {
                 if let t = daysLeftText(p) { Text(t).font(.nt(size: 13)).foregroundColor(.muted) }
                 if p.views > 0 { Text("Seen by \(p.views)").font(.nt(size: 13)).foregroundColor(.muted) }
             }
@@ -274,7 +274,7 @@ struct PostDetail205: View {
                     }
                     if !p.noExpiry && !p.cat.isTravel {
                         let canExtend = p.extendCount < Expiry.MAX_EXTENDS || isAdmin
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             Pill(text: "Extend 5 days", filled: true, enabled: canExtend, expand: true) {
                                 launch {
                                     do { try await Graph.engage.extend(p) } catch { Toast.show("Could not extend. Please try again.") }
@@ -334,7 +334,7 @@ struct ShowUntilSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var date = Date()
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: fit(12)) {
             Heading("Show until")
             DatePicker("", selection: $date, in: Date()..., displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().tint(.brandText)
             PrimaryButton("Show until this date") {
@@ -344,7 +344,7 @@ struct ShowUntilSheet: View {
             SecondaryButton("No expiry") { onPick(nil) }
             SecondaryButton("Cancel") { dismiss() }
         }
-        .padding(20).background(Color.lavender.ignoresSafeArea())
+        .padding(fit(20)).background(Color.lavender.ignoresSafeArea())
         .onAppear { date = dateOf(current ?? (nowMs() + Expiry.DAYS * Expiry.DAY)) }
     }
 }
@@ -357,7 +357,7 @@ struct ReportSheet: View {
     @State private var note = ""
     @State private var busy = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             Heading("Report this post")
             ChipRow(options: EngageRepo.reasons.map { $0.1 }, selected: reason) { reason = $0 }
             Field("Anything to add? (optional)", Binding(get: { note }, set: { note = String($0.prefix(300)) }), singleLine: false, minLines: 2)
@@ -373,7 +373,7 @@ struct ReportSheet: View {
             SecondaryButton("Cancel") { dismiss() }
             Spacer()
         }
-        .padding(20).background(Color.lavender.ignoresSafeArea())
+        .padding(fit(20)).background(Color.lavender.ignoresSafeArea())
         .presentationDetents([.medium, .large])
     }
 }
@@ -394,25 +394,25 @@ struct HouseRulesScreen: View {
         VStack(spacing: 0) {
             LogoHeader()
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: fit(12)) {
                     GradientCard {
                         if !text.bismillah.isBlank {
                             Text(text.bismillah).font(.nt(size: 14)).foregroundColor(.white.opacity(0.92))
                                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                            Spacer().frame(height: 6)
+                            Spacer().frame(height: fit(6))
                         }
                         Text(text.title.replacingOccurrences(of: "{firstName}", with: (me?.firstName).flatMap { $0.isBlank ? nil : $0 } ?? "friend"))
                             .font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
-                        Spacer().frame(height: 6)
+                        Spacer().frame(height: fit(6))
                         Text(text.body).font(.nt(size: 14)).foregroundColor(.white.opacity(0.92))
                     }
                     NtCard {
                         Heading("Our house rules")
                         ForEach(text.rules.indices, id: \.self) { i in
-                            HStack(alignment: .top, spacing: 10) {
+                            HStack(alignment: .top, spacing: fit(10)) {
                                 Text("\(i + 1)").font(.nt(size: 12, weight: .bold)).foregroundColor(.brandText)
-                                    .frame(width: 26, height: 26).background(Circle().fill(Color.lavenderChip))
-                                Text(text.rules[i]).font(.nt(size: 14)).foregroundColor(.ink).padding(.top, 3)
+                                    .frame(width: fit(26), height: fit(26)).background(Circle().fill(Color.lavenderChip))
+                                Text(text.rules[i]).font(.nt(size: 14)).foregroundColor(.ink).padding(.top, fit(3))
                             }
                         }
                     }
@@ -429,8 +429,8 @@ struct HouseRulesScreen: View {
                             }
                         }
                     } else if let onBack = onBack { SecondaryButton("Back") { onBack() } }
-                    Spacer().frame(height: 24)
-                }.padding(.horizontal, 16)
+                    Spacer().frame(height: fit(24))
+                }.padding(.horizontal, fit(16))
             }
         }
         .background(Color.lavender.ignoresSafeArea())
@@ -470,11 +470,11 @@ struct QuietHoursCard: View {
                 on = v; Graph.local205.quietOn = v
             }
             if on {
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     DatePicker("From \(hm(start))", selection: Binding(get: { dateFor(start) }, set: { start = minutes($0); Graph.local205.quietStart = start }),
                                displayedComponents: .hourAndMinute).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     DatePicker("To \(hm(end))", selection: Binding(get: { dateFor(end) }, set: { end = minutes($0); Graph.local205.quietEnd = end }),
                                displayedComponents: .hourAndMinute).font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).tint(.brandText)
                 }

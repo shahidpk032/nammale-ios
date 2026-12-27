@@ -158,10 +158,10 @@ enum KnowPrefs {
 // ---------------- hadith grade colours (approved preview 17 Dec): Sahih green to gold, Hasan in between, Da'if soft grey-beige
 private func gradeColors(_ g: KnowledgeLogic.Grade) -> [Color] {
     switch g {
-    case .sahih: return [Color(argb: 0xFFE3F4E6), Color(argb: 0xFFFFF3C4)]
-    case .hasan: return [Color(argb: 0xFFF1F3DC), Color(argb: 0xFFF6EEDC)]
-    case .daif: return [Color(argb: 0xFFEEEDEA), Color(argb: 0xFFE9E2D6)]
-    case .unknown: return [.white, .white]
+    case .sahih: return [Color(argb: 0xFFE3F4E6)]
+    case .hasan: return [Color(argb: 0xFFFFF3C4)]
+    case .daif: return [Color(argb: 0xFFEDE9E1)]
+    case .unknown: return [.white]
     }
 }
 private func gradeBorder(_ g: KnowledgeLogic.Grade) -> Color {
@@ -176,11 +176,11 @@ private struct GradeCard<Content: View>: View {
     var onClick: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     var body: some View {
-        let inner = VStack(alignment: .leading, spacing: 8) { content() }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20).fill(LinearGradient(colors: gradeColors(g), startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(gradeBorder(g), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 20))
+        let inner = VStack(alignment: .leading, spacing: fit(8)) { content() }
+            .padding(fit(16)).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Corner.card).fill(LinearGradient(colors: gradeColors(g), startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(RoundedRectangle(cornerRadius: Corner.card).stroke(gradeBorder(g), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card))
         if let c = onClick { inner.onTapGesture(perform: c) } else { inner }
     }
 }
@@ -190,11 +190,11 @@ struct KnowledgeTabs: View {
     let index: Int
     let onPick: (Int) -> Void
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: fit(8)) {
             ForEach(Array(["Quran", "Hadith", "Tips", "Did you know"].enumerated()), id: \.offset) { i, l in
                 Button { onPick(i) } label: {
                     Text(l).font(.nt(size: 12, weight: .semibold)).foregroundColor(i == index ? .white : .brandText).lineLimit(1)
-                        .padding(.horizontal, 8).padding(.vertical, 9).frame(minHeight: 40).frame(maxWidth: .infinity)
+                        .padding(.horizontal, fit(8)).padding(.vertical, fit(9)).frame(minHeight: fit(40)).frame(maxWidth: .infinity)
                         .background(Capsule().fill(i == index ? Color.indigo : Color.lavenderChip))
                 }.buttonStyle(.plain).layoutPriority(i == 3 ? 1 : 0)
             }
@@ -225,7 +225,7 @@ struct AyahCard: View {
     @State private var saved = false
     var body: some View {
         NtCard {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(highlighted ? "Selected ayah" : "Quran", bg: highlighted ? Color.accentText.opacity(0.18) : .lavenderChip, fg: highlighted ? .accentText : .brandText)
                 TagChip([surahName, a.key].filter { !$0.isBlank }.joined(separator: " "))
                 Spacer()
@@ -255,7 +255,7 @@ private struct QuranTab: View {
     @State private var busy = false
     var body: some View {
         let key = KnowledgeLogic.parseVerseKey(q, surahs.map { $0.count })
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             DailyReflectionCard302()
             RamadanKhatamCard302 { nav.go(.khatam) }
             QuranBookmarksSection302()
@@ -272,7 +272,7 @@ private struct QuranTab: View {
                     ForEach(h.1) { x in
                         let sa = keyOf(x.key)
                         NtCard(onClick: { nav.go("knowledge/surah/\(sa.0)?a=\(sa.1)") }) {
-                            HStack(spacing: 6) { TagChip("Quran"); TagChip(((surahs.count >= sa.0 ? surahs[sa.0 - 1].name : "") + " " + x.key).trimmed) }
+                            HStack(spacing: fit(6)) { TagChip("Quran"); TagChip(((surahs.count >= sa.0 ? surahs[sa.0 - 1].name : "") + " " + x.key).trimmed) }
                             Text(x.ar).font(.nt(size: 20)).lineSpacing(8).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                             Text(x.tr).font(.nt(size: 14)).foregroundColor(.ink)
                             if !x.trName.isBlank { Note("Translation: " + x.trName + " (Quran.com search). Tap to read it with Saheeh International and Malayalam.") }
@@ -285,9 +285,9 @@ private struct QuranTab: View {
                 case "Browse surahs":
                     if surahs.isEmpty { ProgressView().tint(.accentText) }
                     ForEach(surahs) { s in
-                        HStack(spacing: 12) {
+                        HStack(spacing: fit(12)) {
                             Text("\(s.n)").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
-                                .frame(width: 34, height: 34).background(Circle().fill(Color.lavenderChip))
+                                .frame(width: fit(34), height: fit(34)).background(Circle().fill(Color.lavenderChip))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.name).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
                                 Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.nt(size: 12)).foregroundColor(.muted)
@@ -295,10 +295,9 @@ private struct QuranTab: View {
                             Spacer()
                             Text(s.arabic).font(.nt(size: 22)).foregroundColor(.brandText)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.cardBg)).overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
-                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
-                        .contentShape(RoundedRectangle(cornerRadius: 20))
+                        .padding(.horizontal, fit(16)).padding(.vertical, fit(12)).frame(maxWidth: .infinity)
+                        .glass()
+                        .contentShape(RoundedRectangle(cornerRadius: Corner.card))
                         .onTapGesture { nav.go("knowledge/surah/\(s.n)") }
                     }
                 case "Saved": SavedAyahs(surahs: surahs)
@@ -323,7 +322,7 @@ private struct AyahOfDay: View {
     let surahs: [Surah]
     @State private var ayah: Ayah? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             if surahs.count != 114 { ProgressView().tint(.accentText) }
             else {
                 let sa = KnowledgeLogic.ayahOfDay(KnowledgeLogic.localDayIndex(), surahs.map { $0.count })
@@ -344,7 +343,7 @@ private struct SavedAyahs: View {
     @State private var keys: [String] = KnowPrefs.saved()
     @State private var loaded: [Ayah] = []
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             if keys.isEmpty { Empty("Tap Save on any ayah to keep it here (saved on this phone only).") }
             ForEach(loaded) { a in AyahCard(a: a, surahName: surahs.count >= keyOf(a.key).0 ? surahs[keyOf(a.key).0 - 1].name : "") }
         }
@@ -369,7 +368,7 @@ struct SurahScreen: View {
         Screen(s != nil ? "\(s!.n). \(s!.name)" : "Surah \(n)", onBack: { nav.back() }, scroll: false) {
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: fit(12)) {
                         GradientCard {
                             VStack(spacing: 2) {
                                 if let s = s {
@@ -379,7 +378,7 @@ struct SurahScreen: View {
                                 }
                             }.frame(maxWidth: .infinity)
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             Pill(text: qPref.showMeaning ? "Meaning: ON" : "Meaning: OFF", filled: qPref.showMeaning, expand: true) {
                                 qPref.showMeaning.toggle()
                             }
@@ -396,9 +395,9 @@ struct SurahScreen: View {
                             } else {
                                 ForEach(list) { a in AyahCard(a: a, surahName: s?.name ?? "", highlighted: focusAyah > 0 && a.n == focusAyah).id(a.n) }
                             }
-                        } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+                        } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
                         Note("Text from Quran.com (Uthmani script, Saheeh International, Muhammad Karakunnu & Vanidas Elayavoor).")
-                    }.padding(.bottom, 40)
+                    }.padding(.bottom, fit(40))
                 }
                 .onChange(of: ayahs?.count ?? 0) { c in
                     if c > 0 && focusAyah >= 1 && !scrolled {
@@ -434,7 +433,7 @@ struct HadithCard: View {
     var body: some View {
         let g = KnowledgeLogic.overall(h.book, h.grades)
         GradeCard(g: g, onClick: onOpen) {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(KnowledgeLogic.book(h.book).name + " " + h.n)
                 TagChip(KnowledgeLogic.gradeLabel(g), bg: gradeChip(g), fg: .white)
             }
@@ -485,7 +484,7 @@ private struct HadithTab: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             Field("Search hadith (words, a question or a number)", Binding(get: { q }, set: { q = $0.take(160); if $0.isBlank { results = nil } }))
             ChipRow(options: KnowledgeLogic.BOOKS.map { shortBook($0.name) }, selected: shortBook(KnowledgeLogic.book(book).name)) { l in
                 book = KnowledgeLogic.BOOKS.first { shortBook($0.name) == l }?.key ?? "bukhari"
@@ -515,7 +514,7 @@ private struct HadithOfDay: View {
         return String((m < 0 ? m + 7500 : m) + 1)
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             if let x = h, !x.item.en.isBlank {
                 Heading("Hadith of the day")
                 HadithCard(h: x.item, full: false) { nav.go("knowledge/hadith/bukhari/\(n)") }
@@ -567,7 +566,7 @@ private struct DykTab: View {
     var body: some View {
         let today = KnowledgeLogic.localDayIndex()
         let feed = KnowledgeLogic.dykFeed(today, KnowledgeLogic.FACTS + extra, removed)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: fit(12)) {
             NtCard {
                 SwitchRow(label: "Notify me of the daily fact", checked: on, sub: "Off by default. One fact a day at 9:00 am.") { v in
                     on = v; KnowPrefs.dykNotify = v
@@ -592,7 +591,7 @@ private struct DykCard: View {
     @State private var ayah: Ayah? = nil
     var body: some View {
         NtCard {
-            HStack(spacing: 6) {
+            HStack(spacing: fit(6)) {
                 TagChip(first ? "Did you know??" : dayLabel(day))
                 TagChip(f.topic)
                 Spacer()
@@ -601,7 +600,7 @@ private struct DykCard: View {
                         Button("Remove this fact", role: .destructive) {
                             launch { if await DykStore.remove(f.id) { onRemoved() } else { Toast.show("Could not remove right now.") } }
                         }
-                    } label: { Image(systemName: "ellipsis").foregroundColor(.muted).frame(width: 28, height: 24) }
+                    } label: { Image(systemName: "ellipsis").foregroundColor(.muted).frame(width: fit(28), height: fit(24)) }
                 }
             }
             Text(f.text).font(.nt(size: first ? 16 : 14, weight: first ? .semibold : .regular)).foregroundColor(.ink).lineSpacing(3)

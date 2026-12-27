@@ -88,7 +88,7 @@ struct FlightsScreen: View {
                 }
             }
             ChipRow(options: ["One way", "Return"], selected: trip) { trip = $0 }
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Pill(text: depart.map { "Depart \(rangeText($0))" } ?? "Departure dates", filled: false, expand: true) { picking = "depart" }
                 if isReturn { Pill(text: ret.map { "Return \(rangeText($0))" } ?? "Return dates", filled: false, expand: true) { picking = "return" } }
             }
@@ -111,7 +111,7 @@ struct FlightsScreen: View {
                 }
                 if !list.contains(where: { $0.available }) { Note("Fares appear here once they have been fetched. You can still tap Book to search.") }
             } else {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             }
             Note("Prices are indicative and may change")
         }
@@ -139,8 +139,8 @@ private struct FlightCard: View {
     var isReturn = false
     var body: some View {
         NtCard {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: fit(12)) {
+                VStack(alignment: .leading, spacing: fit(3)) {
                     Text("\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to)) (\(r.to))").font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     if let rf = range {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
@@ -167,11 +167,11 @@ private struct FlightCard: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(spacing: 8) {
+                VStack(spacing: fit(8)) {
                     Pill(text: "Book", filled: true, expand: true, onClick: onBook)
-                    Pill(text: hasAlert ? "Alert on" : "Price alert", icon: "bell.fill", filled: false, expand: true, onClick: onAlert)
+                    Pill(text: hasAlert ? "Alert on" : "Price alert", icon: "bell", filled: false, expand: true, onClick: onAlert)
                 }
-                .frame(width: 138)
+                .frame(width: fit(138))
             }
         }
     }
@@ -189,7 +189,7 @@ private struct FlightAlertSheet: View {
         let title = "\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to))"
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: fit(8)) {
                     ForEach(existing) { a in
                         HStack {
                             Text(a.mode == "target" ? "Below AED \(Int(a.target))" : "Any price drop").foregroundColor(.ink)
@@ -209,7 +209,7 @@ private struct FlightAlertSheet: View {
                     }
                     Note("The app checks fares every few hours and notifies you once. Fares are cached prices seen by travellers, not a guaranteed seat.")
                 }
-                .padding(20)
+                .padding(fit(20))
             }
             .navigationTitle("Price alert: \(title)")
             .navigationBarTitleDisplayMode(.inline)
@@ -243,7 +243,7 @@ private struct RangePickerSheet: View {
         let today = Calendar.current.startOfDay(for: Date())
         let last = Calendar.current.date(byAdding: .day, value: 330, to: today)!
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: fit(12)) {
                 Heading(title)
                 DatePicker("From", selection: $a, in: today...last, displayedComponents: .date).tint(.brandText)
                 DatePicker("To", selection: $b, in: a...min(last, Calendar.current.date(byAdding: .day, value: 30, to: a)!), displayedComponents: .date).tint(.brandText)
@@ -254,7 +254,7 @@ private struct RangePickerSheet: View {
                     onPick(noon(a), noon(max(a, b)))
                 }
                 SecondaryButton("Cancel") { dismiss() }
-            }.padding(20)
+            }.padding(fit(20))
         }
         .background(Color.lavender.ignoresSafeArea())
         .presentationDetents([.medium])

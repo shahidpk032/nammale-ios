@@ -79,14 +79,13 @@ struct EventAttendeesScreen: View {
                         if other > 0 { KeyValue("Not given", String(other)) }
                         let withNotes = yes.filter { !$0.foodNotes.isBlank }
                         if !withNotes.isEmpty {
-                            Divider().background(Color.line)
                             Text("Food notes").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
                             ForEach(withNotes) { r in Text("\(r.name): \(r.foodNotes)").font(.nt(size: 14)).foregroundColor(.ink) }
                         }
                     } }
                     AttendancePanel(store: att, uids: yes.map { $0.uid }, people: hc.total)   // 2.3.0 #45
                     if session.state.isAdmin { GuestListExcel300(post: post.value, list: list, members: phoneMap, attendance: att.map, askFood: askFood) }   // 3.0.0
-                    Pill(text: "Notify all joined (\(yes.count))", icon: "bell.fill", filled: true, enabled: !yes.isEmpty, expand: true) {
+                    Pill(text: "Notify all joined (\(yes.count))", icon: "bell", filled: true, enabled: !yes.isEmpty, expand: true) {
                         pushTarget = PushTarget289(kind: "event", id: postId, title: eventTitle, count: yes.count)
                     }
                     let yesMembers = yes.map { r -> JoinedMember in
@@ -107,13 +106,13 @@ struct EventAttendeesScreen: View {
                             let em = phoneMap[r.uid]
                             let jm = JoinedMember(uid: r.uid, name: r.name.ifBlank(em?.name ?? "Member"), phone: em?.phone ?? "", tharavad: em?.tharavad ?? "")
                             NtCard {
-                                HStack(spacing: 8) {
+                                HStack(spacing: fit(8)) {
                                     if !r.regNumberLabel.isEmpty {
                                         Text(r.regNumberLabel)
                                             .font(.nt(size: 13, weight: .heavy))
                                             .foregroundColor(.white)
-                                            .padding(.horizontal, 8).padding(.vertical, 3)
-                                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.indigo))
+                                            .padding(.horizontal, fit(8)).padding(.vertical, fit(3))
+                                            .background(RoundedRectangle(cornerRadius: fit(8)).fill(Color.indigo))
                                     }
                                     Text(jm.name).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                                     Spacer()
@@ -134,9 +133,9 @@ struct EventAttendeesScreen: View {
                                 let infoParts = [jm.tharavad.isBlank ? nil : "Tharavad: \(jm.tharavad)", jm.phone.isBlank ? nil : jm.phone].compactMap { $0 }
                                 if !infoParts.isEmpty { Note(infoParts.joined(separator: " · ")) }
                                 if askFood && !r.foodNotes.isBlank { Note(r.foodNotes) }
-                                HStack(spacing: 8) {
+                                HStack(spacing: fit(8)) {
                                     if !jm.phone.isBlank {
-                                        Pill(text: "WhatsApp", icon: "paperplane.fill", filled: true, expand: true) {
+                                        Pill(text: "WhatsApp", icon: "paperplane", filled: true, expand: true) {
                                             Outbound.whatsApp(jm.phone, OrganiserLogic.whatsAppGreeting(kind: "event", memberName: jm.name, title: eventTitle))
                                         }
                                     }

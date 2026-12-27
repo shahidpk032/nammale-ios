@@ -122,7 +122,7 @@ struct PodcastUploadScreen: View {
             if !storageMsg.isEmpty { NtCard { Text(storageMsg).font(.nt(size: 14)).foregroundColor(.urgentRed) } }
             ChipRow(options: ["Upload audio file", "Record on phone"], selected: source) { if !recorder.recording { source = $0 } }
             NtCard {
-                HStack(spacing: 12) {
+                HStack(spacing: fit(12)) {
                     V250Cover(tint: .pink, b64: cover)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(statusLine).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
@@ -134,7 +134,7 @@ struct PodcastUploadScreen: View {
                 }
                 if busy { ProgressView(value: progress).tint(.brandText) }
                 if source == "Record on phone" {
-                    Pill(text: recorder.recording ? "Stop recording" : "Start recording", icon: recorder.recording ? "stop.fill" : "mic.fill",
+                    Pill(text: recorder.recording ? "Stop recording" : "Start recording", icon: recorder.recording ? "stop.fill" : "mic",
                          filled: recorder.recording, expand: true) {
                         if recorder.recording { recorder.stop(); takeRecording() } else { file = nil; recorder.start { e in msg = e } }
                     }
@@ -203,7 +203,7 @@ private func ramadanBox(_ t: String, _ v: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
         Text(t).font(.nt(size: 12)).foregroundColor(.muted)
         Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
-    }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
+    }.padding(fit(12)).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.lavenderChip))
 }
 
 /// Home card while Ramadan is on (hidden the rest of the year). Same NtCard + lavender boxes as the 2.3.1 Prayer-tab Ramadan card.
@@ -228,10 +228,10 @@ struct RamadanHomeCard: View {
                     Text(iftarNext ? "Iftar in " : "Sehri ends in ").font(.nt(size: 13)).foregroundColor(.muted)
                     Text(left >= 60 ? "\(left / 60)h \(left % 60)m" : "\(left)m").font(.nt(size: 24, weight: .bold)).foregroundColor(.brandText)
                 }
-                HStack(spacing: 10) { ramadanBox("Sehri ends", Prayer.hm(t.fajr)); ramadanBox("Iftar", Prayer.hm(t.maghrib)) }
+                HStack(spacing: fit(10)) { ramadanBox("Sehri ends", Prayer.hm(t.fajr)); ramadanBox("Iftar", Prayer.hm(t.maghrib)) }
                 Text("Juz \(DuaStore.localJuz(RamadanMode.year()).count) of 30 read · today's dua ›").font(.nt(size: 12)).foregroundColor(.muted)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, fit(16))
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 while !Task.isCancelled {
@@ -259,14 +259,14 @@ struct RamadanScreen: View {
             }
             NtCard {
                 Heading("Juz tracker")
-                VStack(spacing: 8) {
+                VStack(spacing: fit(8)) {
                     ForEach(0..<5, id: \.self) { row in
                         HStack(spacing: 0) {
                             ForEach(1...6, id: \.self) { col in
                                 let j = row * 6 + col
                                 let on = done.contains(j)
                                 Text("\(j)").font(.nt(size: 14, weight: .semibold)).foregroundColor(on ? .white : .brandText)
-                                    .frame(width: 42, height: 42)
+                                    .frame(width: fit(42), height: fit(42))
                                     .background(Circle().fill(on ? Color.indigo : Color.lavenderChip))
                                     .overlay(Circle().stroke(Color.violet, lineWidth: j == day ? 2 : 0))
                                     .onTapGesture {

@@ -193,7 +193,7 @@ struct SportsScreen: View {
             }
             ChipRow(options: ["All", "Cricket", "Football", "Badminton", "Other"], selected: filter) { filter = $0 }
             if !list.loaded {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             } else if shown.isEmpty {
                 Empty("No games planned yet. Tap Post a game to invite members.")
             }
@@ -201,7 +201,7 @@ struct SportsScreen: View {
                 let joined = g.members.contains(me)
                 let full = g.maxPlayers > 0 && g.members.count >= g.maxPlayers && !joined
                 NtCard {
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         TagChip(gameLabel(g.game), bg: Tint.pink.color.opacity(0.45))
                         if !g.emirate.isEmpty { TagChip(emirateName(V280Emirate.norm(g.emirate))) }
                         Spacer()
@@ -212,7 +212,7 @@ struct SportsScreen: View {
                     KeyValue("Fee", g.fee.isBlank ? "Free" : g.fee + " (info only)")
                     KeyValue("Players", "\(g.members.count) joined" + (g.maxPlayers > 0 ? " of \(g.maxPlayers)" : ""))
                     KeyValue("Organiser", g.createdByName)
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         Pill(text: joined ? "Leave" : (full ? "Full" : "Join"), icon: joined ? "xmark" : "checkmark", filled: !joined,
                              enabled: !full && busy != g.id, expand: true) { toggle(g, !joined) }
                         if let la = g.lat, let ln = g.lng {
@@ -220,9 +220,8 @@ struct SportsScreen: View {
                         }
                     }
                     if OrganiserLogic.canManage(ownerUid: g.createdBy, myUid: me, isAdmin: session.state.isAdmin) {
-                        Divider().background(Color.line)
-                        HStack(spacing: 8) {
-                            Pill(text: "Joined (\(g.members.count))", icon: "person.2.fill", filled: false, expand: true) {
+                        HStack(spacing: fit(8)) {
+                            Pill(text: "Joined (\(g.members.count))", icon: "person.2", filled: false, expand: true) {
                                 if expandedGameId == g.id {
                                     expandedGameId = nil
                                 } else {
@@ -238,13 +237,13 @@ struct SportsScreen: View {
                                     }
                                 }
                             }
-                            Pill(text: "Notify joined", icon: "bell.fill", filled: true, enabled: !g.members.isEmpty, expand: true) {
+                            Pill(text: "Notify joined", icon: "bell", filled: true, enabled: !g.members.isEmpty, expand: true) {
                                 pushTarget = PushTarget289(kind: "sports", id: g.id, title: g.title.ifBlank(gameLabel(g.game)), count: g.members.count)
                             }
                         }
                         if expandedGameId == g.id {
                             if loadingJoinedId == g.id {
-                                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(8)
+                                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(8))
                             } else {
                                 let players = joinedByGame[g.id] ?? []
                                 if players.isEmpty {
@@ -368,7 +367,7 @@ struct V280SchoolPosts: View {
             }
             PagedList(posts) { p in
                 NtCard(onClick: { nav.go(.post(p.id)) }) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: fit(6)) {
                         TagChip(p.xs("mode") == "need" ? "Looking for" : (cat == .schoolTuition ? "Offering" : "Classes"), bg: cat.tint.color.opacity(0.45))
                         Spacer()
                         Text(timeAgo(p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
@@ -377,9 +376,9 @@ struct V280SchoolPosts: View {
                     let facts = [p.xs("subject"), p.xs("madrasaName"), p.xs("grade"), p.xs("ages"), p.xs("timings"), p.area].filter { !$0.isBlank }.joined(separator: " · ")
                     if !facts.isBlank { Text(facts).font(.nt(size: 13)).foregroundColor(.accentText) }
                     if !p.posterName.isBlank { Text("Listed by \(p.posterName)").font(.nt(size: 12)).foregroundColor(.muted) }
-                    HStack(spacing: 10) {
-                        Pill(text: "Call", icon: "phone.fill", filled: false, expand: true) { Outbound.call(p.contactPhone) }
-                        Pill(text: "WhatsApp", icon: "paperplane.fill", filled: true, expand: true) { Outbound.whatsApp(p.contactPhone, Outbound.introFor(p)) }
+                    HStack(spacing: fit(10)) {
+                        Pill(text: "Call", icon: "phone", filled: false, expand: true) { Outbound.call(p.contactPhone) }
+                        Pill(text: "WhatsApp", icon: "paperplane", filled: true, expand: true) { Outbound.whatsApp(p.contactPhone, Outbound.introFor(p)) }
                     }
                 }
             }
@@ -392,9 +391,9 @@ struct V280DuaCard: View {
     let onOpen: () -> Void
     var body: some View {
         NtCard(onClick: onOpen) {
-            HStack(spacing: 14) {
-                Image(systemName: "book.fill").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText)
-                    .frame(width: 44, height: 44).background(Circle().fill(Tint.yellow.color))
+            HStack(spacing: fit(14)) {
+                Image(systemName: "book").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.brandText)
+                    .frame(width: fit(44), height: fit(44)).background(Circle().fill(Tint.yellow.color))
                 Text("Dua & Adhkar").font(.nt(size: 17, weight: .semibold)).foregroundColor(.ink)
                 Spacer()
                 Image(systemName: "chevron.right").foregroundColor(.muted)
@@ -408,7 +407,7 @@ struct V280EmirateChips: View {
     @Binding var selected: String
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in ChoiceChip(text: e, on: e == selected) { selected = e } }
             }
         }

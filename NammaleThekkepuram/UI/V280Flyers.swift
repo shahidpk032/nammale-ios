@@ -115,7 +115,7 @@ struct V280FlyerEmirateChips: View {
     @Binding var selected: String?
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 ForEach(V280Flyers.chips, id: \.0) { c in ChoiceChip(text: c.0, on: c.1 == selected) { selected = c.1 } }
             }
         }
@@ -128,26 +128,26 @@ struct V280FlyerBookCard: View {
     @State private var open = false
     var body: some View {
         NtCard(onClick: { open = true }) {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: fit(14)) {
                 if let u = URL(string: f.image), !f.image.isBlank {
                     ZStack(alignment: .topLeading) {
                         // page edges behind the cover
-                        RoundedRectangle(cornerRadius: 3).fill(Color.white).overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.line, lineWidth: 1))
-                            .frame(width: 92, height: 128).offset(x: 6, y: 4)
-                        RoundedRectangle(cornerRadius: 3).fill(Color.white).overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.line, lineWidth: 1))
-                            .frame(width: 92, height: 128).offset(x: 3, y: 2)
+                        RoundedRectangle(cornerRadius: fit(3)).fill(Color.white).overlay(RoundedRectangle(cornerRadius: fit(3)).stroke(Color.line, lineWidth: 1))
+                            .frame(width: fit(92), height: fit(128)).offset(x: 6, y: 4)
+                        RoundedRectangle(cornerRadius: fit(3)).fill(Color.white).overlay(RoundedRectangle(cornerRadius: fit(3)).stroke(Color.line, lineWidth: 1))
+                            .frame(width: fit(92), height: fit(128)).offset(x: 3, y: 2)
                         AsyncImage(url: u) { img in img.resizable().scaledToFill() } placeholder: { Color.lavenderChip }
-                            .frame(width: 92, height: 128).clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                            .frame(width: fit(92), height: fit(128)).clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: fit(3)))
                             .overlay(alignment: .leading) {   // spine shading
-                                LinearGradient(colors: [Color.black.opacity(0.22), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 8)
+                                LinearGradient(colors: [Color.black.opacity(0.22), .clear], startPoint: .leading, endPoint: .trailing).frame(width: fit(8))
                             }
                     }
-                    .frame(width: 100, height: 134, alignment: .topLeading)
+                    .frame(width: fit(100), height: fit(134), alignment: .topLeading)
                     .shadow(color: .black.opacity(0.18), radius: 4, x: 2, y: 3)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: fit(6)) {
+                    HStack(spacing: fit(6)) {
                         TagChip(f.store, bg: Tint.sky.color.opacity(0.45))
                         if let e = V280Flyers.emirate(f) { TagChip(V280Flyers.chips.first { $0.1 == e }?.0 ?? emirateName(e)) }
                     }
@@ -177,24 +177,24 @@ struct FlyerBookViewer: View {
             if loading {
                 ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if pages.isEmpty {
-                VStack(spacing: 14) {
+                VStack(spacing: fit(14)) {
                     Text("The flyer pages could not be loaded.").font(.nt(size: 15)).foregroundColor(.white)
                     if !f.url.isBlank { Pill(text: "Open the flyer", icon: "safari", filled: false) { Outbound.openUrl(f.url) } }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                FlyerPageCurl(urls: pages, index: $index).ignoresSafeArea(edges: .bottom).padding(.top, 56)
+                FlyerPageCurl(urls: pages, index: $index).ignoresSafeArea(edges: .bottom).padding(.top, fit(56))
             }
             HStack {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundColor(.brandText)
-                        .frame(width: 40, height: 40).background(Circle().fill(Color.white))
+                    Image(systemName: "xmark").font(.system(size: fit(16), weight: .bold)).foregroundColor(.brandText)
+                        .frame(width: fit(40), height: fit(40)).background(Circle().fill(Color.white))
                 }.accessibilityLabel("Close")
                 Spacer()
                 Text(f.store).font(.nt(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(1)
                 Spacer()
                 Text(pages.isEmpty ? " " : "\(index + 1) / \(pages.count)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
-                    .padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(Color.white))
-            }.padding(.horizontal, 16).padding(.top, 8)
+                    .padding(.horizontal, fit(12)).padding(.vertical, fit(8)).background(Capsule().fill(Color.white))
+            }.padding(.horizontal, fit(16)).padding(.top, fit(8))
         }
         .task { if V280Flyers.expired(f) { dismiss(); return }; pages = await V280Flyers.pages(f); loading = false }
     }

@@ -35,7 +35,7 @@ struct SpouseSuggestions295: View {
     private var looksComplete: Bool { q.contains("@") && (q.components(separatedBy: "@").last ?? "").contains(".") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: fit(6)) {
             if let c = picked, c.email == q.lowercased() {
                 Note("✓ \(c.fullName) selected as your spouse. Tap Save to link.")
             } else if !items.isEmpty {

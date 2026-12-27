@@ -53,21 +53,21 @@ struct V280NearbyMasjids: View {
         NtCard {
             Heading("Nearby masjids")
             if loading {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(8)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(8))
             } else if items.isEmpty {
                 Text("No masjids found nearby right now.").font(.nt(size: 14)).foregroundColor(.muted)
             } else {
                 ForEach(items.indices, id: \.self) { i in
                     let it = items[i]
                     Button { chooser = V280MapChoice(item: it.0) } label: {   // 16 Dec 11:21: choose Google Maps, Waze or Apple Maps
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(it.0.name ?? "Masjid").font(.nt(size: 15)).foregroundColor(.ink).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(String(format: "%.1f km", it.1)).font(.nt(size: 12)).foregroundColor(.muted)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").foregroundColor(.muted)
-                        }.padding(.vertical, 4).contentShape(Rectangle())
+                        }.padding(.vertical, fit(4)).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
             }

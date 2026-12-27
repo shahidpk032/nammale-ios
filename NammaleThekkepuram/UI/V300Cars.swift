@@ -17,7 +17,7 @@ struct CarsScreen: View {
         Screen("Cars", onBack: { nav.back() }) {
             Field("Search make, model or year", Binding(get: { q }, set: { q = $0.take(60) }))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     ForEach(CarLogic.prices.indices, id: \.self) { i in ChoiceChip(text: CarLogic.prices[i].label, on: i == price) { price = i } }
                 }
             }
@@ -40,7 +40,7 @@ struct CarsScreen: View {
                 PagedList(cars, resetKey: "\(q)|\(price)") { p in CarCard300(p: p) { nav.go(.post(p.id)) } }
             }
         } else {
-            ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+            ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
         }
     }
 }
@@ -59,19 +59,19 @@ private struct CarCard300: View {
     var body: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 0) {
-                Thumb300(p: p).frame(maxWidth: .infinity).frame(height: 190).clipped()
-                VStack(alignment: .leading, spacing: 4) {
+                Thumb300(p: p).frame(maxWidth: .infinity).frame(height: fit(Fit320.width - 32) / Fit320.phi).clipped()
+                VStack(alignment: .leading, spacing: fit(4)) {
                     Text(money).font(.head(19)).foregroundColor(.brandText)
                     Text(p.title).font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink).lineLimit(2)
                     Text(line).font(.nt(size: 14)).foregroundColor(.accentText)
                     Text(place).font(.nt(size: 13)).foregroundColor(.muted)
                 }
-                .multilineTextAlignment(.leading).padding(14)
+                .multilineTextAlignment(.leading).padding(fit(14))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.cardBg)
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.line, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.card))
+            .overlay(RoundedRectangle(cornerRadius: Corner.card).stroke(Color.line, lineWidth: 1))
         }.buttonStyle(.plain)
     }
 }
@@ -85,17 +85,17 @@ struct CarPhotos300: View {
     var body: some View {
         let n = min(max(CarLogic.photoCount(p) ?? 1, 1), CarLogic.maxPhotos)
         if n <= 1 { PostPhoto(p: p) } else {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: fit(6)) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         ForEach(list.indices, id: \.self) { i in
                             Button { open = i } label: {
-                                Color.soft.frame(width: 280, height: 210).overlay(Image(uiImage: list[i]).resizable().scaledToFill())
-                                    .clipShape(RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+                                Color.soft.frame(width: fit(280), height: fit(210)).overlay(Image(uiImage: list[i]).resizable().scaledToFill())
+                                    .clipShape(RoundedRectangle(cornerRadius: fit(16))).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).accessibilityLabel("Car photo \(i + 1), tap to see it full screen")
                         }
-                        if list.count < n { ProgressView().tint(.accentText).frame(width: 120, height: 210) }
+                        if list.count < n { ProgressView().tint(.accentText).frame(width: fit(120), height: fit(210)) }
                     }
                 }
                 Note("\(n) photos. Swipe to see all.")
@@ -248,7 +248,7 @@ struct SellCarScreen: View {
 
     var body: some View {
         Screen(editId.isBlank ? "Sell your car" : "Edit your car", onBack: { nav.back() }) {
-            if vm.loading { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) } else {
+            if vm.loading { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) } else {
                 photos
                 car
                 history
@@ -273,7 +273,7 @@ struct SellCarScreen: View {
 
     private func label(_ s: String) -> some View { Text(s).font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink) }
     private func chips(_ title: String, _ key: String, _ options: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             label(title)
             ChipRow(options: options, selected: vm.f(key).isBlank ? nil : vm.f(key)) { v in vm.x[key] = v }
         }
@@ -284,14 +284,14 @@ struct SellCarScreen: View {
             Heading("Photos (\(vm.shots.count) of \(CarLogic.maxPhotos))")
             if !vm.shots.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) { ForEach(vm.shots) { s in shot(s) } }
+                    HStack(spacing: fit(10)) { ForEach(vm.shots) { s in shot(s) } }
                 }
             }
             if vm.shots.count < CarLogic.maxPhotos {
                 PhotosPicker(selection: $picks, maxSelectionCount: CarLogic.maxPhotos - vm.shots.count, matching: .images) {
                     Text("Add photos").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
                         .lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 44).background(Capsule().fill(Color.lavenderChip))
+                        .frame(maxWidth: .infinity, minHeight: fit(44)).background(Capsule().fill(Color.lavenderChip))
                 }
             }
             Note("Front, back, both sides, inside and the odometer sell best. Cover the plate number if you prefer.")
@@ -299,16 +299,16 @@ struct SellCarScreen: View {
     }
 
     private func shot(_ s: Shot300) -> some View {
-        Color.soft.frame(width: 120, height: 92).overlay(Image(uiImage: s.image).resizable().scaledToFill()).clipShape(RoundedRectangle(cornerRadius: 14))
+        Color.soft.frame(width: fit(120), height: fit(92)).overlay(Image(uiImage: s.image).resizable().scaledToFill()).clipShape(RoundedRectangle(cornerRadius: fit(14)))
             .overlay(alignment: .bottomLeading) {
                 if s.id == vm.shots.first?.id {
-                    Text("Main").font(.nt(size: 12)).foregroundColor(.white).padding(.horizontal, 7).padding(.vertical, 2).background(RoundedRectangle(cornerRadius: 8).fill(Color.indigo)).padding(6)
+                    Text("Main").font(.nt(size: 12)).foregroundColor(.white).padding(.horizontal, fit(7)).padding(.vertical, 2).background(RoundedRectangle(cornerRadius: fit(8)).fill(Color.indigo)).padding(fit(6))
                 }
             }
             .overlay(alignment: .topTrailing) {
                 Button { vm.shots.removeAll { $0.id == s.id } } label: {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundColor(.white).frame(width: 26, height: 26).background(Circle().fill(Color.indigo))
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "xmark").font(.system(size: fit(11), weight: .bold)).foregroundColor(.white).frame(width: fit(26), height: fit(26)).background(Circle().fill(Color.indigo))
+                        .frame(width: fit(44), height: fit(44)).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Remove this photo")
             }
     }
@@ -322,7 +322,7 @@ struct SellCarScreen: View {
                 Field("Make name", Binding(get: { make == "Other" ? "" : make }, set: { vm.x["carMake"] = $0.take(30).ifBlank("Other") }))
             }
             Field("Model, for example Sunny", vm.text("carModel", 40))
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: fit(10)) {
                 Field("Year", vm.digits("carYear", 4), keyboard: .numberPad)
                 Field("Kilometres", vm.digits("carKm", 7), keyboard: .numberPad)
             }

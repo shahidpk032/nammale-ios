@@ -5,7 +5,8 @@ import SwiftUI
 //  Grid   every padding, gap, size and corner is a multiple of 8 pt; 4 pt is the only half step.
 //  Type   12 caption, 14 body, 16 card title, 20 section title, 24 page title, 32 display.
 //  Light  ambient light from the logo colours (pink, sky, yellow) on brand indigo & violet.
-//  Glass  BASE = cards on the page, RAISED = lead cards, FLOAT = floating bars & panels.
+//  Glass  BASE = cards on the page, RAISED = lead cards, FLOAT = floating bars & panels. Every card has the same 16 pt corner.
+//         Purple cards (Member Card, lead cards) use BrandGloss.
 // =====================================================================================
 
 enum Ts {
@@ -18,22 +19,22 @@ enum Ts {
 }
 
 enum Grid {
-    static let half: CGFloat = 4
-    static let x1: CGFloat = 8
-    static let x2: CGFloat = 16
-    static let x3: CGFloat = 24
-    static let x4: CGFloat = 32
-    static let x5: CGFloat = 40
-    static let x6: CGFloat = 48
-    static let x7: CGFloat = 56
-    static let x8: CGFloat = 64
+    static var half: CGFloat { fit(4) }
+    static var x1: CGFloat { fit(8) }
+    static var x2: CGFloat { fit(16) }
+    static var x3: CGFloat { fit(24) }
+    static var x4: CGFloat { fit(32) }
+    static var x5: CGFloat { fit(40) }
+    static var x6: CGFloat { fit(48) }
+    static var x7: CGFloat { fit(56) }
+    static var x8: CGFloat { fit(64) }
 }
 
 enum Corner {
-    static let small: CGFloat = 8
-    static let item: CGFloat = 16
-    static let card: CGFloat = 24
-    static let hero: CGFloat = 32
+    static var small: CGFloat { fit(8) }
+    static var item: CGFloat { fit(16) }
+    static var card: CGFloat { fit(16) }   // 3.2.0: cards, tiles and dialogs share one corner
+    static var hero: CGFloat { fit(32) }
 }
 
 enum Glass { case base, raised, float }
@@ -62,7 +63,7 @@ struct AmbientBackground: View {
                             LinearGradient(colors: [ring, ring.opacity(0.2)], startPoint: .top, endPoint: .bottom),
                             lineWidth: 56
                         )
-                        .frame(width: 416, height: 416)
+                        .frame(width: fit(416), height: fit(416))
                         .position(x: w + 24, y: 184)
                 }
                 ForEach(Array(glows.enumerated()), id: \.offset) { _, g in
@@ -149,6 +150,35 @@ struct HeaderLightBackground: View {
                 GlowSpec(color: Color.violet.opacity(0.16), x: 1.0, y: 1.0, reach: 0.60),
             ]
         )
+    }
+}
+
+/// The colour of the day on Home (the countdown): it follows the next prayer.
+func prayerTint(_ nextPrayer: String) -> Color {
+    switch nextPrayer {
+    case "Fajr": return Color(argb: 0xFF9DB8FF)
+    case "Dhuhr": return Color(argb: V3.sky)
+    case "Asr": return Color(argb: V3.yellow)
+    case "Maghrib": return Color(argb: V3.pink)
+    default: return Color(argb: V3.lilac)
+    }
+}
+
+/// The glossy brand purple of the Member Card and every lead card: indigo to violet, two soft lights and a bright upper edge.
+struct BrandGloss: View {
+    var radius: CGFloat = Corner.card
+    var light: Color = Color(argb: V3.pink)
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        AmbientBackground(
+            base: LinearGradient(colors: [.indigo, .violet], startPoint: .topLeading, endPoint: .bottomTrailing),
+            glows: [
+                GlowSpec(color: light.opacity(0.28), x: 1.0, y: 0.0, reach: 0.60),
+                GlowSpec(color: Color(argb: V3.sky).opacity(0.16), x: 0.0, y: 1.0, reach: 0.60),
+            ]
+        )
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.34), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
     }
 }
 

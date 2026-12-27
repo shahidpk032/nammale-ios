@@ -125,7 +125,7 @@ struct MemberMatchScreen: View {
             }
             NtCard {
                 Heading("Find matches")
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     ForEach(["School", "Grade", "Interests"], id: \.self) { t in
                         Pill(text: t, filled: tab == t, expand: true) { tab = t; results = nil }
                     }
@@ -195,7 +195,7 @@ struct RamadanCard: View {
                         if (cfg?["confirmed"] as? Bool) == true { TagChip("Moon sighted") }
                     }
                     if active {
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             box("Sehri ends", RamadanCard.hm(fajr))
                             box("Iftar", RamadanCard.hm(maghrib))
                         }
@@ -213,6 +213,6 @@ struct RamadanCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(t).font(.nt(size: 12)).foregroundColor(.muted)
             Text(v).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
-        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
+        }.padding(fit(12)).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.lavenderChip))
     }
 }

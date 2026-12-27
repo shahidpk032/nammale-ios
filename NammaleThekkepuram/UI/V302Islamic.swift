@@ -38,7 +38,7 @@ struct MushafReaderView302: View {
         let safeIdx = min(max(pageIndex, 0), max(pages.count - 1, 0))
         let angle = Double(max(min(dragX / 6.0, 48), -48))
 
-        VStack(spacing: 10) {
+        VStack(spacing: fit(10)) {
             HStack {
                 Text("Page \(safeIdx + 1) of \(pages.count)").onAppear { if !initializedPage && initialAyah > 1 { initializedPage = true; pageIndex = max(0, min(pages.count - 1, (initialAyah - 1) / 7)) } }
                     .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
@@ -47,32 +47,32 @@ struct MushafReaderView302: View {
             }
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 12) {
+                VStack(spacing: fit(12)) {
                     if safeIdx == 0 {
                         VStack(spacing: 2) {
-                            Text(surahArabic).font(.system(size: 22, weight: .bold)).foregroundColor(pageAccent)
+                            Text(surahArabic).font(.system(size: fit(22), weight: .bold)).foregroundColor(pageAccent)
                             Text(surahName).font(.nt(size: 12)).foregroundColor(pageAccent.opacity(0.85))
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8).padding(.horizontal, 12)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(pageAccent.opacity(0.45), lineWidth: 1))
+                        .padding(.vertical, fit(8)).padding(.horizontal, fit(12))
+                        .overlay(RoundedRectangle(cornerRadius: fit(12)).stroke(pageAccent.opacity(0.45), lineWidth: 1))
                     }
                     let joined = pages[safeIdx].map { a -> String in
                         let num = Int(a.key.split(separator: ":").last ?? "0") ?? 0
                         return "\(a.ar) ﴿\(arabicDigits302(num))﴾"
                     }.joined(separator: "  ")
                     Text(joined)
-                        .font(.system(size: 24))
+                        .font(.system(size: fit(24)))
                         .lineSpacing(14)
                         .foregroundColor(pageInk)
                         .multilineTextAlignment(.trailing)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .padding(18)
+                .padding(fit(18))
             }
-            .frame(height: 480)
-            .background(RoundedRectangle(cornerRadius: 18).fill(pageBg))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(pageAccent.opacity(0.4), lineWidth: 1.5))
+            .frame(height: fit(480))
+            .background(RoundedRectangle(cornerRadius: Corner.card).fill(pageBg))
+            .overlay(RoundedRectangle(cornerRadius: Corner.card).stroke(pageAccent.opacity(0.4), lineWidth: 1.5))
             .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), anchor: dragX >= 0 ? .leading : .trailing, perspective: 0.45)
             .gesture(
                 DragGesture(minimumDistance: 16)
@@ -115,8 +115,8 @@ struct RamadanKhatamCard302: View {
         let pagesLeft = max(0, 604 - pagesRead)
         NtCard {
             Button(action: onOpen) {
-                HStack(spacing: 10) {
-                    Image(systemName: "book.closed.fill").font(.system(size: 20)).foregroundColor(.accentText)
+                HStack(spacing: fit(10)) {
+                    Image(systemName: "book.closed").font(.system(size: fit(20))).foregroundColor(.accentText)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Ramadan Quran Khatam Helper").font(.nt(size: 15, weight: .bold)).foregroundColor(.headingInk)
                         Text("\(done) / 30 Juz completed · \(pagesLeft) pages remaining (~20 pages/day)")
@@ -170,17 +170,17 @@ struct RamadanKhatamScreen302: View {
             NtCard {
                 Heading("30 Juz checklist")
                 Text("Tap each Juz as you finish it.").font(.nt(size: 12.5)).foregroundColor(.muted)
-                LazyVGrid(columns: cols, spacing: 8) {
+                LazyVGrid(columns: cols, spacing: fit(8)) {
                     ForEach(1...30, id: \.self) { j in
                         let checked = pref.khatamJuz.contains(j)
                         Button { pref.toggleJuz(j) } label: {
                             VStack(spacing: 2) {
-                                if checked { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundColor(.white) }
+                                if checked { Image(systemName: "checkmark").font(.system(size: fit(11), weight: .bold)).foregroundColor(.white) }
                                 Text("Juz \(j)").font(.nt(size: 12, weight: .semibold)).foregroundColor(checked ? .white : .headingInk)
                             }
-                            .frame(maxWidth: .infinity).frame(height: 46)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(checked ? Color.violet : Color.soft))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(checked ? Color.violet : Color.line, lineWidth: 1))
+                            .frame(maxWidth: .infinity).frame(height: fit(46))
+                            .background(RoundedRectangle(cornerRadius: fit(12)).fill(checked ? Color.violet : Color.soft))
+                            .overlay(RoundedRectangle(cornerRadius: fit(12)).stroke(checked ? Color.violet : Color.line, lineWidth: 1))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -207,8 +207,8 @@ struct QuranBookmarksSection302: View {
                     let a = Int(key.split(separator: ":").last ?? "1") ?? 1
                     HStack {
                         Button { nav.go(.knowledgeSurah(s, a)) } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "bookmark.fill").foregroundColor(.accentText)
+                            HStack(spacing: fit(8)) {
+                                Image(systemName: "bookmark").foregroundColor(.accentText)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("\(name) · Ayah \(a)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.headingInk)
                                     Text("Surah \(s), Ayah \(a)").font(.nt(size: 12)).foregroundColor(.muted)
@@ -218,7 +218,7 @@ struct QuranBookmarksSection302: View {
                         }.buttonStyle(.plain)
                         Button("Remove") { pref.toggleBookmark(surah: s, ayah: a, surahName: name) }
                             .font(.nt(size: 12)).foregroundColor(.muted)
-                    }.padding(.vertical, 4)
+                    }.padding(.vertical, fit(4))
                 }
             }
         }
@@ -232,7 +232,7 @@ struct CategorizedHadithStudySection302: View {
     var body: some View {
         let entries = SahihHadithCatalog302.byCategory(selected)
         NtCard {
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Heading("Hadith Study by Category")
                 TagChip("Sahih only", bg: Color(argb: 0xFFE6F4EA), fg: Color(argb: 0xFF137333))
             }
@@ -247,7 +247,7 @@ struct CategorizedHadithStudySection302: View {
                     Spacer()
                     TagChip(h.category)
                 }
-                Text(h.arabic).font(.system(size: 19)).lineSpacing(8).foregroundColor(.headingInk)
+                Text(h.arabic).font(.system(size: fit(19))).lineSpacing(8).foregroundColor(.headingInk)
                     .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                 Text(h.english).font(.nt(size: 14.5)).foregroundColor(.ink)
                 Text(h.malayalam).font(.nt(size: 13.5)).foregroundColor(.muted)
@@ -256,8 +256,8 @@ struct CategorizedHadithStudySection302: View {
                     Text(h.lifeTip).font(.nt(size: 13)).foregroundColor(.ink)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+                .padding(fit(10))
+                .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
             }
         }
     }
@@ -275,7 +275,7 @@ struct DailyReflectionCard302: View {
                 TagChip("Quran + Sahih")
             }
             Button { nav.go(.knowledgeSurah(r.surah, r.ayah)) } label: {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: fit(4)) {
                     Text("\(r.quranRef): “\(r.quranText)”")
                         .font(.nt(size: 13.5))
                         .foregroundColor(.ink)
@@ -285,11 +285,10 @@ struct DailyReflectionCard302: View {
                         .foregroundColor(.accentText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+                .padding(fit(10))
+                .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
             }
             .buttonStyle(.plain)
-            Divider().background(Color.line)
             Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
             Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
         }

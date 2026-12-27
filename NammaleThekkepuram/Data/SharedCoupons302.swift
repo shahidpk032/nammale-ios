@@ -139,12 +139,12 @@ struct ShareCouponSheet302: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 14) {
-                Text("Share Food Coupon").font(.head(20)).foregroundColor(.brandText).padding(.top, 18)
+            VStack(spacing: fit(14)) {
+                Text("Share Food Coupon").font(.head(20)).foregroundColor(.brandText).padding(.top, fit(18))
                 Text(sc.eventTitle).font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink).multilineTextAlignment(.center)
                 Text(sc.label).font(.nt(size: 13)).foregroundColor(.muted)
                 QrImage(payload: link, size: 220)
-                    .padding(12).background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
+                    .padding(fit(12)).background(RoundedRectangle(cornerRadius: fit(16)).fill(Color.white))
                 Text(sc.code).font(.head(26)).tracking(6).foregroundColor(.brandText)
                 Note("Show this QR code to the other member, or send it on WhatsApp. Once you share it, this coupon can no longer be used on your phone.")
                 PrimaryButton("Send on WhatsApp") { Outbound.whatsAppGroup(message) }
@@ -153,7 +153,7 @@ struct ShareCouponSheet302: View {
                 }
                 SecondaryButton("Close") { dismiss() }
             }
-            .padding(.horizontal, 20).padding(.bottom, 24)
+            .padding(.horizontal, fit(20)).padding(.bottom, fit(24))
         }
         .background(Color.pageBg)
         .sheet(isPresented: Binding(get: { shareImage != nil }, set: { if !$0 { shareImage = nil } })) {
@@ -164,17 +164,17 @@ struct ShareCouponSheet302: View {
 
 enum CouponQrCard302 {
     @MainActor static func render(sc: SharedCoupon302) -> UIImage? {
-        let card = VStack(spacing: 10) {
+        let card = VStack(spacing: fit(10)) {
             Text("NAMMALE THEKKEPURAM").font(.head(16)).foregroundColor(Color(argb: 0xFF20025A))
-            Text("Food Coupon").font(.system(size: 14, weight: .semibold)).foregroundColor(Color(argb: 0xFF50139E))
-            Text(sc.eventTitle).font(.system(size: 15, weight: .bold)).foregroundColor(Color(argb: 0xFF1C1530)).multilineTextAlignment(.center)
+            Text("Food Coupon").font(.system(size: fit(14), weight: .semibold)).foregroundColor(Color(argb: 0xFF50139E))
+            Text(sc.eventTitle).font(.system(size: fit(15), weight: .bold)).foregroundColor(Color(argb: 0xFF1C1530)).multilineTextAlignment(.center)
             if let img = QrImage.make(SharedCoupons302.link(sc.code)) {
-                Image(uiImage: img).interpolation(.none).resizable().frame(width: 240, height: 240)
+                Image(uiImage: img).interpolation(.none).resizable().frame(width: fit(240), height: fit(240))
             }
             Text(sc.code).font(.head(24)).tracking(6).foregroundColor(Color(argb: 0xFF20025A))
-            Text("Scan with the NAMMALE app to claim").font(.system(size: 12)).foregroundColor(Color(argb: 0xFF625B78))
+            Text("Scan with the NAMMALE app to claim").font(.system(size: fit(12))).foregroundColor(Color(argb: 0xFF625B78))
         }
-        .padding(24).frame(width: 340).background(Color.white)
+        .padding(fit(24)).frame(width: fit(340)).background(Color.white)
         let r = ImageRenderer(content: card)
         r.scale = 3
         return r.uiImage
@@ -200,8 +200,8 @@ struct ClaimCouponSheet302: View {
     @State private var showScanner = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Claim Food Coupon").font(.head(20)).foregroundColor(.brandText).padding(.top, 18)
+        VStack(alignment: .leading, spacing: fit(12)) {
+            Text("Claim Food Coupon").font(.head(20)).foregroundColor(.brandText).padding(.top, fit(18))
             Note("Scan the QR code the other member shows you, or type the coupon code they sent.")
             SecondaryButton("Scan QR") { showScanner = true }
             Field("Coupon code", $code)
@@ -219,7 +219,7 @@ struct ClaimCouponSheet302: View {
             SecondaryButton("Close") { dismiss() }
             Spacer()
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, fit(20))
         .background(Color.pageBg)
         .onAppear { if code.isEmpty { code = initialCode } }
         .sheet(isPresented: $showScanner) {
@@ -291,28 +291,28 @@ struct ReceivedCouponCard302: View {
     private var redeemed: Int64 { max(sc.redeemedAt, localRedeemed) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             HStack {
                 Text(sc.label.isEmpty ? "Food coupon" : sc.label).font(.nt(size: 13.5, weight: .bold)).foregroundColor(.ink)
                 Spacer()
                 Text("FOOD COUPON").font(.nt(size: 11.5, weight: .bold)).foregroundColor(.accentText)
-                    .padding(.horizontal, 9).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 8).fill(Color.lavenderChip))
+                    .padding(.horizontal, fit(9)).padding(.vertical, fit(3)).background(RoundedRectangle(cornerRadius: fit(8)).fill(Color.lavenderChip))
             }
             Text("Shared by \(sc.regName.isEmpty ? "a member" : sc.regName)\(sc.regNumber.isEmpty ? "" : " · " + sc.regNumber)")
                 .font(.nt(size: 12)).foregroundColor(.muted)
             if redeemed > 0 {
                 Text("Redeemed ✓").font(.nt(size: 13.5, weight: .bold)).foregroundColor(Color(argb: 0xFF15803D))
-                    .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(argb: 0xFFF0FDF4)))
+                    .padding(.horizontal, fit(12)).padding(.vertical, fit(10)).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color(argb: 0xFFF0FDF4)))
             } else if locked {
                 Text("🔒 Unlocks on \(unlockLabel.isEmpty ? "event day" : unlockLabel)").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
-                    .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.soft))
+                    .padding(.horizontal, fit(12)).padding(.vertical, fit(10)).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.soft))
             } else {
                 Text(scratch > 0 ? "Keep scratching…" : "Scratch here at food counter")
                     .font(.nt(size: 12.5, weight: .bold)).foregroundColor(.brandText)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(LinearGradient(colors: [Color(argb: 0xFFD6CBE8), Color(argb: 0xFFB8A6D9)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .frame(maxWidth: .infinity, minHeight: fit(44))
+                    .background(RoundedRectangle(cornerRadius: fit(10)).fill(LinearGradient(colors: [Color(argb: 0xFFD6CBE8), Color(argb: 0xFFB8A6D9)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 2).onChanged { v in
                         scratch += abs(v.translation.width) > 0 ? 3 : 0
@@ -323,8 +323,8 @@ struct ReceivedCouponCard302: View {
                     })
             }
         }
-        .padding(11)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.cardBg))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 1))
+        .padding(fit(11))
+        .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.cardBg))
+        .overlay(RoundedRectangle(cornerRadius: fit(12)).stroke(Color.line, lineWidth: 1))
     }
 }

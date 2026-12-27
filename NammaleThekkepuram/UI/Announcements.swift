@@ -106,10 +106,10 @@ struct AdminAnnounceFab: View {
     var body: some View {
         if session.state.isAdmin {
             Button { open = true } label: {
-                Image(systemName: "megaphone.fill")
-                    .font(.system(size: 18, weight: .semibold))
+                Image(systemName: "megaphone")
+                    .font(.system(size: fit(18), weight: .semibold))
                     .foregroundColor(.brandText)
-                    .frame(width: 48, height: 48)
+                    .frame(width: fit(48), height: fit(48))
                     .background(Circle().fill(Color.cardBg))
                     .overlay(Circle().stroke(Color.line, lineWidth: 1))
                     .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
@@ -136,7 +136,7 @@ struct AnnouncementSheet: View {
     @State private var notifyAll = true
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: fit(8)) {
                 Heading(mode == "Poll" ? "Post poll" : "Post announcement")
                 ChipRow(options: ["Announcement", "Poll"], selected: mode) { mode = $0; error = nil }
                 if mode == "Poll" {
@@ -180,7 +180,7 @@ struct AnnouncementSheet: View {
                 }
                 SecondaryButton("Cancel") { dismiss() }
                 }
-            }.padding(20)
+            }.padding(fit(20))
         }.background(Color.lavender.ignoresSafeArea())
     }
 }
@@ -195,8 +195,8 @@ struct AnnouncementCard: View {
     var body: some View {
         // Tapping any announcement (with or without a link) opens the full announcement
         NtCard(onClick: { showDetail = true }) {
-            HStack(spacing: 6) {
-                Image(systemName: "megaphone.fill").font(.system(size: 14)).foregroundColor(.brandText).accessibilityLabel("Announcement")
+            HStack(spacing: fit(6)) {
+                Image(systemName: "megaphone").font(.system(size: fit(14))).foregroundColor(.brandText).accessibilityLabel("Announcement")
                 TagChip("Announcement")
                 Spacer()
                 Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
@@ -212,8 +212,8 @@ struct AnnouncementCard: View {
                             }
                         } label: { Label("Deactivate announcement", systemImage: "eye.slash") }
                     } label: {
-                        Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundColor(.muted)
-                            .frame(width: 30, height: 24).contentShape(Rectangle())
+                        Image(systemName: "ellipsis").font(.system(size: fit(15), weight: .bold)).foregroundColor(.muted)
+                            .frame(width: fit(30), height: fit(24)).contentShape(Rectangle())
                     }
                     .confirm($spec)
                 }
@@ -234,15 +234,15 @@ struct AnnouncementDetailSheet: View {
     let a: Announcement
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                Image(systemName: "megaphone.fill").font(.system(size: 16)).foregroundColor(.brandText).accessibilityLabel("Announcement")
+        VStack(alignment: .leading, spacing: fit(14)) {
+            HStack(spacing: fit(6)) {
+                Image(systemName: "megaphone").font(.system(size: fit(16))).foregroundColor(.brandText).accessibilityLabel("Announcement")
                 TagChip("Announcement")
                 Spacer()
                 Text(timeAgo(a.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
             }
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: fit(10)) {
                     Text(a.title).font(.nt(size: 19, weight: .bold)).foregroundColor(.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     if !a.body.isBlank {
@@ -257,7 +257,7 @@ struct AnnouncementDetailSheet: View {
             }
             SecondaryButton("Done") { dismiss() }
         }
-        .padding(20)
+        .padding(fit(20))
         .background(Color.lavender.ignoresSafeArea())
         .presentationDetents([.medium, .large])
     }

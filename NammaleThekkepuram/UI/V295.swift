@@ -153,7 +153,7 @@ struct MyRelativesScreen: View {
             }
 
             if busy {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(16)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(16))
             } else if searched, let r = result {
                 if r.fatherSide.isEmpty && r.motherSide.isEmpty {
                     NtCard {
@@ -197,7 +197,7 @@ private struct RelativeCard295: View {
 
     var body: some View {
         NtCard {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: fit(4)) {
                 Text(rel.fullName).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
                 let loc = [rel.area, emirateName(rel.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
                 if !loc.isEmpty {
@@ -206,8 +206,8 @@ private struct RelativeCard295: View {
                 Text("\(side) · \(rel.matchNote)").font(.nt(size: 12, weight: .medium)).foregroundColor(.brandText)
             }
             if !rel.phone.isBlank {
-                HStack(spacing: 8) {
-                    Pill(text: "Call", icon: "phone.fill", filled: false) { Outbound.call(rel.phone) }
+                HStack(spacing: fit(8)) {
+                    Pill(text: "Call", icon: "phone", filled: false) { Outbound.call(rel.phone) }
                     Pill(text: "WhatsApp", filled: true) {
                         Outbound.whatsApp(rel.phone, "Assalamu Alaikum \(rel.fullName), we matched as relatives on Nammale Thekkepuram!")
                     }
@@ -268,9 +268,9 @@ struct ZakatCalculatorCard295: View {
     let onOpen: () -> Void
     var body: some View {
         NtCard(onClick: onOpen) {
-            HStack(spacing: 14) {
-                Image(systemName: "function").font(.system(size: 18, weight: .semibold)).foregroundColor(.brandText)
-                    .frame(width: 44, height: 44).background(Circle().fill(Tint.lav.color))
+            HStack(spacing: fit(14)) {
+                Image(systemName: "function").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.brandText)
+                    .frame(width: fit(44), height: fit(44)).background(Circle().fill(Tint.lav.color))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Zakat Calculator").font(.nt(size: 17, weight: .semibold)).foregroundColor(.ink)
                     Text("Gold, salary & yearly reminder").font(.nt(size: 12)).foregroundColor(.muted)
@@ -389,7 +389,6 @@ struct ZakatScreen295: View {
         let grams = Double(gramsStr) ?? 0.0
         if grams > 0.0 && rate24k > 0.0 {
             let res = ZakatLogic295.calculateGoldZakat(grams: grams, karat: karat, rate24kAedPerGram: rate24k, aedToInr: aedToInr)
-            Divider().background(Color.line)
             KeyValue("Pure 24K equivalent", String(format: "%.2f g", res.pure24kGrams))
             KeyValue("Nisab threshold", "85.00 g (AED \(fmtMoney295(res.nisabAed)))")
             KeyValue("Total gold value", "AED \(fmtMoney295(res.totalAed)) · ₹\(fmtMoney295(res.totalInr))")
@@ -411,7 +410,7 @@ struct ZakatScreen295: View {
             Text("Your salary and expenses are not saved anywhere — nobody can see them.")
                 .font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Tint.lav.color))
+                .padding(fit(10)).background(RoundedRectangle(cornerRadius: fit(10)).fill(Tint.lav.color))
             Field("Monthly Salary (AED)", Binding(get: { salaryStr }, set: { salaryStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
             Field("Monthly Expenses (AED)", Binding(get: { expenseStr }, set: { expenseStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
             Field("Existing Cash / Savings (AED, optional)", Binding(get: { savingsStr }, set: { savingsStr = cleanDecimal($0, limit: 12) }), keyboard: .decimalPad)
@@ -435,7 +434,6 @@ struct ZakatScreen295: View {
                 existingSavingsAed: sav, debtsDueAed: debt,
                 rate24kAedPerGram: rate24k, aedToInr: aedToInr
             )
-            Divider().background(Color.line)
             KeyValue("Monthly surplus", "AED \(fmtMoney295(res.monthlySurplusAed))")
             KeyValue("Yearly net savings", "AED \(fmtMoney295(res.yearlyNetAed))")
             KeyValue("Nisab (85g 24K gold)", "AED \(fmtMoney295(res.nisabAed))")
@@ -465,7 +463,7 @@ struct ZakatScreen295: View {
                 }
             }
             if remOn {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Dropdown(label: "Month", value: MONTHS_295[remMonth - 1], options: MONTHS_295) { m in
                         if let idx = MONTHS_295.firstIndex(of: m) {
                             remMonth = idx + 1
@@ -480,7 +478,7 @@ struct ZakatScreen295: View {
                         remDay = n
                         ZakatReminder295.day = n
                         Task { await ZakatReminder295.sync() }
-                    }.frame(width: 100)
+                    }.frame(width: fit(100))
                 }
             }
             Note("Stored privately on this phone only.")
@@ -508,9 +506,9 @@ struct FridaySunnahCard295: View {
                     }
                     ForEach(FridaySunnahLogic295.items) { item in
                         let isDone = checked[item.id] == true
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             Image(systemName: isDone ? "checkmark.square.fill" : "square")
-                                .font(.system(size: 20)).foregroundColor(isDone ? .brandText : .muted)
+                                .font(.system(size: fit(20))).foregroundColor(isDone ? .brandText : .muted)
                             Text(item.label)
                                 .font(.nt(size: 14))
                                 .foregroundColor(isDone ? .muted : .ink)
@@ -519,7 +517,7 @@ struct FridaySunnahCard295: View {
                                 Pill(text: "Open Surah", filled: false) { nav.go(.knowledgeSurah(18, 0)) }
                             }
                         }
-                        .padding(.vertical, 3)
+                        .padding(.vertical, fit(3))
                         .contentShape(Rectangle())
                         .onTapGesture {
                             let next = !isDone

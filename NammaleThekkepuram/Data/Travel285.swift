@@ -11,7 +11,7 @@ enum TravelLogic {
 
     /// nil when the date is fine; dateMs nil = not a valid YYYY-MM-DD date. todayStart = local midnight today.
     static func error(_ dateMs: Int64?, todayStart: Int64) -> String? {
-        guard let d = dateMs else { return "Enter your travel date as YYYY-MM-DD (required)" }
+        guard let d = dateMs else { return "Choose your travel date (required)" }
         if d < todayStart { return "The travel date has already passed" }
         if d > todayStart + MAX_DAYS * DAY { return "Enter a travel date within the next 12 months" }
         return nil

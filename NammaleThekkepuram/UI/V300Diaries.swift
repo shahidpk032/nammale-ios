@@ -124,7 +124,7 @@ struct DiariesScreen: View {
     var body: some View {
         Screen("Diaries", onBack: { nav.back() }) {
             if adding { form } else { PrimaryButton("Add photos") { adding = true } }
-            if let all = list { gallery(all) } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            if let all = list { gallery(all) } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
         }
         .fab(Route?.none)
         .task { await load() }
@@ -149,7 +149,7 @@ struct DiariesScreen: View {
             ChipRow(options: DIARY_ALBUMS, selected: album.isBlank ? nil : album) { a in album = album == a ? "" : a }
             PhotosPicker(selection: $picks, maxSelectionCount: 10, matching: .images) {
                 Text(busy ? "Adding photos…" : "Choose photos").font(.nt(size: 16, weight: .semibold)).foregroundColor(.white)
-                    .frame(maxWidth: .infinity, minHeight: 50).background(Capsule().fill(Color.indigo))
+                    .frame(maxWidth: .infinity, minHeight: fit(50)).background(Capsule().fill(Color.indigo))
             }.disabled(busy)
             SecondaryButton("Cancel", enabled: !busy) { adding = false }
             Note("Up to 10 at a time. Photos are made smaller to save data. Family and community moments only.")
@@ -162,7 +162,7 @@ struct DiariesScreen: View {
         let shown = shownIn(all, show)
         if tabs.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) { ForEach(tabs, id: \.self) { t in cover(t, shownIn(all, t)) } }
+                HStack(spacing: fit(10)) { ForEach(tabs, id: \.self) { t in cover(t, shownIn(all, t)) } }
             }
         }
         if shown.isEmpty { Empty(all.isEmpty ? "No photos yet. Be the first to add a Thekkepuram memory." : "No photos in this album yet.") }
@@ -178,11 +178,11 @@ struct DiariesScreen: View {
         let on = name == show
         return Button { show = name } label: {
             VStack(spacing: 2) {
-                square(photos.first).frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 14))
+                square(photos.first).frame(width: fit(88), height: fit(88)).clipShape(RoundedRectangle(cornerRadius: fit(14)))
                 Text(name).font(.nt(size: 13, weight: on ? .bold : .medium)).foregroundColor(.brandText).lineLimit(1)
                 Text("\(photos.count)").font(.nt(size: 12)).foregroundColor(.muted)
             }
-            .padding(4).frame(width: 96).background(RoundedRectangle(cornerRadius: 16).fill(on ? Color.lavenderChip : Color.cardBg))
+            .padding(fit(4)).frame(width: fit(96)).background(RoundedRectangle(cornerRadius: fit(16)).fill(on ? Color.lavenderChip : Color.cardBg))
         }.buttonStyle(.plain)
     }
 
@@ -192,7 +192,7 @@ struct DiariesScreen: View {
 
     private func cell(_ d: DiaryPhoto) -> some View {
         Button { open = DiaryStart(id: d.id) } label: {
-            square(d).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+            square(d).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: fit(10))).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(d.caption.ifBlank("Photo by " + d.name))
@@ -250,7 +250,7 @@ private struct DiaryViewer300: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(8)) {
             TabView(selection: $at) {
                 ForEach(list) { d in
                     ZStack { if let i = full[d.id] ?? DiaryThumbs.cached(d.id) { Image(uiImage: i).resizable().scaledToFit() } }
@@ -263,13 +263,13 @@ private struct DiaryViewer300: View {
             if let d = now {
                 if !d.caption.isBlank { Text(d.caption).font(.nt(size: 15)).foregroundColor(.white) }
                 Text(line(d)).font(.nt(size: 13)).foregroundColor(.white.opacity(0.75))
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     Pill(text: "Close", filled: false, expand: true) { onClose(false) }
                     if d.uid == Graph.uid || admin { Pill(text: "Delete", filled: false, expand: true) { ask = true } }
                 }
             }
         }
-        .padding(16)
+        .padding(fit(16))
         .background(Color.black.ignoresSafeArea())
         .task(id: at) { await countView(at) }
         .alert("Delete this photo?", isPresented: $ask) {

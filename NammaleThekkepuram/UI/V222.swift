@@ -58,20 +58,20 @@ struct PostPhoto: View {
                 if let img = img {
                     if p.cat == .events {   // 3.0.0: event cards are shown whole, never cut
                         Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                            .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .clipShape(RoundedRectangle(cornerRadius: fit(16)))
+                            .contentShape(RoundedRectangle(cornerRadius: fit(16)))
                             .onTapGesture { zoom = true }
                             .accessibilityLabel("Event card, tap to see it full screen")
                     } else {
-                        Color.clear.frame(maxWidth: .infinity).frame(height: height)
+                        Color.clear.frame(maxWidth: .infinity).aspectRatio(Fit320.phi, contentMode: .fit)   // 3.2.0: same golden-ratio crop for every photo
                             .overlay(Image(uiImage: img).resizable().scaledToFill())
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                            .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .clipShape(RoundedRectangle(cornerRadius: fit(16)))
+                            .contentShape(RoundedRectangle(cornerRadius: fit(16)))
                             .onTapGesture { zoom = true }
                             .accessibilityLabel("Post photo, tap to see it full screen")
                     }
                 } else if !failed {
-                    RoundedRectangle(cornerRadius: 16).fill(Color.lavenderChip).frame(maxWidth: .infinity).frame(height: 180)
+                    RoundedRectangle(cornerRadius: fit(16)).fill(Color.lavenderChip).frame(maxWidth: .infinity).aspectRatio(Fit320.phi, contentMode: .fit)
                         .overlay(ProgressView().tint(.accentText))
                 }
             }
@@ -113,10 +113,10 @@ struct PhotoViewer: View {
                     }
                 }
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundColor(.white)
-                    .frame(width: 40, height: 40).background(Circle().fill(Color.white.opacity(0.22)))
+                Image(systemName: "xmark").font(.system(size: fit(17), weight: .bold)).foregroundColor(.white)
+                    .frame(width: fit(40), height: fit(40)).background(Circle().fill(Color.white.opacity(0.22)))
             }
-            .padding(16)
+            .padding(fit(16))
         }
     }
 }
@@ -140,8 +140,8 @@ struct PostManageMenu: View {
                     }
                 } label: { Label("Delete post", systemImage: "trash") }
             } label: {
-                Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundColor(.muted)
-                    .frame(width: 30, height: 24).contentShape(Rectangle())
+                Image(systemName: "ellipsis").font(.system(size: fit(15), weight: .bold)).foregroundColor(.muted)
+                    .frame(width: fit(30), height: fit(24)).contentShape(Rectangle())
             }
             .confirm($spec)
         }
@@ -179,7 +179,7 @@ struct ImproveSheet: View {
     let onClose: () -> Void
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: fit(12)) {
                 Text("Improved text").font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText)
                 NtCard {
                     if !r.title.isBlank {
@@ -198,7 +198,7 @@ struct ImproveSheet: View {
                 PrimaryButton("Apply") { onApply() }
                 SecondaryButton("Dismiss") { onClose() }
             }
-            .padding(16)
+            .padding(fit(16))
         }
         .background(Color.pageBg.ignoresSafeArea())
     }
@@ -229,21 +229,21 @@ struct EmojiPickerSheet: View {
         return s.unicodeScalars.contains { $0.properties.isEmojiPresentation || ($0.properties.isEmoji && $0.value > 0x2000) } ? s : nil
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("React with any emoji").font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText).padding(.top, 16)
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: fit(10)) {
+            Text("React with any emoji").font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText).padding(.top, fit(16))
+            HStack(spacing: fit(8)) {
                 TextField("Type or paste any emoji", text: $typed)
-                    .font(.nt(size: 16)).padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBg))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.line, lineWidth: 1))
+                    .font(.nt(size: 16)).padding(.horizontal, fit(14)).padding(.vertical, fit(10))
+                    .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.cardBg))
+                    .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
                 if let e = typedEmoji { Pill(text: "React " + e, filled: true) { onPick(e) } }
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: fit(6)) {
                     ForEach(EMOJI_CATS.indices, id: \.self) { i in
                         Text(EMOJI_CATS[i].0).font(.nt(size: 13, weight: .semibold))
                             .foregroundColor(tab == i ? .white : .brandText)
-                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .padding(.horizontal, fit(12)).padding(.vertical, fit(7))
                             .background(Capsule().fill(tab == i ? Color.indigo : Color.lavenderChip))
                             .onTapGesture { tab = i }
                     }
@@ -252,13 +252,13 @@ struct EmojiPickerSheet: View {
             ScrollView(showsIndicators: false) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                     ForEach(EMOJI_CATS[tab].1, id: \.self) { e in
-                        Text(e).font(.nt(size: 30)).frame(width: 44, height: 44).contentShape(Rectangle())
+                        Text(e).font(.nt(size: 30)).frame(width: fit(44), height: fit(44)).contentShape(Rectangle())
                             .onTapGesture { onPick(e) }
                     }
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, fit(16))
         .background(Color.pageBg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
     }

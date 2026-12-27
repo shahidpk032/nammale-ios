@@ -8,7 +8,7 @@ private struct GateColumn<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 14) { content() }.padding(20)
+            VStack(spacing: fit(14)) { content() }.padding(fit(20))
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.lavender.ignoresSafeArea())
@@ -17,9 +17,9 @@ private struct GateColumn<Content: View>: View {
 
 private struct BigLogo: View {
     var body: some View {
-        VStack(spacing: 4) {
-            Image("LogoFull").resizable().scaledToFit().frame(width: 230)
-                .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel(S.appName)
+        VStack(spacing: fit(4)) {
+            Image("LogoFull").resizable().scaledToFit().frame(width: fit(230))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card)).accessibilityLabel(S.appName)
             Text(S.initiatedBy).font(.nt(size: 13)).foregroundColor(.muted)
         }
     }
@@ -46,10 +46,11 @@ struct WelcomeScreen: View {
 
     var body: some View {
         GateColumn {
-            Spacer().frame(height: 36)
+            // golden section: 38 % of the free space above, 62 % below
+            Spacer().frame(height: fit(max(36, (Fit320.height - 600) * Fit320.minor)))
             BigLogo()
             GradientCard {
-                VStack(spacing: 4) {
+                VStack(spacing: fit(4)) {
                     Text("Assalamu Alaikum").font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
                     Text("Welcome to our Thekkepuram community in the UAE").foregroundColor(.white.opacity(0.9)).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity)
@@ -69,17 +70,16 @@ struct WelcomeScreen: View {
                     attempt { await auth.appleSignIn(result, rawNonce: nonce) }
                 }
                 .signInWithAppleButtonStyle(.black)
-                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                .frame(maxWidth: .infinity, minHeight: fit(50), maxHeight: fit(50))
                 .clipShape(Capsule())
                 .disabled(busy)
                 if let m = message {
                     Text(m).font(.nt(size: 13)).foregroundColor(.urgentRed)
                 }
-                Divider().background(Color.line)
                 Text("New members are approved by FCB Dubai admins").font(.nt(size: 13)).foregroundColor(.muted)
                     .frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }
-            Button("Privacy policy") { Outbound.openUrl(Links.privacy) }.font(.nt(size: 13)).foregroundColor(.accentText).padding(8)
+            Button("Privacy policy") { Outbound.openUrl(Links.privacy) }.font(.nt(size: 13)).foregroundColor(.accentText).padding(fit(8))
         }
     }
 }
@@ -239,8 +239,8 @@ struct OnboardingScreen: View {
         NtCard {
             Text("Required details").font(.nt(size: 16, weight: .bold)).foregroundColor(.brandText)
             Field(edit ? "Full name (locked)" : "Full name *", bind(\.fullName, 60), error: vm.errors["fullName"], enabled: !edit)
-            HStack(alignment: .top, spacing: 8) {
-                Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: 96)
+            HStack(alignment: .top, spacing: fit(8)) {
+                Dropdown(label: "Code", value: "+971", options: ["+971"]) { _ in }.frame(width: fit(96))
                 Field("Mobile / WhatsApp *", Binding(get: { vm.number }, set: { vm.number = String($0.filter { $0.isNumber }.prefix(12)) }),
                       error: vm.errors["phone"], keyboard: .phonePad)
             }
@@ -269,7 +269,7 @@ struct OnboardingScreen: View {
                 .sheet(isPresented: $showChangeReq) {
                     NavigationView {
                         ScrollView(showsIndicators: false) {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: fit(12)) {
                                 Field("Requested Full Name", Binding(get: { reqName }, set: { reqName = String($0.prefix(60)) }))
                                 Field("Requested Tharavadu", Binding(get: { reqTharavad }, set: { reqTharavad = String($0.prefix(60)) }))
                                 Field("Reason (optional)", Binding(get: { reqReason }, set: { reqReason = String($0.prefix(240)) }))
@@ -291,7 +291,7 @@ struct OnboardingScreen: View {
                                         reqBusy = false
                                     }
                                 }
-                            }.padding(16)
+                            }.padding(fit(16))
                         }
                         .navigationTitle("Request change")
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showChangeReq = false } } }
@@ -354,7 +354,7 @@ struct OnboardingScreen: View {
                 vm.customProfession = ""
                 vm.errors["profession"] = nil
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: fit(8)) {
                 Field("Add another profession", Binding(get: { vm.customProfession }, set: { vm.customProfession = String($0.prefix(60)) }))
                     .submitLabel(.done)
                     .onSubmit { addCustomProfession() }
@@ -368,7 +368,7 @@ struct OnboardingScreen: View {
                 if vm.p.skills.contains(s) { vm.p.skills.removeAll { $0 == s } } else { vm.p.skills = Array((vm.p.skills + [s]).prefix(12)) }
             }
             if let e = vm.errors["skills"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: fit(8)) {
                 Field("Add another skill", Binding(get: { vm.customSkill }, set: { vm.customSkill = String($0.prefix(40)) }))
                 Pill(text: "Add", filled: false) {
                     let s = vm.customSkill.trimmed
@@ -406,7 +406,7 @@ struct OnboardingScreen: View {
                         vm.p.businessLat = c.0; vm.p.businessLng = c.1
                     }
                 }), error: vm.errors["businessLocation"])
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Pill(text: locatingBiz ? "Locating…" : "Use my location", icon: "location.fill", filled: false, enabled: !locatingBiz, expand: true) {
                         locatingBiz = true
                         Task {
@@ -445,7 +445,7 @@ struct OnboardingScreen: View {
             // Emergency Contact (shown on Emergency side of Member Card + Admins only)
             Text("Emergency Contact (private)").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.ink)
             Field("Contact name (e.g. Spouse, Brother)", bind(\.emergencyContactName, 60))
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Field("Relation", bind(\.emergencyContactRelation, 30))
                 Field("Phone number", bind(\.emergencyContactPhone, 24), keyboard: .phonePad)
             }
@@ -524,7 +524,7 @@ struct OnboardingScreen: View {
                 GateColumn {
                     BigLogo()
                     form
-                    Spacer().frame(height: 24)
+                    Spacer().frame(height: fit(24))
                 }
             }
         }
@@ -583,7 +583,7 @@ struct WaitingScreen: View {
     var body: some View {
         let user = Graph.auth.currentUser
         GateColumn {
-            Spacer().frame(height: 48)
+            Spacer().frame(height: fit(48))
             BigLogo()
             NtCard {
                 if rejected {
@@ -596,7 +596,6 @@ struct WaitingScreen: View {
                     Note("This screen updates by itself when you are approved.")
                 }
                 if let u = user, !u.isEmailVerified, !u.isGoogle, !u.isApple {
-                    Divider().background(Color.line)
                     Note("Please also verify your email: open the link we sent to \(u.email ?? "").")
                     Button("Send the verification email again") {
                         launch {
@@ -634,25 +633,25 @@ private struct BusinessMapPinSheet300: View {
 
     var body: some View {
         NavigationView {
-            VStack(spacing: 12) {
+            VStack(spacing: fit(12)) {
                 Note("Drag and zoom the map so the purple pin sits right on your business location.")
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, fit(16))
                 ZStack {
                     Map(coordinateRegion: $region)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.card))
                     Image(systemName: "mappin.circle.fill")
-                        .font(.system(size: 36))
+                        .font(.system(size: fit(36)))
                         .foregroundColor(.brandText)
                         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                         .offset(y: -16)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, fit(16))
                 Text(String(format: "Selected: %.5f, %.5f", region.center.latitude, region.center.longitude))
                     .font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.muted)
                 PrimaryButton("Use this exact location") {
                     onPick(region.center.latitude, region.center.longitude)
                 }
-                .padding(.horizontal, 16).padding(.bottom, 16)
+                .padding(.horizontal, fit(16)).padding(.bottom, fit(16))
             }
             .navigationTitle("Business location")
             .navigationBarTitleDisplayMode(.inline)
@@ -675,13 +674,13 @@ private struct BusinessOfferToggle303: View {
     @State private var busy = false
 
     var body: some View {
-        Divider().padding(.vertical, 4)
+        Divider().padding(.vertical, fit(4))
         SwitchRow(label: "Include an Exclusive Member Offer", checked: includeOffer, sub: "Share a special discount under the Member Card (admin-approved)") {
             includeOffer = $0
         }
         if includeOffer {
             Field("Offer headline (e.g. 15% off for members)", $offerTitle)
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Field("Discount badge", $offerDiscount)
                 Field("Valid until", $offerValid)
             }

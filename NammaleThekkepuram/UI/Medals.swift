@@ -40,7 +40,7 @@ struct MedalSheet: View {
     let m: Medal
     let onDone: () -> Void
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: fit(8)) {
             AnimatedMedal(m: m)
             Heading("You earned a medal!")
             TagChip("\(m.tier.label) medal")
@@ -48,7 +48,7 @@ struct MedalSheet: View {
             Text(m.how).font(.nt(size: 13)).foregroundColor(.muted).multilineTextAlignment(.center)
             Pill(text: "Alhamdulillah!", filled: true, expand: true) { onDone() }
         }
-        .padding(20).frame(maxWidth: .infinity)
+        .padding(fit(20)).frame(maxWidth: .infinity)
         .background(Color.pageBg.ignoresSafeArea())
     }
 }
@@ -63,7 +63,7 @@ struct AnimatedMedal: View {
     @State private var pulse = false
     var body: some View {
         ZStack {
-            Circle().fill(Color.lavenderChip).frame(width: 110, height: 110).scaleEffect(pulse ? 1.1 : 0.85)
+            Circle().fill(Color.lavenderChip).frame(width: fit(110), height: fit(110)).scaleEffect(pulse ? 1.1 : 0.85)
             if m.tier == .gold {
                 ForEach(0..<8, id: \.self) { i in
                     let a = Double(i) * .pi / 4
@@ -78,7 +78,7 @@ struct AnimatedMedal: View {
                 .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
                 .rotationEffect(.degrees(swing))
         }
-        .frame(width: 140, height: 140)
+        .frame(width: fit(140), height: fit(140))
         .onAppear { play() }
     }
     private func play() {

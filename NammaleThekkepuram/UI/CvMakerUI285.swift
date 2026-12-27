@@ -141,7 +141,7 @@ struct CvMakerScreen: View {
         Screen("Make my CV", onBack: { CvLocal.save(current()); nav.back() }) {
             GradientCard {
                 Text("A one-page CV with AI help").font(.nt(size: 17, weight: .bold)).foregroundColor(.white)
-                Text("Your CV stays on this phone only. Nothing is saved on our server.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                Text("Your CV stays on this phone only. We do not keep a copy.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
             }
             NtCard {
                 Field("Full name", Binding(get: { d.name }, set: { d.name = $0.take(60) }))

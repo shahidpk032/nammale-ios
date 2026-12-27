@@ -104,11 +104,11 @@ struct DuaCard: View {
             Text(d.translit).font(.nt(size: 13)).foregroundColor(.muted)
             Text(d.meaning).font(.nt(size: 14)).foregroundColor(.ink)
             if showHadith && !d.hadith.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: fit(4)) {
                     Text("Hadith").font(.nt(size: 12)).foregroundColor(.muted)
                     Text(d.hadith).font(.nt(size: 13)).foregroundColor(.ink)
                     if !d.ref.isEmpty { Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText) }
-                }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Color.lavenderChip))
+                }.padding(fit(12)).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.lavenderChip))
             } else if !d.ref.isEmpty {
                 Text(d.ref).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText)
             }
@@ -467,7 +467,7 @@ struct V250Cover: View {
             if let shown = img ?? V250CoverCache.cached(b64) {
                 Image(uiImage: shown).resizable().scaledToFill()
             } else {
-                Image(systemName: "mic.fill").font(.system(size: size * 0.42)).foregroundColor(.brandText)
+                Image(systemName: "mic").font(.system(size: size * 0.42)).foregroundColor(.brandText)
             }
         }
         .frame(width: size, height: size).clipShape(Circle())
@@ -508,7 +508,7 @@ struct PodcastScreen: View {
         let admin = session.state.isAdmin
         let list = (feed.approved ?? []).sorted { $0.postedAt > $1.postedAt }
         Screen("Thekkepuram Podcast", onBack: { nav.back() }, subtitle: sectionSubtitle("podcast"), actions: {
-            Pill(text: "Upload", icon: "plus", filled: true) { nav.go(.podcastUpload) }.padding(.trailing, 8)
+            Pill(text: "Upload", icon: "plus", filled: true) { nav.go(.podcastUpload) }.padding(.trailing, fit(8))
         }) {
             // Admins only: every upload waits here (same card + Reject / Approve pills as Join approvals)
             if admin && !feed.pending.isEmpty {
@@ -520,7 +520,7 @@ struct PodcastScreen: View {
                         Text("By \(e.host) · \(e.minutes) min · \(String(format: "%.1f", Double(e.sizeBytes) / 1048576.0)) MB · \(timeAgo(e.createdAt))")
                             .font(.nt(size: 12)).foregroundColor(.muted)
                         Pill(text: "▶ Listen", filled: false, expand: true) { nav.go(.podcastEp(e.id)) }
-                        HStack(spacing: 10) {
+                        HStack(spacing: fit(10)) {
                             Pill(text: "Reject", filled: false, enabled: busy == nil, expand: true) { decide(e, "reject") }
                             Pill(text: "Approve", filled: true, enabled: busy == nil, expand: true) { decide(e, "approve") }
                         }
@@ -531,7 +531,7 @@ struct PodcastScreen: View {
             if !admin {
                 ForEach(feed.mine.filter { $0.status == "pending" }) { e in
                     NtCard {
-                        HStack(spacing: 12) {
+                        HStack(spacing: fit(12)) {
                             V250Cover(tint: e.tint, b64: e.coverB64)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(e.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
@@ -549,25 +549,25 @@ struct PodcastScreen: View {
                     Text(first.title).font(.nt(size: 20, weight: .bold)).foregroundColor(.white)
                     HStack(spacing: 0) {
                         Button { nav.go(.podcastEp(first.id)) } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "play.fill").font(.system(size: 14)).foregroundColor(.brandText)
+                            HStack(spacing: fit(4)) {
+                                Image(systemName: "play.fill").font(.system(size: fit(14))).foregroundColor(.brandText)
                                 Text("Play").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText)
-                            }.padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white)).overlay(Capsule().stroke(Color.line, lineWidth: 1))
+                            }.padding(.horizontal, fit(14)).padding(.vertical, fit(8)).background(Capsule().fill(Color.white)).overlay(Capsule().stroke(Color.line, lineWidth: 1))
                         }.buttonStyle(.plain)
                         Text("   \(first.minutes) min").font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
-                    }.padding(.top, 8)
+                    }.padding(.top, fit(8))
                 }
             }
             Heading("All episodes")
             if feed.approved == nil {
-                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24))
             } else if list.isEmpty {
                 Empty("No episodes yet. Tap Upload to share the first one.")
             }
             ForEach(list) { e in
                 let resume = PodcastStore.resumeMs(e.id)
                 NtCard(onClick: { nav.go(.podcastEp(e.id)) }) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: fit(12)) {
                         V250Cover(tint: e.tint, b64: e.coverB64)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.title).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink).lineLimit(2)
@@ -575,9 +575,9 @@ struct PodcastScreen: View {
                             Text("Available until " + v250Dmy(e.availableUntil)).font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "play.circle.fill").font(.system(size: 34)).foregroundColor(.brandText)
+                        Image(systemName: "play.circle.fill").font(.system(size: fit(34))).foregroundColor(.brandText)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: fit(8)) {
                         TagChip("🎧 \(e.listens) listened"); TagChip("❤️ \(e.likes)")
                         if resume > 5000 { TagChip("▶ Resume " + v250Mmss(resume)) }
                     }
@@ -606,7 +606,7 @@ struct PodcastPlayerScreen: View {
         Screen("Thekkepuram Podcast", onBack: { nav.back() }) {
             if let e = ep { content(e) }
             else if gone { Empty("This episode is no longer available.") }
-            else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(24) }
+            else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
         }
         .onAppear { Graph.local205.markOpened("podcast") }   // 3.0.0 (build 46): opening an episode also clears the Podcast "new" badge
         .task {
@@ -621,9 +621,9 @@ struct PodcastPlayerScreen: View {
         let dur: Int64 = mineNow && pl.durationMs > 0 ? pl.durationMs : Int64(ep.minutes) * 60_000
         let pos: Int64 = mineNow ? pl.positionMs : PodcastStore.resumeMs(ep.id)
         NtCard {
-            VStack(spacing: 6) {
+            VStack(spacing: fit(6)) {
                 V250Cover(tint: ep.tint, size: 140, b64: ep.coverB64)
-                Text(ep.title).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText).multilineTextAlignment(.center).padding(.top, 8)
+                Text(ep.title).font(.nt(size: 18, weight: .bold)).foregroundColor(.brandText).multilineTextAlignment(.center).padding(.top, fit(8))
                 Text(ep.host + " · " + v250Dmy(ep.postedAt)).font(.nt(size: 13)).foregroundColor(.muted)
                 Text(ep.status == "approved" ? "Available until " + v250Dmy(ep.availableUntil) : "Waiting for admin approval").font(.nt(size: 12)).foregroundColor(.muted)
             }.frame(maxWidth: .infinity)
@@ -646,9 +646,9 @@ struct PodcastPlayerScreen: View {
                     else { Task { @MainActor in err = await pl.play(ep) } }
                 } label: {
                     ZStack {
-                        Circle().fill(Color.indigo).frame(width: 68, height: 68)
+                        Circle().fill(Color.indigo).frame(width: fit(68), height: fit(68))
                         if mineNow && pl.loading { ProgressView().tint(.white) }
-                        else { Image(systemName: mineNow && pl.playing ? "pause.fill" : "play.fill").font(.system(size: 30)).foregroundColor(.white) }
+                        else { Image(systemName: mineNow && pl.playing ? "pause.fill" : "play.fill").font(.system(size: fit(30))).foregroundColor(.white) }
                     }
                 }.buttonStyle(.plain).accessibilityLabel(mineNow && pl.playing ? "Pause" : "Play")
                 Spacer()
@@ -663,7 +663,7 @@ struct PodcastPlayerScreen: View {
             Heading("About this episode")
             Text(ep.desc).font(.nt(size: 14)).foregroundColor(.ink)
             if ep.status == "approved" {
-                HStack(spacing: 8) {
+                HStack(spacing: fit(8)) {
                     Pill(text: (liked ? "❤️ " : "🤍 ") + "\(likes)", filled: liked) {
                         let on = !liked; liked = on; likes += on ? 1 : -1; PodcastStore.setLiked(ep.id, on)
                         Task { await V250Api.post("/v250/podcast/like", ["id": ep.id, "on": on]) }

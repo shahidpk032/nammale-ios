@@ -173,22 +173,22 @@ private struct TharavaduRemotePhoto302: View {
                     Image(uiImage: img)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 320)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                        .frame(maxWidth: .infinity, maxHeight: fit(320))
+                        .clipShape(RoundedRectangle(cornerRadius: fit(14)))
+                        .contentShape(RoundedRectangle(cornerRadius: fit(14)))
                         .onTapGesture { zoom = true }
                 } else {
                     Color.clear
-                        .frame(width: 210, height: 170)
+                        .frame(width: fit(210), height: fit(170))
                         .overlay(Image(uiImage: img).resizable().scaledToFill())
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                        .clipShape(RoundedRectangle(cornerRadius: fit(14)))
+                        .contentShape(RoundedRectangle(cornerRadius: fit(14)))
                         .onTapGesture { zoom = true }
                 }
             } else if !failed {
-                RoundedRectangle(cornerRadius: 14)
+                RoundedRectangle(cornerRadius: fit(14))
                     .fill(Color.lavenderChip)
-                    .frame(width: single ? nil : 210, height: 170)
+                    .frame(width: single ? nil : 210, height: fit(170))
                     .frame(maxWidth: single ? .infinity : 210)
                     .overlay(ProgressView().tint(.accentText))
             }
@@ -214,9 +214,9 @@ struct HomeTharavaduPillDark: View {
     let onTap: () -> Void
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 4) {
-                Image(systemName: "person.3.fill")
-                    .font(.system(size: 11, weight: .semibold))
+            HStack(spacing: fit(4)) {
+                Image(systemName: "person.3")
+                    .font(.system(size: fit(11), weight: .semibold))
                     .foregroundColor(.white.opacity(0.92))
                 Text("My Tharavadu")
                     .font(.nt(size: 12, weight: .semibold))
@@ -225,8 +225,8 @@ struct HomeTharavaduPillDark: View {
                     .minimumScaleFactor(0.75)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
+            .padding(.horizontal, fit(10))
+            .frame(height: fit(30))
             .background(Capsule().fill(Color.white.opacity(0.14)))
         }
         .buttonStyle(.plain)
@@ -282,8 +282,8 @@ struct TharavaduCornerScreen: View {
                 }
             } else {
                 GradientCard {
-                    HStack(spacing: 8) {
-                        Image(systemName: "lock.fill").foregroundColor(.white).font(.system(size: 15, weight: .semibold))
+                    HStack(spacing: fit(8)) {
+                        Image(systemName: "lock").foregroundColor(.white).font(.system(size: fit(15), weight: .semibold))
                         Text(tharavadu).font(.head(20)).foregroundColor(.white)
                     }
                     Text("Strictly private to members of \(tharavadu). Nothing shared here is ever visible to other families or outside this corner.")
@@ -292,21 +292,21 @@ struct TharavaduCornerScreen: View {
 
                 if !routedDemise.isEmpty {
                     NtCard {
-                        HStack(spacing: 8) {
+                        HStack(spacing: fit(8)) {
                             TagChip("Demise notice", bg: Color.urgentRed.opacity(0.14), fg: .urgentRed)
                             Text("Shared for your family").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         ForEach(routedDemise) { dp in
                             Button { nav.go(.post(dp.id)) } label: {
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: fit(3)) {
                                     Text(dp.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.headingInk)
                                     let sub = [dp.xs("deceasedName"), dp.xs("masjid"), dp.xs("prayerTime")].filter { !$0.isBlank }.joined(separator: " · ")
                                     if !sub.isEmpty { Text(sub).font(.nt(size: 12.5)).foregroundColor(.muted) }
                                     Text("Tap to view details ›").font(.nt(size: 12, weight: .semibold)).foregroundColor(.accentText)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+                                .padding(fit(12))
+                                .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
                             }.buttonStyle(.plain)
                         }
                     }
@@ -345,7 +345,7 @@ struct TharavaduCornerScreen: View {
                                         }
                                         Spacer()
                                         if c.admins.contains(r.uid) { TagChip("Admin") }
-                                    }.padding(.vertical, 4)
+                                    }.padding(.vertical, fit(4))
                                 }
                             }
                         }
@@ -371,7 +371,7 @@ struct TharavaduCornerScreen: View {
                                     } else if isAdm {
                                         TagChip("Admin")
                                     }
-                                }.padding(.vertical, 3)
+                                }.padding(.vertical, fit(3))
                             }
                         }
                     }
@@ -456,7 +456,7 @@ struct TharavaduCornerScreen: View {
                     postType.titlePlaceholder,
                     Binding(get: { title }, set: { title = String($0.prefix(120)) })
                 )
-                HStack(spacing: 10) {
+                HStack(spacing: fit(10)) {
                     Field(
                         "Date (e.g. 15 Jan 2027)",
                         Binding(get: { eventDate }, set: { eventDate = String($0.prefix(60)) })
@@ -481,22 +481,22 @@ struct TharavaduCornerScreen: View {
                 minLines: 3
             )
 
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 if pickedPhotos.count < 3 {
                     PhotosPicker(
                         selection: $pickerItems,
                         maxSelectionCount: max(1, 3 - pickedPhotos.count),
                         matching: .images
                     ) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: fit(6)) {
                             Image(systemName: "photo.on.rectangle.angled")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: fit(13), weight: .semibold))
                             Text(pickedPhotos.isEmpty ? "Add photo / invitation" : "Add photo (\(pickedPhotos.count)/3)")
                                 .font(.nt(size: 13, weight: .semibold))
                         }
                         .foregroundColor(.brandText)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, fit(12))
+                        .padding(.vertical, fit(8))
                         .background(Capsule().fill(Color.lavenderChip))
                     }
                     .buttonStyle(.plain)
@@ -509,8 +509,8 @@ struct TharavaduCornerScreen: View {
                         Text(showDetails ? "Hide details" : "+ Add details")
                             .font(.nt(size: 12.5, weight: .semibold))
                             .foregroundColor(.accentText)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, fit(10))
+                            .padding(.vertical, fit(8))
                     }
                     .buttonStyle(.plain)
                 }
@@ -519,24 +519,24 @@ struct TharavaduCornerScreen: View {
 
             if !pickedPhotos.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         ForEach(pickedPhotos) { item in
                             ZStack(alignment: .topTrailing) {
                                 Image(uiImage: item.preview)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(width: 88, height: 88)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .frame(width: fit(88), height: fit(88))
+                                    .clipShape(RoundedRectangle(cornerRadius: fit(12)))
                                 Button {
                                     pickedPhotos.removeAll { $0.id == item.id }
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 20))
+                                        .font(.system(size: fit(20)))
                                         .foregroundColor(.white)
                                         .background(Circle().fill(Color.black.opacity(0.6)))
                                 }
                                 .buttonStyle(.plain)
-                                .padding(4)
+                                .padding(fit(4))
                             }
                         }
                     }
@@ -606,7 +606,7 @@ struct TharavaduCornerScreen: View {
     @ViewBuilder
     private func postCard(_ p: TharavaduPostDoc302, isCornerAdmin: Bool) -> some View {
         NtCard {
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: fit(8)) {
                 Text(p.authorName).font(.nt(size: 14, weight: .bold)).foregroundColor(.headingInk)
                 if p.postType != .update {
                     TagChip(p.badgeText, bg: p.postType.badgeBg, fg: p.postType.badgeFg)
@@ -624,33 +624,33 @@ struct TharavaduCornerScreen: View {
             }
 
             if !p.eventDate.isEmpty || !p.eventTime.isEmpty || !p.venue.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: fit(5)) {
                     if !p.eventDate.isEmpty || !p.eventTime.isEmpty {
-                        HStack(spacing: 12) {
+                        HStack(spacing: fit(12)) {
                             if !p.eventDate.isEmpty {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "calendar").font(.system(size: 12, weight: .semibold)).foregroundColor(.accentText)
+                                HStack(spacing: fit(5)) {
+                                    Image(systemName: "calendar").font(.system(size: fit(12), weight: .semibold)).foregroundColor(.accentText)
                                     Text(p.eventDate).font(.nt(size: 13, weight: .medium)).foregroundColor(.ink)
                                 }
                             }
                             if !p.eventTime.isEmpty {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "clock").font(.system(size: 12, weight: .semibold)).foregroundColor(.accentText)
+                                HStack(spacing: fit(5)) {
+                                    Image(systemName: "clock").font(.system(size: fit(12), weight: .semibold)).foregroundColor(.accentText)
                                     Text(p.eventTime).font(.nt(size: 13, weight: .medium)).foregroundColor(.ink)
                                 }
                             }
                         }
                     }
                     if !p.venue.isEmpty {
-                        HStack(alignment: .top, spacing: 5) {
-                            Image(systemName: "mappin.and.ellipse").font(.system(size: 12, weight: .semibold)).foregroundColor(.accentText)
+                        HStack(alignment: .top, spacing: fit(5)) {
+                            Image(systemName: "mappin.and.ellipse").font(.system(size: fit(12), weight: .semibold)).foregroundColor(.accentText)
                             Text(p.venue).font(.nt(size: 13, weight: .medium)).foregroundColor(.ink)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.soft))
+                .padding(fit(10))
+                .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
             }
 
             if !p.body.isEmpty {
@@ -661,7 +661,7 @@ struct TharavaduCornerScreen: View {
                 TharavaduRemotePhoto302(url: first, single: true)
             } else if p.photoUrls.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: fit(10)) {
                         ForEach(p.photoUrls, id: \.self) { url in
                             TharavaduRemotePhoto302(url: url, single: false)
                         }
