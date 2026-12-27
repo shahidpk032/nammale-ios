@@ -582,7 +582,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     : self.cat.isTravel ? parseDate(self.f("travelDate")) : nil   // 2.8.5, 2.9.4
                 let customExp: Int64? = (Graph.isAdmin && self.adminExpiryChoice != "Default") ? self.adminExpiryMs : nil
                 if customExp != nil { x["adminExpiry"] = true }
-                let post = Post(
+                var post = Post(
                     id: self.editId ?? "", category: self.cat.rawValue, title: title, description: self.details,
                     area: self.area, emirate: self.emirate, priority: ((self.urgent && Graph.isAdmin) || self.cat == .demise) ? "urgent" : "normal",
                     lat: self.pin?.lat, lng: self.pin?.lng, contactPhone: self.cat == .demise ? "" : Phone.normalise(self.phone),
