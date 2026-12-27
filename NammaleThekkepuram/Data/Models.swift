@@ -140,6 +140,9 @@ struct UserProfile: Equatable, Identifiable {
     var motherName: String = ""
     var motherHouseName: String = ""
     var hideFamilyRoots: Bool = false
+    // 3.0.3: Spouse's Name + Spouse's Tharavad Name (kept in the member's private settings, see SpouseAutoLink303)
+    var spouseName: String = ""
+    var spouseHouseName: String = ""
     // 3.0.0: marital status, exact business location, emergency contact, optional profile tags
     var maritalStatus: String = ""
     var businessEmirate: String = ""

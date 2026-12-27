@@ -174,7 +174,8 @@ final class OnboardingModel: ObservableObject {
         launch {
             do {
                 if edit { try await Graph.users.updateProfile(profile) } else { try await Graph.users.submitOnboarding(profile) }
-                Task { await Tharavads.saveNewIfMissing([profile.houseName, profile.fatherHouseName, profile.motherHouseName]) }
+                _ = await SpouseAutoLink303.apply(spouseName: profile.spouseName, spouseHouse: profile.spouseHouseName, force: true)   // 3.0.3
+                Task { await Tharavads.saveNewIfMissing([profile.houseName, profile.fatherHouseName, profile.motherHouseName, profile.spouseHouseName]) }
                 Task { await ProfileLists302.saveNewIfMissing(profession: profile.profession, skills: profile.skills) }   // 3.0.2 shared lists
                 self.busy = false
                 onDone()
@@ -199,6 +200,7 @@ struct OnboardingScreen: View {
     // 2.1.1: spouse link status from the saved profile
     @EnvironmentObject var session: Session
     @State private var linkStatus: SpouseLink? = nil
+    @State private var spouseRootsNote303 = ""   // 3.0.3
     @State private var showBizPinPicker = false
     @State private var locatingBiz = false
     @State private var openOptional: Set<String> = []
@@ -482,6 +484,11 @@ struct OnboardingScreen: View {
             Field("Mother's Name", bind(\.motherName, 60))
             Field("Mother's Tharavad Name", bind(\.motherHouseName, 60))
             TharavadSuggestionsRow(typed: vm.p.motherHouseName) { vm.p.motherHouseName = String($0.prefix(60)) }
+            // 3.0.3: Spouse's Name + Spouse's Tharavad Name; saving links the spouse automatically if they are on the app
+            Field("Spouse's Name", bind(\.spouseName, 60))
+            Field("Spouse's Tharavad Name", bind(\.spouseHouseName, 60))
+            TharavadSuggestionsRow(typed: vm.p.spouseHouseName) { vm.p.spouseHouseName = String($0.prefix(60)) }
+            if !spouseRootsNote303.isEmpty { Note(spouseRootsNote303) }
             SwitchRow(label: "Keep my Family Roots hidden", checked: vm.p.hideFamilyRoots, sub: "When on, you will not appear in anyone else's relatives list") { vm.p.hideFamilyRoots = $0 }
             Note("Shown only to matched relatives — never in public lists.")
         }
@@ -545,6 +552,16 @@ struct OnboardingScreen: View {
             return
             #endif
             if let u = session.state.user, !u.spouseEmail.isBlank { linkStatus = await Graph.family.status(u) } else { linkStatus = nil }
+        }
+        .task {
+            // 3.0.3: spouse roots (private settings) + quiet re-check so a spouse who joined later gets linked
+            guard edit else { return }
+            let saved = await SpouseRootsStore303.load()
+            if !saved.spouseName.isEmpty || !saved.spouseHouseName.isEmpty {
+                vm.p.spouseName = saved.spouseName
+                vm.p.spouseHouseName = saved.spouseHouseName
+                spouseRootsNote303 = await SpouseAutoLink303.apply(spouseName: saved.spouseName, spouseHouse: saved.spouseHouseName, force: false)
+            }
         }
     }
 }

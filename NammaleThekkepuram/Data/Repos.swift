@@ -185,6 +185,7 @@ final class UserRepo {
         await Graph.community.deleteMine()
         try? await db.collection("users").document(uid).collection("settings").document("saved").delete()
         try? await db.collection("users").document(uid).collection("settings").document("blocked").delete()
+        await SpouseRootsStore303.deleteMine()   // 3.0.3 spouse roots
         try? await db.collection("users").document(uid).collection("settings").document("notifications").delete()
         try await db.collection("users").document(uid).delete()
         try await u.delete()      // may throw "recent login required": the UI asks the member to sign in again
