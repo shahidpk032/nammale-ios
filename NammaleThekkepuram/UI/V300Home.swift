@@ -82,7 +82,7 @@ private struct RateCell300: View {
                     .minimumScaleFactor(0.72)
             }
             .padding(.horizontal, fit(4))
-            .frame(maxWidth: .infinity, minHeight: fit(50))
+            .frame(maxWidth: .infinity, minHeight: fit(48))
             .contentShape(Rectangle())
         }.buttonStyle(PressStyle320())
     }
@@ -286,7 +286,7 @@ private struct HomeTop300: View {
 
     var body: some View {
         let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
-        VStack(alignment: .leading, spacing: fit(9)) {
+        VStack(alignment: .leading, spacing: fit(6)) {   // 3.0.4: a shorter header, so the categories sit near the top of the page
             // Top bar: 48pt glass menu button + white logo + glass bell + avatar progress ring
             HStack(alignment: .center, spacing: fit(8)) {
                 Button(action: openDrawer) {
@@ -299,11 +299,11 @@ private struct HomeTop300: View {
                 }
                 .buttonStyle(PressStyle320())
                 .accessibilityLabel("Open the menu")
-                VStack(alignment: .leading, spacing: fit(4)) {
+                VStack(alignment: .leading, spacing: fit(1)) {
                     Image("LogoWhite")
                         .resizable()
                         .scaledToFit()
-                        .frame(height: fit(32))
+                        .frame(height: fit(28))
                         .accessibilityLabel(S.appName)
                         .opacity(egg.active ? 0 : 1)
                         .background(
@@ -337,14 +337,13 @@ private struct HomeTop300: View {
             // Greeting
             VStack(alignment: .leading, spacing: 2) {
                 Text("Assalamu Alaikum" + (first.isBlank ? "" : ", " + first))
-                    .font(.head(22))
+                    .font(.head(16))
                     .foregroundColor(.white)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if let w = welcome, !w.isBlank {
-                    Text(w).font(.nt(size: 13)).foregroundColor(.onDark).lineLimit(2)
+                    Text(w).font(.nt(size: 12)).foregroundColor(.onDark).lineLimit(1)
                 }
             }
             .padding(.horizontal, fit(16))
@@ -374,8 +373,9 @@ private struct HomeTop300: View {
             .padding(.horizontal, fit(16))
 
             // 3.1.0: One glass panel — next prayer + My Tharavadu pill on top, 4 daily figures in darker inlay below
-            VStack(spacing: fit(8)) {
-                VStack(alignment: .leading, spacing: fit(4)) {
+            VStack(spacing: fit(4)) {
+                // 3.0.4: the next prayer in one line instead of two
+                HStack(spacing: fit(8)) {
                     Button { nav.tab(.prayer) } label: {
                         HStack(spacing: fit(8)) {
                             Image("ntd_mosque")
@@ -383,32 +383,22 @@ private struct HomeTop300: View {
                                 .scaledToFit()
                                 .frame(width: fit(24), height: fit(24))
                                 .accessibilityHidden(true)
-                            Text(next.0)
-                                .font(.nt(size: Ts.card, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                            Text(countdown(to: next.1))
-                                .font(.nt(size: Ts.body))
-                                .foregroundColor(prayerTint(next.0))
-                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(spacing: fit(4)) {
+                                    Text(next.0).font(.nt(size: 12, weight: .semibold)).foregroundColor(.white).lineLimit(1).fixedSize()
+                                    Text(countdown(to: next.1)).font(.nt(size: 12)).foregroundColor(prayerTint(next.0)).lineLimit(1).minimumScaleFactor(0.8)
+                                }
+                                Text(Prayer.hm(next.1)).font(.head(20)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+                            }
                             Spacer(minLength: 0)
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle320())
-                    HStack(alignment: .center, spacing: fit(8)) {
-                        Button { nav.tab(.prayer) } label: {
-                            Text(Prayer.hm(next.1))
-                                .font(.head(Ts.display))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.65)
-                        }
-                        .buttonStyle(PressStyle320())
-                        Spacer(minLength: 0)
-                        HomeTharavaduPillDark { nav.go(.tharavadu) }
-                    }
+                    HomeTharavaduPillDark { nav.go(.tharavadu) }
                 }
-                .padding(fit(8))
+                .padding(.leading, fit(8)).padding(.trailing, fit(4))
+                .frame(minHeight: fit(48))
 
                 RatesBar300(
                     rates: rates,
@@ -420,12 +410,12 @@ private struct HomeTop300: View {
                 )
                 .heroInlay(cornerRadius: Corner.item)
             }
-            .padding(fit(8))
+            .padding(fit(4))
             .heroGlass(cornerRadius: Corner.card, level: .float)
             .padding(.horizontal, fit(16))
         }
-        .padding(.top, fit(8))
-        .padding(.bottom, fit(40))
+        .padding(.top, fit(4))
+        .padding(.bottom, fit(36))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(OpeningRise320())
         .background(HeroLightBackground(nextPrayer: next.0).ignoresSafeArea(edges: .top))
@@ -478,13 +468,14 @@ struct HomeScreen: View {
                     )
                     VStack(alignment: .leading, spacing: fit(6)) {
                         searchBar.padding(.horizontal, fit(16))
+                        categoriesGrid.padding(.horizontal, fit(16))   // 3.0.4: the 9 categories, straight under the search bar
+                        banners.padding(.horizontal, fit(16))
                         importantSection
                         upcoming
                         latest
                         today
-                        // 3.0.3: Daily 60-Second Challenge sits directly below Community today (below Latest posts when Community today is hidden), above Categories
+                        // 3.0.3: Daily 60-Second Challenge sits directly below Community today (below Latest posts when Community today is hidden)
                         DailyQuizHomeCard303 { nav.go(.dailyQuiz) }.padding(.horizontal, fit(16)).padding(.vertical, fit(4))
-                        categoriesGrid.padding(.horizontal, fit(16))
                     }
                     .padding(.top, fit(16))
                     .padding(.bottom, 72 + NavConst310.navClear)
@@ -540,22 +531,27 @@ struct HomeScreen: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, fit(20))
-                .frame(height: fit(56))
+                .frame(height: fit(48))
                 .glassCapsule(level: .float)
                 .contentShape(Capsule())
             }.buttonStyle(PressStyle320())
+        }
+    }
+
+    private var banners: some View {
+        VStack(alignment: .leading, spacing: fit(8)) {
             if showPlane { DxbToCcjPlaneBanner { showPlane = false } }
             RamadanHomeCard { nav.go(.ramadan) }
         }
     }
 
-    // ---------------------------------------------------------------- categories (3x3 at bottom)
+    // ---------------------------------------------------------------- categories (3x3, under the search bar)
     private var categoriesGrid: some View {
-        VStack(alignment: .leading, spacing: fit(6)) {
+        VStack(alignment: .leading, spacing: fit(2)) {
             SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
-            TileGrid300(pages: keys.map { V3.page($0) }, per: 3) { p in
+            TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: 4) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
-                Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked) { opened300(p); nav.go(p.route) }
+                Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked, compact: true) { opened300(p); nav.go(p.route) }
             }
         }
     }
@@ -598,8 +594,8 @@ struct HomeScreen: View {
     @ViewBuilder private var upcoming: some View {
         let events = Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) })
         if !events.isEmpty {
-            SectionHead("Upcoming events", action: "See all") { nav.go(.cat("events")) }.padding(.horizontal, fit(16))
-            ScrollView(.horizontal, showsIndicators: false) {
+            AutoHead304(title: "Upcoming events", action: "See all", canMove: events.count > 1) { nav.go(.cat("events")) }.padding(.horizontal, fit(16))
+            AutoRow304(name: "a_events", ids: events.map { $0.id }, itemWidth: eventCardW, gap: fit(12)) {
                 LazyHStack(spacing: fit(12)) {
                     ForEach(events) { e in EventTile300(p: e, cardWidth: eventCardW) { nav.go(.post(e.id)) } }
                 }.padding(.horizontal, fit(16))
@@ -639,13 +635,13 @@ struct HomeScreen: View {
     }
 
     @ViewBuilder private var latest: some View {
-        SectionHead("Latest posts", action: "View all") { nav.go(.cat("all")) }.padding(.horizontal, fit(16))
+        AutoHead304(title: "Latest posts", action: "View all", canMove: !(rows ?? []).isEmpty) { nav.go(.cat("all")) }.padding(.horizontal, fit(16))
         let gone = snaps.snaps.filter { HomeAllowlist290.allowedOnHome($0) }
         if let feed = rows {
             if feed.isEmpty && gone.isEmpty {
                 Empty("No posts yet. Tap Post to share something with the community.").padding(.horizontal, fit(16))
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
+                AutoRow304(name: "b_latest", ids: gone.map { $0.id } + feed.map { $0.id }, itemWidth: feedCardW, gap: fit(12)) {
                     LazyHStack(alignment: .top, spacing: fit(12)) {
                         ForEach(gone) { p in SnapItem(p: p, compact: true) { snaps.remove(p.id) }.frame(width: fit(min(screenW - 56, 286))) }
                         ForEach(feed) { r in FeedTile300(r: r, cardWidth: feedCardW) { ReadPosts.shared.mark(r.key); nav.go(r.route) } }
@@ -696,7 +692,7 @@ private struct EventTile300: View {
                     Text(p.title).font(.head(14.5)).foregroundColor(.ink).lineLimit(3).minimumScaleFactor(0.88)
                     if !place.isBlank { Text(place).font(.nt(size: 12.5)).foregroundColor(.muted).lineLimit(2) }
                     Spacer(minLength: 0)
-                    Text("Open and register").font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(p.needsReg304 ? "Open and register" : "Open").font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .multilineTextAlignment(.leading)
                 .padding(fit(11))

@@ -9,8 +9,15 @@ import FirebaseFirestore
 enum ReadCache {
     static let base = "https://nammale-live-rates.mshahid.workers.dev/api/cache/"
     static let timeout: TimeInterval = 3.5
-    static let postsRefreshNs: UInt64 = 120_000_000_000
+    static let postsRefreshNs: UInt64 = 180_000_000_000
+    static let statsRefreshNs: UInt64 = 180_000_000_000
     static let govtRefreshNs: UInt64 = 300_000_000_000
+
+    /// ±15% random jitter so 1,000 phones do not poll in lockstep.
+    static func jitterNs(_ base: UInt64) -> UInt64 {
+        let delta = max(UInt64(1_000_000_000), base * 15 / 100)
+        return base - delta + UInt64.random(in: 0...(delta * 2))
+    }
     static let localWriteBypassMs: Int64 = 3 * 60_000
 
     /// posted after this phone creates, edits, closes or deletes a post
@@ -212,7 +219,7 @@ final class GovCacheList: ObservableObject {
                 if Task.isCancelled { return }
                 self.items = first; self.loaded = true
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: ReadCache.govtRefreshNs)
+                    try? await Task.sleep(nanoseconds: ReadCache.jitterNs(ReadCache.govtRefreshNs))
                     if Task.isCancelled { return }
                     if let next = await ReadCache.govt() { self.items = next }
                 }

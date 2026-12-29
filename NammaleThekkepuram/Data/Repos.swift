@@ -153,6 +153,9 @@ final class UserRepo {
     func deleteAccount() async throws {
         guard let u = Graph.auth.currentUser else { return }
         let uid = u.uid
+        // 3.0.4: a live event cannot be deleted, so it passes to FCB Dubai first; ride posts, album photos and event contact details go too
+        await Api304.leave()
+        Docs304.clear(); await Docs304.schedule()
         let mine = try await db.collection("posts").whereField("posterUid", isEqualTo: uid).getDocuments()
         let docs = mine.documents
         var i = 0

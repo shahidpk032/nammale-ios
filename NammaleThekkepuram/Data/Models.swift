@@ -336,7 +336,7 @@ struct Post: Identifiable {
     /// 2.0.7: news posted automatically by the server (no member contact)
     var isAuto: Bool { (x["auto"] as? Bool) == true }
     /// 3.0.2: same lock as the Firestore rules (lockedDelete == true, or the protected EID Meet event id)
-    var deleteLocked302: Bool { lockedDelete || id == "I7Pdz0eDPzees4Mr4Gyd" }
+    var deleteLocked302: Bool { lockedDelete || id == "I7Pdz0eDPzees4Mr4Gyd" || eventLocked304 }   // 3.0.4: every live event until its date has passed
 
     /// 2.9.6: admin-pinned Upcoming Event shown in the 2-card Home strip (zero extra reads)
     var pinnedHomeEvent: Bool { (x["pinnedHomeEvent"] as? Bool) == true }
@@ -346,7 +346,8 @@ struct Post: Identifiable {
         return 0
     }
     /// 2.3.2 #77: events ask about food unless the poster turned it off (old events: on)
-    var asksFood: Bool { (x["askFood"] as? Bool) != false }
+    /// 3.0.4: no food question and no food coupons at any event (registration asks only how many people are coming)
+    var asksFood: Bool { false }
     /// 2.4.0 #83: the organiser collects a fee per person at this event (cash, recorded with the attendee's Member Card QR)
     var feeAmount: Double { (x["feeAmount"] as? NSNumber)?.doubleValue ?? 0 }
     var collectsFee: Bool { (x["collectFee"] as? Bool) == true && feeAmount > 0 }
@@ -379,6 +380,7 @@ struct Post: Identifiable {
         "hideFromHome", "jobPortal", "externalJob", "altPhone", "contactEmail", "flagStatus", "autoHideAt",
         // 2.3.2 #77: event poster can turn off the food question (false = no food at this event)
         "askFood",
+        "needReg",   // 3.0.4: false = the event is only posted, nobody registers
         // 2.4.0 #83: event fee collection by QR (cash, recorded in the app)
         "collectFee", "feeAmount",
         "kidsFreeUnder",   // 2.4.1 #84

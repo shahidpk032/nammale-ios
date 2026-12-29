@@ -163,6 +163,7 @@ struct NammaleApp: App {
                 await Poller.pollNow()
                 await PrayerAlerts.reschedule()
                 await EventAlerts.syncAll()
+                await Docs304.schedule()   // 3.0.4 document expiry reminders
             }
         }
     }

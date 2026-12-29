@@ -228,15 +228,15 @@ struct PostDetail205: View {
     let p: Post
     let mine: Bool
     let isAdmin: Bool
+    let onConfirm: (ConfirmSpec) -> Void
     let onGone: () -> Void
     var adminAtBottom: Bool = true   // 3.0.0 (build 46)
     @ObservedObject private var st = V205State.shared
     @StateObject private var helping: LiveDoc<Bool>
     @State private var showUntil = false
-    @State private var confirmSpec303: ConfirmSpec? = nil
 
-    init(p: Post, mine: Bool, isAdmin: Bool, onGone: @escaping () -> Void) {
-        self.p = p; self.mine = mine; self.isAdmin = isAdmin; self.onGone = onGone
+    init(p: Post, mine: Bool, isAdmin: Bool, onConfirm: @escaping (ConfirmSpec) -> Void, onGone: @escaping () -> Void) {
+        self.p = p; self.mine = mine; self.isAdmin = isAdmin; self.onConfirm = onConfirm; self.onGone = onGone
         let ref = Graph.engage.helpingRef(p) ?? Graph.db.collection("posts").document(p.id).collection("helpers").document("_")
         _helping = StateObject(wrappedValue: LiveDoc(ref) { $0.exists ? true : nil })
     }
@@ -281,11 +281,11 @@ struct PostDetail205: View {
                                 }
                             }
                             Pill(text: "Let it go", filled: false, expand: true) {
-                        confirmSpec303 = ConfirmSpec(
+                        onConfirm(ConfirmSpec(
                             title: "Let this post go?",
                             text: "Are you sure you want to close this post now? It will be removed from the live feed immediately.",
                             confirm: "Yes, let it go"
-                        ) { launch { try? await Graph.posts.close(p); onGone() } }
+                        ) { launch { try? await Graph.posts.close(p); onGone() } })
                     }
                         }
                         if !canExtend { Note("A post can be extended once (+5 days, 10 days in all). Ask FCB Dubai if it needs longer.") }
@@ -317,7 +317,6 @@ struct PostDetail205: View {
             }
         }
         .task { if p.status == "approved" { await Graph.engage.markSeen(p) } }
-        .confirm($confirmSpec303)
         .sheet(isPresented: $showUntil) {
             ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in
                 showUntil = false

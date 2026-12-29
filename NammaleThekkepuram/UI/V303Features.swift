@@ -37,6 +37,8 @@ struct OnlineMembersSheet303: View {
     @Environment(\.dismiss) private var dismiss
     @State private var loading = true
     @State private var data: OnlineList303? = nil
+    @State private var query = ""
+    @State private var visibleCount = 60
 
     private func reload() {
         Task {
@@ -46,50 +48,111 @@ struct OnlineMembersSheet303: View {
         }
     }
 
+    private var filtered: [OnlineMember303] {
+        let all = data?.members ?? []
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty { return all }
+        return all.filter { m in
+            m.name.lowercased().contains(q) ||
+                m.houseName.lowercased().contains(q) ||
+                m.city.lowercased().contains(q) ||
+                m.emirate.lowercased().contains(q) ||
+                emirateName(m.emirate).lowercased().contains(q)
+        }
+    }
+
     var body: some View {
+        let matches = filtered
+        let shown = Array(matches.prefix(visibleCount))
         NavigationStack {
-            Group {
-                if loading && data == nil {
-                    VStack { Spacer(); ProgressView(); Spacer() }
-                } else if let d = data, !d.members.isEmpty {
-                    List(d.members) { m in
-                        HStack(spacing: fit(12)) {
-                            ZStack {
-                                Circle().fill(purpleGloss303.opacity(0.14)).frame(width: fit(38), height: fit(38))
-                                Text(Pay.initials(m.name).ifBlank("M"))
-                                    .font(.head(13))
-                                    .foregroundColor(purpleDeep303)
+            VStack(spacing: 0) {
+                if let d = data, !d.members.isEmpty {
+                    HStack(spacing: fit(8)) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: fit(14), weight: .medium))
+                            .foregroundColor(.muted)
+                        TextField("Search name, Tharavad, or city", text: $query)
+                            .font(.nt(size: 14))
+                            .textInputAutocapitalization(.never)
+                            .disableAutocorrection(true)
+                            .onChange(of: query) { _ in visibleCount = 60 }
+                        if !query.isEmpty {
+                            Button { query = ""; visibleCount = 60 } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: fit(15)))
+                                    .foregroundColor(.muted)
                             }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(m.name)
-                                    .font(.nt(size: 14.5, weight: .semibold))
-                                    .foregroundColor(.headingInk)
-                                    .lineLimit(1)
-                                let loc = m.city.isBlank ? emirateName(m.emirate) : m.city
-                                let sub = [m.houseName, loc].filter { !$0.isBlank }.joined(separator: " · ")
-                                if !sub.isBlank {
-                                    Text(sub).font(.nt(size: 12)).foregroundColor(.muted).lineLimit(1)
+                        }
+                    }
+                    .padding(.horizontal, fit(12))
+                    .padding(.vertical, fit(10))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.soft))
+                    .padding(.horizontal, fit(16))
+                    .padding(.top, fit(10))
+                    .padding(.bottom, fit(6))
+                }
+                Group {
+                    if loading && data == nil {
+                        VStack { Spacer(); ProgressView(); Spacer() }
+                    } else if let d = data, !d.members.isEmpty {
+                        if matches.isEmpty {
+                            VStack(spacing: fit(8)) {
+                                Spacer()
+                                Text("No matching online members.")
+                                    .font(.nt(size: 14))
+                                    .foregroundColor(.muted)
+                                Spacer()
+                            }
+                        } else {
+                            List {
+                                ForEach(shown) { m in
+                                    HStack(spacing: fit(12)) {
+                                        ZStack {
+                                            Circle().fill(purpleGloss303.opacity(0.14)).frame(width: fit(38), height: fit(38))
+                                            Text(Pay.initials(m.name).ifBlank("M"))
+                                                .font(.head(13))
+                                                .foregroundColor(purpleDeep303)
+                                        }
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(m.name)
+                                                .font(.nt(size: 14.5, weight: .semibold))
+                                                .foregroundColor(.headingInk)
+                                                .lineLimit(1)
+                                            let loc = m.city.isBlank ? emirateName(m.emirate) : m.city
+                                            let sub = [m.houseName, loc].filter { !$0.isBlank }.joined(separator: " · ")
+                                            if !sub.isBlank {
+                                                Text(sub).font(.nt(size: 12)).foregroundColor(.muted).lineLimit(1)
+                                            }
+                                        }
+                                        Spacer()
+                                        Circle().fill(mintOnline303).frame(width: fit(8), height: fit(8))
+                                    }
+                                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                                }
+                                if matches.count > shown.count {
+                                    SecondaryButton("Load more (\(matches.count - shown.count) left)") {
+                                        visibleCount += 60
+                                    }
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 16, trailing: 16))
                                 }
                             }
-                            Spacer()
-                            Circle().fill(mintOnline303).frame(width: fit(8), height: fit(8))
+                            .listStyle(.plain)
+                            .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
+                            .refreshable { data = await V303Api.online() }
                         }
-                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    }
-                    .listStyle(.plain)
-                    .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
-                    .refreshable { data = await V303Api.online() }
-                } else {
-                    VStack(spacing: fit(8)) {
-                        Spacer()
-                        Text("You are currently online.")
-                            .font(.nt(size: 14))
-                            .foregroundColor(.muted)
-                        Spacer()
+                    } else {
+                        VStack(spacing: fit(8)) {
+                            Spacer()
+                            Text("You are currently online.")
+                                .font(.nt(size: 14))
+                                .foregroundColor(.muted)
+                            Spacer()
+                        }
                     }
                 }
             }
-            .navigationTitle("Online now" + (data.map { " (\($0.count))" } ?? ""))
+            .navigationTitle(data.map { "\($0.count) online now" } ?? "Online now")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

@@ -124,6 +124,7 @@ struct DiariesScreen: View {
     var body: some View {
         Screen("Diaries", onBack: { nav.back() }) {
             if adding { form } else { PrimaryButton("Add photos") { adding = true } }
+            EventAlbumsList304()   // 3.0.4
             if let all = list { gallery(all) } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
         }
         .fab(Route?.none)

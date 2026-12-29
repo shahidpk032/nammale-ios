@@ -130,7 +130,7 @@ struct PostManageMenu: View {
         if !p.isAuto && (p.posterUid == Graph.uid || Graph.isAdmin) {
             Menu {
                 Button { nav.go(editRoute300(p)) } label: { Label("Edit post", systemImage: "pencil") }
-                Button(role: .destructive) {
+                if !p.deleteLocked302 { Button(role: .destructive) {
                     spec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
                         let post = p
                         launch {
@@ -138,7 +138,7 @@ struct PostManageMenu: View {
                             catch { Toast.show("Could not delete the post") }
                         }
                     }
-                } label: { Label("Delete post", systemImage: "trash") }
+                } label: { Label("Delete post", systemImage: "trash") } }   // 3.0.4: not while an event is live
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: fit(15), weight: .bold)).foregroundColor(.muted)
                     .frame(width: fit(30), height: fit(24)).contentShape(Rectangle())

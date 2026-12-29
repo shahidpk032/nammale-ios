@@ -62,7 +62,7 @@ enum NotifRoute {
 
     static let known: Set<String> = [
         "home", "prayer", "emergency", "more", "cat", "post", "create", "myposts", "rate", "school", "ladies", "biz",
-        "support", "invite", "feedback", "askai", "history", "tools", "diaries", "dua", "podcast", "ramadan",
+        "support", "invite", "feedback", "askai", "history", "tools", "diaries", "album", "documents", "dua", "podcast", "ramadan",
         "supermarket", "match", "group", "flyer", "sports", "card", "settings", "notifications",
         "profile", "flights", "carpool", "volunteer", "govt", "walkers", "funtime", "fun", "saved", "blocked", "weather",
         "update",   // next update: update reminder opens the App Store

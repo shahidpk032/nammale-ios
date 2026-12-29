@@ -293,7 +293,7 @@ final class CommunityRepo {
         guard let uid = Graph.uid else { return }
         let now = nowMs()
         // until the server-time offset is known, write even inside the 3-minute throttle (once per app start)
-        if !force && serverOffsetKnown && now - Graph.local205.lastPresenceMs < 3 * 60_000 { return }
+        if !force && serverOffsetKnown && now - Graph.local205.lastPresenceMs < 5 * 60_000 { return }
         Graph.local205.lastPresenceMs = now
         let ref = db.collection("presence").document(uid)
         do { try await ref.setData(["lastActive": FieldValue.serverTimestamp(), "appVersion": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""), "platform": "ios"]) } catch { return }
@@ -309,7 +309,7 @@ final class CommunityRepo {
     /// members active in the last 5 minutes (aggregate count query)
     func onlineCount() async -> Int? {
         if let n = await ReadCache.stats()?.onlineCount { return n }   // 2.9.3 shared copy first
-        let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() + serverOffsetMs - 5 * 60_000))
+        let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() + serverOffsetMs - 10 * 60_000))
         guard let s = try? await q.count.getAggregation(source: .server) else { return nil }
         return s.count.intValue
     }

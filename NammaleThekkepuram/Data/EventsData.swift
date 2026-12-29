@@ -142,7 +142,7 @@ struct Registration: Identifiable {
     var id: String { uid }
 
     var regNumberLabel: String {
-        regNumber > 0 ? String(format: "#%02d", regNumber) : ""
+        regNumber > 0 ? "#\(regNumber)" : ""
     }
 
     /// Builds individual food coupons for Member, each Adult companion, and each Kid, preserving any already-redeemed lock timestamps.

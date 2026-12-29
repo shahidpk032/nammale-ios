@@ -8,6 +8,7 @@ import UIKit
 struct CardData: Equatable {
     var title: String, date: String, venue: String, org: String
     var spec: EventCardSpec
+    var needReg = true   // 3.0.4
 }
 
 enum EventCardPainter {
@@ -24,10 +25,10 @@ enum EventCardPainter {
     }
 
     static func data(title: String, x: [String: String]) -> CardData {
-        CardData(title: title.ifBlank("Event name"), date: niceDate(x["eventDate"] ?? ""), venue: (x["venue"] ?? "").trimmed, org: (x["cardOrg"] ?? "").trimmed, spec: EventCardSpec.decode(x["cardDesign"] ?? ""))
+        CardData(title: title.ifBlank("Event name"), date: niceDate(x["eventDate"] ?? ""), venue: (x["venue"] ?? "").trimmed, org: (x["cardOrg"] ?? "").trimmed, spec: EventCardSpec.decode(x["cardDesign"] ?? ""), needReg: x["needReg"] != "no")
     }
     static func data(_ p: Post) -> CardData {
-        data(title: p.title, x: ["eventDate": p.xs("eventDate"), "venue": p.xs("venue"), "cardOrg": p.xs("cardOrg"), "cardDesign": p.xs("cardDesign")])
+        data(title: p.title, x: ["eventDate": p.xs("eventDate"), "venue": p.xs("venue"), "cardOrg": p.xs("cardOrg"), "cardDesign": p.xs("cardDesign"), "needReg": p.needsReg304 ? "yes" : "no"])
     }
 
     private static func ui(_ argb: UInt32, _ alpha: CGFloat = 1) -> UIColor {
@@ -168,7 +169,7 @@ enum EventCardPainter {
         if split { top = max(top, panel + 54) }
         let overPhoto = full && photo != nil
         // bottom: how to join, then venue and date above it
-        let foot = block("Register in the Nammale Thekkepuram app", wide, 60, 30, 22, ink, body, sp.centre, 1)
+        let foot = block(d.needReg ? "Register in the Nammale Thekkepuram app" : "Everyone is welcome. Nammale Thekkepuram app", wide, 60, 30, 22, ink, body, sp.centre, 1)
         var y = h - m + 18 - foot.height
         put(foot, m, y)
         y -= 26
@@ -254,13 +255,13 @@ struct EventCardMaker300: View {
     private func adjust(_ change: (inout EventCardSpec) -> Void) { var s = spec; change(&s); vm.setX("cardDesign", s.encode()) }
     private var data: CardData { EventCardPainter.data(title: vm.title, x: vm.x) }
     /// changes when the picture must be drawn again
-    private var stamp: String { [data.title, data.date, data.venue, data.org, vm.f("cardDesign"), "\(vm.logo?.count ?? 0)", "\(vm.cardPhoto?.count ?? 0)"].joined(separator: "~") }
+    private var stamp: String { [data.title, data.date, data.venue, data.org, vm.f("cardDesign"), "\(data.needReg)", "\(vm.logo?.count ?? 0)", "\(vm.cardPhoto?.count ?? 0)"].joined(separator: "~") }
 
     var body: some View {
         let kind = vm.cardKind300
         NtCard {
-            Heading("Event card")
-            ChipRow(options: ["Design here", "Upload my card"], selected: kind == "design" ? "Design here" : "Upload my card") { v in vm.setX("cardKind", v.hasPrefix("Design") ? "design" : "upload") }
+            Heading("Event poster")
+            ChipRow(options: ["Upload my poster", "Design here"], selected: kind == "design" ? "Design here" : "Upload my poster") { v in vm.setX("cardKind", v.hasPrefix("Design") ? "design" : "upload") }
             if kind == "design" { design } else { own }
         }
         .onAppear { if vm.f("cardKind") != kind { vm.setX("cardKind", kind) } }
@@ -288,13 +289,13 @@ struct EventCardMaker300: View {
         if let b = vm.photo, let i = UIImage(data: b) {
             Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14))
                 .onTapGesture { zoom = true }
-                .accessibilityLabel("Your event card, tap to see it full screen")
+                .accessibilityLabel("Your event poster, tap to see it full screen")
                 .fullScreenCover(isPresented: $zoom) { PhotoViewer(img: i) { zoom = false } }
         } else if saved, let e = vm.existing { PostPhoto(p: e) }
-        else { Note("Your card is shown whole, never cut. Members can tap it to see it full screen.") }
+        else { Note("Your poster is shown whole, never cut. Members can tap it to see it full screen.") }
         let has = vm.photo != nil || saved
         HStack(spacing: 10) {
-            picker(has ? "Change card" : "Choose picture", $upload, filled: !has)
+            picker(has ? "Change poster" : "Choose picture", $upload, filled: !has)
             if has { Pill(text: "Remove", filled: false, expand: true) { vm.photo = nil; vm.removePhoto = vm.existing != nil } }
         }
     }

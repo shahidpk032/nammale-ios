@@ -18,6 +18,7 @@ struct JoinedMember: Identifiable, Equatable {
     var familyComing: Bool = false
     var coupleKey: String = ""
     var updatedAt: Int64 = 0
+    var email: String = ""   // 3.0.4: email given for this event (admins only)
     var id: String { uid }
 }
 

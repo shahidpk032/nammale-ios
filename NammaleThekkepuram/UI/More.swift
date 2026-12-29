@@ -24,7 +24,8 @@ struct MoreScreen: View {
             RowList {
                 ListRow("card", "Member Card") { nav.go(.memberCard) }
                 ListRow("myposts", "My posts") { nav.go(.myposts) }
-                ListRow("saved", "Saved", last: true) { nav.go(.saved) }
+                ListRow("saved", "Saved") { nav.go(.saved) }
+                ListRow("card", "My documents", last: true) { nav.go(.documents) }
             }
             SectionHead("Community")
             RowList {
@@ -356,6 +357,7 @@ struct BusinessSearchScreen: View {
 // =====================================================================================
 struct SettingsScreen: View {
     @ObservedObject private var theme302 = ThemePref302.shared   // 3.0.2 Dark mode switch (moved here from More)
+    @ObservedObject private var auto304 = AutoScroll304.shared   // 3.0.4
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     @EnvironmentObject var auth: AuthManager
@@ -380,6 +382,7 @@ struct SettingsScreen: View {
                     SwitchRow(label: "Dark mode", checked: theme302.dark, sub: "Switch between the light and the dark look") { on in
                         theme302.dark = on
                     }
+                    SwitchRow(label: "Auto scroll on Home", checked: auto304.on, sub: "Events and posts move by themselves") { on in auto304.on = on }.padding(.top, fit(8))
                     Text("Language").font(.nt(size: 15)).foregroundColor(.ink).padding(.top, fit(8))
                     Note("The app is in English. Posts can be written in English or Malayalam.")
                 }

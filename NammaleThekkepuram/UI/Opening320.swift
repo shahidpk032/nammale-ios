@@ -3,15 +3,18 @@ import Foundation
 /// 3.0.3 build 62: fluid logo opening. Same numbers as Android core/OpeningMath.kt.
 /// The opening always finishes by itself. It never waits for a touch, and it never waits for loading.
 enum OpeningMath {
-    static let total: Double = 2.85
-    static let safety: Double = 3.40
+    static let total: Double = 3.60
+    static let safety: Double = 4.15
     static let skip: Double = 0.22
 
     static let dotsEnd = 0.75
     static let logoStart = 0.55
     static let logoEnd = 1.45
-    static let exitStart = 2.05
-    static let exitEnd = 2.80
+    static let exitStart = 2.80
+    static let exitEnd = 3.55
+    /// 3.0.4: "An initiative by FCB Dubai" comes in after the logo has settled.
+    static let creditStart = 1.35
+    static let creditEnd = 1.85
 
     static let dots: [UInt32] = [0xFFFAB8DC, 0xFF7FDCFD, 0xFFFDD95E]
 
@@ -58,6 +61,9 @@ enum OpeningMath {
 
     static func shimmer(_ sec: Double) -> Double { ramp(sec, 0.95, 1.80) }
 
+    static func creditAlpha(_ sec: Double) -> Double { smooth(ramp(sec, creditStart, creditEnd)) * (1 - smooth(ramp(sec, exitStart, exitEnd))) }
+    static func creditLift(_ sec: Double) -> Double { (1 - smooth(ramp(sec, creditStart, creditEnd))) * 12 + min(logoLift(sec), 0) }
+
     static func curtain(_ sec: Double) -> Double { 1 - smooth(ramp(sec, exitStart, exitEnd)) }
 
     static func rise(_ sec: Double) -> Double { smooth(ramp(sec, exitStart, exitEnd)) }
@@ -83,7 +89,7 @@ import SwiftUI
 // 3.0.3 build 62: fluid logo opening, same as Android ui/Opening320.kt.
 // A soft purple bloom and the three community dots glide in, the NAMMALE THEKKEPURAM logo springs in
 // with one glass shimmer, then the purple curtain dissolves into Home.
-// It always opens by itself after 2.85 seconds (hard stop at 3.4 seconds). A tap skips it.
+// It always opens by itself after 3.6 seconds (hard stop at 4.15 seconds). A tap skips it.
 // It does not play with Reduce Motion, nor when a notification or link opened the app.
 
 @MainActor
@@ -163,7 +169,7 @@ struct OpeningOverlay320: View {
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture { o.skip() }
-            .accessibilityLabel(S.appName)
+            .accessibilityLabel("\(S.appName). An initiative by FCB Dubai")
             .onAppear { start() }
             .task { start() }
         }
@@ -263,5 +269,18 @@ private struct OpeningScene320: View {
             .scaleEffect(OpeningMath.logoScale(sec))
             .offset(y: CGFloat(OpeningMath.logoLift(sec)))
             .opacity(OpeningMath.logoAlpha(sec))
+            .overlay(alignment: .bottom) { credit.alignmentGuide(.bottom) { $0[.top] - 24 } }
+    }
+
+    /// 3.0.4: "An initiative by / FCB Dubai" under the logo.
+    private var credit: some View {
+        VStack(spacing: 0) {
+            Text("An initiative by").font(.nt(size: 14, weight: .medium)).opacity(0.9)
+            Text("FCB Dubai").font(.head(24))
+        }
+        .foregroundColor(.white)
+        .fixedSize()
+        .offset(y: CGFloat(OpeningMath.creditLift(sec)))
+        .opacity(OpeningMath.creditAlpha(sec))
     }
 }

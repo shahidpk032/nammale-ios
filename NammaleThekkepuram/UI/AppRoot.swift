@@ -38,6 +38,7 @@ enum Route: Hashable {
     case uaeGuide   // 2.8.6 New to the UAE starter guide (Help & Volunteer; keeps the bottom banner)
     case where2Live   // 2.9.4 Where to Live UAE in-app web (no bottom AdMob banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
+    case album(String), documents   // 3.0.4 event photo album, document expiry reminders
     case tharavadu, khatam, adminProfileChanges, dailyQuiz   // 3.0.2 Private Tharavadu Corner, Ramadan Khatam, Name & Tharavadu requests
 
     var isTab: Bool { NavConst310.tabs.contains(self) }
@@ -87,6 +88,8 @@ enum Route: Hashable {
         case "zakat": return .zakat   // 2.9.5
         case "tools": return seg.count > 1 ? .tool(seg[1]) : .tools   // 2.4.2 #89
         case "diaries": return .diaries   // 2.3.0 #43
+        case "album": return seg.count > 1 ? .album(seg[1]) : .diaries   // 3.0.4
+        case "documents": return .documents
         case "dua": return .dua   // 2.5.0 #92
         case "podcast": return seg.count > 1 ? .podcastEp(seg[1]) : .podcast   // 2.5.0 #93
         case "ramadan": return .ramadan   // 2.5.0 #96
@@ -543,6 +546,8 @@ struct RouteView: View {
         case .relatives: MyRelativesScreen()   // 2.9.5
         case .zakat: ZakatScreen295()   // 2.9.5
         case .diaries: DiariesScreen()
+        case .album(let id): AlbumScreen304(id: id)   // 3.0.4
+        case .documents: DocumentsScreen304()
         case .dua: DuaScreen()   // 2.5.0 #92
         case .podcast: PodcastScreen()   // 2.5.0 #93
         case .podcastEp(let id): PodcastPlayerScreen(id: id)

@@ -298,6 +298,7 @@ struct NavDrawer310: View {
                     NavShortcut310(icon: "card", label: "Member Card", route: "card"),
                     NavShortcut310(icon: "myposts", label: "My posts", route: "myposts"),
                     NavShortcut310(icon: "saved", label: "Saved", route: "saved"),
+                    NavShortcut310(icon: "card", label: "My documents", route: "documents"),
                 ])
 
                 drawerGroup("Community", [

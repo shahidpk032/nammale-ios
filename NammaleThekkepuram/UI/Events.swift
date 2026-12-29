@@ -39,14 +39,13 @@ struct EventAttendeesScreen: View {
     }
 
     var body: some View {
-        let me = Graph.uid ?? ""
-        let canManage = OrganiserLogic.canManage(ownerUid: post.value?.posterUid ?? "", myUid: me, isAdmin: session.state.isAdmin)
+        let canManage = session.state.isAdmin   // 3.0.4: the guest list is for admins only
         let eventTitle = (post.value?.title ?? "").ifBlank("Event")
         Screen("Guest list", onBack: { nav.back() }) {
             if !post.loaded && !session.state.isAdmin {
                 ProgressView().tint(.accentText)
             } else if !canManage {
-                Empty("Only the event organiser and FCB Dubai admins can see the attendee list.")
+                Empty("Only FCB Dubai admins can see the guest list.")
             } else {
                 if let t = post.value?.title, !t.isBlank { Text(t).font(.nt(size: 18, weight: .bold)).foregroundColor(.ink) }
                 if (session.state.isAdmin && !regs.loaded) || (!session.state.isAdmin && enriched == nil) {
@@ -102,7 +101,7 @@ struct EventAttendeesScreen: View {
                     case 0:
                         if yes.isEmpty { Empty("No one has registered yet.") }
                         else if filteredYes.isEmpty { Empty("No attendees match '\(search)'.") }
-                        ForEach(yes.filter { filteredIds.contains($0.uid) }) { r in
+                        ForEach(yes.filter { filteredIds.contains($0.uid) }.sorted { ($0.regNumber > 0 ? $0.regNumber : Int.max) < ($1.regNumber > 0 ? $1.regNumber : Int.max) }) { r in
                             let em = phoneMap[r.uid]
                             let jm = JoinedMember(uid: r.uid, name: r.name.ifBlank(em?.name ?? "Member"), phone: em?.phone ?? "", tharavad: em?.tharavad ?? "")
                             NtCard {
@@ -130,9 +129,9 @@ struct EventAttendeesScreen: View {
                                 if r.familyComing {
                                     Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
                                 }
-                                let infoParts = [jm.tharavad.isBlank ? nil : "Tharavad: \(jm.tharavad)", jm.phone.isBlank ? nil : jm.phone].compactMap { $0 }
-                                if !infoParts.isEmpty { Note(infoParts.joined(separator: " · ")) }
-                                if askFood && !r.foodNotes.isBlank { Note(r.foodNotes) }
+                                let infoParts = [jm.tharavad.isBlank ? nil : "Tharavad: \(jm.tharavad)", jm.phone.isBlank ? nil : jm.phone, em?.email].compactMap { $0 }
+                                if !infoParts.isEmpty { Note(infoParts.filter { !$0.isBlank }.joined(separator: " · ")) }
+                                if !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 HStack(spacing: fit(8)) {
                                     if !jm.phone.isBlank {
                                         Pill(text: "WhatsApp", icon: "paperplane", filled: true, expand: true) {

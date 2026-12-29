@@ -49,7 +49,8 @@ enum V289Api {
                 foodNotes: o["foodNotes"] as? String ?? "",
                 familyComing: (o["familyComing"] as? Bool) == true,
                 coupleKey: o["coupleKey"] as? String ?? "",
-                updatedAt: (o["updatedAt"] as? NSNumber)?.int64Value ?? 0
+                updatedAt: (o["updatedAt"] as? NSNumber)?.int64Value ?? 0,
+                email: o["email"] as? String ?? ""
             )
         }
     }

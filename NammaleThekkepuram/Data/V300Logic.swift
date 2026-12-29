@@ -563,6 +563,7 @@ struct GuestRow {
     var food: String, foodNotes: String
     var checkedIn: Bool
     var updated: String
+    var number: Int = 0, email: String = ""   // 3.0.4: registration number and email
 }
 
 enum GuestBook {
@@ -570,15 +571,18 @@ enum GuestBook {
 
     static func build(title: String, line: String, askFood: Bool, rows: [GuestRow]) -> Data {
         let byName: (GuestRow, GuestRow) -> Bool = { $0.name.lowercased() < $1.name.lowercased() }
-        let yes = rows.filter { $0.attending }.sorted(by: byName)
+        let yes = rows.filter { $0.attending }.sorted {
+            let a = $0.number > 0 ? $0.number : Int.max, b = $1.number > 0 ? $1.number : Int.max
+            return a != b ? a < b : byName($0, $1)
+        }
         let no = rows.filter { !$0.attending }.sorted(by: byName)
-        let head = ["No.", "Name", "Tharavad", "WhatsApp", "Reply", "Adults", "Kids", "Total people", "Food", "Food notes", "Checked in", "Updated"]
+        let head = ["Number", "Name", "Tharavad", "WhatsApp", "Reply", "Adults", "Kids", "Total people", askFood ? "Food" : "Email", askFood ? "Food notes" : "Note", "Checked in", "Updated"]
         let first = 5, last = first + max(yes.count, 1) - 1
         var out: [[XCell]] = [[.t(title + ": guest list", Xlsx.title)], [.t(line)], [], head.map { XCell.t($0, Xlsx.head) }]
         for (i, g) in yes.enumerated() {
-            var r: [XCell] = [.n(i + 1, Xlsx.box), t(g.name), t(g.house), t(g.phone), t("Attending")]
+            var r: [XCell] = [g.number > 0 ? t("#\(g.number)") : .n(i + 1, Xlsx.box), t(g.name), t(g.house), t(g.phone), t("Attending")]
             r += [.n(g.adults, Xlsx.box), .n(g.kids, Xlsx.box), .n(g.people, Xlsx.box)]
-            r += [t(askFood ? g.food : ""), t(g.foodNotes), t(g.checkedIn ? "Yes" : "No"), t(g.updated)]
+            r += [t(askFood ? g.food : g.email), t(g.foodNotes), t(g.checkedIn ? "Yes" : "No"), t(g.updated)]
             out.append(r)
         }
         if yes.isEmpty { out.append(head.map { _ in t("") }) }

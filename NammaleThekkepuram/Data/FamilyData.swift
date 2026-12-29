@@ -169,6 +169,52 @@ final class FamilyRepo {
     static func mapRows(_ s: QuerySnapshot) -> [RsvpRow] { s.documents.compactMap { RsvpRow.from(id: $0.documentID, data: $0.data()) } }
 }
 
+/// 3.0.4 scaling: reads aggregated event headcount from the shared summary endpoint instead of listening to 1,000+ docs.
+@MainActor
+final class EventHeadcount304: ObservableObject {
+    @Published var count = Headcount()
+    private var pollTask: Task<Void, Never>? = nil
+    private var myReg: ListenerRegistration? = nil
+    private var myRow: RsvpRow? = nil
+    private var firstSnap = true
+
+    init(postId: String) {
+        guard !postId.isEmpty else { return }
+        if let uid = Graph.uid, !uid.isEmpty {
+            myReg = Graph.family.counts(postId).document(uid).addSnapshotListener { [weak self] snap, _ in
+                let row = snap.flatMap { $0.exists ? RsvpRow.from(id: $0.documentID, data: $0.data() ?? [:]) : nil }
+                Task { @MainActor [weak self] in
+                    guard let self = self else { return }
+                    self.myRow = row
+                    if self.firstSnap { self.firstSnap = false } else { await self.refresh(postId) }
+                }
+            }
+        }
+        pollTask = Task { [weak self] in
+            guard let self = self else { return }
+            await self.refresh(postId)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: ReadCache.jitterNs(35_000_000_000))
+                if Task.isCancelled { return }
+                await self.refresh(postId)
+            }
+        }
+    }
+
+    private func refresh(_ postId: String) async {
+        if let remote = await Api304.eventSummary(postId) {
+            self.count = remote
+        } else if let r = myRow {
+            self.count = Headcount.of([r])
+        }
+    }
+
+    deinit {
+        pollTask?.cancel()
+        myReg?.remove()
+    }
+}
+
 /// 2.1.1 on-device state for the profile ring: app opens and the one-time "Your profile finished."
 final class ProfileLocal {
     private let sp = UserDefaults(suiteName: "nt_v211") ?? .standard

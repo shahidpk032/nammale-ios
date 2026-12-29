@@ -97,6 +97,8 @@ extension Route {
         case .weather: return "weather"
         case .history: return "history"
         case .diaries: return "diaries"
+        case .album(let id): return "album/" + id
+        case .documents: return "documents"
         case .match: return "match"
         case .relatives: return "relatives"
         case .zakat: return "zakat"
@@ -367,19 +369,21 @@ struct Tile300: View {
     var locked = false
     /// Edit Home: true = on Home, false = not on Home, nil = normal tile
     var pin: Bool? = nil
+    /// 3.0.4: the 9 tiles at the top of Home
+    var compact = false
     let onClick: () -> Void
 
     var body: some View {
         Button(action: onClick) {
-            VStack(spacing: fit(5)) {
-                NtIcon(page.icon, 30).frame(width: fit(56), height: fit(56))
+            VStack(spacing: fit(compact ? 3 : 5)) {
+                NtIcon(page.icon, compact ? 28 : 30).frame(width: fit(compact ? 50 : 56), height: fit(compact ? 50 : 56))
                     .background(RoundedRectangle(cornerRadius: fit(19)).fill(Color.soft))
                     .overlay(alignment: .topTrailing) { badge.offset(x: 6, y: -5) }
                 Text(page.label).font(.nt(size: 12.5, weight: .medium)).foregroundColor(.ink)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, fit(4)).padding(.horizontal, 2)
+            .padding(.vertical, fit(compact ? 2 : 4)).padding(.horizontal, 2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
@@ -412,9 +416,10 @@ struct Tile300: View {
 struct TileGrid300<Cell: View>: View {
     let pages: [V3.Page]
     let per: Int
+    var gap: CGFloat = 8
     @ViewBuilder var cell: (V3.Page) -> Cell
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: per), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4, alignment: .top), count: per), spacing: gap) {
             ForEach(pages) { p in cell(p) }
         }
     }

@@ -73,19 +73,25 @@ final class FeedModel: ObservableObject {
             cachedAll = disk
             posts = readCachePickPosts(disk, cats: cats, ladies: false, limit: limit)
         }
-        guard let first = await ReadCache.posts() else {
-            if posts == nil && !Task.isCancelled && feed == nil { attachLive(cats: cats, ladies: false, limit: limit) }
+        let first = await ReadCache.posts()
+        if let first = first {
+            if Task.isCancelled || feed != nil { return }
+            cachedAll = first
+            posts = readCachePickPosts(first, cats: cats, ladies: false, limit: limit)
+        } else if posts == nil {
+            if !Task.isCancelled && feed == nil { attachLive(cats: cats, ladies: false, limit: limit) }
             return
         }
-        if Task.isCancelled || feed != nil { return }
-        cachedAll = first
-        posts = readCachePickPosts(first, cats: cats, ladies: false, limit: limit)
+        var backoffNs: UInt64 = (first == nil) ? 30_000_000_000 : ReadCache.postsRefreshNs
         while !Task.isCancelled {
-            try? await Task.sleep(nanoseconds: ReadCache.postsRefreshNs)
+            try? await Task.sleep(nanoseconds: ReadCache.jitterNs(backoffNs))
             if Task.isCancelled || feed != nil { return }
             if let next = await ReadCache.posts() {
                 cachedAll = next
                 posts = readCachePickPosts(next, cats: cats, ladies: false, limit: limit)
+                backoffNs = ReadCache.postsRefreshNs
+            } else {
+                backoffNs = min(backoffNs * 2, ReadCache.postsRefreshNs)
             }
         }
     }
@@ -426,11 +432,13 @@ struct PostDetailScreen: View {
         }
 
         // 2.0.5: Ameen, I can help, seen by, days left, resolve / extend / let go, admin pin and Show until
-        PostDetail205(p: p, mine: mine, isAdmin: session.state.isAdmin) { nav.back() }
+        PostDetail205(p: p, mine: mine, isAdmin: session.state.isAdmin, onConfirm: { confirmSpec = $0 }) { nav.back() }
 
         // 2.0.4 Events registration (members) + attendee list (admins)
         if p.cat == .events && p.status == "approved" {
             EventDetails296Card(p: p, isAdmin: session.state.isAdmin, onAttendees: { nav.go(.eventAttendees(p.id)) })
+            RideCard304(p: p)   // 3.0.4
+            if Upcoming300.day(p) == UpcomingEventsLogic296.dubaiTodayYmd() { PrimaryButton("Event photos") { nav.go(.album(p.id)) } }
         }
         if p.cat == .events { EventCardTools300(p: p, canEdit: mine || session.state.isAdmin) }   // 3.0.0 invite picture
 
@@ -478,6 +486,7 @@ struct PostDetailScreen: View {
 
         // 3.0.0 (build 46): all admin options (and the poster's own Edit / Delete) together at the very bottom
         PostAdminSection300(p: p, mine: mine, isAdmin: session.state.isAdmin,
+                            onConfirm: { confirmSpec = $0 },
                             onEdit: { nav.go(editRoute300(p)) },
                             onDelete: {
                                 let isEv302 = p.cat == .events
@@ -503,12 +512,12 @@ struct PostAdminSection300: View {
     let p: Post
     let mine: Bool
     let isAdmin: Bool
+    let onConfirm: (ConfirmSpec) -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
     let onGone: () -> Void
     @EnvironmentObject var nav: Nav
     @State private var showUntil = false
-    @State private var adminConfirm303: ConfirmSpec? = nil
     @State private var autoOn: Bool = false
     @State private var expanded: Bool = false
 
@@ -530,7 +539,17 @@ struct PostAdminSection300: View {
                     Pill(text: "Edit", filled: false, expand: true, onClick: onEdit)
                     if !p.deleteLocked302 { Pill(text: "Delete", filled: false, expand: true, onClick: onDelete) }   // 3.0.2: hidden on locked posts
                     if p.cat == .events {
-                        Pill(text: "Edit event card", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
+                        Pill(text: "Event poster", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
+                    }
+                }
+                if p.eventLocked304 {   // 3.0.4
+                    InfoLine304(text: "This event cannot be deleted. It goes away by itself after \(EventRules304.niceDate(p.xs("eventDate"))).", lock: true)
+                    if isAdmin {
+                        Pill(text: "Hide event", filled: false, expand: true) {
+                            onConfirm(ConfirmSpec(title: "Hide this event?", text: "Members will not see it. Registrations stay saved. Press Keep to show it again.", confirm: "Hide") {
+                                launch { if await Api304.hideEvent(p) { Toast.show("Event hidden") } else { Toast.show("Could not hide the event") } }
+                            })
+                        }
                     }
                 }
                 if mine && p.cat.canClose && !p.closed && !p.cat.canResolve {
@@ -575,8 +594,8 @@ struct PostAdminSection300: View {
                     // 3.0.2: duplicate "Remove" button removed; the single Delete button above (with confirmation + event backup) is the only delete action
                     if p.status == "flagged" || p.status != "approved" {
                         HStack(spacing: fit(8)) {
-                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", text: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } } } }
-                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { adminConfirm303 = ConfirmSpec(title: "Are you sure?", text: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } } } }
+                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { onConfirm(ConfirmSpec(title: "Are you sure?", text: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } }) } }
+                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { onConfirm(ConfirmSpec(title: "Are you sure?", text: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } }) } }
                         }
                     }
                 }
@@ -599,7 +618,6 @@ struct PostAdminSection300: View {
                 DailyTips302.recordInterest(t)
             }
             .onChange(of: p.autoAttendance) { autoOn = $0 }
-            .confirm($adminConfirm303)
         .sheet(isPresented: $showUntil) {
                 ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in
                     showUntil = false

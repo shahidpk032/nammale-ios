@@ -134,7 +134,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             if v is String || v is NSNumber || v is [Any] { strings[k] = anyText(v) }
         }
         if let m = p.x["moneyHelp"] as? Bool { strings["moneyHelp"] = m ? "yes" : "no" }
-        if p.cat == .events { strings["askFood"] = (p.x["askFood"] as? Bool) == false ? "no" : "yes" }   // 2.3.2 #77
+        if p.cat == .events { strings["needReg"] = p.needsReg304 ? "yes" : "no" }   // 3.0.4
         if p.cat == .events {
             // 3.0.0: the parts of a designed card, so it can be changed later
             if p.xs("cardKind") == "design" { logo = await Graph.posts.photoBytes(p.id + "_logo"); cardPhoto = await Graph.posts.photoBytes(p.id + "_bg") }
@@ -358,7 +358,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             return "Enter the name of the deceased"
         }
         if cat == .events && parseDate(f("eventDate")) == nil { return "Choose the event date" }
-        if cat == .events, let err = EventReminderLogic.validateRegistrationLastDate(f("registrationLastDate"), eventDate: f("eventDate")) { return err }
+        if cat == .events, f("needReg") != "no", let err = EventReminderLogic.validateRegistrationLastDate(f("registrationLastDate"), eventDate: f("eventDate")) { return err }
         if cat == .ladiesDiscount && (f("shop").isBlank || f("offer").isBlank) { return "Enter the shop and the offer" }
         if cat == .ladiesDiscount && parseDate(f("validity")) == nil { return "Choose the date it is valid till" }
         if cat == .schoolUniform && (f("school").isBlank || f("size").isBlank) { return "Enter the school and the size" }
@@ -409,7 +409,7 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         case .blood: keys = ["bloodGroup", "hospital", "unitsNeeded", "neededBy"]
         case .rooms: keys = ["rent", "roomType"]
         case .jobs: keys = f("jobType") == JobsLogic.seeker ? ["role", "experience", "profession"] : ["role", "company", "profession"]   // 2.8.4
-        case .events: keys = ["eventDate", "registrationLastDate", "couponUnlockTime", "venue"]
+        case .events: keys = ["eventDate", "venue"]
         case .demise: keys = ["deceasedName", "masjid", "prayerTime", "janazahLocation", "familyContact"]
         case .ladies: keys = ["ladiesCategory"]
         case .ladiesDiscount: keys = ["shop", "offer", "validity"]
@@ -444,7 +444,6 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             m["familyContact"] = familyNumber()
             m["familyCountry"] = familyDial()
         }
-        if cat == .events { m["couponUnlockTime"] = f("couponUnlockTime").trimmed.take(5) }   // 3.0.2: saved even when empty, so Clear on edit clears it
         if cat == .jobs { m["jobType"] = JobsLogic.typeOf(f("jobType")) }   // 2.8.4 vacancy | seeker
         if cat == .jobs { m["contactEmail"] = String(f("contactEmail").trimmed.prefix(120)) }   // 2.5.0 (saved even when empty, so clearing it on edit clears it)
         if cat == .jobs { m["skills"] = Array(f("skills").split(separator: ",").map { String($0).trimmed }.filter { !$0.isBlank }.prefix(8)) }
@@ -462,7 +461,11 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
         }
         // 2.0.5: Help that involves money or charity waits for an admin (chip or keyword scan)
         if cat == .help { m["moneyHelp"] = f("moneyHelp") == "yes" || Approval.mentionsMoney("\(title) \(details) \(f("descriptionMl"))") }
-        if cat == .events { m["askFood"] = f("askFood") != "no" }   // 2.3.2 #77
+        if cat == .events {
+            m["askFood"] = false   // 3.0.4: older app versions stop asking about food too
+            m["needReg"] = f("needReg") != "no"
+            m["registrationLastDate"] = f("needReg") == "no" ? "" : f("registrationLastDate").trimmed.take(10)   // saved even when empty, so Clear on edit clears it
+        }
         if cat == .events {
             // 3.0.0: the app no longer collects money for events (also switches it off when an older event is edited)
             if existing?.collectsFee == true { m["collectFee"] = false; m["feeAmount"] = 0.0 }
@@ -626,6 +629,11 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
                     let owner = self.existing?.posterUid
                     if let l = self.logo { try? await Graph.posts.saveExtra(savedId, "logo", l, owner: owner) }
                     if let b = self.cardPhoto { try? await Graph.posts.saveExtra(savedId, "bg", b, owner: owner) }
+                }
+                // 3.0.4: members who registered hear about a new date or venue (the server checks what is different)
+                if let was = self.existing, self.cat == .events, live, was.needsReg304,
+                   was.xs("eventDate") != self.f("eventDate").trimmed || was.xs("venue") != self.f("venue").trimmed {
+                    await Api304.changed(savedId, wasDate: was.xs("eventDate"), wasVenue: was.xs("venue"))
                 }
                 self.busy = false; self.published = live; self.done = true
             } catch {
@@ -900,14 +908,18 @@ private struct CategoryFields: View {
             }
         case .events:
             D("eventDate", "Event date")
-            D("registrationLastDate", "Registration closes (optional)", optional: true)
-            Note("Leave it empty to keep registration open until the event day.")
-            CouponUnlockTimeField302(value: vm.bindX("couponUnlockTime"))   // 3.0.2: optional food coupon unlock time (poster or admin)
             F("venue", "Venue")
-            // 2.3.2 #77: same ChipRow as "Money or charity involved?"; "No" hides the Food question from registration
-            Text("Ask attendees about food?").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
-            ChipRow(options: ["Yes", "No"], selected: vm.f("askFood") == "no" ? "No" : "Yes") { v in
-                vm.setX("askFood", v == "No" ? "no" : "yes")
+            // 3.0.4: an event can be posted without registration; no food question any more
+            Group {
+                Text("Is registration needed?").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+                ChipRow(options: ["Yes", "No, just post it"], selected: vm.f("needReg") == "no" ? "No, just post it" : "Yes") { v in vm.setX("needReg", v == "Yes" ? "yes" : "no") }
+                if vm.f("needReg") != "no" {
+                    Note("Members enter how many people are coming and get a number, starting from #1000.")
+                    D("registrationLastDate", "Registration closes (optional)", optional: true)
+                    Note("Leave it empty to keep registration open until the event day.")
+                } else { Note("The event is shown to everyone. There is no register button.") }
+                Note(vm.editId == nil ? "After you post, the event cannot be deleted until its date has passed. You can still edit every detail."
+                     : "Registered members keep their number. If you change the date or venue, they get a notification.")
             }
         case .demise:
             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.brandText)
@@ -1182,69 +1194,5 @@ private actor DemiseDupBox302 {
         guard !resumed else { return }
         resumed = true
         cont.resume(returning: found)
-    }
-}
-
-
-/// 3.0.2: optional "Food coupon unlock time" on the event create/edit form (poster and admins).
-/// Stored as "HH:mm" (24-hour, Asia/Dubai). Blank = food coupons unlock at the event start time.
-struct CouponUnlockTimeField302: View {
-    @Binding var value: String
-    @State private var picking = false
-
-    private var dubai: TimeZone { TimeZone(identifier: "Asia/Dubai") ?? .current }
-
-    private var parsed: (Int, Int)? {
-        let parts = value.trimmed.split(separator: ":")
-        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0...23).contains(h), (0...59).contains(m) else { return nil }
-        return (h, m)
-    }
-
-    private var shown: String {
-        guard let (h, m) = parsed else { return "" }
-        let h12 = h % 12 == 0 ? 12 : h % 12
-        return String(format: "%d:%02d %@", h12, m, h < 12 ? "AM" : "PM")
-    }
-
-    private var picked: Binding<Date> {
-        Binding(get: {
-            var cal = Calendar(identifier: .gregorian); cal.timeZone = dubai
-            let (h, m) = parsed ?? (12, 0)
-            return cal.date(bySettingHour: h, minute: m, second: 0, of: Date()) ?? Date()
-        }, set: { d in
-            var cal = Calendar(identifier: .gregorian); cal.timeZone = dubai
-            let c = cal.dateComponents([.hour, .minute], from: d)
-            value = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
-        })
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: fit(6)) {
-            Text("Food coupon unlock time (optional)").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
-            HStack(spacing: fit(8)) {
-                Button { picking.toggle() } label: {
-                    HStack {
-                        Image(systemName: "clock").foregroundColor(.brandText)
-                        Text(shown.isEmpty ? "Choose a time" : shown).font(.nt(size: 15)).foregroundColor(shown.isEmpty ? .muted : .ink)
-                        Spacer()
-                    }
-                    .padding(.horizontal, fit(14)).frame(minHeight: fit(48))
-                    .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.cardBg))
-                    .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
-                }.buttonStyle(.plain)
-                if !shown.isEmpty {
-                    Button { value = ""; picking = false } label: {
-                        Text("Clear").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).padding(.horizontal, fit(10)).frame(minHeight: fit(44))
-                    }.buttonStyle(.plain)
-                }
-            }
-            if picking {
-                DatePicker("", selection: picked, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel).labelsHidden()
-                    .environment(\.timeZone, dubai)
-                    .frame(maxWidth: .infinity)
-            }
-            Note(shown.isEmpty ? "Leave blank to unlock food coupons at the event start time." : "Food coupons can be scratched from \(shown) on the event day (Dubai time).")
-        }
     }
 }

@@ -49,22 +49,51 @@ final class PollFeed: ObservableObject {
     deinit { timer?.invalidate(); reg?.remove() }
 }
 
-/// Live votes of one poll: uid -> option index.
+/// 3.0.4 scaling: cached poll tallies + this member's single vote doc (no 5,000-doc listener).
 @MainActor
 final class PollVotes: ObservableObject {
-    @Published var votes: [String: Int] = [:]
+    @Published var counts: [Int: Int] = [:]
+    @Published var myVote: Int? = nil
     private var reg: ListenerRegistration? = nil
+    private var pollTask: Task<Void, Never>? = nil
+    private var started = false
+    private var firstSnap = true
+
     func start(_ pollId: String) {
-        if reg != nil || pollId.isEmpty { return }
-        reg = Graph.db.collection("polls").document(pollId).collection("votes").limit(to: 5000)
-            .addSnapshotListener { [weak self] s, _ in
-                guard let s = s else { return }
-                var m: [String: Int] = [:]
-                for d in s.documents { if let n = d.data()["option"] as? NSNumber { m[d.documentID] = n.intValue } }
-                Task { @MainActor in self?.votes = m }
+        if started || pollId.isEmpty { return }
+        started = true
+        if let uid = Graph.uid, !uid.isEmpty {
+            reg = Graph.db.collection("polls").document(pollId).collection("votes").document(uid)
+                .addSnapshotListener { [weak self] d, _ in
+                    let opt = (d?.data()?["option"] as? NSNumber)?.intValue
+                    Task { @MainActor [weak self] in
+                        guard let self = self else { return }
+                        self.myVote = opt
+                        if self.firstSnap { self.firstSnap = false } else { await self.refresh(pollId) }
+                    }
+                }
+        }
+        pollTask = Task { [weak self] in
+            guard let self = self else { return }
+            await self.refresh(pollId)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: ReadCache.jitterNs(30_000_000_000))
+                if Task.isCancelled { return }
+                await self.refresh(pollId)
             }
+        }
     }
-    deinit { reg?.remove() }
+
+    private func refresh(_ pollId: String) async {
+        if let remote = await Api304.pollSummary(pollId) {
+            self.counts = remote
+        }
+    }
+
+    deinit {
+        pollTask?.cancel()
+        reg?.remove()
+    }
 }
 
 enum PollRepo {
@@ -88,6 +117,7 @@ enum PollRepo {
         guard let uid = Graph.uid else { throw AppError("Please sign in") }
         try await Graph.db.collection("polls").document(pollId).collection("votes").document(uid)
             .setData(["option": option, "at": FieldValue.serverTimestamp()])
+        await Api304.pollBust(pollId)
     }
 
     static func endNow(_ id: String) async throws {
@@ -131,10 +161,13 @@ struct PollCard: View {
     @State private var spec: ConfirmSpec? = nil
 
     var body: some View {
-        let myVote = Graph.uid.flatMap { live.votes[$0] } ?? sending
+        let myVote = live.myVote ?? sending
         let open = PollLogic.isOpen(p, now: now)
         let showResults = PollLogic.showResults(p, myVote: myVote, now: now)
-        let counts = PollLogic.counts(optionCount: p.options.count, votes: Array(live.votes.values))
+        let counts = (0..<p.options.count).map { idx -> Int in
+            let base = live.counts[idx] ?? 0
+            return (live.myVote == nil && sending == idx) ? base + 1 : base
+        }
         let pct = PollLogic.percents(counts)
         let total = counts.reduce(0, +)
         NtCard {
