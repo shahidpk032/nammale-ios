@@ -549,7 +549,7 @@ struct HomeScreen: View {
     private var categoriesGrid: some View {
         let eventsDirectlyBelow = !showPlane && RamadanMode.day() <= 0 && importantPosts.isEmpty
             && !Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) }).isEmpty
-        VStack(alignment: .leading, spacing: fit(-4)) {
+        return VStack(alignment: .leading, spacing: fit(-4)) {
             SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
             TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: fit(1)) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
