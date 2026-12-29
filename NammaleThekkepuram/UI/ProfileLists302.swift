@@ -18,7 +18,19 @@ enum ProfileLists302 {
     private static func clean(_ raw: String, min: Int, max: Int) -> String? {
         let t = raw.trimmed.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         guard t.count >= min && t.count <= max, t.contains(where: { $0.isLetter }) else { return nil }
+        // Build 68 (Mohamed 29 Dec: "Dont add mistaken words"): never add emails, links or phone numbers to the shared list.
+        guard !ProfileLists302.looksLikeContactOrLink(t) else { return nil }
         return t
+    }
+    /// True for emails (contains @), URLs (http://, https://, www. or a domain ending like .com/.net/.org/.ae/.in/.co)
+    /// and phone numbers (5 or more digits).
+    static func looksLikeContactOrLink(_ t: String) -> Bool {
+        let l = t.lowercased()
+        if l.contains("@") { return true }
+        if l.contains("http://") || l.contains("https://") || l.contains("www.") || l.contains("://") { return true }
+        for suffix in [".com", ".net", ".org", ".ae", ".in", ".co"] where l.contains(suffix) { return true }
+        let digits = t.unicodeScalars.filter { CharacterSet.decimalDigits.contains($0) }.count
+        return digits >= 5
     }
     static func cleanProfession(_ raw: String) -> String? { clean(raw, min: 2, max: 60) }
     static func cleanSkill(_ raw: String) -> String? { clean(raw, min: 2, max: 40) }

@@ -56,33 +56,57 @@ enum AdPages {
     }
 }
 
-/// Fixed 320x50 banner in its own reserved row (between the screen and the bottom bar), so nothing is overlapped.
+/// 3.0.4 (Build 68): full-width anchored adaptive banner in its own reserved row (between the screen and the bottom bar),
+/// so nothing is overlapped. The row takes no space until an ad is loaded; the banner view itself always keeps its real
+/// full-width adaptive size while loading (a 1 px tall banner is rejected by the SDK).
 struct AdBannerRow: View {
     /// Current route, so an empty banner (no fill / failed load) tries again when the member opens another page.
     var route: Route? = nil
     @Binding var isLoaded: Bool
+    /// Height of the adaptive banner on this phone, passed back so the floating nav bar sits above it.
+    @Binding var adHeight: CGFloat
+
+    /// Full screen width in points (portrait only).
+    static var bannerWidth: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first?.screen.bounds.width ?? UIScreen.main.bounds.width
+        return w > 0 ? w : 320
+    }
+    /// Google Mobile Ads SDK 12: anchored adaptive size for the current orientation and width.
+    static func adaptiveSize(width: CGFloat) -> AdSize {
+        currentOrientationAnchoredAdaptiveBanner(width: width)
+    }
+
     var body: some View {
+        let width = AdBannerRow.bannerWidth
+        let size = AdBannerRow.adaptiveSize(width: width)
+        let h = max(size.size.height, 50)
         ZStack {
             if isLoaded { Color.lavenderChip }
-            AdBannerContainer(route: route, onLoadedChange: { v in
+            AdBannerContainer(route: route, adSize: size, onLoadedChange: { v in
                 if isLoaded != v { isLoaded = v }
             })
-            .frame(width: 320, height: isLoaded ? 50 : 1)
+            .frame(width: width, height: h)
             .opacity(isLoaded ? 1 : 0)
+            .allowsHitTesting(isLoaded)
         }
-        .frame(height: isLoaded ? 50 : 0)
+        .frame(width: width, height: h)          // inner banner keeps its real adaptive frame while loading
+        .frame(height: isLoaded ? h : 0)         // outer row collapses to 0 until an ad is received
         .frame(maxWidth: .infinity)
         .clipped()
+        .onAppear { if adHeight != h { adHeight = h } }
     }
 }
 
 private struct AdBannerContainer: UIViewRepresentable {
     var route: Route? = nil
+    var adSize: AdSize = AdSizeBanner
     var onLoadedChange: (Bool) -> Void = { _ in }
     func makeCoordinator() -> Loader { Loader() }
 
     func makeUIView(context: Context) -> BannerView {
-        let banner = BannerView(adSize: AdSizeBanner)
+        let banner = BannerView(adSize: adSize)   // Build 68: full-width anchored adaptive
+        banner.frame = CGRect(origin: .zero, size: adSize.size)   // real adaptive size from the start
         banner.adUnitID = AdPages.bannerUnit
         banner.rootViewController = AdBannerContainer.rootVC()
         banner.delegate = context.coordinator

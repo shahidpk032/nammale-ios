@@ -276,6 +276,7 @@ struct MainShell: View {
     @State private var postMenuOpen = false
     @State private var shortcutTab: String? = nil
     @State private var adLoaded = false
+    @State private var adHeight: CGFloat = 50   // Build 68: adaptive banner height, set by AdBannerRow
 
     private var showsAd: Bool {
         AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat)
@@ -315,7 +316,7 @@ struct MainShell: View {
                     }
                     .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
                     .ignoresSafeArea(edges: .bottom)
-                    if showsAd { AdBannerRow(route: nav.current, isLoaded: $adLoaded) }
+                    if showsAd { AdBannerRow(route: nav.current, isLoaded: $adLoaded, adHeight: $adHeight) }
                 }
 
                 // Scrim for expanded Post menu or tab Shortcut card
@@ -368,7 +369,7 @@ struct MainShell: View {
                         onSearch: { nav.go(.find) }
                     )
                 }
-                .padding(.bottom, (showsAd && adLoaded) ? 56 : 0)
+                .padding(.bottom, (showsAd && adLoaded) ? adHeight + 6 : 0)
 
                 if drawerOpen {
                     Color(argb: 0xFF14003F).opacity(0.28)
