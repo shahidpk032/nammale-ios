@@ -547,13 +547,16 @@ struct HomeScreen: View {
 
     // ---------------------------------------------------------------- categories (3x3, under the search bar)
     private var categoriesGrid: some View {
-        VStack(alignment: .leading, spacing: fit(2)) {
+        let eventsDirectlyBelow = !showPlane && RamadanMode.day() <= 0 && importantPosts.isEmpty
+            && !Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) }).isEmpty
+        VStack(alignment: .leading, spacing: fit(-4)) {
             SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
-            TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: 4) { p in
+            TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: fit(1)) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
                 Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked, compact: true) { opened300(p); nav.go(p.route) }
             }
         }
+        .padding(.bottom, eventsDirectlyBelow ? fit(-18) : 0)
     }
 
     // ---------------------------------------------------------------- Important (25 Dec 2026)

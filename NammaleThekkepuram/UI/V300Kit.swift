@@ -375,7 +375,7 @@ struct Tile300: View {
 
     var body: some View {
         Button(action: onClick) {
-            VStack(spacing: fit(compact ? 3 : 5)) {
+            VStack(spacing: fit(compact ? 0 : 5)) {
                 NtIcon(page.icon, compact ? 28 : 30).frame(width: fit(compact ? 50 : 56), height: fit(compact ? 50 : 56))
                     .background(RoundedRectangle(cornerRadius: fit(19)).fill(Color.soft))
                     .overlay(alignment: .topTrailing) { badge.offset(x: 6, y: -5) }
@@ -383,7 +383,7 @@ struct Tile300: View {
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, fit(compact ? 2 : 4)).padding(.horizontal, 2)
+            .padding(.top, fit(compact ? 2 : 4)).padding(.bottom, fit(compact ? 0 : 4)).padding(.horizontal, 2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
