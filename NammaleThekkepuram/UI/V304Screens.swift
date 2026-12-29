@@ -144,13 +144,8 @@ struct MyNumberCard304: View {
             }
             Text(number > 0 ? "Show this number to the organiser at the event." : "Your number will show here soon.").font(.nt(size: 14)).foregroundColor(greenInk304).fixedSize(horizontal: false, vertical: true)
             if number > 0 {
-                GreenButton304(text: "Send to my WhatsApp") {
-                    let u = session.state.user
-                    launch {
-                        let c = await Api304.contact(p.id, profileEmail: u?.email ?? "", profilePhone: u?.phone ?? "")
-                        sendToMyWhatsApp304(p, phone: c.phone, number: number, adults: adults, kids: r.kids)
-                    }
-                }
+                let displayName = (r.name.trimmed.isEmpty ? (session.state.user?.fullName ?? "") : r.name).trimmed
+                EventPassCardPreview304(post: p, memberName: displayName.isEmpty ? "Member" : displayName, regNumber: number, adults: adults, kids: r.kids)
             }
             CalendarButton304(p: p, number: number)
         }
@@ -263,8 +258,8 @@ struct RegisterSheet304: View {
             Text("Show this number to the organiser at the event.").font(.nt(size: 14)).foregroundColor(.ink).multilineTextAlignment(.center)
         }.frame(maxWidth: .infinity)
         if ok.email == "sent" { InfoLine304(text: "A copy is on its way to \(email.trimmed). If you do not see it, look in Junk.") }
-        if ok.email == "failed" { InfoLine304(text: "The email could not be sent now. Send the details to your WhatsApp to keep them.") }
-        GreenButton304(text: "Send to my WhatsApp") { sendToMyWhatsApp304(p, phone: phone, number: ok.number, adults: adults, kids: kids) }
+        if ok.email == "failed" { InfoLine304(text: "The email could not be sent now. Share or save your pass card below to keep it.") }
+        EventPassCardPreview304(post: p, memberName: Graph.me.fullName.trimmed.isEmpty ? "Member" : Graph.me.fullName.trimmed, regNumber: ok.number, adults: adults, kids: kids)
         CalendarButton304(p: p, number: ok.number)
         SecondaryButton("Done") { dismiss() }
     }
