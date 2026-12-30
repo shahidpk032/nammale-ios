@@ -139,6 +139,8 @@ struct Registration: Identifiable {
     var adultFoods: [String] = []
     var kidDetails: [EventKidDetail] = []
     var coupons: [EventFoodCoupon] = []
+    var emirate: String = ""
+    var whatsapp: String = ""
     var id: String { uid }
 
     var regNumberLabel: String {
@@ -208,7 +210,8 @@ struct Registration: Identifiable {
                             familyComing: d.bool("familyComing"), adults: Int(d.num("adults") ?? -1), kids: Int(d.num("kids") ?? 0),
                             coupleKey: d.str("coupleKey"), spouse: d.bool("spouse"),
                             adultKids: Int(d.num("adultKids") ?? 0), childKids: Int(d.num("childKids") ?? 0), freeKids: Int(d.num("freeKids") ?? 0),
-                            regNumber: Int(d.num("regNumber") ?? 0), adultFoods: aFoods, kidDetails: kDetails, coupons: coups)
+                            regNumber: Int(d.num("regNumber") ?? 0), adultFoods: aFoods, kidDetails: kDetails, coupons: coups,
+                            emirate: d.str("emirate"), whatsapp: d.str("whatsapp"))
     }
 }
 

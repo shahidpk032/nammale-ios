@@ -320,6 +320,16 @@ private struct HomeTop300: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                Button { nav.go(.find) } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: fit(17), weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: fit(40), height: fit(40))
+                        .background(Circle().fill(Color.white.opacity(0.16)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(PressStyle320())
+                .accessibilityLabel("Search")
                 Button { nav.go(.notifications) } label: {
                     Image(systemName: "bell")
                         .font(.system(size: fit(17), weight: .semibold))
@@ -466,9 +476,8 @@ struct HomeScreen: View {
                         onPlace: { choosePlace = true },
                         onPlane: { showPlane = true }
                     )
-                    VStack(alignment: .leading, spacing: fit(6)) {
-                        searchBar.padding(.horizontal, fit(16))
-                        categoriesGrid.padding(.horizontal, fit(16))   // 3.0.4: the 9 categories, straight under the search bar
+                    VStack(alignment: .leading, spacing: fit(4)) {
+                        categoriesGrid.padding(.horizontal, fit(16))   // 3.0.5: top header Search button; Categories sit right at the top
                         banners.padding(.horizontal, fit(16))
                         importantSection
                         upcoming
@@ -477,7 +486,7 @@ struct HomeScreen: View {
                         // 3.0.3: Daily 60-Second Challenge sits directly below Community today (below Latest posts when Community today is hidden)
                         DailyQuizHomeCard303 { nav.go(.dailyQuiz) }.padding(.horizontal, fit(16)).padding(.vertical, fit(4))
                     }
-                    .padding(.top, fit(16))
+                    .padding(.top, fit(10))
                     .padding(.bottom, 72 + NavConst310.navClear)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .onReceive(importantTick) { _ in importantNow = nowMs() }
@@ -497,7 +506,7 @@ struct HomeScreen: View {
         .placeChooser(isPresented: $choosePlace)
         .onAppear(perform: appeared)
         .onDisappear { extraFeed.stopPodcasts() }
-        .task { await extraFeed.refresh(); Task { await OffHomeNudge294.maybeNotify() } }
+        .task { await AdsConfig305.shared.refresh(); await extraFeed.refresh(); Task { await OffHomeNudge294.maybeNotify() } }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
         .task(id: stamp) { share() }
         .onReceive(vm.$posts) { snaps.update($0, cats: nil) }
@@ -549,9 +558,9 @@ struct HomeScreen: View {
     private var categoriesGrid: some View {
         let eventsDirectlyBelow = !showPlane && RamadanMode.day() <= 0 && importantPosts.isEmpty
             && !Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) }).isEmpty
-        return VStack(alignment: .leading, spacing: fit(-4)) {
+        return VStack(alignment: .leading, spacing: fit(-6)) {
             SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
-            TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: fit(1)) { p in
+            TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: fit(-2)) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
                 Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked, compact: true) { opened300(p); nav.go(p.route) }
             }

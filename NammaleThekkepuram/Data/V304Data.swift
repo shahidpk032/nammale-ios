@@ -74,7 +74,7 @@ enum Api304 {
         _ = await post("/v304/album/bust", ["postId": postId])
     }
 
-    private static func post(_ path: String, _ body: [String: Any]) async -> [String: Any]? {
+    static func post(_ path: String, _ body: [String: Any]) async -> [String: Any]? {
         guard let tok = await V301.idToken(), let url = URL(string: V301.root + path) else { return nil }
         var req = URLRequest(url: url, timeoutInterval: 25)
         req.httpMethod = "POST"
@@ -85,8 +85,9 @@ enum Api304 {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    static func register(_ postId: String, adults: Int, kids: Int, email: String, phone: String, note: String) async -> RegResult304 {
-        guard let r = await post("/v304/event/register", ["postId": postId, "adults": adults, "kids": kids, "email": email.trimmed, "phone": phone.trimmed, "note": note.trimmed]) else { return RegResult304(error: offline) }
+    static func register(_ postId: String, adults: Int, kids: Int, email: String, phone: String, whatsapp: String = "", emirate: String = "", note: String) async -> RegResult304 {
+        let wa = whatsapp.trimmed.isEmpty ? phone.trimmed : whatsapp.trimmed
+        guard let r = await post("/v304/event/register", ["postId": postId, "adults": adults, "kids": kids, "email": email.trimmed, "phone": phone.trimmed, "whatsapp": wa, "emirate": emirate.trimmed, "note": note.trimmed]) else { return RegResult304(error: offline) }
         if (r["ok"] as? Bool) == true { return RegResult304(number: (r["number"] as? NSNumber)?.intValue ?? 0, email: r["email"] as? String ?? "") }
         return RegResult304(error: (r["error"] as? String) ?? offline)
     }
@@ -109,11 +110,14 @@ enum Api304 {
     static func leave() async { _ = await post("/v304/account/leave", [:]) }
 
     /// Email and WhatsApp number this member gave for this event, else the ones in the profile (never a hidden Apple email).
-    static func contact(_ postId: String, profileEmail: String, profilePhone: String) async -> (email: String, phone: String) {
+    static func contact(_ postId: String, profileEmail: String, profilePhone: String, profileEmirate: String = "") async -> (email: String, phone: String, whatsapp: String, emirate: String) {
         var d: [String: Any]? = nil
         if let uid = Graph.uid { d = (try? await Graph.db.collection("posts").document(postId).collection("regContacts").document(uid).getDocument())?.data() }
         let mail = (d?["email"] as? String ?? "").ifBlank(profileEmail)
-        return (EventRules304.hiddenApple(mail) ? "" : mail, (d?["phone"] as? String ?? "").ifBlank(profilePhone))
+        let ph = (d?["phone"] as? String ?? "").ifBlank(profilePhone)
+        let wa = (d?["whatsapp"] as? String ?? "").ifBlank(ph)
+        let em = (d?["emirate"] as? String ?? "").ifBlank(profileEmirate)
+        return (EventRules304.hiddenApple(mail) ? "" : mail, ph, wa, em)
     }
 
     /// Admins: takes a bad event off the app without deleting it. It waits in the reported posts; "Keep" brings it back.

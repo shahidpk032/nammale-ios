@@ -181,7 +181,7 @@ private struct GradeCard<Content: View>: View {
             .background(RoundedRectangle(cornerRadius: Corner.card).fill(LinearGradient(colors: gradeColors(g), startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(RoundedRectangle(cornerRadius: Corner.card).stroke(gradeBorder(g), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: Corner.card))
-        if let c = onClick { inner.onTapGesture(perform: c) } else { inner }
+        if let c = onClick { Button(action: c) { inner }.buttonStyle(.plain) } else { inner }
     }
 }
 

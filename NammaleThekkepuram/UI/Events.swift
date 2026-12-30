@@ -24,6 +24,7 @@ struct EventAttendeesScreen: View {
     @StateObject private var att: AttendanceStore
     @State private var tab = 0
     @State private var search = ""
+    @State private var emirateFilter = "All"
     @State private var enriched: [JoinedMember]? = nil
     @State private var reloadKey = 0
     @State private var pushTarget: PushTarget289? = nil
@@ -91,10 +92,27 @@ struct EventAttendeesScreen: View {
                         let e = phoneMap[r.uid]
                         return JoinedMember(uid: r.uid, name: r.name.ifBlank(e?.name ?? "Member"), phone: e?.phone ?? "", tharavad: e?.tharavad ?? "")
                     }
-                    let filteredYes = OrganiserLogic.filterJoined(yesMembers, query: search)
+                    let emirateOpts: [(key: String, label: String)] = [
+                        ("All", "All"), ("Dubai", "Dubai"), ("Sharjah", "Sharjah"), ("Ajman", "Ajman"),
+                        ("Abu Dhabi", "Abu Dhabi"), ("Ras Al Khaimah", "RAK"), ("Fujairah", "Fujairah"), ("Umm Al Quwain", "UAQ")
+                    ]
+                    let emirateByUid: [String: String] = Dictionary(uniqueKeysWithValues: yes.map { ($0.uid, emirateName($0.emirate).trimmed) })
+                    let searchFiltered = OrganiserLogic.filterJoined(yesMembers, query: search)
+                    let filteredYes = emirateFilter == "All" ? searchFiltered : searchFiltered.filter {
+                        (emirateByUid[$0.uid] ?? "").caseInsensitiveCompare(emirateFilter) == .orderedSame
+                    }
                     let filteredIds = Set(filteredYes.map { $0.uid })
                     if tab == 0 && !yes.isEmpty {
                         OrganiserSearchBar(query: $search, matchCount: filteredYes.count)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: fit(6)) {
+                                ForEach(emirateOpts, id: \.key) { opt in
+                                    let cnt = opt.key == "All" ? yes.count : yes.filter { emirateName($0.emirate).trimmed.caseInsensitiveCompare(opt.key) == .orderedSame }.count
+                                    ChoiceChip(text: "\(opt.label) (\(cnt))", on: emirateFilter == opt.key) { emirateFilter = opt.key }
+                                }
+                            }
+                            .padding(.vertical, fit(2))
+                        }
                     }
                     PillTabs(labels: session.state.isAdmin ? ["Attending", "Not attending", "Log"] : ["Attending", "Not attending"], index: tab) { tab = $0 }
                     switch tab {
@@ -129,7 +147,9 @@ struct EventAttendeesScreen: View {
                                 if r.familyComing {
                                     Note("With family: \(adultsKids(max(r.adults, 1), r.kids))" + (r.coupleKey.isEmpty ? "" : " (linked couple, counted once)"))
                                 }
-                                let infoParts = [jm.tharavad.isBlank ? nil : "Tharavad: \(jm.tharavad)", jm.phone.isBlank ? nil : jm.phone, em?.email].compactMap { $0 }
+                                let emLabel = emirateName(r.emirate).trimmed
+                                let waLabel = (!r.whatsapp.isBlank && r.whatsapp != jm.phone) ? "WA: \(r.whatsapp)" : nil
+                                let infoParts = [emLabel.isBlank ? nil : emLabel, jm.tharavad.isBlank ? nil : "Tharavad: \(jm.tharavad)", jm.phone.isBlank ? nil : jm.phone, waLabel, em?.email].compactMap { $0 }
                                 if !infoParts.isEmpty { Note(infoParts.filter { !$0.isBlank }.joined(separator: " · ")) }
                                 if !r.foodNotes.isBlank { Note(r.foodNotes) }
                                 HStack(spacing: fit(8)) {

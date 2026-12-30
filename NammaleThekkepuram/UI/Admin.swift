@@ -39,6 +39,9 @@ struct AdminPanelScreen: View {
             people
             safety
             NtCard { BloodInstantSwitch300() }
+            if AdsConfig305.isOwner(session.state.user?.uid) {
+                NtCard { AdsToggleSwitch305() }
+            }
             AdminAppVersionsSection()   // next update: app versions breakdown (admins only)
             Note("To block a member or mark a verified parent, open Members. To mark a notification important, open the post.")
         }
@@ -79,6 +82,25 @@ struct AdminPanelScreen: View {
             ListRow("dup", "Possible duplicates") { nav.go(.adminDuplicates) }
             ListRow("rates", "Rates editor", last: true) { nav.go(.adminRates) }
         }
+    }
+}
+
+/// 3.0.5: Owner-only Ads On/Off toggle (zero Firebase reads).
+private struct AdsToggleSwitch305: View {
+    @ObservedObject private var cfg = AdsConfig305.shared
+    @State private var pending: Bool? = nil
+    var body: some View {
+        let on = pending ?? cfg.enabled
+        SwitchRow(label: "Show banner ads", checked: on,
+                  sub: on ? "Banner ads are visible on inner pages." : "All banner ads are hidden across the app.") { v in
+            pending = v
+            launch {
+                let ok = await cfg.setEnabled(v)
+                pending = nil
+                if !ok { Toast.show("Could not update setting. Please try again.") }
+            }
+        }
+        .task { await cfg.refresh() }
     }
 }
 

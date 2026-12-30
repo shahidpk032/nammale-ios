@@ -134,7 +134,11 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             if v is String || v is NSNumber || v is [Any] { strings[k] = anyText(v) }
         }
         if let m = p.x["moneyHelp"] as? Bool { strings["moneyHelp"] = m ? "yes" : "no" }
-        if p.cat == .events { strings["needReg"] = p.needsReg304 ? "yes" : "no" }   // 3.0.4
+        if p.cat == .events {
+            strings["needReg"] = p.needsReg304 ? "yes" : "no"   // 3.0.4
+            strings["feeAmount"] = p.feeAmount > 0 ? (p.feeAmount.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(p.feeAmount)) : String(p.feeAmount)) : "0"
+            strings["kidsFreeUnder"] = String(p.kidsFreeUnder305)
+        }
         if p.cat == .events {
             // 3.0.0: the parts of a designed card, so it can be changed later
             if p.xs("cardKind") == "design" { logo = await Graph.posts.photoBytes(p.id + "_logo"); cardPhoto = await Graph.posts.photoBytes(p.id + "_bg") }
@@ -467,8 +471,12 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             m["registrationLastDate"] = f("needReg") == "no" ? "" : f("registrationLastDate").trimmed.take(10)   // saved even when empty, so Clear on edit clears it
         }
         if cat == .events {
-            // 3.0.0: the app no longer collects money for events (also switches it off when an older event is edited)
-            if existing?.collectsFee == true { m["collectFee"] = false; m["feeAmount"] = 0.0 }
+            // 3.0.5: custom Adult fee per head (Dhs, or 0 for free) and Kids-free age cutoff
+            let feeVal = min(max(Double(f("feeAmount").trimmed) ?? 0, 0), 5000)
+            let kidsAge = min(max(Int(f("kidsFreeUnder").trimmed) ?? 12, 1), 18)
+            m["collectFee"] = feeVal > 0
+            m["feeAmount"] = feeVal
+            m["kidsFreeUnder"] = kidsAge
             m["cardKind"] = cardKind300
             m["cardDesign"] = f("cardDesign").take(80)
             m["cardOrg"] = f("cardOrg").trimmed.take(60)
@@ -917,6 +925,20 @@ private struct CategoryFields: View {
                     Note("Members enter how many people are coming and get a number, starting from #1000.")
                     D("registrationLastDate", "Registration closes (optional)", optional: true)
                     Note("Leave it empty to keep registration open until the event day.")
+                    // 3.0.5: Custom Adult fee per head & Kids-free age cutoff
+                    Text("Adult fee per head (Dhs)").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+                    ChipRow(options: ["Free", "15", "20", "25", "30", "50"], selected: {
+                        let cur = vm.f("feeAmount").trimmed
+                        return (cur.isEmpty || cur == "0") ? "Free" : cur
+                    }()) { v in vm.setX("feeAmount", v == "Free" ? "0" : v) }
+                    Field("Or enter custom amount (Dhs, 0 for free)", Binding(get: { vm.f("feeAmount") }, set: { vm.setX("feeAmount", String($0.filter { $0.isNumber || $0 == "." }.prefix(6))) }), keyboard: .decimalPad)
+                    Text("Kids free below age (years)").font(.nt(size: 15, weight: .semibold)).foregroundColor(.ink)
+                    ChipRow(options: ["5", "8", "10", "12", "15"], selected: vm.f("kidsFreeUnder").trimmed.ifBlank("12")) { v in vm.setX("kidsFreeUnder", v) }
+                    Field("Or enter custom age limit (years)", Binding(get: { vm.f("kidsFreeUnder") }, set: { vm.setX("kidsFreeUnder", String($0.filter { $0.isNumber }.prefix(2))) }), keyboard: .numberPad)
+                    let prevAge = min(max(Int(vm.f("kidsFreeUnder").trimmed) ?? 12, 1), 18)
+                    let prevFee = Double(vm.f("feeAmount").trimmed) ?? 0
+                    let prevFeeStr = prevFee > 0 ? "\(prevFee.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(prevFee)) : String(prevFee)) Dhs per Head" : "Free"
+                    Note("Members will see: Adult — \(prevAge) Years and Above (\(prevFeeStr)) · Kids — Below \(prevAge) Years (Free)")
                 } else { Note("The event is shown to everyone. There is no register button.") }
                 Note(vm.editId == nil ? "After you post, the event cannot be deleted until its date has passed. You can still edit every detail."
                      : "Registered members keep their number. If you change the date or venue, they get a notification.")

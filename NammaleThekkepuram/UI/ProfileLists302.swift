@@ -28,9 +28,16 @@ enum ProfileLists302 {
         let l = t.lowercased()
         if l.contains("@") { return true }
         if l.contains("http://") || l.contains("https://") || l.contains("www.") || l.contains("://") { return true }
-        for suffix in [".com", ".net", ".org", ".ae", ".in", ".co"] where l.contains(suffix) { return true }
+        for suffix in [".com", ".net", ".org", ".ae", ".in", ".co", ".io", ".me", ".uk", ".pk", ".info", ".xyz", ".edu", ".gov"] where l.contains(suffix) { return true }
         let digits = t.unicodeScalars.filter { CharacterSet.decimalDigits.contains($0) }.count
-        return digits >= 5
+        if digits >= 5 { return true }
+        let letters = l.filter { $0.isLetter }
+        if letters.count < 2 { return true }
+        if letters.count >= 4 && Set(letters).count == 1 { return true }
+        let allowed = CharacterSet.letters.union(.whitespaces).union(CharacterSet(charactersIn: "/-&().+'"))
+        let junk = t.unicodeScalars.filter { !allowed.contains($0) && !CharacterSet.decimalDigits.contains($0) }.count
+        if junk > 0 && Double(junk) / Double(max(t.count, 1)) > 0.25 { return true }
+        return false
     }
     static func cleanProfession(_ raw: String) -> String? { clean(raw, min: 2, max: 60) }
     static func cleanSkill(_ raw: String) -> String? { clean(raw, min: 2, max: 40) }

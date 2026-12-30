@@ -99,6 +99,7 @@ extension Route {
         case .diaries: return "diaries"
         case .album(let id): return "album/" + id
         case .documents: return "documents"
+        case .games(let id, let game): return "games/" + id + (game.isEmpty ? "" : "/" + game)   // 3.0.5
         case .match: return "match"
         case .relatives: return "relatives"
         case .zakat: return "zakat"
@@ -383,7 +384,7 @@ struct Tile300: View {
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.top, fit(compact ? 2 : 4)).padding(.bottom, fit(compact ? 0 : 4)).padding(.horizontal, 2)
+            .padding(.top, fit(compact ? 1 : 4)).padding(.bottom, fit(compact ? 0 : 4)).padding(.horizontal, 2)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }

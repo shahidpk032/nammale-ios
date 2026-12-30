@@ -564,6 +564,7 @@ struct GuestRow {
     var checkedIn: Bool
     var updated: String
     var number: Int = 0, email: String = ""   // 3.0.4: registration number and email
+    var emirate: String = "", whatsapp: String = "", rate: Double = 0   // 3.0.5
 }
 
 enum GuestBook {
@@ -576,40 +577,62 @@ enum GuestBook {
             return a != b ? a < b : byName($0, $1)
         }
         let no = rows.filter { !$0.attending }.sorted(by: byName)
-        let head = ["Number", "Name", "Tharavad", "WhatsApp", "Reply", "Adults", "Kids", "Total people", askFood ? "Food" : "Email", askFood ? "Food notes" : "Note", "Checked in", "Updated"]
+        let head = ["Reg No.", "Member Name", "Tharavad", "Mobile", "WhatsApp", "Email", "Emirate", "Adults", "Kids", "Total Guests", "Food", "Rate (Dhs)", "Amount (Dhs)", "Checked in", "Note", "Updated"]
         let first = 5, last = first + max(yes.count, 1) - 1
         var out: [[XCell]] = [[.t(title + ": guest list", Xlsx.title)], [.t(line)], [], head.map { XCell.t($0, Xlsx.head) }]
         for (i, g) in yes.enumerated() {
-            var r: [XCell] = [g.number > 0 ? t("#\(g.number)") : .n(i + 1, Xlsx.box), t(g.name), t(g.house), t(g.phone), t("Attending")]
-            r += [.n(g.adults, Xlsx.box), .n(g.kids, Xlsx.box), .n(g.people, Xlsx.box)]
-            r += [t(askFood ? g.food : g.email), t(g.foodNotes), t(g.checkedIn ? "Yes" : "No"), t(g.updated)]
+            let rowIdx = first + i
+            let rateInt = Int(g.rate.rounded())
+            let amtInt = Int((Double(g.adults) * g.rate).rounded())
+            let wa = g.whatsapp.isEmpty ? g.phone : g.whatsapp
+            let em = g.emirate.isEmpty ? "Not specified" : g.emirate
+            var r: [XCell] = [g.number > 0 ? t("#\(g.number)") : .n(i + 1, Xlsx.box), t(g.name), t(g.house), t(g.phone), t(wa), t(g.email), t(em)]
+            r += [.n(g.adults, Xlsx.box), .n(g.kids, Xlsx.box), .n(g.people, Xlsx.box), t(g.food), .n(rateInt, Xlsx.box), .n(amtInt, Xlsx.box, "H\(rowIdx)*L\(rowIdx)")]
+            r += [t(g.checkedIn ? "Yes" : "No"), t(g.foodNotes), t(g.updated)]
             out.append(r)
         }
         if yes.isEmpty { out.append(head.map { _ in t("") }) }
         let adults = yes.reduce(0) { $0 + $1.adults }, kids = yes.reduce(0) { $0 + $1.kids }, people = yes.reduce(0) { $0 + $1.people }
+        let totalAmt = yes.reduce(0) { $0 + Int((Double($1.adults) * $1.rate).rounded()) }
         func sum(_ c: String, _ v: Int) -> XCell { .n(v, Xlsx.total, "SUM(\(c)\(first):\(c)\(last))") }
         let e = t("", Xlsx.total)
-        out.append([e, t("Total", Xlsx.total), e, e, e, sum("F", adults), sum("G", kids), sum("H", people), e, e, e, e])
+        out.append([e, t("GRAND TOTAL", Xlsx.total), e, e, e, e, e, sum("H", adults), sum("I", kids), sum("J", people), e, e, sum("M", totalAmt), e, e, e])
+
+        // 3.0.5: Emirate-wise Breakdown right below the Grand Total
+        let emirateOrder = ["Dubai", "Sharjah", "Ajman", "Abu Dhabi", "Ras Al Khaimah", "Fujairah", "Umm Al Quwain", "Not specified"]
+        let grouped = Dictionary(grouping: yes) { $0.emirate.isEmpty ? "Not specified" : $0.emirate }
+        let extraKeys = grouped.keys.filter { !emirateOrder.contains($0) }.sorted()
+        let breakdownKeys = (emirateOrder + extraKeys).filter { (grouped[$0]?.isEmpty == false) }
+        if !breakdownKeys.isEmpty {
+            out.append([])
+            out.append([.t("Emirate-wise Breakdown", Xlsx.title)])
+            out.append([.t("Emirate", Xlsx.head), .t("Families", Xlsx.head), .t("Adults", Xlsx.head), .t("Kids", Xlsx.head), .t("Total Guests", Xlsx.head), .t("Amount (Dhs)", Xlsx.head)])
+            for ek in breakdownKeys {
+                let grp = grouped[ek] ?? []
+                let ga = grp.reduce(0) { $0 + $1.adults }
+                let gk = grp.reduce(0) { $0 + $1.kids }
+                let gp = grp.reduce(0) { $0 + $1.people }
+                let gamt = grp.reduce(0) { $0 + Int((Double($1.adults) * $1.rate).rounded()) }
+                out.append([t(ek), .n(grp.count, Xlsx.box), .n(ga, Xlsx.box), .n(gk, Xlsx.box), .n(gp, Xlsx.box), .n(gamt, Xlsx.box)])
+            }
+            out.append([t("Total", Xlsx.total), .n(yes.count, Xlsx.total), .n(adults, Xlsx.total), .n(kids, Xlsx.total), .n(people, Xlsx.total), .n(totalAmt, Xlsx.total)])
+        }
+
         if !no.isEmpty {
             out.append([]); out.append([.t("Not attending", Xlsx.title)])
             for (i, g) in no.enumerated() { out.append([.n(i + 1, Xlsx.box), t(g.name), t(g.house), t(g.phone), t("Not attending")]) }
         }
-        let list = XSheet(name: "Guest list", widths: [5, 24, 20, 18, 13, 8, 8, 11, 10, 26, 11, 16], rows: out, freezeRows: 4, filter: "A4:L\(last)")
+        let list = XSheet(name: "Guest list", widths: [10, 24, 20, 16, 16, 26, 16, 9, 8, 12, 10, 11, 13, 11, 24, 16], rows: out, freezeRows: 4, filter: "A4:P\(last)")
         func r(_ c: String) -> String { "'Guest list'!\(c)\(first):\(c)\(last)" }
         var sm: [[XCell]] = [[.t(title + ": summary", Xlsx.title)], [], [.t("Item", Xlsx.head), .t("Value", Xlsx.head)]]
-        sm.append([t("Replies attending"), .n(yes.count, Xlsx.box, "COUNTIF(\(r("E")),\"Attending\")")])
+        sm.append([t("Families attending"), .n(yes.count, Xlsx.box)])
         sm.append([t("Not attending"), .n(no.count, Xlsx.box)])
-        sm.append([t("Adults"), .n(adults, Xlsx.box, "SUM(\(r("F")))")])
-        sm.append([t("Kids"), .n(kids, Xlsx.box, "SUM(\(r("G")))")])
-        sm.append([t("Total people"), .n(people, Xlsx.total, "SUM(\(r("H")))")])
-        sm.append([t("Checked in (replies)"), .n(yes.filter { $0.checkedIn }.count, Xlsx.box, "COUNTIF(\(r("K")),\"Yes\")")])
-        if askFood {
-            for food in Set(yes.map { $0.food }).filter({ !$0.isEmpty }).sorted() {
-                let v = yes.filter { $0.food == food }.reduce(0) { $0 + $1.people }
-                sm.append([t(food + " (people)"), .n(v, Xlsx.box, "SUMIF(\(r("I")),\"\(food)\",\(r("H")))")])
-            }
-        }
-        return Xlsx.write([list, XSheet(name: "Summary", widths: [30, 14], rows: sm)])
+        sm.append([t("Adults"), .n(adults, Xlsx.box, "SUM(\(r("H")))")])
+        sm.append([t("Kids"), .n(kids, Xlsx.box, "SUM(\(r("I")))")])
+        sm.append([t("Total guests"), .n(people, Xlsx.total, "SUM(\(r("J")))")])
+        sm.append([t("Total amount (Dhs)"), .n(totalAmt, Xlsx.total, "SUM(\(r("M")))")])
+        sm.append([t("Checked in (families)"), .n(yes.filter { $0.checkedIn }.count, Xlsx.box, "COUNTIF(\(r("N")),\"Yes\")")])
+        return Xlsx.write([list, XSheet(name: "Summary", widths: [30, 16], rows: sm)])
     }
 
     static func fileName(_ title: String) -> String {

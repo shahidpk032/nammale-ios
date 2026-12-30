@@ -161,17 +161,28 @@ struct RegisterSheet304: View {
     let existing: Registration?
     let profileEmail: String
     let profilePhone: String
+    @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var adults = 1
     @State private var kids = 0
     @State private var email = ""
     @State private var phone = ""
+    @State private var whatsapp = ""
+    @State private var sameAsMobile = true
+    @State private var emirate = "Dubai"
+    @State private var saveEmailToProfile = true
     @State private var note = ""
     @State private var busy = false
     @State private var err: String? = nil
     @State private var done: RegResult304? = nil
     @State private var filled = false
     @State private var had = false
+
+    private static let uaeEmirates = ["Dubai", "Sharjah", "Ajman", "Abu Dhabi", "Ras Al Khaimah", "Fujairah", "Umm Al Quwain"]
+    private static func normEmirate(_ raw: String) -> String {
+        let t = emirateName(raw).trimmed
+        return uaeEmirates.first(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) ?? (t.isEmpty ? "Dubai" : t)
+    }
 
     var body: some View {
         ScrollView {
@@ -194,26 +205,65 @@ struct RegisterSheet304: View {
                 kids = min(max(r.kids, 0), EventRules304.maxPeople)
                 note = r.foodNotes
             }
-            let c = await Api304.contact(p.id, profileEmail: profileEmail, profilePhone: profilePhone)
+            let profEm = session.state.user?.emirate ?? ""
+            let c = await Api304.contact(p.id, profileEmail: profileEmail, profilePhone: profilePhone, profileEmirate: existing?.emirate.ifBlank(profEm) ?? profEm)
             if email.isBlank { email = c.email }
             if phone.isBlank { phone = c.phone }
+            if whatsapp.isBlank { whatsapp = c.whatsapp.ifBlank(c.phone) }
+            sameAsMobile = whatsapp.trimmed.isEmpty || whatsapp.trimmed == phone.trimmed
+            emirate = Self.normEmirate(c.emirate.ifBlank(profEm))
         }
     }
 
     @ViewBuilder private var form: some View {
         let people = adults + kids
+        let age = p.kidsFreeUnder305
+        let feeStr = p.feeAmount > 0 ? "\(p.feeAmount.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(p.feeAmount)) : String(p.feeAmount)) Dhs per Head" : "Free"
+        let needsPersonalEmail = profileEmail.trimmed.isEmpty || EventRules304.hiddenApple(profileEmail)
         Text("How many people are coming?").font(.head(20)).foregroundColor(.brandText).accessibilityAddTraits(.isHeader)
-        Group {
-            Stepper304(label: "Adults, with you", n: $adults, range: 1...EventRules304.maxPeople)
-            Stepper304(label: "Kids", n: $kids, range: 0...EventRules304.maxPeople)
+        VStack(alignment: .leading, spacing: fit(10)) {
+            VStack(alignment: .leading, spacing: fit(2)) {
+                Text("Adult").font(.nt(size: 14, weight: .bold)).foregroundColor(.ink)
+                Text("\(age) Years and Above (\(feeStr))").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
+                Stepper304(label: "Adults, with you", n: $adults, range: 1...EventRules304.maxPeople)
+            }
+            VStack(alignment: .leading, spacing: fit(2)) {
+                Text("Kids").font(.nt(size: 14, weight: .bold)).foregroundColor(.ink)
+                Text("No. of Children below \(age) Years (Free)").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
+                Stepper304(label: "Children below \(age) yrs", n: $kids, range: 0...EventRules304.maxPeople)
+            }
         }
-        VStack(alignment: .leading, spacing: fit(4)) {
-            Field("Your email", Binding(get: { email }, set: { email = String($0.trimmed.prefix(120)); err = nil }), keyboard: .emailAddress)
+        VStack(alignment: .leading, spacing: fit(6)) {
+            Text("Coming From (Emirate)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+            ChipRow(options: Self.uaeEmirates, selected: emirate) { emirate = $0 }
+        }
+        Field("Mobile number", Binding(get: { phone }, set: { v in
+            phone = String(v.prefix(20)); err = nil
+            if sameAsMobile { whatsapp = phone }
+        }), keyboard: .phonePad)
+        VStack(alignment: .leading, spacing: fit(6)) {
+            SwitchRow(label: "WhatsApp same as mobile", checked: sameAsMobile) { v in
+                sameAsMobile = v
+                if v { whatsapp = phone }
+            }
+            if !sameAsMobile {
+                Field("WhatsApp number", Binding(get: { whatsapp }, set: { whatsapp = String($0.prefix(20)); err = nil }), keyboard: .phonePad)
+            }
+        }
+        VStack(alignment: .leading, spacing: fit(6)) {
+            if needsPersonalEmail {
+                InfoLine304(text: EventRules304.hiddenApple(profileEmail)
+                    ? "Your profile uses a hidden Apple email. Please enter your personal email below so your registration pass reaches you."
+                    : "Your profile has no email saved. Please enter your personal email below so your registration pass reaches you.")
+            }
+            Field("Personal email", Binding(get: { email }, set: { email = String($0.trimmed.prefix(120)); err = nil }), keyboard: .emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            Note(EventRules304.hiddenApple(profileEmail) ? "Apple hides your real email in this app. Enter an email you use, so your number can reach you."
-                 : "Check that this is right. Your number is sent here.")
+            if needsPersonalEmail {
+                SwitchRow(label: "Save this email to my profile", checked: saveEmailToProfile) { saveEmailToProfile = $0 }
+            } else {
+                Note("Check that this is right. Your registration number is sent here.")
+            }
         }
-        Field("Your WhatsApp number", Binding(get: { phone }, set: { phone = String($0.prefix(20)); err = nil }), keyboard: .phonePad)
         Field("Short note (optional)", Binding(get: { note }, set: { note = String($0.prefix(200)) }))
         if EventSafeguards302.isRegistrationLocked(p) {
             InfoLine304(text: "The event is less than 7 days away. You cannot change this after you confirm.", lock: true)
@@ -222,11 +272,15 @@ struct RegisterSheet304: View {
         }
         if let e = err { Text(e).font(.nt(size: 14)).foregroundColor(.urgentRed).fixedSize(horizontal: false, vertical: true) }
         PrimaryButton("\(had ? "Save" : "Confirm"): \(people) \(people == 1 ? "person" : "people")", busy: busy) {
-            err = EventRules304.emailError(email) ?? EventRules304.phoneError(phone)
+            let waToSend = sameAsMobile ? phone : whatsapp
+            err = EventRules304.emailError(email) ?? EventRules304.phoneError(phone) ?? EventRules304.phoneError(waToSend)
             guard err == nil else { return }
             busy = true
             launch {
-                let r = await Api304.register(p.id, adults: adults, kids: kids, email: email, phone: phone, note: note)
+                let r = await Api304.register(p.id, adults: adults, kids: kids, email: email, phone: phone, whatsapp: waToSend, emirate: emirate, note: note)
+                if r.error == nil, needsPersonalEmail, saveEmailToProfile, let uid = Graph.uid {
+                    try? await Graph.db.collection("users").document(uid).updateData(["email": email.trimmed])
+                }
                 busy = false
                 if let e = r.error { err = e; return }
                 done = r

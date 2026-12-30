@@ -351,6 +351,8 @@ struct Post: Identifiable {
     /// 2.4.0 #83: the organiser collects a fee per person at this event (cash, recorded with the attendee's Member Card QR)
     var feeAmount: Double { (x["feeAmount"] as? NSNumber)?.doubleValue ?? 0 }
     var collectsFee: Bool { (x["collectFee"] as? Bool) == true && feeAmount > 0 }
+    /// 3.0.5: custom kids-free age cutoff in years (default 12).
+    var kidsFreeUnder305: Int { let n = (x["kidsFreeUnder"] as? NSNumber)?.intValue ?? 0; return n > 0 ? n : 12 }
     var noExpiry: Bool { Expiry.isNever(expiresAt) }
     /// whole days left before the post disappears (0 = less than a day), nil when it never expires
     func daysLeft(_ now: Int64 = nowMs()) -> Int? {

@@ -26,7 +26,7 @@ struct GuestListExcel300: View {
             let kids = first != nil ? 0 : min(max(r.kids, 0), people)
             let notes = [r.foodNotes, first.map { "Family counted with " + $0 } ?? ""].filter { !$0.isBlank }.joined(separator: " · ")
             return GuestRow(name: name, house: m?.tharavad ?? "", phone: m?.phone ?? "", attending: r.attending, adults: people - kids, kids: kids, people: people,
-                            food: askFood ? Food.label(r.food) : "", foodNotes: notes, checkedIn: attendance[r.uid]?.0 == true, updated: fmtDateTime(r.updatedAt), number: r.regNumber, email: m?.email ?? "")
+                            food: askFood ? Food.label(r.food) : "", foodNotes: notes, checkedIn: attendance[r.uid]?.0 == true, updated: fmtDateTime(r.updatedAt), number: r.regNumber, email: m?.email ?? "", emirate: emirateName(r.emirate).trimmed, whatsapp: r.whatsapp.ifBlank(m?.phone ?? ""), rate: post?.feeAmount ?? 0)
         }
     }
 

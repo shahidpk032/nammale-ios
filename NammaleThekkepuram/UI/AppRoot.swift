@@ -39,6 +39,7 @@ enum Route: Hashable {
     case where2Live   // 2.9.4 Where to Live UAE in-app web (no bottom AdMob banner)
     case admin, adminApprovals, adminPosts, adminReports, adminAdmins, adminBulk, adminFeedback, adminRates, adminInvites, adminMembers
     case album(String), documents   // 3.0.4 event photo album, document expiry reminders
+    case games(String, String)   // 3.0.5 event games: event, game ("" = the list)
     case tharavadu, khatam, adminProfileChanges, dailyQuiz   // 3.0.2 Private Tharavadu Corner, Ramadan Khatam, Name & Tharavadu requests
 
     var isTab: Bool { NavConst310.tabs.contains(self) }
@@ -90,6 +91,7 @@ enum Route: Hashable {
         case "diaries": return .diaries   // 2.3.0 #43
         case "album": return seg.count > 1 ? .album(seg[1]) : .diaries   // 3.0.4
         case "documents": return .documents
+        case "games": return seg.count > 1 ? .games(seg[1], seg.count > 2 ? seg[2] : "") : .home   // 3.0.5
         case "dua": return .dua   // 2.5.0 #92
         case "podcast": return seg.count > 1 ? .podcastEp(seg[1]) : .podcast   // 2.5.0 #93
         case "ramadan": return .ramadan   // 2.5.0 #96
@@ -277,9 +279,10 @@ struct MainShell: View {
     @State private var shortcutTab: String? = nil
     @State private var adLoaded = false
     @State private var adHeight: CGFloat = 50   // Build 68: adaptive banner height, set by AdBannerRow
+    @ObservedObject private var adsCfg = AdsConfig305.shared
 
     private var showsAd: Bool {
-        AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat)
+        adsCfg.enabled && AdPages.shows(nav.current) && !adState.noAds && !adState.quiet && !AdPages.isDemiseForm(nav.current, editCat: adState.editCat)
     }
 
     private func toggleDrawer(_ open: Bool) {
@@ -549,6 +552,7 @@ struct RouteView: View {
         case .diaries: DiariesScreen()
         case .album(let id): AlbumScreen304(id: id)   // 3.0.4
         case .documents: DocumentsScreen304()
+        case .games(let id, let game): GamesScreen305(id: id, game: game)   // 3.0.5
         case .dua: DuaScreen()   // 2.5.0 #92
         case .podcast: PodcastScreen()   // 2.5.0 #93
         case .podcastEp(let id): PodcastPlayerScreen(id: id)

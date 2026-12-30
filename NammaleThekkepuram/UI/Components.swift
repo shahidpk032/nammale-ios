@@ -263,7 +263,7 @@ struct NtCard<Content: View>: View {
             .padding(fit(16)).frame(maxWidth: .infinity, alignment: .leading)
             .glass(cornerRadius: Corner.card, level: .base, tint: bg == .cardBg ? nil : bg)
             .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-        if let onClick = onClick { inner.onTapGesture(perform: onClick) } else { inner }
+        if let onClick = onClick { Button(action: onClick) { inner }.buttonStyle(.plain) } else { inner }
     }
 }
 
@@ -567,11 +567,14 @@ struct ChoiceChip: View {
     let on: Bool
     let action: () -> Void
     var body: some View {
-        Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .brandText)
-            .lineLimit(1).minimumScaleFactor(0.8)   // 3.0.3: chip label stays on one line
-            .padding(.horizontal, fit(14)).padding(.vertical, fit(8))
-            .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
-            .onTapGesture(perform: action)
+        Button(action: action) {
+            Text(text).font(.nt(size: 13, weight: .semibold)).foregroundColor(on ? .white : .brandText)
+                .lineLimit(1).minimumScaleFactor(0.8)   // 3.0.3: chip label stays on one line
+                .padding(.horizontal, fit(14)).padding(.vertical, fit(8))
+                .background(Capsule().fill(on ? Color.indigo : Color.lavenderChip))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
