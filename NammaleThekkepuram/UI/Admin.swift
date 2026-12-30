@@ -22,6 +22,7 @@ private struct AdminScreen<Content: View>: View {
 // Admin panel
 // =====================================================================================
 struct AdminPanelScreen: View {
+    @EnvironmentObject var session: Session
     @EnvironmentObject var nav: Nav
     @StateObject private var pendingUsers = LiveList<UserProfile>(Graph.admin.pendingUsersQuery) { $0.users() }
     @StateObject private var podPending = LiveList<Episode>(Graph.db.collection("podcasts").whereField("status", isEqualTo: "pending")) { $0.documents.map { Episode.from($0) } }   // 2.5.0 #93

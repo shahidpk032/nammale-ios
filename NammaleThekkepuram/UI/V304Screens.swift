@@ -264,41 +264,43 @@ struct RegisterSheet304: View {
                 Note("Check that this is right. Your registration number is sent here.")
             }
         }
-        Field("Short note (optional)", Binding(get: { note }, set: { note = String($0.prefix(200)) }))
-        if EventSafeguards302.isRegistrationLocked(p) {
-            InfoLine304(text: "The event is less than 7 days away. You cannot change this after you confirm.", lock: true)
-        } else if !EventRules304.lastChange(p.xs("eventDate")).isEmpty {
-            Note("You can change this until \(EventRules304.lastChange(p.xs("eventDate"))).")
-        }
-        if let e = err { Text(e).font(.nt(size: 14)).foregroundColor(.urgentRed).fixedSize(horizontal: false, vertical: true) }
-        PrimaryButton("\(had ? "Save" : "Confirm"): \(people) \(people == 1 ? "person" : "people")", busy: busy) {
-            let waToSend = sameAsMobile ? phone : whatsapp
-            err = EventRules304.emailError(email) ?? EventRules304.phoneError(phone) ?? EventRules304.phoneError(waToSend)
-            guard err == nil else { return }
-            busy = true
-            launch {
-                let r = await Api304.register(p.id, adults: adults, kids: kids, email: email, phone: phone, whatsapp: waToSend, emirate: emirate, note: note)
-                if r.error == nil, needsPersonalEmail, saveEmailToProfile, let uid = Graph.uid {
-                    try? await Graph.db.collection("users").document(uid).updateData(["email": email.trimmed])
-                }
-                busy = false
-                if let e = r.error { err = e; return }
-                done = r
-                await EventAlerts.syncOne(p, optedIn: true)   // reminder set at once
+        Group {
+            Field("Short note (optional)", Binding(get: { note }, set: { note = String($0.prefix(200)) }))
+            if EventSafeguards302.isRegistrationLocked(p) {
+                InfoLine304(text: "The event is less than 7 days away. You cannot change this after you confirm.", lock: true)
+            } else if !EventRules304.lastChange(p.xs("eventDate")).isEmpty {
+                Note("You can change this until \(EventRules304.lastChange(p.xs("eventDate"))).")
             }
-        }
-        if had {
-            Button {
+            if let e = err { Text(e).font(.nt(size: 14)).foregroundColor(.urgentRed).fixedSize(horizontal: false, vertical: true) }
+            PrimaryButton("\(had ? "Save" : "Confirm"): \(people) \(people == 1 ? "person" : "people")", busy: busy) {
+                let waToSend = sameAsMobile ? phone : whatsapp
+                err = EventRules304.emailError(email) ?? EventRules304.phoneError(phone) ?? EventRules304.phoneError(waToSend)
+                guard err == nil else { return }
                 busy = true
                 launch {
-                    let e = await Api304.cancel(p.id)
+                    let r = await Api304.register(p.id, adults: adults, kids: kids, email: email, phone: phone, whatsapp: waToSend, emirate: emirate, note: note)
+                    if r.error == nil, needsPersonalEmail, saveEmailToProfile, let uid = Graph.uid {
+                        try? await Graph.db.collection("users").document(uid).updateData(["email": email.trimmed])
+                    }
                     busy = false
-                    if let e = e { err = e } else { Toast.show("Registration cancelled"); dismiss() }
+                    if let e = r.error { err = e; return }
+                    done = r
+                    await EventAlerts.syncOne(p, optedIn: true)   // reminder set at once
                 }
-            } label: { Text("Cancel my registration").font(.nt(size: 15, weight: .semibold)).foregroundColor(.urgentRed).frame(maxWidth: .infinity, minHeight: fit(48)) }
-            .disabled(busy)
+            }
+            if had {
+                Button {
+                    busy = true
+                    launch {
+                        let e = await Api304.cancel(p.id)
+                        busy = false
+                        if let e = e { err = e } else { Toast.show("Registration cancelled"); dismiss() }
+                    }
+                } label: { Text("Cancel my registration").font(.nt(size: 15, weight: .semibold)).foregroundColor(.urgentRed).frame(maxWidth: .infinity, minHeight: fit(48)) }
+                .disabled(busy)
+            }
+            Button { dismiss() } label: { Text("Close").font(.nt(size: 15, weight: .semibold)).foregroundColor(.accentText).frame(maxWidth: .infinity, minHeight: fit(44)) }.disabled(busy)
         }
-        Button { dismiss() } label: { Text("Close").font(.nt(size: 15, weight: .semibold)).foregroundColor(.accentText).frame(maxWidth: .infinity, minHeight: fit(44)) }.disabled(busy)
     }
 
     @ViewBuilder private func finished(_ ok: RegResult304) -> some View {
