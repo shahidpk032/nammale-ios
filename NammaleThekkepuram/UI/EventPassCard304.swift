@@ -96,13 +96,7 @@ enum EventPassCard304 {
 
         let titleText = p.title.trimmed.isEmpty ? "Community Event" : p.title.trimmed
         let nameText = memberName.trimmed.isEmpty ? "Member" : memberName.trimmed
-        let selectedTharavadu: String
-        if let explicitTharavadu = tharavadu {
-            selectedTharavadu = explicitTharavadu
-        } else {
-            selectedTharavadu = Graph.me.houseName
-        }
-        let tharavaduText = selectedTharavadu.trimmed
+        let tharavaduText = (tharavadu ?? "").trimmed
         let dateText = p.eventDisplayDate(formatDate(p.xs("eventDate")))
         let dateNoteText = p.eventDateNote()
         let venueText = p.xs("venue").trimmed.isEmpty ? emirateName(p.emirate).trimmed : p.xs("venue").trimmed
@@ -405,6 +399,18 @@ struct EventPassCardPreview304: View {
     @State private var showFull = false
     @State private var savedNote = false
 
+    @MainActor
+    private func makeCard(poster: UIImage?, orgLogo: UIImage? = nil) -> UIImage {
+        let houseName: String = Graph.me.houseName
+        return EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: poster, orgLogo: orgLogo, tharavadu: houseName)
+    }
+
+    @MainActor
+    private func currentCard() -> UIImage {
+        if let cached = cardImg { return cached }
+        return makeCard(poster: nil)
+    }
+
     var body: some View {
         VStack(spacing: fit(12)) {
             if let img = cardImg {
@@ -425,7 +431,7 @@ struct EventPassCardPreview304: View {
             }
 
             Button {
-                let img = cardImg ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
+                let img = currentCard()
                 EventPassCard304.share(img, regNumber: regNumber)
             } label: {
                 HStack(spacing: fit(8)) {
@@ -440,7 +446,7 @@ struct EventPassCardPreview304: View {
             }.buttonStyle(.plain)
 
             Pill(text: savedNote ? "Saved to Photos ✓" : "Save Pass to Photos", icon: "arrow.down.circle", filled: false, expand: true) {
-                let img = cardImg ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
+                let img = currentCard()
                 EventPassCard304.saveToPhotos(img)
                 savedNote = true
             }
@@ -449,7 +455,7 @@ struct EventPassCardPreview304: View {
             async let pImg = EventPassCard304.loadPoster(for: post)
             async let oImg = EventPassCard304.loadOrganizerLogo(for: post)
             let (poster, orgLogo) = await (pImg, oImg)
-            cardImg = EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: poster, orgLogo: orgLogo)
+            cardImg = makeCard(poster: poster, orgLogo: orgLogo)
         }
         .sheet(isPresented: $showFull) {
             NavigationStack {
