@@ -96,7 +96,13 @@ enum EventPassCard304 {
 
         let titleText = p.title.trimmed.isEmpty ? "Community Event" : p.title.trimmed
         let nameText = memberName.trimmed.isEmpty ? "Member" : memberName.trimmed
-        let tharavaduText = (tharavadu ?? Graph.me.houseName).trimmed
+        let selectedTharavadu: String
+        if let explicitTharavadu = tharavadu {
+            selectedTharavadu = explicitTharavadu
+        } else {
+            selectedTharavadu = Graph.me.houseName
+        }
+        let tharavaduText = selectedTharavadu.trimmed
         let dateText = p.eventDisplayDate(formatDate(p.xs("eventDate")))
         let dateNoteText = p.eventDateNote()
         let venueText = p.xs("venue").trimmed.isEmpty ? emirateName(p.emirate).trimmed : p.xs("venue").trimmed
