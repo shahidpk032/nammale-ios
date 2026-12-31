@@ -33,6 +33,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Push.configure()                                        // 2.0.5 server push (FCM via APNs)
         // 2.8.0 battery + data: one shared HTTP/disk cache (flyer covers and pages, weather); URLSession honours ETag / Cache-Control
         URLCache.shared = URLCache(memoryCapacity: 24 * 1024 * 1024, diskCapacity: 150 * 1024 * 1024)
+        if let remote = launchOptions?[.remoteNotification] as? [AnyHashable: Any],
+           let r = NotifRoute.route(from: remote) {
+            Task { @MainActor in
+                if r.hasPrefix("post/") { Graph.local.pendingPostId = String(r.dropFirst(5)) }
+                NavBus.shared.go(r)
+            }
+        }
         Task { @MainActor in AdPages.startOnce() }              // 2.3.3 (3): start Google Mobile Ads at launch (banners load after it completes)
         return true
     }
@@ -161,6 +168,8 @@ struct NammaleApp: App {
             guard p == .active, Session.shared.state.gate == .approved else { return }
             ShareInbox.route()   // 2.8.2 build 24: a share kept by the share extension opens New Post
             Task {
+                await Graph.community.ping(force: true)
+                Graph.community.invalidateMembersCount()
                 await Poller.pollNow()
                 await PrayerAlerts.reschedule()
                 await EventAlerts.syncAll()

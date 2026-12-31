@@ -24,7 +24,7 @@ private func rateTitle(_ t: String) -> String { t == "gold" ? "Gold" : t == "pet
 private func rateUnit(_ t: String) -> String { t == "gold" ? "AED per gram, 22K" : t == "petrol" ? "AED per litre, Special 95" : "INR for 1 AED" }
 private let VALUE_LABELS = [
     "k22": "Gold 22K (AED/g)", "k24": "Gold 24K (AED/g)", "super98": "Super 98 (AED/L)",
-    "special95": "Special 95 (AED/L)", "eplus91": "E-Plus 91 (AED/L)", "INR": "1 AED in INR",
+    "special95": "Special 95 (AED/L)", "eplus91": "E-Plus 91 (AED/L)", "diesel": "Diesel (AED/L)", "INR": "1 AED in INR",
 ]
 
 struct RateDetailScreen: View {
@@ -38,6 +38,9 @@ struct RateDetailScreen: View {
     var body: some View {
         let r = rates.items.first { $0.type == type }
         Screen(rateTitle(type), onBack: { nav.back() }) {
+            if type == "petrol" {
+                PetrolCardSection306(rate: r)
+            } else {
             GradientCard {
                 Text(rateUnit(type)).font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
                 Text(r != nil && r!.value > 0 ? fmt2(r!.value) : "Not set yet").font(.nt(size: 34, weight: .bold)).foregroundColor(.white)
@@ -52,6 +55,7 @@ struct RateDetailScreen: View {
             if let r = r, !r.values.isEmpty {
                 let vals = r.orderedValues
                 NtCard { ForEach(vals.indices, id: \.self) { i in KeyValue(VALUE_LABELS[vals[i].0] ?? vals[i].0, fmt2(vals[i].1)) } }
+            }
             }
             if type != "inr" {
                 Note(type == "gold" ? "Gold is updated by FCB Dubai admins, usually daily." : "UAE petrol prices change monthly and are updated by FCB Dubai admins.")

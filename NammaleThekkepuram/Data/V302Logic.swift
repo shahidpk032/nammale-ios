@@ -725,8 +725,20 @@ final class DailyTips302: ObservableObject {
     }
 
     nonisolated static func reflection(forDay day: Int) -> DailyReflection302 {
-        let n = reflections.count
-        return reflections[((day % n) + n) % n]
+        let all = DailyVerses306.all
+        let n = all.count
+        let e = all[((day % n) + n) % n]
+        return DailyReflection302(
+            topic: "quran",
+            title: e.title,
+            surah: e.surah,
+            ayah: e.ayah,
+            quranRef: "Surah \(e.surahName) \(e.surah):\(e.ayah)",
+            quranText: e.text,
+            hadithRef: "",
+            hadithText: "",
+            tip: e.tip
+        )
     }
 
     /// Next update: rotates across the FULL pool by calendar day (no longer filtered to a 1-item topic bucket).
@@ -757,8 +769,8 @@ final class DailyTips302: ObservableObject {
                 let r = Self.reflection(forDay: Self.dubaiDay(d))
                 let content = UNMutableNotificationContent()
                 content.title = "Daily reflection · \(r.title)"
-                content.body = "\(r.quranRef): \(r.quranText) | \(r.hadithRef): \(r.hadithText) — \(r.tip)"
-                content.userInfo = ["route": r.quranRoute]
+                content.body = r.hadithRef.isEmpty ? "\(r.quranRef): \(r.quranText) — \(r.tip)" : "\(r.quranRef): \(r.quranText) | \(r.hadithRef): \(r.hadithText) — \(r.tip)"
+                content.userInfo = ["route": r.quranRoute, "surah": r.surah, "ayah": r.ayah]
                 content.sound = .default
                 var comps = cal.dateComponents([.year, .month, .day], from: d)
                 comps.hour = 8

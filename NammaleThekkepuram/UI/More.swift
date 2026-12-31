@@ -29,7 +29,7 @@ struct MoreScreen: View {
             }
             SectionHead("Community")
             RowList {
-                ListRow("medal", "Daily 60-Second Challenge", "5 daily questions & Tharavadu leaderboard") { nav.go(.dailyQuiz) }
+                ListRow("medal", "Knowledge Challenge", "Unlimited questions · 5 lives · EN & മലയാളം") { nav.go(.dailyQuiz) }
                 ListRow("support", "Support Thekkepuram") { nav.go(.support) }
                 ListRow("invite", "Invite", "Share your personal link on WhatsApp") { nav.go(.invite) }
                 ListRow("feedback", "Feedback") { nav.go(.feedback) }

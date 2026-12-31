@@ -679,7 +679,7 @@ final class AutoScroll304: ObservableObject {
 }
 
 /// What the row knows about itself. A plain class, so scrolling does not redraw Home.
-private final class RowBox304 { var x: CGFloat = 0; var content: CGFloat = 0; var view: CGFloat = 0; var midY: CGFloat = -1; var held = Date.distantPast }
+private final class RowBox304 { var x: CGFloat = 0; var content: CGFloat = 0; var view: CGFloat = 0; var midY: CGFloat = -1; var held = Date.distantPast; var autoUntil = Date.distantPast }
 
 /// A swipe row that can move by itself. `ids` are the ids of its items in order; `step` is one item with its gap.
 struct AutoRow304<Content: View>: View {
@@ -695,7 +695,7 @@ struct AutoRow304<Content: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 content().background(GeometryReader { g in
                     let f = g.frame(in: .named(name))
-                    Color.clear.onAppear { box.x = f.minX; box.content = f.width }.onChange(of: f) { n in box.x = n.minX; box.content = n.width }
+                    Color.clear.onAppear { box.x = f.minX; box.content = f.width }.onChange(of: f) { n in if abs(n.minX - box.x) > 1 && Date() > box.autoUntil { box.held = Date() }; box.x = n.minX; box.content = n.width }
                 })
             }
             .coordinateSpace(name: name)
@@ -703,7 +703,6 @@ struct AutoRow304<Content: View>: View {
                 let f = g.frame(in: .global)
                 Color.clear.onAppear { box.view = f.width; box.midY = f.midY }.onChange(of: f) { n in box.view = n.width; box.midY = n.midY }
             })
-            .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in box.held = Date() })
             .onAppear { AutoScroll304.shared.add(name) { move(proxy) } }
             .onDisappear { AutoScroll304.shared.remove(name) }
             .onChange(of: ids) { _ in AutoScroll304.shared.add(name) { move(proxy) } }

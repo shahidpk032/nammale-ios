@@ -52,7 +52,7 @@ enum NavMenus310 {
             return [
                 NavShortcut310(icon: "bulk", label: "All posts", route: "cat/all"),
                 NavShortcut310(icon: "bell", label: "Notifications", route: "notifications"),
-                NavShortcut310(icon: "medal", label: "Daily Challenge", route: "daily_quiz"),
+                NavShortcut310(icon: "medal", label: "Knowledge Challenge", route: "daily_quiz"),
             ]
         case "categories":
             let top = Use300.most(3).map { NavShortcut310(icon: $0.icon, label: $0.label, route: $0.route) }
@@ -283,6 +283,9 @@ struct NavDrawer310: View {
                                 .font(.nt(size: Ts.body))
                                 .foregroundColor(.onDark)
                                 .lineLimit(1)
+                            if user?.hasCompleteProfileBadge == true {
+                                CompleteProfileBadge306(onDark: true).padding(.top, fit(4))
+                            }
                         }
                         Spacer(minLength: 0)
                     }

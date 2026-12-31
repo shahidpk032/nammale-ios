@@ -272,7 +272,7 @@ struct DailyReflectionCard302: View {
             HStack {
                 Text("Daily reflection · \(r.title)").font(.nt(size: 14.5, weight: .bold)).foregroundColor(.headingInk)
                 Spacer()
-                TagChip("Quran + Sahih")
+                TagChip(r.hadithRef.isEmpty ? "Daily Verse" : "Quran + Sahih")
             }
             Button { nav.go(.knowledgeSurah(r.surah, r.ayah)) } label: {
                 VStack(alignment: .leading, spacing: fit(4)) {
@@ -289,7 +289,7 @@ struct DailyReflectionCard302: View {
                 .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
             }
             .buttonStyle(.plain)
-            Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink)
+            if !r.hadithRef.isEmpty { Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink) }
             Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
         }
     }

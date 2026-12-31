@@ -316,12 +316,13 @@ final class CommunityRepo {
 
     private var cachedMembersCount: Int? = nil
     private var cachedMembersAt: Int64 = 0
+    @MainActor func invalidateMembersCount() { cachedMembersAt = 0 }
 
     /// approved members: stats/members.count (cached 10 min in memory to cut Firestore reads); admins fall back to count query
     @MainActor
     func membersCount() async -> Int? {
         let now = nowMs()
-        if let c = cachedMembersCount, now - cachedMembersAt < 10 * 60_000 { return c }
+        if let c = cachedMembersCount, now - cachedMembersAt < 60_000 { return c }
         if let v = await ReadCache.stats()?.membersCount { cachedMembersCount = v; cachedMembersAt = now; return v }   // 2.9.3 shared copy first
         if let s = try? await db.document("stats/members").getDocument(), let n = s.data()?.num("count"), n > 0 {
             let v = Int(n); cachedMembersCount = v; cachedMembersAt = now; return v

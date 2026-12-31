@@ -163,6 +163,21 @@ struct UserProfile: Equatable, Identifiable {
 
     /// 2.0.5 profile progress, 2.1.1: optional family details and spouse link count too (0..100).
     var profilePercent: Int { ProfileScore.percent(self) }
+    /// 3.0.6: Missing details for the "Complete Profile" badge (required + optional fields: Area, Workplace, Skills, Family Roots).
+    var completeProfileMissing: [String] {
+        var missing: [String] = []
+        if fullName.isBlank { missing.append("Full name") }
+        if phone.isBlank { missing.append("Phone") }
+        if emirate.isBlank { missing.append("Emirate") }
+        if houseName.isBlank { missing.append("Tharavadu") }
+        if area.isBlank { missing.append("Area / Neighbourhood") }
+        if workplace.isBlank { missing.append("Workplace / Company") }
+        if skills.isEmpty { missing.append("Skills") }
+        let hasRoots = !fatherName.isBlank || !fatherHouseName.isBlank || !motherName.isBlank || !motherHouseName.isBlank
+        if !hasRoots { missing.append("Family roots") }
+        return missing
+    }
+    var hasCompleteProfileBadge: Bool { completeProfileMissing.isEmpty }
     var isApproved: Bool { status == "approved" && !blocked }
 
     /// Fields the owner is allowed to write (rules reject the admin-only ones).

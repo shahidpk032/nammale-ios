@@ -61,7 +61,16 @@ struct ProfileCompletionCard: View {
             }
             .frame(height: fit(8))
             .animation(.easeOut(duration: 0.7), value: pct)
-            if !done { Note("Optional details such as family and spouse link count too.") }
+            if let u = Graph.session.state.user {
+                if u.hasCompleteProfileBadge {
+                    CompleteProfileBadge306()
+                } else {
+                    let n = u.completeProfileMissing.count
+                    Note("Add \(n) more \(n == 1 ? "detail" : "details") (\(u.completeProfileMissing.prefix(3).joined(separator: ", "))) to earn your Complete Profile badge.")
+                }
+            } else if !done {
+                Note("Optional details such as family and spouse link count too.")
+            }
         }
         .onChange(of: done) { d in
             guard d else { return }
@@ -175,5 +184,23 @@ struct ProfileNudges: ViewModifier {
         let l = Graph.profileLocal
         if v >= 100 && !l.celebrated { l.celebrated = true; remind = false; celebrate = true }
         if v < 100 && l.celebrated { l.celebrated = false }
+    }
+}
+
+/// 3.0.6: Sleek "Complete Profile" badge shown on Profile, Member Card, and Side Drawer.
+struct CompleteProfileBadge306: View {
+    var onDark: Bool = false
+    var body: some View {
+        HStack(spacing: fit(4)) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: fit(11.5), weight: .bold))
+            Text("Complete Profile")
+                .font(.nt(size: 11, weight: .bold))
+                .lineLimit(1)
+        }
+        .foregroundColor(onDark ? Color(argb: 0xFF064E3B) : Color(argb: 0xFF14532D))
+        .padding(.horizontal, fit(9))
+        .padding(.vertical, fit(4))
+        .background(Capsule().fill(onDark ? Color(argb: 0xFFA7F3D0) : Color(argb: 0xFFDCFCE7)))
     }
 }

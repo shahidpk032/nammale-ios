@@ -52,3 +52,13 @@ expect(NotifRoute.fallbackRoute, "cat/demise", "post remembers its category")
 
 print("NotifRoute tests: \(count - failures)/\(count) passed")
 if failures > 0 { exit(1) }
+
+// 3.0.6 notification deep-link coverage
+assert(NotifRoute.route(from: ["surah": "2", "ayah": "255"]) == "knowledge/surah/2?a=255", "surah+ayah deep link")
+assert(NotifRoute.route(from: ["type": "petrol"]) == "rate/petrol", "petrol deep link")
+assert(NotifRoute.route(from: ["type": "quiz"]) == "daily_quiz", "quiz deep link")
+assert(NotifRoute.route(from: ["eventId": "ev123"]) == "post/ev123", "eventId deep link")
+assert(NotifRoute.route(from: ["type": "azan"]) == "prayer", "azan deep link")
+assert(NotifRoute.route(from: ["type": "approvals"]) == "admin/approvals", "approvals deep link")
+assert(NotifRoute.route(from: ["type": "settings"]) == "settings", "settings deep link")
+print("3.0.6 NotifRouteTests passed!")

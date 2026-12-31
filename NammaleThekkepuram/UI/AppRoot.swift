@@ -275,6 +275,7 @@ struct MainShell: View {
     @ObservedObject private var adState = V270AdState.shared   // 2.7.0 #111
     @Environment(\.scenePhase) private var phase
     @State private var drawerOpen = false
+    @State private var drawerDrag: CGFloat = 0
     @State private var postMenuOpen = false
     @State private var shortcutTab: String? = nil
     @State private var adLoaded = false
@@ -286,7 +287,10 @@ struct MainShell: View {
     }
 
     private func toggleDrawer(_ open: Bool) {
-        drawerOpen = open
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            drawerOpen = open
+            drawerDrag = 0
+        }
         if open { postMenuOpen = false; shortcutTab = nil }
     }
 
@@ -375,12 +379,29 @@ struct MainShell: View {
                 .padding(.bottom, (showsAd && adLoaded) ? adHeight + 6 : 0)
 
                 if drawerOpen {
-                    Color(argb: 0xFF14003F).opacity(0.28)
+                    Color(argb: 0xFF14003F).opacity(0.28 * Double(max(0, 1 + drawerDrag / max(NavConst310.drawerWidth, 1))))
                         .ignoresSafeArea()
                         .onTapGesture { toggleDrawer(false) }
                 }
             }
-            .offset(x: drawerOpen ? NavConst310.drawerWidth : 0)
+            .offset(x: (drawerOpen ? NavConst310.drawerWidth : 0) + (drawerOpen ? drawerDrag : 0))
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { v in
+                        guard drawerOpen else { return }
+                        if v.translation.width < 0 && abs(v.translation.width) > abs(v.translation.height) * 0.8 {
+                            drawerDrag = max(-NavConst310.drawerWidth, v.translation.width)
+                        }
+                    }
+                    .onEnded { v in
+                        guard drawerOpen else { return }
+                        if drawerDrag < -NavConst310.drawerWidth * 0.25 || v.predictedEndTranslation.width < -140 {
+                            toggleDrawer(false)
+                        } else {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) { drawerDrag = 0 }
+                        }
+                    }
+            )
         }
         .environment(\.openDrawer310, { toggleDrawer(true) })
         // 2.7.1: the Demise "no ads" flag is cleared by the demise text's onDisappear; if that is ever missed,
@@ -595,7 +616,7 @@ struct RouteView: View {
         case .funtime: FuntimeScreen()
         case .funQuiz(let seed, let ch): QuizScreen(seedArg: seed, ch: ch)
         case .fun2048, .funSnake, .funSudoku, .funTtt, .funTttPhone, .funTttGame: FuntimeScreen()   // 2.4.2: games removed
-        case .funWq(let t): WeeklyQuizScreen(topic: t)
+        case .funWq: KnowledgeChallengeScreen306()
         case .funBoards: FunBoardsScreen()
         case .saved: SavedScreen()
         case .blocked: BlockedScreen()

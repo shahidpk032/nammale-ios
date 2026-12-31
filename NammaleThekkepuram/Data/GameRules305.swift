@@ -57,7 +57,7 @@ struct Games305 {
     var tambola: Tambola305? = nil
     var quiz: Quiz305? = nil
     var teams: [Team305] = []
-    var score: Score305? = nil
+    var score: Score305? = nil; var ladiesOnly: Bool = false
 
     private typealias M = [String: Any]
     private static func int(_ v: Any?) -> Int { (v as? NSNumber)?.intValue ?? 0 }
@@ -82,6 +82,7 @@ struct Games305 {
             g.score = Score305(teams: (s["t"] as? [M] ?? []).map { Score305.Row(k: int($0["k"]), s: int($0["s"])) },
                                log: (s["log"] as? [M] ?? []).map { Score305.Log(game: str($0["g"]), k: int($0["k"]), d: int($0["d"])) }, end: (s["end"] as? Bool) == true)
         }
+        g.ladiesOnly = (m?["ladiesOnly"] as? Bool) == true
         return g
     }
 }

@@ -429,9 +429,10 @@ struct AdminRatesScreen: View {
                 if let p = byType["petrol"] {
                     Note("Current: Super 98 \(fmt2(p.values["super98"] ?? 0)) · Special 95 \(fmt2(p.values["special95"] ?? p.value)) · E-Plus \(fmt2(p.values["eplus91"] ?? 0))")
                 }
-                HStack(alignment: .top, spacing: fit(8)) { clean($s98, "Super 98"); clean($s95, "Special 95"); clean($e91, "E-Plus") }
+                HStack(alignment: .top, spacing: fit(8)) { clean($s98, "Super 98"); clean($s95, "Special 95") }
+                HStack(alignment: .top, spacing: fit(8)) { clean($e91, "E-Plus 91"); clean($diesel, "Diesel") }
                 PrimaryButton("Save petrol", enabled: num(s98) != nil && num(s95) != nil && num(e91) != nil) {
-                    save("petrol", num(s95)!, ["super98": num(s98)!, "special95": num(s95)!, "eplus91": num(e91)!])
+                    var m: [String: Double] = ["super98": num(s98)!, "special95": num(s95)!, "eplus91": num(e91)!]; if let d = num(diesel) { m["diesel"] = d }; save("petrol", num(s95)!, m)
                 }
             }
             NtCard {

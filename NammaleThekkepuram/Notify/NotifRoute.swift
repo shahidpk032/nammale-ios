@@ -68,7 +68,7 @@ enum NotifRoute {
         "update",   // next update: update reminder opens the App Store
         "rules", "welcome", "event", "admin", "topmember", "aimod", "where2live",
         "uaeguide", "zakat", "relatives", "jobs", "knowledge",
-        "cars", "committee", "categories", "find", "paste",   // 3.0.0
+        "cars", "committee", "categories", "find", "paste", "daily_quiz", "offers", "games",   // 3.0.0..3.0.6
     ]
 
     static func normalizeRoute(_ route: String?) -> String? {
@@ -76,6 +76,13 @@ enum NotifRoute {
         if r.isEmpty { return nil }
         if r.hasPrefix("tab:") { r = String(r.dropFirst(4)) }
         if r == "welcome" { return "rules" }
+        let low = r.lowercased()
+        if low == "petrol" || low == "fuel" { return "rate/petrol" }
+        if low == "gold" || low == "rates" { return "rate/gold" }
+        if low == "inr" || low == "exchange" { return "rate/inr" }
+        if low == "azan" || low == "adhan" { return "prayer" }
+        if low == "quiz" || low == "knowledge_challenge" { return "daily_quiz" }
+        if low == "approvals" || low == "pending" { return "admin/approvals" }
         let path = r.split(separator: "?", maxSplits: 1).map(String.init).first ?? ""
         let seg = path.split(separator: "/").map(String.init)
         let head = seg.first ?? ""
@@ -95,7 +102,12 @@ enum NotifRoute {
 
     static let typeRoute: [String: String] = [
         "volunteer": "volunteer", "govt": "govt", "newmember": "admin/approvals", "welcome": "rules",
-        "prayer": "prayer", "sports": "sports", "podcast": "podcast",
+        "prayer": "prayer", "azan": "prayer", "adhan": "prayer",
+        "sports": "sports", "podcast": "podcast",
+        "petrol": "rate/petrol", "fuel": "rate/petrol", "gold": "rate/gold", "rates": "rate/gold", "inr": "rate/inr",
+        "quiz": "daily_quiz", "daily_quiz": "daily_quiz", "knowledge": "daily_quiz", "knowledge_challenge": "daily_quiz",
+        "admin": "admin/approvals", "approvals": "admin/approvals", "pending": "admin/approvals",
+        "settings": "settings", "notifications": "settings",
     ]
 
     static func resolve(postId: String?, route: String?, kind: String? = nil, type: String? = nil, category: String? = nil) -> String? {
@@ -155,7 +167,13 @@ enum NotifRoute {
     static func route(from info: [AnyHashable: Any]) -> String? {
         let d = flatten(info)
         func first(_ keys: [String]) -> String? { keys.compactMap { d[$0] }.first }
-        return resolve(postId: first(["postId", "post_id", "postID"]),
+        if let surahStr = first(["surah", "surahNumber"]), let surah = Int(surahStr), surah >= 1, surah <= 114 {
+            if let ayahStr = first(["ayah", "ayahNumber"]), let ayah = Int(ayahStr), ayah >= 1 {
+                return "knowledge/surah/\(surah)?a=\(ayah)"
+            }
+            return "knowledge/surah/\(surah)"
+        }
+        return resolve(postId: first(["postId", "post_id", "postID", "eventId", "event_id"]),
                        route: first(["route", "click_route", "deeplink"]),
                        kind: first(["kind"]),
                        type: first(["ntype", "type"]),

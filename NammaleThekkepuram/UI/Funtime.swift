@@ -56,132 +56,69 @@ private func playRoute(_ game: String, seed: Int, level: Int, ch: String) -> Rou
 // ---------------------------------------------------------------------------------------------
 struct FuntimeScreen: View {
     @EnvironmentObject var nav: Nav
-    @StateObject private var inbox = FunInbox()
-    @State var champ: [BoardRow]? = nil
-    @State var wq: [String: (WqSet?, Int)] = [:]
-    private let repo = FunRepo.shared
+    @State private var ml = KnowledgeBank306.isMalayalam
+    @State private var lb: KnowledgeLeaderboard306? = nil
+    @State private var loading = true
 
     var body: some View {
-        let me = Graph.uid ?? ""
-        let local = repo.local
-        let day = Fun.dayNum()
-        let todayScore = local.quizScoreToday(day)
         Screen("Funtime", onBack: { nav.back() }, subtitle: sectionSubtitle("funtime")) {
             GradientCard {
-                Text("Quiz champion (all time)").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
-                let top = champ?.first
-                Text(champ == nil ? "…" : (top == nil ? "Be the first!" : "🏆 " + top!.name.ifBlank("Member")))
+                Text(ml ? "ക്വിസ് ചാമ്പ്യൻ · എക്കാലത്തെയും" : "Quiz Champion · All Time")
+                    .font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
+                let top = lb?.individual.first
+                Text(lb == nil ? "…" : (top == nil ? (ml ? "ആദ്യത്തെയാളാകൂ!" : "Be the first!") : "🏆 " + top!.name))
                     .font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
-                Text(top != nil ? "\(nf(top!.score)) points from the Weekly Quizzes · lifelong total, never resets"
-                     : "Answer the Weekly Quizzes to earn points. Your lifelong total never resets.")
+                Text(top != nil
+                     ? (ml ? "\(nf(top!.score)) പോയിന്റുകൾ · ആജീവനാന്ത സ്കോർ" : "\(nf(top!.score)) pts · Lifelong total, never resets")
+                     : (ml ? "വിജ്ഞാന ചലഞ്ച് കളിച്ച് പോയിന്റുകൾ നേടൂ." : "Play the Knowledge Challenge to earn lifelong points."))
                     .font(.nt(size: 12)).foregroundColor(.white.opacity(0.9))
             }
 
-            if !inbox.waiting.isEmpty {
-                Heading("Waiting for you")
-                ForEach(inbox.waiting) { c in
-                    NtCard {
-                        HStack {
-                            EmojiCircle(emoji: Fun.emoji(c.game), tint: .sky, size: 40)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(c.fromName.ifBlank("A member")) challenged you").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                                Text("\(Fun.label(c.game)): beat " + (Fun.lowerWins(c.game) ? Fun.secs(c.fromScore) : nf(c.fromScore)))
-                                    .font(.nt(size: 13)).foregroundColor(.muted)
-                            }.padding(.leading, fit(10))
-                        }
-                        HStack(spacing: fit(10)) {
-                            Pill(text: "Not now", filled: false, expand: true) { launch { await repo.decline(c.id) } }
-                            Pill(text: "Play", filled: true, expand: true) { nav.go(playRoute(c.game, seed: c.seed, level: c.level, ch: c.id)) }
-                        }
-                    }
-                }
-            }
-
-            Heading("Daily Quiz")
-            NtCard(onClick: { nav.go(.funQuiz(seed: 0, ch: "")) }) {
-                HStack {
-                    EmojiCircle(emoji: "🧠", tint: .yellow)
+            NtCard {
+                HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("5 questions a day").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                        Text("UAE · Islamic · Kerala · General knowledge").font(.nt(size: 12)).foregroundColor(.muted)
-                    }.padding(.leading, fit(12))
-                }
-                HStack(spacing: fit(6)) {
-                    if todayScore >= 0 { TagChip("Today: \(todayScore)/5", bg: correctBg, fg: correctFg) } else { TagChip("New quiz today") }
-                    if local.streak > 0 { TagChip("🔥 \(local.streak)-day streak") }
-                }
-            }
-
-            // 2.4.2 #88 Weekly Quiz (replaces the games): same 2-column cards as the old games grid
-            Heading("Weekly Quiz")
-            let topics = WeeklyQuiz.topics
-            let tints: [Tint] = [.pink, .sky, .yellow]
-            ForEach([0, 2, 4], id: \.self) { k in
-                HStack(spacing: fit(10)) {
-                    ForEach(k..<min(k + 2, topics.count), id: \.self) { j in
-                        let t = topics[j]
-                        NtCard(onClick: { nav.go(.funWq(t)) }) {
-                            VStack(spacing: 2) {
-                                EmojiCircle(emoji: WeeklyQuiz.emoji(t), tint: tints[j % 3])
-                                Text(WeeklyQuiz.title(t)).font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText).padding(.top, fit(4))
-                                let st = wq[t]
-                                Text(st == nil ? "…" : st!.0 == nil ? "Coming Friday" : st!.1 >= 0 ? "Done · \(st!.1) pts" : "\(st!.0!.qs.count) questions")
-                                    .font(.nt(size: 12)).foregroundColor((st?.1 ?? -1) >= 0 ? correctFg : .muted).lineLimit(1)
-                            }.frame(maxWidth: .infinity)
-                        }
+                        Text(ml ? "വിജ്ഞാന ചലഞ്ച്" : "Knowledge Challenge")
+                            .font(.head(18)).foregroundColor(.brandText)
+                        Text(ml ? "പരിധിയില്ലാത്ത ചോദ്യങ്ങൾ · 5 ജീവൻ · ടൈമറില്ല" : "Unlimited questions · 5 lives · No timer")
+                            .font(.nt(size: 12.5)).foregroundColor(.muted)
                     }
-                    if k + 1 >= topics.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                    Spacer(minLength: 4)
+                    LangToggle306(ml: $ml)
                 }
-            }
-            Note("New questions every Friday (UAE time). 10 points for each correct answer, added to your lifelong total.")
 
-            Heading("Leaderboards")
-            NtCard(onClick: { nav.go(.funBoards) }) {
-                if let c = champ, c.isEmpty { Text("No scores yet. Be the first!").foregroundColor(.muted) }
-                ForEach(Array((champ ?? []).prefix(3).enumerated()), id: \.offset) { i, r in RankRow(i: i, r: r, text: "\(nf(r.score)) pts", me: r.uid == me) }
-                Text("See all leaderboards").font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-            }
-
-            let sent = inbox.outgoing.items.filter { $0.status == "open" && $0.game == Fun.quiz }
-            let results = Array(inbox.outgoing.items.filter { $0.status != "open" && $0.game == Fun.quiz }.sorted { $0.createdAt > $1.createdAt }.prefix(10))
-                + Array(inbox.incoming.items.filter { $0.status == "done" && $0.game == Fun.quiz }.sorted { $0.createdAt > $1.createdAt }.prefix(10))
-            if !results.isEmpty || !sent.isEmpty {
-                Heading("Challenges")
-                ForEach(sent) { c in NtCard { Text("\(Fun.label(c.game)) · waiting for \(c.toName.ifBlank("member"))").foregroundColor(.muted) } }
-                ForEach(results) { c in
-                    NtCard {
-                        Text("\(Fun.label(c.game)) with \((c.from == me ? c.toName : c.fromName).ifBlank("a member"))")
-                            .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
-                        HStack(spacing: fit(6)) {
-                            if let w = c.winner {
-                                if w.isEmpty { TagChip("Draw") }
-                                else if w == me { TagChip("You won 🎉", bg: correctBg, fg: correctFg) }
-                                else { TagChip("\((w == c.from ? c.fromName : c.toName).ifBlank("They")) won") }
-                            } else { TagChip("Declined") }
-                            Spacer()
-                            Button("Remove") { launch { await repo.deleteChallenge(c.id) } }.font(.nt(size: 12)).foregroundColor(.muted).padding(fit(4))
-                        }
+                FlowLayout {
+                    ForEach(KnowledgeBank306.topics) { t in
+                        TagChip("\(t.emoji) \(ml ? t.ml : t.en)")
                     }
                 }
+
+                HStack {
+                    Text(ml ? "നിങ്ങളുടെ ആകെ പോയിന്റുകൾ" : "Your lifelong total")
+                        .font(.nt(size: 13)).foregroundColor(.muted)
+                    Spacer()
+                    Text("\(nf(lb?.myTotal ?? 0)) pts")
+                        .font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText)
+                }
+                .padding(.top, fit(2))
+
+                PrimaryButton(ml ? "വിജ്ഞാന ചലഞ്ച് കളിക്കുക" : "Play Knowledge Challenge") {
+                    nav.go(.dailyQuiz)
+                }
+            }
+
+            Heading(ml ? "ലീഡർബോർഡ്" : "Leaderboards")
+            NtCard {
+                KnowledgeLeaderboardView306(lb: lb, loading: loading, ml: ml, limit: 15)
             }
         }
         .task {
-            await repo.touchPlayer()
-            champ = await WeeklyQuiz.top(3) ?? []
-            var m: [String: (WqSet?, Int)] = [:]
-            for t in WeeklyQuiz.topics {
-                let set = await WeeklyQuiz.set(t)
-                let a = set == nil ? nil : await WeeklyQuiz.attempt(set!.weekId, t)
-                m[t] = (set, (set != nil && a != nil && (a!.done || a!.picks.count >= set!.qs.count)) ? a!.score : -1)
-            }
-            wq = m
+            loading = true
+            lb = await KnowledgeApi306.leaderboard()
+            loading = false
         }
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Pick a member (challenge / invite). Blocked members never show.
-// ---------------------------------------------------------------------------------------------
 struct MemberPickerSheet: View {
     let title: String
     let onPick: (BoardRow) -> Void

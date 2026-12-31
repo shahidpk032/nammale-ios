@@ -77,6 +77,9 @@ struct GamesScreen305: View {
         return r.regNumber > 0 ? r.regNumber : EventCouponLocalStore.loadRegNo(postId: id, uid: r.uid)
     }
     private var title: String {
+        if g.ladiesOnly && !game.isEmpty {
+            HStack { TagChip("Ladies Only", bg: Color(argb: 0xFFFCE4EC), fg: Color(argb: 0xFF880E4F)); Spacer() }
+        }
         switch game {
         case "lucky": return "Lucky draw"
         case "tambola": return "Tambola"
@@ -126,15 +129,29 @@ struct GamesScreen305: View {
         case "quiz": QuizGame305(play: play, q: g.quiz, reload: { await load() })
         case "teams": TeamsGame305(play: play, teams: g.teams) { nav.go(.games(id, "score")) }
         case "score": ScoreGame305(play: play, s: g.score, teams: g.teams)
-        default: list(p, play)
+        default: list(p, play, g)
         }
     }
 
-    @MainActor @ViewBuilder private func list(_ p: Post, _ play: Play305) -> some View {
+    @MainActor @ViewBuilder private func list(_ p: Post, _ play: Play305, _ g: Games305) -> some View {
         Stage305 {
+            if g.ladiesOnly {
+                Text("Ladies Only")
+                    .font(.nt(size: 12, weight: .bold))
+                    .foregroundColor(Color(argb: 0xFF7B1FA2))
+                    .padding(.horizontal, fit(12)).padding(.vertical, fit(4))
+                    .background(Capsule().fill(Color(argb: 0xFFFCE4EC)))
+            }
             StageTitle305(p.title.trimmed)
             if play.host { StageText305("You are the host. Members see each game on their phones when you start it.") }
             else { StageText305("Your player number"); StageNumber305("#\(String(me))") }
+        }
+        if play.host {
+            NtCard {
+                SwitchRow(label: "Ladies Only", checked: g.ladiesOnly, sub: "Mark these event games as Ladies Only") { on in
+                    play.send("setLadiesOnly", ["ladiesOnly": on])
+                }
+            }
         }
         RowList {
             ListRow("freebies", "Lucky draw", "Picks a winner from the registration numbers.") { nav.go(.games(id, "lucky")) }
