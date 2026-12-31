@@ -153,6 +153,7 @@ struct NammaleApp: App {
         .onChange(of: phase) { p in
             // 2.3.0 #38: never leave a stuck app icon badge
             if p == .active {
+                DailyTips302.shared.scheduleDaily()   // next update: refresh the 14 dated 8:00 AM Daily Reflection notifications on resume
                 DriveNudge.shared.onActive()   // 2.5.1 #98 long-drive podcast suggestion
                 UNUserNotificationCenter.current().setBadgeCount(0)
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()

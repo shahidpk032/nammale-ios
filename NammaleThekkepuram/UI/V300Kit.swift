@@ -210,7 +210,8 @@ struct HeroHeader<Actions: View>: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            NtIcon(page.icon, 124, white: true)
+            // Next update: Demise News header shows cupped dua hands instead of the bird (tile icon unchanged)
+            NtIcon(page.key == "demise" ? "demise_dua" : page.icon, 124, white: true)
                 .opacity(Double(max(0, 1 - fold * 1.4)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .offset(x: 14, y: 22)

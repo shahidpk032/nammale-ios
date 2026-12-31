@@ -232,6 +232,7 @@ struct AyahCard: View {
                 let sa = keyOf(a.key)
                 let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
                 Text(bm ? "★ Bookmarked" : "☆ Bookmark").font(.nt(size: 12, weight: .semibold)).foregroundColor(bm ? .accentText : .muted)
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // next update: keep "Bookmark" on one line
                     .onTapGesture { qPref.toggleBookmark(surah: sa.0, ayah: sa.1, surahName: surahName) }
                 Text(saved ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
                     .onTapGesture { KnowPrefs.toggle(a.key); saved.toggle() }

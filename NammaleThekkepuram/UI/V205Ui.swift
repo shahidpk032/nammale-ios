@@ -285,7 +285,12 @@ struct PostDetail205: View {
                             title: "Let this post go?",
                             text: "Are you sure you want to close this post now? It will be removed from the live feed immediately.",
                             confirm: "Yes, let it go"
-                        ) { launch { try? await Graph.posts.close(p); onGone() } })
+                        ) {
+                            launch {
+                                do { try await Graph.posts.close(p); onGone() }
+                                catch { Toast.show("Could not close this post. Please try again.") }   // next update: show the error instead of failing silently
+                            }
+                        })
                     }
                         }
                         if !canExtend { Note("A post can be extended once (+5 days, 10 days in all). Ask FCB Dubai if it needs longer.") }

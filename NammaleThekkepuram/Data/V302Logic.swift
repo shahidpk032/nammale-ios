@@ -387,6 +387,7 @@ final class DailyTips302: ObservableObject {
         return "general"
     }
 
+    // Next update: 36 unique Quran verses (with Sahih Bukhari / Muslim hadiths and a daily tip), rotated by Dubai calendar day.
     private static let reflections: [DailyReflection302] = [
         DailyReflection302(
             topic: "jobs", title: "Hope, Rizq & Steady Effort",
@@ -403,16 +404,16 @@ final class DailyTips302: ObservableObject {
             quranRef: "Surah Al-Ma'idah 5:2",
             quranText: "Cooperate in righteousness and piety, and do not cooperate in sin and aggression.",
             hadithRef: "Sahih Muslim 2699",
-            hadithText: "Allah remains in the aid of the servant as long as the servant remains in the aid of his brother.",
-            tip: "Reach out to someone who may need a small hand today—Allah opens doors for those who open doors for others."
+            hadithText: "Allah is helping the servant as long as the servant is helping his brother.",
+            tip: "Reach out to someone who may need a small hand today. Allah opens doors for those who open doors for others."
         ),
         DailyReflection302(
             topic: "prayer", title: "Serenity in Prayer & Dhikr",
             surah: 13, ayah: 28,
             quranRef: "Surah Ar-Ra'd 13:28",
             quranText: "Unquestionably, by the remembrance of Allah do hearts find rest.",
-            hadithRef: "Sahih al-Bukhari 6406",
-            hadithText: "Two phrases are light on the tongue and heavy on the scale: SubhanAllahi wa bihamdihi, SubhanAllahil-Azim.",
+            hadithRef: "Sahih al-Bukhari 6407",
+            hadithText: "Two words are beloved to the Most Merciful, light on the tongue and heavy on the Scale: SubhanAllahi wa bihamdihi, SubhanAllahil-Azim.",
             tip: "Arrive two minutes early for one prayer today and sit quietly in dhikr after salam."
         ),
         DailyReflection302(
@@ -430,8 +431,8 @@ final class DailyTips302: ObservableObject {
             quranRef: "Surah An-Nisa 4:29",
             quranText: "Do not consume one another's wealth unjustly, but only in lawful trade by mutual consent.",
             hadithRef: "Sahih al-Bukhari 2079",
-            hadithText: "If both parties are truthful and clear, their transaction will be blessed.",
-            tip: "Keep one promise cleanly and transparently today—barakah grows where trust lives."
+            hadithText: "If both parties speak the truth and make things clear, their sale will be blessed.",
+            tip: "Keep one promise cleanly and transparently today. Barakah grows where trust lives."
         ),
         DailyReflection302(
             topic: "events", title: "Brotherhood & Community Ties",
@@ -448,39 +449,335 @@ final class DailyTips302: ObservableObject {
             quranRef: "Surah Ibrahim 14:7",
             quranText: "If you are grateful, I will surely increase you in favour.",
             hadithRef: "Sahih al-Bukhari 3559",
-            hadithText: "Indeed, the best among you are those who have the best character and manners.",
+            hadithText: "The best among you are those who have the best manners and character.",
             tip: "Begin your morning with Alhamdulillah and choose kindness in every conversation today."
+        ),
+        DailyReflection302(
+            topic: "prayer", title: "Patience & Prayer",
+            surah: 2, ayah: 153,
+            quranRef: "Surah Al-Baqarah 2:153",
+            quranText: "O you who believe, seek help through patience and prayer. Indeed, Allah is with the patient.",
+            hadithRef: "Sahih al-Bukhari 5641",
+            hadithText: "No fatigue, illness, worry, grief, harm or sadness afflicts a Muslim, even a thorn that pricks him, but Allah expiates some of his sins because of it.",
+            tip: "When something feels heavy today, pause, make wudu, and pray two rak'ahs before deciding anything."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Ease After Hardship",
+            surah: 94, ayah: 5,
+            quranRef: "Surah Ash-Sharh 94:5-6",
+            quranText: "For indeed, with hardship comes ease. Indeed, with hardship comes ease.",
+            hadithRef: "Sahih al-Bukhari 6463",
+            hadithText: "Whoever is patient, Allah will give him patience, and no one is given a gift better and more abundant than patience.",
+            tip: "Write down one difficulty you came through before, and remind yourself that ease followed it."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Allah Never Burdens Beyond Capacity",
+            surah: 2, ayah: 286,
+            quranRef: "Surah Al-Baqarah 2:286",
+            quranText: "Allah does not burden a soul beyond that it can bear.",
+            hadithRef: "Sahih Muslim 2999",
+            hadithText: "How wonderful is the affair of the believer, for all his affairs are good: if something good happens he is grateful, and if something harmful happens he is patient.",
+            tip: "Pick the one task that worries you most and take just its first small step today."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Reliance on Allah",
+            surah: 3, ayah: 159,
+            quranRef: "Surah Aal-Imran 3:159",
+            quranText: "When you have decided, then rely upon Allah. Indeed, Allah loves those who rely upon Him.",
+            hadithRef: "Sahih al-Bukhari 660",
+            hadithText: "Seven people will be shaded by Allah on the Day when there is no shade but His, among them a young person who grew up worshipping Allah.",
+            tip: "Plan carefully, ask good people for advice, then leave the result to Allah without anxiety."
+        ),
+        DailyReflection302(
+            topic: "general", title: "A Good Life Through Good Deeds",
+            surah: 16, ayah: 97,
+            quranRef: "Surah An-Nahl 16:97",
+            quranText: "Whoever does righteousness, whether male or female, while a believer, We will surely give them a good life.",
+            hadithRef: "Sahih Muslim 2564",
+            hadithText: "Do not envy one another, do not hate one another, and be, O servants of Allah, brothers.",
+            tip: "Do one quiet good deed today that nobody needs to know about."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Striving Brings Guidance",
+            surah: 29, ayah: 69,
+            quranRef: "Surah Al-Ankabut 29:69",
+            quranText: "Those who strive for Us, We will surely guide them to Our ways. And indeed, Allah is with the doers of good.",
+            hadithRef: "Sahih al-Bukhari 6502",
+            hadithText: "Allah says: whoever draws near to Me by a hand's span, I draw near to him by an arm's length.",
+            tip: "Add one small act of worship you can keep every day, even if it takes only two minutes."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Never Despair of Allah's Mercy",
+            surah: 39, ayah: 53,
+            quranRef: "Surah Az-Zumar 39:53",
+            quranText: "Do not despair of the mercy of Allah. Indeed, Allah forgives all sins.",
+            hadithRef: "Sahih Muslim 2759",
+            hadithText: "Allah stretches out His hand at night to accept the repentance of the one who sinned by day, and by day to accept the repentance of the one who sinned by night.",
+            tip: "Make sincere istighfar today and turn a fresh page with Allah."
+        ),
+        DailyReflection302(
+            topic: "prayer", title: "Remember Allah",
+            surah: 2, ayah: 152,
+            quranRef: "Surah Al-Baqarah 2:152",
+            quranText: "So remember Me; I will remember you. And be grateful to Me and do not deny Me.",
+            hadithRef: "Sahih al-Bukhari 6407",
+            hadithText: "Two words are beloved to the Most Merciful, light on the tongue and heavy on the Scale: SubhanAllahi wa bihamdihi, SubhanAllahil-Azim.",
+            tip: "Use waiting time today, in traffic or a queue, for a few quiet words of dhikr."
+        ),
+        DailyReflection302(
+            topic: "help", title: "Goodness Returns as Goodness",
+            surah: 55, ayah: 60,
+            quranRef: "Surah Ar-Rahman 55:60",
+            quranText: "Is the reward for good anything but good?",
+            hadithRef: "Sahih Muslim 2586",
+            hadithText: "Do not belittle any good deed, even meeting your brother with a cheerful face.",
+            tip: "Smile at the people you meet today; it costs nothing and is counted as charity."
+        ),
+        DailyReflection302(
+            topic: "events", title: "Getting to Know One Another",
+            surah: 49, ayah: 13,
+            quranRef: "Surah Al-Hujurat 49:13",
+            quranText: "We made you peoples and tribes that you may know one another. Indeed, the most noble of you in the sight of Allah is the most righteous.",
+            hadithRef: "Sahih al-Bukhari 6011",
+            hadithText: "Whoever believes in Allah and the Last Day should speak good or remain silent.",
+            tip: "Learn the name of one person you often see but have never greeted properly."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Kindness to Parents",
+            surah: 31, ayah: 14,
+            quranRef: "Surah Luqman 31:14",
+            quranText: "We have enjoined upon man care for his parents. His mother carried him, weakness upon weakness.",
+            hadithRef: "Sahih al-Bukhari 5971",
+            hadithText: "A man asked: who is most deserving of my good company? The Prophet said: your mother, then your mother, then your mother, then your father.",
+            tip: "Call or visit your parents today, or make dua for them if they have passed away."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Gentle Words to Parents",
+            surah: 17, ayah: 23,
+            quranRef: "Surah Al-Isra 17:23",
+            quranText: "Do not say to them uff, and do not repel them, but speak to them a noble word.",
+            hadithRef: "Sahih al-Bukhari 527",
+            hadithText: "The deed most loved by Allah is prayer at its proper time, then kindness to parents, then striving in the way of Allah.",
+            tip: "Answer your parents, or elders in your family, with patience and a gentle tone today."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Time, Faith & Patience",
+            surah: 103, ayah: 3,
+            quranRef: "Surah Al-Asr 103:1-3",
+            quranText: "By time, indeed mankind is in loss, except those who believe, do righteous deeds, and advise one another to truth and patience.",
+            hadithRef: "Sahih al-Bukhari 6412",
+            hadithText: "Two blessings which many people lose are health and free time.",
+            tip: "Protect thirty minutes today from the phone and spend them on something that benefits your akhirah."
+        ),
+        DailyReflection302(
+            topic: "help", title: "True Righteousness",
+            surah: 2, ayah: 177,
+            quranRef: "Surah Al-Baqarah 2:177",
+            quranText: "Righteousness is to believe in Allah and the Last Day, and to give wealth, in spite of love for it, to relatives, orphans, the needy and the traveller.",
+            hadithRef: "Sahih al-Bukhari 6021",
+            hadithText: "Every good deed is charity.",
+            tip: "Give a small sadaqah today, even if it is only a little."
+        ),
+        DailyReflection302(
+            topic: "help", title: "Goodness to Neighbours",
+            surah: 4, ayah: 36,
+            quranRef: "Surah An-Nisa 4:36",
+            quranText: "Be good to parents, relatives, orphans, the needy, the near neighbour, the distant neighbour and the companion at your side.",
+            hadithRef: "Sahih al-Bukhari 6014",
+            hadithText: "Jibril kept advising me about the neighbour until I thought he would make him an heir.",
+            tip: "Check whether a neighbour needs anything, or simply greet them kindly."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Justice & Good Conduct",
+            surah: 16, ayah: 90,
+            quranRef: "Surah An-Nahl 16:90",
+            quranText: "Indeed, Allah commands justice, good conduct and giving to relatives, and forbids immorality, wrongdoing and oppression.",
+            hadithRef: "Sahih Muslim 2577",
+            hadithText: "Allah says: O My servants, I have forbidden oppression for Myself and made it forbidden among you, so do not oppress one another.",
+            tip: "Be fair in one dealing today, even when nobody is watching."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Walking Humbly",
+            surah: 25, ayah: 63,
+            quranRef: "Surah Al-Furqan 25:63",
+            quranText: "The servants of the Most Merciful are those who walk upon the earth humbly, and when the ignorant address them, they say words of peace.",
+            hadithRef: "Sahih Muslim 91",
+            hadithText: "He will not enter Paradise who has even a mustard seed's weight of pride in his heart.",
+            tip: "Let someone else have the last word today, and answer harshness with calm."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Repel Evil with Good",
+            surah: 41, ayah: 34,
+            quranRef: "Surah Fussilat 41:34",
+            quranText: "Repel evil with that which is better, and the one between whom and you was enmity will become like a devoted friend.",
+            hadithRef: "Sahih al-Bukhari 6116",
+            hadithText: "The strong person is not the one who wrestles others down; the strong person is the one who controls himself when angry.",
+            tip: "If someone upsets you today, reply with a better word than the one you received."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Restraining Anger & Pardoning",
+            surah: 3, ayah: 134,
+            quranRef: "Surah Aal-Imran 3:134",
+            quranText: "Those who spend in ease and hardship, who restrain anger and pardon people; and Allah loves the doers of good.",
+            hadithRef: "Sahih Muslim 2588",
+            hadithText: "The believers in their mutual kindness, compassion and sympathy are like one body: when one part suffers, the whole body responds with sleeplessness and fever.",
+            tip: "Forgive one person in your heart today, for your own peace."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Doing the Best You Can",
+            surah: 64, ayah: 16,
+            quranRef: "Surah At-Taghabun 64:16",
+            quranText: "So fear Allah as much as you are able, and listen and obey and spend; it is better for yourselves.",
+            hadithRef: "Sahih al-Bukhari 6464",
+            hadithText: "The most beloved deeds to Allah are those done regularly, even if they are small.",
+            tip: "Choose one good habit and keep it small enough that you can repeat it every day."
+        ),
+        DailyReflection302(
+            topic: "events", title: "Unity Without Dispute",
+            surah: 8, ayah: 46,
+            quranRef: "Surah Al-Anfal 8:46",
+            quranText: "Do not dispute, lest you lose courage and your strength departs; and be patient. Indeed, Allah is with the patient.",
+            hadithRef: "Sahih al-Bukhari 2442",
+            hadithText: "Help your brother, whether he is an oppressor or oppressed. When asked how to help an oppressor, he said: by stopping him from oppressing.",
+            tip: "If a disagreement starts today, look for the point you both agree on first."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Truthful Speech",
+            surah: 33, ayah: 70,
+            quranRef: "Surah Al-Ahzab 33:70-71",
+            quranText: "O you who believe, fear Allah and speak words of uprightness. He will amend your deeds for you and forgive your sins.",
+            hadithRef: "Sahih al-Bukhari 6094",
+            hadithText: "Whoever guarantees me what is between his jaws and what is between his legs, I guarantee him Paradise.",
+            tip: "Before sharing any news today, make sure it is true and helpful."
+        ),
+        DailyReflection302(
+            topic: "events", title: "Respect for One Another",
+            surah: 49, ayah: 11,
+            quranRef: "Surah Al-Hujurat 49:11",
+            quranText: "Let not a people ridicule another people; perhaps they may be better than them.",
+            hadithRef: "Sahih Muslim 2564",
+            hadithText: "Do not envy one another, do not hate one another, and be, O servants of Allah, brothers.",
+            tip: "Avoid jokes that embarrass someone today, and speak well of others in their absence."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Pardon & Overlook",
+            surah: 24, ayah: 22,
+            quranRef: "Surah An-Nur 24:22",
+            quranText: "Let them pardon and overlook. Would you not like that Allah should forgive you?",
+            hadithRef: "Sahih Muslim 2588",
+            hadithText: "The believers in their mutual kindness, compassion and sympathy are like one body.",
+            tip: "Let go of one small hurt today instead of holding on to it."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Speak of Allah's Blessings",
+            surah: 93, ayah: 11,
+            quranRef: "Surah Ad-Duha 93:11",
+            quranText: "And as for the favour of your Lord, proclaim it.",
+            hadithRef: "Sahih al-Bukhari 6416",
+            hadithText: "Look at those below you and do not look at those above you, so that you do not belittle the favours Allah has given you.",
+            tip: "Name three blessings you have today and thank Allah for each one."
+        ),
+        DailyReflection302(
+            topic: "help", title: "Do Good",
+            surah: 2, ayah: 195,
+            quranRef: "Surah Al-Baqarah 2:195",
+            quranText: "And do good; indeed, Allah loves the doers of good.",
+            hadithRef: "Sahih al-Bukhari 6011",
+            hadithText: "Whoever believes in Allah and the Last Day should speak good or remain silent.",
+            tip: "Offer help before being asked, at home, at work or in the community."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Your Share of This World",
+            surah: 28, ayah: 77,
+            quranRef: "Surah Al-Qasas 28:77",
+            quranText: "Seek, through what Allah has given you, the home of the Hereafter, and do not forget your share of the world. And do good as Allah has done good to you.",
+            hadithRef: "Sahih al-Bukhari 1",
+            hadithText: "Actions are judged by intentions, and every person will have only what he intended.",
+            tip: "Set your intention this morning: work honestly for your family and for Allah's pleasure."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Sincerity",
+            surah: 98, ayah: 5,
+            quranRef: "Surah Al-Bayyinah 98:5",
+            quranText: "They were not commanded except to worship Allah, being sincere to Him in religion.",
+            hadithRef: "Sahih Muslim 2564",
+            hadithText: "Allah does not look at your bodies or your forms, but He looks at your hearts and your deeds.",
+            tip: "Renew your intention before one act today so it is done for Allah alone."
+        ),
+        DailyReflection302(
+            topic: "general", title: "Allah Is With Us",
+            surah: 9, ayah: 40,
+            quranRef: "Surah At-Tawbah 9:40",
+            quranText: "Do not grieve; indeed Allah is with us.",
+            hadithRef: "Sahih al-Bukhari 7405",
+            hadithText: "Allah says: I am as My servant thinks of Me, and I am with him when he remembers Me.",
+            tip: "When you feel alone in a problem today, say: Allah is with me."
         ),
     ]
 
-    nonisolated static func todaysReflection() -> DailyReflection302 {
-        let t = topTopic()
-        let pool = reflections.filter { $0.topic == t }
-        let use = pool.isEmpty ? reflections : pool
-        let day = Int(Date().timeIntervalSince1970 / 86400.0)
-        return use[abs(day) % use.count]
+    /// Dubai calendar day number (days since 1970-01-01 in Asia/Dubai), so the verse changes at Dubai midnight.
+    nonisolated static func dubaiDay(_ date: Date = Date()) -> Int {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Dubai") ?? .current
+        let start = cal.startOfDay(for: date)
+        let epoch = cal.startOfDay(for: Date(timeIntervalSince1970: 0))
+        return cal.dateComponents([.day], from: epoch, to: start).day ?? 0
     }
 
+    nonisolated static func reflection(forDay day: Int) -> DailyReflection302 {
+        let n = reflections.count
+        return reflections[((day % n) + n) % n]
+    }
+
+    /// Next update: rotates across the FULL pool by calendar day (no longer filtered to a 1-item topic bucket).
+    nonisolated static func todaysReflection() -> DailyReflection302 {
+        reflection(forDay: dubaiDay())
+    }
+
+    nonisolated static let scheduleDays = 14
+    nonisolated static let datedPrefix = "daily_reflection_"
+
+    /// Next update: pre-schedules 14 distinct dated notifications, each at 8:00 AM Dubai with that date's own verse,
+    /// hadith and Quran route, instead of one repeating notification frozen on a single verse.
     func scheduleDaily() {
         guard enabled else { return }
-        let r = Self.todaysReflection()
-        let content = UNMutableNotificationContent()
-        content.title = "Daily reflection · \(r.title)"
-        content.body = "\(r.quranRef): \(r.quranText) | \(r.hadithRef): \(r.hadithText) — \(r.tip)"
-        content.userInfo = ["route": r.quranRoute]
-        content.sound = .default
-        var comps = DateComponents()
-        comps.hour = 8
-        comps.minute = 0
-        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
-        let req = UNNotificationRequest(identifier: notifId, content: content, trigger: trigger)
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [notifId])
-        center.add(req)
+        center.getPendingNotificationRequests { pending in
+            // clear the old repeating request and any earlier dated ones
+            let stale = pending.map(\.identifier).filter { $0 == self.notifId || $0.hasPrefix(Self.datedPrefix) }
+            center.removePendingNotificationRequests(withIdentifiers: stale)
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = TimeZone(identifier: "Asia/Dubai") ?? .current
+            let now = Date()
+            var day = cal.startOfDay(for: now)
+            let eight = cal.date(bySettingHour: 8, minute: 0, second: 0, of: day) ?? day
+            if eight <= now { day = cal.date(byAdding: .day, value: 1, to: day) ?? day }
+            for i in 0..<Self.scheduleDays {
+                guard let d = cal.date(byAdding: .day, value: i, to: day) else { continue }
+                let r = Self.reflection(forDay: Self.dubaiDay(d))
+                let content = UNMutableNotificationContent()
+                content.title = "Daily reflection · \(r.title)"
+                content.body = "\(r.quranRef): \(r.quranText) | \(r.hadithRef): \(r.hadithText) — \(r.tip)"
+                content.userInfo = ["route": r.quranRoute]
+                content.sound = .default
+                var comps = cal.dateComponents([.year, .month, .day], from: d)
+                comps.hour = 8
+                comps.minute = 0
+                comps.timeZone = cal.timeZone
+                let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = cal.timeZone; f.dateFormat = "yyyyMMdd"
+                let req = UNNotificationRequest(identifier: Self.datedPrefix + f.string(from: d), content: content,
+                                                trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+                center.add(req)
+            }
+        }
     }
 
     func cancelDaily() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notifId])
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let ids = pending.map(\.identifier).filter { $0 == self.notifId || $0.hasPrefix(Self.datedPrefix) }
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
     }
 }
 

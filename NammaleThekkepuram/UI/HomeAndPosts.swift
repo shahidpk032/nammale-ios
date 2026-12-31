@@ -353,7 +353,12 @@ struct PostDetailScreen: View {
                     }
             }
         }
-        .confirm($confirmSpec)
+        // Next update: the confirmation alert sits on its own hidden host view. On the post page the alert shared one view
+        // with the Report sheet and the job-seeker sheet, and iOS can silently drop an alert that shares a view with sheets,
+        // so "Let it go" (and Block / Delete / Approve confirmations) never opened.
+        .background {
+            Color.clear.frame(width: 0, height: 0).confirm($confirmSpec).accessibilityHidden(true)
+        }
         // 2.0.5: reason chips; one report per member; 3 reports hide the post until an admin reviews it
         .sheet(isPresented: $reporting) { if let p = live.value { ReportSheet(p: p) } }
         // 2.5.1 #97: opening a post marks it read on this iPhone (its cards then show dimmed)
