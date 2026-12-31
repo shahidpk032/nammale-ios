@@ -140,7 +140,7 @@ struct CvMakerScreen: View {
     var body: some View {
         Screen("Make my CV", onBack: { CvLocal.save(current()); nav.back() }) {
             GradientCard {
-                Text("A one-page CV with AI help").font(.nt(size: 17, weight: .bold)).foregroundColor(.white)
+                Text("A one-page CV with Smart CV Helper").font(.nt(size: 17, weight: .bold)).foregroundColor(.white)
                 Text("Your CV stays on this phone only. We do not keep a copy.").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
             }
             NtCard {
@@ -156,7 +156,7 @@ struct CvMakerScreen: View {
                 Field("Education (one per line)", Binding(get: { d.education }, set: { d.education = $0.take(300) }), singleLine: false, minLines: 2)
                 Field("Languages (e.g. English, Malayalam, Hindi, Arabic)", Binding(get: { d.languages }, set: { d.languages = $0.take(120) }))
             }
-            PrimaryButton("Improve with AI", busy: busy) {
+            PrimaryButton("Improve with Smart Helper", busy: busy) {
                 if let e = CvLogic.error(current()) { msg = e; return }
                 busy = true; msg = nil
                 launch {
@@ -164,7 +164,7 @@ struct CvMakerScreen: View {
                     case let .ok(v, _):
                         d.summary = v.summary; bulletsText = v.bullets.joined(separator: "\n")
                         if !v.skills.isEmpty { skills = v.skills.joined(separator: ", ") }
-                        msg = "AI wrote a draft below. Check every line and edit anything that is not right."
+                        msg = "Smart Helper wrote a draft below. Check every line and edit anything that is not right."
                     case let .limit(m): msg = m
                     case let .error(m): msg = m
                     }
@@ -174,7 +174,7 @@ struct CvMakerScreen: View {
             if let m = msg { Note(m) }
             if !d.summary.isBlank || !bulletsText.isBlank {
                 NtCard {
-                    Heading("AI draft (edit freely)")
+                    Heading("Smart draft (edit freely)")
                     Field("Profile summary", Binding(get: { d.summary }, set: { d.summary = $0.take(600) }), singleLine: false, minLines: 3)
                     Field("Experience points (one per line)", $bulletsText, singleLine: false, minLines: 4)
                 }
@@ -190,7 +190,7 @@ struct CvMakerScreen: View {
             if let f = made {
                 SecondaryButton("Open or share my CV") { Presenter.share([f]) }
             }
-            Note("AI only polishes your own words. Never add jobs, dates or qualifications you do not have.")
+            Note("Smart Helper only polishes your own words. Never add jobs, dates or qualifications you do not have.")
         }
         .onAppear {
             if !started { started = true; skills = d.skills.joined(separator: ", "); bulletsText = d.bullets.joined(separator: "\n") }

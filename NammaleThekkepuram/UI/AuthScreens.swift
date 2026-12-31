@@ -329,7 +329,7 @@ struct OnboardingScreen: View {
             }
             if let e = vm.errors["emirate"] { Text(e).font(.nt(size: 12)).foregroundColor(.urgentRed) }
             Field("Area / Neighbourhood (optional)", bind(\.area, 60))
-            Field("Workplace / Company (optional)", bind(\.workplace, 60))
+            Field("Workplace / Company (optional)", bind(\.workplace, 80))
             Dropdown(label: "Company Location", value: vm.p.companyLocation.ifBlank("Not set"), options: ["Not set"] + COMPANY_LOCATIONS) { c in vm.p.companyLocation = c == "Not set" ? "" : c }
         }
 

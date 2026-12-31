@@ -8,7 +8,7 @@ enum Links {
     static let linkDomain = "my-thekkepuram.firebaseapp.com"
     static let play = "https://play.google.com/store/apps/details?id=com.mythekkepuram.app"
     /// Fill in when the iPhone app is live on the App Store (then use it next to the Play link).
-    static let appStore = "https://apps.apple.com/app/id6845664119"
+    static let appStore = "https://apps.apple.com/ae/app/id6845664119"
     /// 2.3.0 #56: smart link host (opens the app if installed, else Google Play + App Store buttons)
     static let smart = "https://nammale-live-rates.mshahid.workers.dev"
     static var download: String { "\(smart)/open" }

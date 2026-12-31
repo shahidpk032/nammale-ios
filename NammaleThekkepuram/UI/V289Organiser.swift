@@ -65,7 +65,7 @@ enum V289Api {
             return PushResult289(ok: false, error: "Please type a message.")
         }
         guard let res = await post("/v289/notify-joined", body: ["kind": kind, "id": id, "message": clean]) else {
-            return PushResult289(ok: false, error: "Could not reach server. Please try again.")
+            return PushResult289(ok: false, error: "Could not connect. Please try again.")
         }
         return PushResult289(
             ok: (res["ok"] as? Bool) == true,

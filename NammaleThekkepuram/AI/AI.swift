@@ -50,7 +50,7 @@ struct Candidate { let id: String; let isBusiness: Bool; let title: String; let 
 
 @MainActor
 enum AI {
-    static let LIMIT_MSG = "AI limit reached for today, you can still post manually."
+    static let LIMIT_MSG = "Smart Helper limit reached for today, you can still post manually."
     private static var mem: [String: String] = [:]
     private static let CACHE_DAYS: Int64 = 30
 
@@ -270,7 +270,7 @@ enum AI {
     private static func call(_ key: String, _ schema: Schema, _ system: String, _ parts: [any Part], background: Bool = false,
                              privateCall: Bool = false, maxTokens: Int = 512) async -> AiOutcome<Doc> {
         let cfg = Graph.config
-        if !cfg.aiEnabled { return .limit("AI is switched off right now, you can still post manually.") }
+        if !cfg.aiEnabled { return .limit("Smart Helper is switched off right now, you can still post manually.") }
         // 2.8.5: private calls (the CV maker) are never cached anywhere, not even in aiCache: nothing about the CV is kept on our server
         if !privateCall, let c = await cached(key) { return .ok(c, cached: true) }
 
@@ -283,7 +283,7 @@ enum AI {
         if Graph.local.aiCountToday() >= cap { return .limit(LIMIT_MSG) }
         switch await reserve(dayCap: cap, monthCap: monthCap) {
         case "day", "month": return .limit(LIMIT_MSG)
-        case "error": return .error("AI needs an internet connection. You can still post manually.")
+        case "error": return .error("Smart Helper needs an internet connection. You can still post manually.")
         default: break
         }
         Graph.local.aiIncrement()

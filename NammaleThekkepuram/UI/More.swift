@@ -260,7 +260,7 @@ struct AskAiScreen: View {
     }
 
     var body: some View {
-        Screen("Ask AI", onBack: { nav.back() }) {
+        Screen("Smart Helper", onBack: { nav.back() }) {
             NtCard {
                 Field("Ask the community", Binding(get: { question }, set: { question = String($0.prefix(300)) }), singleLine: false, minLines: 2,
                       placeholder: "e.g. Is there a bed space near Al Nahda? Who does typing services in Sharjah?")

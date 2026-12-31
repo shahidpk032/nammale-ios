@@ -71,6 +71,7 @@ struct GamesScreen305: View {
     }
 
     private var admin: Bool { session.state.isAdmin }
+    private var canHost: Bool { admin || (post.value.map { OrganiserLogic.canManage(ownerUid: $0.posterUid, myUid: Graph.uid ?? "", isAdmin: admin) } ?? false) }
     private var me: Int {
         guard let r = mine.value, r.attending else { return 0 }
         return r.regNumber > 0 ? r.regNumber : EventCouponLocalStore.loadRegNo(postId: id, uid: r.uid)
@@ -86,7 +87,7 @@ struct GamesScreen305: View {
         }
     }
 
-    @MainActor private func load() async { if admin && !asPlayer && !game.isEmpty, let i = await GamesApi305.host(id) { info = i } }
+    @MainActor private func load() async { if canHost && !asPlayer && !game.isEmpty, let i = await GamesApi305.host(id) { info = i } }
     @MainActor private func send(_ act: String, _ more: [String: Any]) {
         if busy { return }
         busy = true
@@ -101,19 +102,19 @@ struct GamesScreen305: View {
         Screen(title, onBack: { nav.back() }) {
             if !post.loaded || !live.loaded || !mine.loaded { ProgressView().tint(.accentText) }
             else if let p = post.value, open305(p) {
-                if !admin && me <= 0 { Empty("Register for this event first. Your number is your player number.") }
+                if !canHost && me <= 0 { Empty("Register for this event first. Your number is your player number.") }
                 else { content(p) }
             } else { Empty("The games of this event are finished.") }
         }
-        .task(id: asPlayer) { await load() }
+        .task(id: "\(asPlayer)-\(post.value?.posterUid ?? "")") { await load() }
         .onAppear { if !game.isEmpty { UIApplication.shared.isIdleTimerDisabled = true } }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     @MainActor @ViewBuilder private func content(_ p: Post) -> some View {
-        let play = Play305(id: id, host: admin && !asPlayer, me: me, info: info, busy: busy, send: { send($0, $1) })
+        let play = Play305(id: id, host: canHost && !asPlayer, me: me, info: info, busy: busy, send: { send($0, $1) })
         let g = live.value ?? Games305()
-        if admin && me > 0 {
+        if canHost && me > 0 {
             HStack(spacing: fit(8)) {
                 Pill(text: "Host", filled: !asPlayer, expand: true) { asPlayer = false }
                 Pill(text: "Player", filled: asPlayer, expand: true) { asPlayer = true }

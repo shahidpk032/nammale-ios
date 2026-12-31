@@ -11,7 +11,7 @@ enum GamesApi305 {
     private static func ask(_ postId: String, _ act: String, _ more: [String: Any] = [:]) async -> (ok: [String: Any]?, error: String?) {
         var b = more
         b["postId"] = postId; b["do"] = act
-        guard let r = await Api304.post("/v305/games", b) else { return (nil, "Could not reach the server. Check your internet and try again.") }
+        guard let r = await Api304.post("/v305/games", b) else { return (nil, "Could not connect. Check your internet and try again.") }
         return (r["ok"] as? Bool) == true ? (r, nil) : (nil, (r["error"] as? String) ?? "Something went wrong. Please try again.")
     }
     /// nil = done, otherwise what went wrong, ready to show.

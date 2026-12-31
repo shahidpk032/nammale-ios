@@ -499,7 +499,7 @@ private struct HadithTab: View {
                 CategorizedHadithStudySection302()
                 HadithOfDay()
             }
-            Note("Hadith text and grades from the free, open Hadith API collection (Arabic, English and the scholars' grades). Malayalam is not available from this source. Sahih = green, Hasan = in between, Da'if = grey.")
+            Note("Hadith text and grades from the open Hadith collection (Arabic, English and the scholars' grades). Malayalam is not available from this source. Sahih = green, Hasan = in between, Da'if = grey.")
         }
     }
 }
@@ -548,7 +548,7 @@ struct HadithDetailScreen: View {
                     KeyValue("Grade", KnowledgeLogic.gradeLabel(KnowledgeLogic.overall(book, x.item.grades)))
                     KeyValue("Graded by", KnowledgeLogic.gradedBy(book, x.item.grades))
                 }
-                Note("Source: Hadith API (fawazahmed0/hadith-api), shown exactly as published.")
+                Note("Source: Open Hadith collection, shown exactly as published.")
             } else if tried {
                 Empty("Could not load this hadith. Check your internet connection.")
             } else { ProgressView().tint(.accentText) }

@@ -980,7 +980,7 @@ struct FindScreen300: View {
             ForEach(list) { p in CompactHomeCard(p: p) { nav.go(.post(p.id)) } }
         }
         if pages.isEmpty && items.isEmpty && list.isEmpty { Note("Nothing in the latest posts matches these words.") }
-        PrimaryButton("Ask AI: " + t.take(40)) { nav.go(.askaiQ(t)) }
+        PrimaryButton("Smart Helper: " + t.take(40)) { nav.go(.askaiQ(t)) }
     }
 }
 

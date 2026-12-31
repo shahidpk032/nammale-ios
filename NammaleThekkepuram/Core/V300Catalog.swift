@@ -41,7 +41,7 @@ enum V3 {
         Page("offers", "Offers & Deals", "offers", "cat/businesses", yellow, "Special offers from member businesses", "businesses"),
         Page("freebies", "Freebies", "freebies", "cat/freebies", yellow, "Free items, giveaways, events and offers", "freebies"),
         Page("jobs", "Jobs", "jobs", "cat/jobs", yellow, "UAE job openings and members looking for work", "jobs"),
-        Page("cv", "CV Maker", "cv", "jobs/cv", yellow, "A one-page CV with AI help"),
+        Page("cv", "CV Maker", "cv", "jobs/cv", yellow, "A one-page CV with Smart CV Helper"),
         Page("market", "Supermarket", "market", "supermarket", yellow, "Weekly flyers and daily supermarket prices"),
         Page("weather", "Weather", "weather", "weather", sky, "7-day forecast, air quality and dust"),
         Page("w2l", "Where to Live", "w2l", "where2live", sky, "Find affordable UAE areas by salary and rent"),

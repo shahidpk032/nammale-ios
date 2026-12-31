@@ -240,7 +240,7 @@ private struct CategoryList: View {
                             ChipRow(options: ["All", "UAE → Kerala", "Kerala → UAE"], selected: travelDir) { travelDir = $0 }
                         }
                         if cat == .jobs { PillTabs(labels: ["Jobs", "Job Seekers"], index: jobTab) { jobTab = $0 } }   // 2.8.4 existing pill tabs
-                        if cat == .jobs { Pill(text: "Make my CV with AI", filled: false, expand: true) { nav.go(.cvMaker) } }   // 2.8.5
+                        if cat == .jobs { Pill(text: "Make my CV with Smart Helper", filled: false, expand: true) { nav.go(.cvMaker) } }   // 2.8.5
                         if let c = cat, [Cat.demise, .blood, .rooms, .jobs, .classifieds].contains(c) {
                             Pill(text: "Paste a WhatsApp message", filled: false, expand: true) { nav.go(.paste) }   // 3.0.0
                         }

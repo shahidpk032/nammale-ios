@@ -153,7 +153,7 @@ struct PodcastUploadScreen: View {
                           enabled: file != nil && title.trimmingCharacters(in: .whitespaces).count >= 3 && !recorder.recording && storageMsg.isEmpty,
                           busy: busy) { submit() }
             if let m = msg { Note(m) }
-            Note("Audio is stored in Cloudflare R2 on FCB's Cloudflare account and streamed to members; episode details stay in Firestore.")
+            Note("Your audio is saved securely for the community.")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { res in
             if case .success(let u) = res { takeFile(u) }

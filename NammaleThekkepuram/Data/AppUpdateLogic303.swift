@@ -10,7 +10,7 @@ struct AppUpdateInfo303: Equatable {
 
 enum AppUpdateLogic303 {
     static let endpoint = "https://nammale-live-rates.mshahid.workers.dev/v303/app-update"
-    static let defaultStoreUrl = "https://apps.apple.com/app/id6845664119"
+    static let defaultStoreUrl = "https://apps.apple.com/ae/app/id6845664119"
     static let checkEvery: TimeInterval = 6 * 3600
     static let laterCooldown: TimeInterval = 24 * 3600
 

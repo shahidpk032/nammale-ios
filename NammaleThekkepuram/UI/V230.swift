@@ -598,7 +598,7 @@ struct WalkGroupSheetV230: View {
                     SwitchRow(label: "Ladies only", checked: ladies, sub: "Only ladies can see and join this group") { ladies = $0 }
                 }
                 Field("Place or note (optional)", Binding(get: { note }, set: { note = String($0.prefix(300)) }), singleLine: false, minLines: 2,
-                      placeholder: "e.g. Walk anywhere, sync daily steps!")
+                      placeholder: "e.g. Walk anywhere, update daily steps!")
                 notice
                 Spacer(minLength: 24)
                 PrimaryButton("Create Group", enabled: !busy && gname.trimmed.count >= 2) { create() }

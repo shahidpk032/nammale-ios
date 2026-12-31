@@ -63,7 +63,7 @@ struct FlightsScreen: View {
         if isReturn { guard let x = ret else { return }; r = x }
         searching = true
         do { results = try await FlightSearch.search(from: from, departFrom: d.0, departTo: d.1, returnFrom: r?.0, returnTo: r?.1) }
-        catch { searchError = "Could not search these dates right now. Showing the latest cached fares." }
+        catch { searchError = "Could not search these dates right now. Showing the latest saved fares." }
         searching = false
     }
 
@@ -207,7 +207,7 @@ private struct FlightAlertSheet: View {
                     if below {
                         Field("Alert me below (AED)", Binding(get: { target }, set: { target = String($0.filter { $0.isNumber }.prefix(5)) }), keyboard: .numberPad)
                     }
-                    Note("The app checks fares every few hours and notifies you once. Fares are cached prices seen by travellers, not a guaranteed seat.")
+                    Note("The app checks fares every few hours and notifies you once. Fares are recent prices seen by travellers, not a guaranteed seat.")
                 }
                 .padding(fit(20))
             }
