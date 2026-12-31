@@ -138,6 +138,9 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             strings["needReg"] = p.needsReg304 ? "yes" : "no"   // 3.0.4
             strings["feeAmount"] = p.feeAmount > 0 ? (p.feeAmount.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(p.feeAmount)) : String(p.feeAmount)) : "0"
             strings["kidsFreeUnder"] = String(p.kidsFreeUnder305)
+        strings["organizerMode"] = p.organizedByFcb ? "fcb" : ((!p.organizerName.isEmpty || !p.organizerLogoUrl.isEmpty) ? "other" : "none")
+        strings["organizerName"] = p.organizerName
+        strings["organizerLogoUrl"] = p.organizerLogoUrl
         }
         if p.cat == .events {
             // 3.0.0: the parts of a designed card, so it can be changed later
@@ -480,6 +483,10 @@ final class CreatePostModel: NSObject, ObservableObject, AVAudioRecorderDelegate
             m["cardKind"] = cardKind300
             m["cardDesign"] = f("cardDesign").take(80)
             m["cardOrg"] = f("cardOrg").trimmed.take(60)
+            let orgMode = f("organizerMode").trimmed
+            m["organizedByFcb"] = (orgMode == "fcb")
+            m["organizerName"] = orgMode == "other" ? f("organizerName").trimmed.take(80) : (orgMode == "fcb" ? "FCB Dubai" : "")
+            m["organizerLogoUrl"] = orgMode == "other" ? f("organizerLogoUrl").trimmed.take(400) : ""
         }
         return m
     }
@@ -940,7 +947,23 @@ private struct CategoryFields: View {
                     let prevFeeStr = prevFee > 0 ? "\(prevFee.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(prevFee)) : String(prevFee)) Dhs per Head" : "Free"
                     Note("Members will see: Adult — \(prevAge) Years and Above (\(prevFeeStr)) · Kids — Below \(prevAge) Years (Free)")
                 } else { Note("The event is shown to everyone. There is no register button.") }
-                Note(vm.editId == nil ? "After you post, the event cannot be deleted until its date has passed. You can still edit every detail."
+                // 3.0.7: Optional per-event Organizer & Logo setting
+            Text("Event organizer (optional)").font(.nt(size: 14, weight: .semibold)).foregroundColor(.ink)
+            let orgMode = vm.f("organizerMode").trimmed.ifBlank("none")
+            let curOrgLabel = orgMode == "fcb" ? "FCB Dubai" : (orgMode == "other" ? "Another organizer" : "None")
+            ChipRow(options: ["None", "FCB Dubai", "Another organizer"], selected: curOrgLabel) { chosen in
+                vm.setX("organizerMode", chosen == "FCB Dubai" ? "fcb" : (chosen == "Another organizer" ? "other" : "none"))
+            }
+            if orgMode == "fcb" {
+                Note("The FCB Dubai logo will appear on the event card and official event pass.")
+            } else if orgMode == "other" {
+                Field("Organizer name (optional)", Binding(get: { vm.f("organizerName") }, set: { vm.setX("organizerName", String($0.prefix(80))) }))
+                Field("Organizer logo link (optional, https://...)", Binding(get: { vm.f("organizerLogoUrl") }, set: { vm.setX("organizerLogoUrl", String($0.prefix(400))) }), keyboard: .URL)
+                Note("Leave the logo link blank to show only the organizer name.")
+            } else {
+                Note("No organizer logo will be shown on this event.")
+            }
+            Note(vm.editId == nil ? "After you post, the event cannot be deleted until its date has passed. You can still edit every detail."
                      : "Registered members keep their number. If you change the date or venue, they get a notification.")
             }
         case .demise:

@@ -326,6 +326,15 @@ struct NavDrawer310: View {
                     NavShortcut310(icon: "settings", label: "Settings", route: "settings"),
                 ])
 
+                Rectangle()
+                    .fill(Color.white.opacity(0.22))
+                    .frame(height: 1)
+                    .padding(.vertical, fit(6))
+                Image("FcbDubaiLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: fit(52), alignment: .leading)
+                    .padding(.bottom, fit(2))
                 Text("An initiative by FCB Dubai · v" + version)
                     .font(.nt(size: Ts.caption))
                     .foregroundColor(.onDark)

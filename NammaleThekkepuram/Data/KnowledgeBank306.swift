@@ -135,7 +135,68 @@ enum KnowledgeBank306 {
         KnowledgeQ306(id: "w16", topic: "world", qEn: "Which ocean is the largest and deepest on Earth?", qMl: "ഭൂമിയിലെ ഏറ്റവും വലുതും ആഴമേറിയതുമായ സമുദ്രം ഏതാണ്?", optsEn: ["Indian Ocean", "Arctic Ocean", "Pacific Ocean", "Atlantic Ocean"], optsMl: ["ഇന്ത്യൻ മഹാസമുദ്രം", "ആർട്ടിക് സമുദ്രം", "പസഫിക് സമുദ്രം", "അറ്റ്ലാന്റിക് സമുദ്രം"], correct: 2, expEn: "The Pacific Ocean covers about one-third of Earth's surface and contains the Mariana Trench, the deepest known point on Earth at nearly 11,000 metres below sea level.", expMl: "ഭൂമിയുടെ ഉപരിതലത്തിന്റെ ഏകദേശം മൂന്നിലൊന്ന് വ്യാപിച്ചുകിടക്കുന്ന പസഫിക് സമുദ്രത്തിലാണ് ഭൂമിയിലെ ഏറ്റവും ആഴമേറിയ മരിയാന ട്രെഞ്ച് (ഏകദേശം 11,000 മീറ്റർ) സ്ഥിതി ചെയ്യുന്നത്.", source: "NOAA Ocean Facts"),
     ]
 
-    private static let kAnswered = "nt_kc306_answered"
+    private static let kRemoteJson = "nt_kc307_remote_json"
+    private static let remoteUrl = "https://nammale-live-rates.mshahid.workers.dev/v307/quiz-questions"
+    private static var remoteCache: [KnowledgeQ306] = []
+
+    private static func parseRemote(_ data: Data) -> [KnowledgeQ306] {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let arr = obj["questions"] as? [[String: Any]] else { return [] }
+        var out: [KnowledgeQ306] = []
+        for q in arr {
+            let id = (q["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let qEn = (q["questionEn"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let qMlRaw = (q["questionMl"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let qMl = qMlRaw.isEmpty ? qEn : qMlRaw
+            let oEn = (q["optionsEn"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let oMlRaw = (q["optionsMl"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let oMl = oMlRaw.count == oEn.count ? zip(oMlRaw, oEn).map { $0.isEmpty ? $1 : $0 } : oEn
+            let ci = (q["correctIndex"] as? NSNumber)?.intValue ?? -1
+            guard !id.isEmpty, !qEn.isEmpty, oEn.count >= 2, ci >= 0, ci < oEn.count else { continue }
+            let catRaw = (q["category"] as? String ?? "world").lowercased()
+            let topicId: String = {
+                if catRaw.contains("miracle") { return "miracles" }
+                if catRaw.contains("stor") { return "stories" }
+                if catRaw.contains("hadith") { return "hadith" }
+                if catRaw.contains("sahaba") { return "sahaba" }
+                if catRaw.contains("thekkepuram") { return "thekkepuram" }
+                return "world"
+            }()
+            let expEn = (q["explanationEn"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let expMlRaw = (q["explanationMl"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            out.append(KnowledgeQ306(id: id, topic: topicId, qEn: qEn, qMl: qMl, optsEn: oEn, optsMl: oMl, correct: ci, expEn: expEn, expMl: expMlRaw.isEmpty ? expEn : expMlRaw, source: "Verified"))
+        }
+        return out
+    }
+
+    static func allQuestions() -> [KnowledgeQ306] {
+        if remoteCache.isEmpty, let saved = UserDefaults.standard.data(forKey: kRemoteJson) {
+            remoteCache = parseRemote(saved)
+        }
+        guard !remoteCache.isEmpty else { return questions }
+        var seen = Set<String>()
+        var merged: [KnowledgeQ306] = []
+        for q in questions where seen.insert(q.id).inserted { merged.append(q) }
+        for q in remoteCache where seen.insert(q.id).inserted { merged.append(q) }
+        return merged
+    }
+
+    @discardableResult
+    static func refreshRemote() async -> Int {
+        guard let url = URL(string: remoteUrl) else { return 0 }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200 else { return 0 }
+        let parsed = parseRemote(data)
+        if !parsed.isEmpty {
+            remoteCache = parsed
+            UserDefaults.standard.set(data, forKey: kRemoteJson)
+        }
+        return parsed.count
+    }
+
+        private static let kAnswered = "nt_kc306_answered"
     private static let kLang = "nt_kc306_lang_ml"
 
     static var isMalayalam: Bool {
@@ -150,16 +211,17 @@ enum KnowledgeBank306 {
     static func markAnswered(_ id: String) {
         var s = answeredIds()
         s.insert(id)
-        if s.count >= questions.count { s.removeAll() }
+        if s.count >= allQuestions().count { s.removeAll() }
         UserDefaults.standard.set(Array(s), forKey: kAnswered)
     }
 
     /// Returns shuffled unseen questions first, then recycles cleanly once all 96 have been seen.
     static func nextDeck(excluding sessionIds: Set<String> = []) -> [KnowledgeQ306] {
         let seen = answeredIds().union(sessionIds)
-        let fresh = questions.filter { !seen.contains($0.id) }.shuffled()
+        let all = allQuestions()
+        let fresh = all.filter { !seen.contains($0.id) }.shuffled()
         if !fresh.isEmpty { return fresh }
-        let remaining = questions.filter { !sessionIds.contains($0.id) }.shuffled()
-        return remaining.isEmpty ? questions.shuffled() : remaining
+        let remaining = all.filter { !sessionIds.contains($0.id) }.shuffled()
+        return remaining.isEmpty ? all.shuffled() : remaining
     }
 }

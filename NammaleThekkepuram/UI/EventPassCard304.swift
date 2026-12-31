@@ -1,33 +1,46 @@
 import SwiftUI
 import UIKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
-/// On-device royal-purple & gold Event Pass Card renderer (1080px wide PNG) for WhatsApp sharing and saving to Photos.
+/// 3.0.7 On-device royal-purple & gold Event Pass Card renderer (1080px wide PNG)
+/// Matches approved fcb-pass-card-preview-v2.png identically on iPhone and Android.
 enum EventPassCard304 {
-    private static let purpleDark = UIColor(red: 30/255, green: 5/255, blue: 91/255, alpha: 1)      // #1E055B
-    private static let purpleMid  = UIColor(red: 76/255, green: 18/255, blue: 153/255, alpha: 1)    // #4C1299
+    private static let purpleDark = UIColor(red: 32/255, green: 2/255, blue: 90/255, alpha: 1)      // #20025A
+    private static let purpleMid  = UIColor(red: 80/255, green: 19/255, blue: 158/255, alpha: 1)    // #50139E
     private static let purpleLbl  = UIColor(red: 91/255, green: 63/255, blue: 166/255, alpha: 1)    // #5B3FA6
     private static let gold       = UIColor(red: 247/255, green: 202/255, blue: 85/255, alpha: 1)   // #F7CA55
     private static let pageBg     = UIColor(red: 240/255, green: 238/255, blue: 248/255, alpha: 1)  // #F0EEF8
     private static let stripBg    = UIColor(red: 248/255, green: 247/255, blue: 252/255, alpha: 1)  // #F8F7FC
     private static let boxFill    = UIColor(red: 250/255, green: 248/255, blue: 255/255, alpha: 1)  // #FAF8FF
     private static let boxBorder  = UIColor(red: 222/255, green: 213/255, blue: 245/255, alpha: 1)  // #DED5F5
-    private static let inkDark    = UIColor(red: 28/255, green: 21/255, blue: 48/255, alpha: 1)      // #1C1530
+    private static let inkDark    = UIColor(red: 28/255, green: 21/255, blue: 48/255, alpha: 1)     // #1C1530
     private static let mutedInk   = UIColor(red: 107/255, green: 99/255, blue: 132/255, alpha: 1)   // #6B6384
     private static let softLav    = UIColor(red: 216/255, green: 206/255, blue: 242/255, alpha: 1)  // #D8CEF2
+    private static let dashColor  = UIColor(red: 217/255, green: 209/255, blue: 236/255, alpha: 1)  // #D9D1EC
 
-    /// Loads the event's own uploaded poster (inline or hosted URL), or nil if the event has no poster.
     static func loadPoster(for p: Post) async -> UIImage? {
-        if p.inlinePhoto, let data = await Graph.posts.photoBytes(p.id), let img = UIImage(data: data) {
+        if p.inlinePhoto, let data = await Graph.posts.photoData(p.id), let img = UIImage(data: data) {
             return img
         }
-        let rawUrl = p.photoUrl.trimmed
-        if rawUrl.hasPrefix("https://"), let url = URL(string: rawUrl) {
-            if let data = await V301.photoData(from: url), let img = UIImage(data: data) {
-                return img
-            }
-            if let (data, _) = try? await URLSession.shared.data(from: url), let img = UIImage(data: data) {
-                return img
-            }
+        let raw = p.photoUrl.trimmed
+        if raw.hasPrefix("https://"), let url = URL(string: raw),
+           let (data, _) = try? await URLSession.shared.data(from: url),
+           let img = UIImage(data: data) {
+            return img
+        }
+        return nil
+    }
+
+    static func loadOrganizerLogo(for p: Post) async -> UIImage? {
+        if p.organizedByFcb {
+            return UIImage(named: "FcbDubaiLogo")
+        }
+        let raw = p.organizerLogoUrl.trimmed
+        if raw.hasPrefix("https://"), let url = URL(string: raw),
+           let (data, _) = try? await URLSession.shared.data(from: url),
+           let img = UIImage(data: data) {
+            return img
         }
         return nil
     }
@@ -35,19 +48,45 @@ enum EventPassCard304 {
     static func formatDate(_ raw: String) -> String {
         let s = raw.trimmed
         guard s.count >= 10 else { return s }
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_GB")
-        df.timeZone = TimeZone(identifier: "Asia/Dubai")
-        df.dateFormat = "yyyy-MM-dd"
-        guard let d = df.date(from: String(s.prefix(10))) else { return s }
-        let out = DateFormatter()
-        out.locale = Locale(identifier: "en_GB")
-        out.timeZone = TimeZone(identifier: "Asia/Dubai")
-        out.dateFormat = "EEE, d MMM yyyy"
-        return out.string(from: d)
+        let inFmt = DateFormatter()
+        inFmt.locale = Locale(identifier: "en_GB")
+        inFmt.timeZone = TimeZone(identifier: "Asia/Dubai")
+        inFmt.dateFormat = "yyyy-MM-dd"
+        guard let d = inFmt.date(from: String(s.prefix(10))) else { return s }
+        let outFmt = DateFormatter()
+        outFmt.locale = Locale(identifier: "en_GB")
+        outFmt.timeZone = TimeZone(identifier: "Asia/Dubai")
+        outFmt.dateFormat = "EEE, d MMM yyyy"
+        return outFmt.string(from: d)
     }
 
-    static func render(post p: Post, memberName: String, regNumber: Int, adults: Int, kids: Int, poster: UIImage?) -> UIImage {
+    private static func makeQrImage(_ payload: String, size: CGFloat) -> UIImage? {
+        let ctx = CIContext()
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(payload.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let colorFilter = CIFilter.falseColor()
+        colorFilter.inputImage = output
+        colorFilter.color0 = CIColor(color: purpleDark)
+        colorFilter.color1 = CIColor(color: .white)
+        let colored = colorFilter.outputImage ?? output
+        let scale = max(1, size / max(1, colored.extent.width))
+        let scaled = colored.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cg = ctx.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+
+    static func render(
+        post p: Post,
+        memberName: String,
+        regNumber: Int,
+        adults: Int,
+        kids: Int,
+        poster: UIImage?,
+        orgLogo: UIImage? = nil,
+        tharavadu: String? = nil
+    ) -> UIImage {
         let canvasW: CGFloat = 1080
         let outerPad: CGFloat = 36
         let cardW = canvasW - outerPad * 2
@@ -57,441 +96,358 @@ enum EventPassCard304 {
 
         let titleText = p.title.trimmed.isEmpty ? "Community Event" : p.title.trimmed
         let nameText = memberName.trimmed.isEmpty ? "Member" : memberName.trimmed
-        let dateText = formatDate(p.xs("eventDate"))
-        let venueText = p.venue304.trimmed
-        let subParts = [p.area.trimmed, emirateName(p.emirate).trimmed].filter {
-            !$0.isEmpty && !venueText.lowercased().contains($0.lowercased())
-        }
-        let venueSubText = subParts.joined(separator: ", ")
-        let safeAdults = max(adults, 1)
-        let safeKids = max(kids, 0)
+        let tharavaduText = (tharavadu ?? Graph.me?.houseName ?? "").trimmed
+        let dateText = p.eventDisplayDate(formatDate(p.xs("eventDate")))
+        let dateNoteText = p.eventDateNote()
+        let venueText = p.xs("venue").trimmed.isEmpty ? emirateName(p.emirate).trimmed : p.xs("venue").trimmed
+        let venueSubText = [p.area.trimmed, emirateName(p.emirate).trimmed]
+            .filter { !$0.isEmpty && !venueText.lowercased().contains($0.lowercased()) }
+            .joined(separator: ", ")
+        let orgSubText: String = {
+            if p.organizedByFcb { return "An initiative by FCB Dubai" }
+            if !p.organizerName.isEmpty { return "Organized by " + p.organizerName }
+            return ""
+        }()
+
+        let safeAdults = max(1, adults)
+        let safeKids = max(0, kids)
         let totalGuests = safeAdults + safeKids
 
-        // Fonts
-        let titleFont = UIFont.systemFont(ofSize: 44, weight: .bold)
-        let subFont = UIFont.systemFont(ofSize: 25, weight: .medium)
-        let regLblFont = UIFont.systemFont(ofSize: 21, weight: .bold)
-        let regNumFont = UIFont.systemFont(ofSize: 72, weight: .heavy)
-        let secLblFont = UIFont.systemFont(ofSize: 20, weight: .bold)
-        let valLgFont = UIFont.systemFont(ofSize: 38, weight: .bold)
-        let valMdFont = UIFont.systemFont(ofSize: 34, weight: .bold)
-        let valSubFont = UIFont.systemFont(ofSize: 25, weight: .regular)
-        let boxLblFont = UIFont.systemFont(ofSize: 18, weight: .bold)
-        let boxNumFont = UIFont.systemFont(ofSize: 42, weight: .heavy)
-        let badgeFont = UIFont.systemFont(ofSize: 21, weight: .bold)
-        let footGoldFont = UIFont.systemFont(ofSize: 25, weight: .bold)
-        let footSubFont = UIFont.systemFont(ofSize: 21, weight: .medium)
+        let centerPara = NSMutableParagraphStyle(); centerPara.alignment = .center; centerPara.lineSpacing = 4
+        let leftPara = NSMutableParagraphStyle(); leftPara.alignment = .left; leftPara.lineSpacing = 4
 
-        // Pre-measure variable-height sections
-        let headerH: CGFloat = 148
+        let brandAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 36, weight: .heavy), .foregroundColor: UIColor.white, .kern: 1.0]
+        let titleAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 46, weight: .bold), .foregroundColor: UIColor.white, .paragraphStyle: centerPara]
+        let subAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 25, weight: .regular), .foregroundColor: softLav, .paragraphStyle: centerPara]
+        let badgeAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 21, weight: .bold), .foregroundColor: gold, .kern: 1.4, .paragraphStyle: centerPara]
+        let regLblAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 21, weight: .bold), .foregroundColor: purpleLbl, .kern: 1.6, .paragraphStyle: centerPara]
+        let regNumAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 76, weight: .heavy), .foregroundColor: purpleDark, .paragraphStyle: centerPara]
+        let secLblAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 20, weight: .bold), .foregroundColor: purpleLbl, .kern: 1.3]
+        let valLgAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 38, weight: .bold), .foregroundColor: inkDark, .paragraphStyle: leftPara]
+        let valMdAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 33, weight: .bold), .foregroundColor: inkDark, .paragraphStyle: leftPara]
+        let valSubAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 24, weight: .regular), .foregroundColor: mutedInk, .paragraphStyle: leftPara]
+        let footGoldAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 25, weight: .bold), .foregroundColor: gold, .paragraphStyle: centerPara]
+        let footSubAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 21, weight: .regular), .foregroundColor: softLav, .paragraphStyle: centerPara]
+
+        func measure(_ text: String, _ attrs: [NSAttributedString.Key: Any], width: CGFloat, maxH: CGFloat = 200) -> CGFloat {
+            let r = (text as NSString).boundingRect(with: CGSize(width: width, height: maxH), options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attrs, context: nil)
+            return ceil(r.height)
+        }
+
+        let headerH: CGFloat = 214
         let goldLineH: CGFloat = 6
 
-        var posterDrawSize = CGSize.zero
+        var posterDrawW: CGFloat = 0
+        var posterDrawH: CGFloat = 0
         var posterSectionH: CGFloat = 0
         if let poster = poster, poster.size.width > 0, poster.size.height > 0 {
-            let maxW: CGFloat = 640
-            let maxH: CGFloat = 520
-            let ratio = min(maxW / poster.size.width, maxH / poster.size.height)
-            posterDrawSize = CGSize(width: round(poster.size.width * ratio), height: round(poster.size.height * ratio))
-            posterSectionH = posterDrawSize.height + 36 + 72 // 18px frame pad * 2 + 36px top/bottom strip pad
+            let scale = min((cardW - 220) / poster.size.width, 380 / poster.size.height)
+            posterDrawW = poster.size.width * scale
+            posterDrawH = poster.size.height * scale
+            posterSectionH = posterDrawH + 68
         }
 
-        let titlePara = NSMutableParagraphStyle()
-        titlePara.alignment = .center
-        titlePara.lineSpacing = 4
-        let titleAttr: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: UIColor.white, .paragraphStyle: titlePara]
-        let titleRect = (titleText as NSString).boundingRect(with: CGSize(width: contentW, height: 140), options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: titleAttr, context: nil)
-        let titleH = min(ceil(titleRect.height), 120)
-
-        let bannerH: CGFloat = 44 + titleH + 10 + 34 + 28 + 148 + 44
+        let titleH = min(measure(titleText, titleAttrs, width: contentW, maxH: 190), 180)
+        let bannerH: CGFloat = 42 + titleH + (orgSubText.isEmpty ? 18 : 42) + 150 + 44
         let tearH: CGFloat = 46
 
-        let venuePara = NSMutableParagraphStyle()
-        venuePara.lineSpacing = 4
-        let venueAttr: [NSAttributedString.Key: Any] = [.font: valMdFont, .foregroundColor: inkDark, .paragraphStyle: venuePara]
-        let venueH: CGFloat = venueText.isEmpty ? 0 : min(ceil((venueText as NSString).boundingRect(with: CGSize(width: contentW, height: 120), options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: venueAttr, context: nil).height), 96)
+        let qrSize: CGFloat = 184
+        let leftColW = max(320, contentW - qrSize - 32)
+        let nameH = measure(nameText, valLgAttrs, width: leftColW, maxH: 110)
+        let thH = tharavaduText.isEmpty ? 0 : measure(tharavaduText, valMdAttrs, width: leftColW, maxH: 96)
+        let memberBlockH = max(qrSize + 18, 28 + nameH + (thH > 0 ? 24 + 28 + thH : 0))
 
-        var detailsH: CGFloat = 24
-        detailsH += 26 + 8 + 48 + 30 // MEMBER NAME
-        detailsH += 26 + 14 + 114 + 34 // ATTENDEES
-        if !dateText.isEmpty { detailsH += 26 + 8 + 44 + 30 }
-        if !venueText.isEmpty {
-            detailsH += 26 + 8 + venueH
-            if !venueSubText.isEmpty { detailsH += 6 + 34 }
-            detailsH += 34
-        }
-        detailsH += 16
+        let dateColW = floor(contentW * 0.44)
+        let locColW = floor(contentW * 0.52)
+        let dateH = measure(dateText.isEmpty ? "TBA" : dateText, valMdAttrs, width: dateColW, maxH: 96)
+        let dateNoteH = dateNoteText.isEmpty ? 0 : measure(dateNoteText, valSubAttrs, width: dateColW, maxH: 80)
+        let venueH = measure(venueText.isEmpty ? "UAE" : venueText, valMdAttrs, width: locColW, maxH: 96)
+        let venueSubH = venueSubText.isEmpty ? 0 : measure(venueSubText, valSubAttrs, width: locColW, maxH: 80)
+        let bottomRowH = max(30 + dateH + (dateNoteH > 0 ? 8 + dateNoteH : 0), 30 + venueH + (venueSubH > 0 ? 8 + venueSubH : 0))
 
+        let bodyH: CGFloat = 20 + memberBlockH + 34 + 28 + 14 + 118 + 36 + bottomRowH + 40
         let footerH: CGFloat = 122
-        let cardH = headerH + goldLineH + posterSectionH + (posterSectionH > 0 ? goldLineH : 0) + bannerH + goldLineH + tearH + detailsH + goldLineH + footerH
-        let canvasH = cardH + outerPad * 2
 
-        let fmt = UIGraphicsImageRendererFormat()
-        fmt.scale = 1.0
-        fmt.opaque = true
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: canvasW, height: canvasH), format: fmt)
+        let cardH = headerH + goldLineH + (posterSectionH > 0 ? posterSectionH + goldLineH : 0) + bannerH + goldLineH + tearH + bodyH + goldLineH + footerH
+        let canvasH = ceil(cardH + outerPad * 2)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: canvasW, height: canvasH), format: format)
 
         return renderer.image { ctx in
             let cg = ctx.cgContext
-
-            // Page background
             pageBg.setFill()
             cg.fill(CGRect(x: 0, y: 0, width: canvasW, height: canvasH))
 
             let cardRect = CGRect(x: outerPad, y: outerPad, width: cardW, height: cardH)
-
-            // Card drop shadow
-            cg.saveGState()
-            cg.setShadow(offset: CGSize(width: 0, height: 12), blur: 32, color: UIColor(red: 30/255, green: 5/255, blue: 91/255, alpha: 0.14).cgColor)
             let cardPath = UIBezierPath(roundedRect: cardRect, cornerRadius: cardR)
             UIColor.white.setFill()
             cardPath.fill()
-            cg.restoreGState()
 
-            // Clip inside rounded card
             cg.saveGState()
             cardPath.addClip()
 
-            var y = cardRect.minY
-
-            // Helper: royal purple gradient fill
-            func fillPurpleGradient(_ rect: CGRect) {
-                cg.saveGState()
-                cg.clip(to: rect)
+            func drawPurpleGrad(top: CGFloat, height: CGFloat) {
                 let colors = [purpleDark.cgColor, purpleMid.cgColor] as CFArray
                 if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
-                    cg.drawLinearGradient(grad, start: CGPoint(x: rect.minX, y: rect.minY), end: CGPoint(x: rect.maxX, y: rect.maxY), options: [])
-                } else {
-                    purpleDark.setFill(); cg.fill(rect)
+                    cg.saveGState()
+                    cg.clip(to: CGRect(x: cardRect.minX, y: top, width: cardRect.width, height: height))
+                    cg.drawLinearGradient(grad, start: CGPoint(x: cardRect.minX, y: top), end: CGPoint(x: cardRect.maxX, y: top + height), options: [])
+                    cg.restoreGState()
                 }
-                cg.restoreGState()
             }
-
-            func drawGoldLine(at yPos: CGFloat) {
+            func drawGoldLine(top: CGFloat) {
                 gold.setFill()
-                cg.fill(CGRect(x: cardRect.minX, y: yPos, width: cardW, height: goldLineH))
+                cg.fill(CGRect(x: cardRect.minX, y: top, width: cardRect.width, height: goldLineH))
             }
 
-            // 1. Top Header Bar
-            let headerRect = CGRect(x: cardRect.minX, y: y, width: cardW, height: headerH)
-            fillPurpleGradient(headerRect)
+            var y = cardRect.minY
+            let leftX = cardRect.minX + bodyPad
 
-            if let logo = UIImage(named: "LogoWhite"), logo.size.height > 0 {
-                let logoH: CGFloat = 82
-                let logoW = min(logoH * (logo.size.width / logo.size.height), 420)
-                logo.draw(in: CGRect(x: cardRect.minX + 44, y: y + (headerH - logoH) / 2, width: logoW, height: logoH))
-            } else {
-                let fallbackAttr: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 30, weight: .heavy), .foregroundColor: UIColor.white]
-                ("NAMMALE\nTHEKKEPURAM" as NSString).draw(in: CGRect(x: cardRect.minX + 44, y: y + 34, width: 420, height: 84), withAttributes: fallbackAttr)
+            // 1. Royal Purple Header
+            drawPurpleGrad(top: y, height: headerH)
+            ("NAMMALE" as NSString).draw(at: CGPoint(x: leftX, y: y + 28), withAttributes: brandAttrs)
+            ("THEKKEPURAM" as NSString).draw(at: CGPoint(x: leftX, y: y + 70), withAttributes: brandAttrs)
+
+            let pillRect = CGRect(x: leftX, y: y + 132, width: 356, height: 52)
+            let pillPath = UIBezierPath(roundedRect: pillRect, cornerRadius: 26)
+            gold.withAlphaComponent(0.15).setFill(); pillPath.fill()
+            gold.setStroke(); pillPath.lineWidth = 3; pillPath.stroke()
+            ("OFFICIAL EVENT PASS" as NSString).draw(in: CGRect(x: pillRect.minX, y: pillRect.minY + 13, width: pillRect.width, height: 28), withAttributes: badgeAttrs)
+
+            let effectiveOrgLogo = orgLogo ?? (p.organizedByFcb ? UIImage(named: "FcbDubaiLogo") : nil)
+            if let logo = effectiveOrgLogo, logo.size.width > 0, logo.size.height > 0 {
+                let sc = min(210 / logo.size.width, 112 / logo.size.height)
+                let lw = logo.size.width * sc
+                let lh = logo.size.height * sc
+                logo.draw(in: CGRect(x: cardRect.maxX - bodyPad - lw, y: y + (headerH - lh) / 2, width: lw, height: lh))
             }
-
-            // OFFICIAL EVENT PASS pill badge
-            let badgeText = "OFFICIAL EVENT PASS"
-            let badgeAttr: [NSAttributedString.Key: Any] = [.font: badgeFont, .foregroundColor: gold, .kern: 1.2]
-            let badgeSize = (badgeText as NSString).size(withAttributes: badgeAttr)
-            let pillW = badgeSize.width + 44
-            let pillH: CGFloat = 52
-            let pillRect = CGRect(x: cardRect.maxX - 44 - pillW, y: y + (headerH - pillH) / 2, width: pillW, height: pillH)
-            let pillPath = UIBezierPath(roundedRect: pillRect, cornerRadius: pillH / 2)
-            UIColor.white.withAlphaComponent(0.06).setFill()
-            pillPath.fill()
-            gold.setStroke()
-            pillPath.lineWidth = 3
-            pillPath.stroke()
-            (badgeText as NSString).draw(at: CGPoint(x: pillRect.minX + (pillW - badgeSize.width) / 2, y: pillRect.minY + (pillH - badgeSize.height) / 2), withAttributes: badgeAttr)
 
             y += headerH
-            drawGoldLine(at: y)
+            drawGoldLine(top: y)
             y += goldLineH
 
-            // 2. Dynamic Event Poster Section (if present)
+            // 2. Centered Poster
             if let poster = poster, posterSectionH > 0 {
-                let stripRect = CGRect(x: cardRect.minX, y: y, width: cardW, height: posterSectionH)
                 stripBg.setFill()
-                cg.fill(stripRect)
-
-                let frameW = posterDrawSize.width + 36
-                let frameH = posterDrawSize.height + 36
-                let frameRect = CGRect(x: cardRect.midX - frameW / 2, y: y + (posterSectionH - frameH) / 2, width: frameW, height: frameH)
-
+                cg.fill(CGRect(x: cardRect.minX, y: y, width: cardRect.width, height: posterSectionH))
+                let px = cardRect.minX + (cardW - posterDrawW) / 2
+                let py = y + (posterSectionH - posterDrawH) / 2
+                let pRect = CGRect(x: px, y: py, width: posterDrawW, height: posterDrawH)
+                let framePath = UIBezierPath(roundedRect: pRect.insetBy(dx: -10, dy: -10), cornerRadius: 28)
+                UIColor.white.setFill(); framePath.fill()
+                boxBorder.setStroke(); framePath.lineWidth = 2.5; framePath.stroke()
                 cg.saveGState()
-                cg.setShadow(offset: CGSize(width: 0, height: 6), blur: 18, color: UIColor(red: 30/255, green: 5/255, blue: 91/255, alpha: 0.10).cgColor)
-                let framePath = UIBezierPath(roundedRect: frameRect, cornerRadius: 28)
-                UIColor.white.setFill()
-                framePath.fill()
-                cg.restoreGState()
-
-                boxBorder.setStroke()
-                let frameBorder = UIBezierPath(roundedRect: frameRect, cornerRadius: 28)
-                frameBorder.lineWidth = 2
-                frameBorder.stroke()
-
-                let imgRect = frameRect.insetBy(dx: 18, dy: 18)
-                cg.saveGState()
-                UIBezierPath(roundedRect: imgRect, cornerRadius: 18).addClip()
-                poster.draw(in: imgRect)
-                cg.restoreGState()
-
+                UIBezierPath(roundedRect: pRect, cornerRadius: 22).addClip()
+                poster.draw(in: pRect)
+                cg.restore()
                 y += posterSectionH
-                drawGoldLine(at: y)
+                drawGoldLine(top: y)
                 y += goldLineH
             }
 
-            // 3. Royal Purple & Gold Event Banner
-            let bannerRect = CGRect(x: cardRect.minX, y: y, width: cardW, height: bannerH)
-            fillPurpleGradient(bannerRect)
+            // 3. Purple Title + Registration Number Band
+            drawPurpleGrad(top: y, height: bannerH)
+            var by = y + 42
+            (titleText as NSString).draw(in: CGRect(x: leftX, y: by, width: contentW, height: titleH + 8), withAttributes: titleAttrs)
+            by += titleH
+            if !orgSubText.isEmpty {
+                by += 10
+                (orgSubText as NSString).draw(in: CGRect(x: leftX, y: by, width: contentW, height: 32), withAttributes: subAttrs)
+                by += 32
+            } else {
+                by += 18
+            }
 
-            var by = y + 44
-            (titleText as NSString).draw(in: CGRect(x: cardRect.minX + bodyPad, y: by, width: contentW, height: titleH + 8), withAttributes: titleAttr)
-            by += titleH + 10
-
-            let subPara = NSMutableParagraphStyle()
-            subPara.alignment = .center
-            let subAttr: [NSAttributedString.Key: Any] = [.font: subFont, .foregroundColor: softLav, .paragraphStyle: subPara]
-            ("An initiative by FCB Dubai" as NSString).draw(in: CGRect(x: cardRect.minX + bodyPad, y: by, width: contentW, height: 34), withAttributes: subAttr)
-            by += 34 + 28
-
-            // White gold-bordered Registration Number pill
-            let numBoxW: CGFloat = 520
-            let numBoxH: CGFloat = 148
-            let numBoxRect = CGRect(x: cardRect.midX - numBoxW / 2, y: by, width: numBoxW, height: numBoxH)
-            let numBoxPath = UIBezierPath(roundedRect: numBoxRect, cornerRadius: 26)
-            UIColor.white.setFill()
-            numBoxPath.fill()
-            gold.setStroke()
-            numBoxPath.lineWidth = 4
-            numBoxPath.stroke()
-
-            let regLblPara = NSMutableParagraphStyle()
-            regLblPara.alignment = .center
-            let regLblAttr: [NSAttributedString.Key: Any] = [.font: regLblFont, .foregroundColor: purpleLbl, .kern: 1.6, .paragraphStyle: regLblPara]
-            ("REGISTRATION NUMBER" as NSString).draw(in: CGRect(x: numBoxRect.minX + 12, y: numBoxRect.minY + 20, width: numBoxW - 24, height: 28), withAttributes: regLblAttr)
-
-            let regNumPara = NSMutableParagraphStyle()
-            regNumPara.alignment = .center
-            let regNumAttr: [NSAttributedString.Key: Any] = [.font: regNumFont, .foregroundColor: purpleDark, .paragraphStyle: regNumPara]
-            ("#\(regNumber)" as NSString).draw(in: CGRect(x: numBoxRect.minX + 12, y: numBoxRect.minY + 50, width: numBoxW - 24, height: 86), withAttributes: regNumAttr)
+            let numBoxW = min(680, cardW - 140)
+            let numBoxRect = CGRect(x: cardRect.midX - numBoxW / 2, y: by, width: numBoxW, height: 148)
+            let numPath = UIBezierPath(roundedRect: numBoxRect, cornerRadius: 26)
+            UIColor.white.setFill(); numPath.fill()
+            gold.setStroke(); numPath.lineWidth = 4; numPath.stroke()
+            ("REGISTRATION NUMBER" as NSString).draw(in: CGRect(x: numBoxRect.minX, y: numBoxRect.minY + 18, width: numBoxRect.width, height: 28), withAttributes: regLblAttrs)
+            ("#\(regNumber)" as NSString).draw(in: CGRect(x: numBoxRect.minX, y: numBoxRect.minY + 48, width: numBoxRect.width, height: 92), withAttributes: regNumAttrs)
 
             y += bannerH
-            drawGoldLine(at: y)
+            drawGoldLine(top: y)
             y += goldLineH
 
-            // 4. Ticket Tear-Off Divider
+            // 4. Ticket Perforation Tear-Off Divider
             let tearMidY = y + tearH / 2
             cg.saveGState()
-            cg.setStrokeColor(UIColor(red: 217/255, green: 209/255, blue: 236/255, alpha: 1).cgColor)
+            dashColor.setStroke()
             cg.setLineWidth(3.5)
             cg.setLineDash(phase: 0, lengths: [14, 12])
             cg.move(to: CGPoint(x: cardRect.minX + 42, y: tearMidY))
             cg.addLine(to: CGPoint(x: cardRect.maxX - 42, y: tearMidY))
             cg.strokePath()
             cg.restoreGState()
-
-            // Side notches
-            let notchR: CGFloat = 22
             pageBg.setFill()
-            UIBezierPath(ovalIn: CGRect(x: cardRect.minX - notchR, y: tearMidY - notchR, width: notchR * 2, height: notchR * 2)).fill()
-            UIBezierPath(ovalIn: CGRect(x: cardRect.maxX - notchR, y: tearMidY - notchR, width: notchR * 2, height: notchR * 2)).fill()
+            UIBezierPath(ovalIn: CGRect(x: cardRect.minX - 22, y: tearMidY - 22, width: 44, height: 44)).fill()
+            UIBezierPath(ovalIn: CGRect(x: cardRect.maxX - 22, y: tearMidY - 22, width: 44, height: 44)).fill()
 
             y += tearH
 
             // 5. Details Body
-            let leftX = cardRect.minX + bodyPad
-            let secLblAttr: [NSAttributedString.Key: Any] = [.font: secLblFont, .foregroundColor: purpleLbl, .kern: 1.4]
-            let valLgAttr: [NSAttributedString.Key: Any] = [.font: valLgFont, .foregroundColor: inkDark]
-            let valSubAttr: [NSAttributedString.Key: Any] = [.font: valSubFont, .foregroundColor: mutedInk]
+            var dy = y + 20
+            var leftY = dy
+            ("MEMBER NAME" as NSString).draw(at: CGPoint(x: leftX, y: leftY), withAttributes: secLblAttrs)
+            leftY += 28
+            (nameText as NSString).draw(in: CGRect(x: leftX, y: leftY, width: leftColW, height: nameH + 6), withAttributes: valLgAttrs)
+            leftY += nameH + 24
 
-            var dy = y + 24
+            if !tharavaduText.isEmpty {
+                ("THARAVADU" as NSString).draw(at: CGPoint(x: leftX, y: leftY), withAttributes: secLblAttrs)
+                leftY += 28
+                (tharavaduText as NSString).draw(in: CGRect(x: leftX, y: leftY, width: leftColW, height: thH + 6), withAttributes: valMdAttrs)
+            }
 
-            // MEMBER NAME
-            ("MEMBER NAME" as NSString).draw(at: CGPoint(x: leftX, y: dy), withAttributes: secLblAttr)
-            dy += 26 + 8
-            (nameText as NSString).draw(in: CGRect(x: leftX, y: dy, width: contentW, height: 48), withAttributes: valLgAttr)
-            dy += 48 + 30
+            let qrPayload = "NT-PASS|\(p.id)|#\(regNumber)|\(nameText)|\(totalGuests)"
+            if let qrImg = makeQrImage(qrPayload, size: qrSize) {
+                let qrLeft = cardRect.maxX - bodyPad - qrSize
+                let qrBox = UIBezierPath(roundedRect: CGRect(x: qrLeft - 10, y: dy - 6, width: qrSize + 20, height: qrSize + 20), cornerRadius: 20)
+                UIColor.white.setFill(); qrBox.fill()
+                boxBorder.setStroke(); qrBox.lineWidth = 2.5; qrBox.stroke()
+                qrImg.draw(in: CGRect(x: qrLeft, y: dy + 4, width: qrSize, height: qrSize))
+            }
+
+            dy += memberBlockH + 34
 
             // ATTENDEES (3 boxes)
-            ("ATTENDEES" as NSString).draw(at: CGPoint(x: leftX, y: dy), withAttributes: secLblAttr)
-            dy += 26 + 14
+            ("ATTENDEES" as NSString).draw(at: CGPoint(x: leftX, y: dy), withAttributes: secLblAttrs)
+            dy += 28 + 14
             let boxGap: CGFloat = 20
             let boxW = (contentW - boxGap * 2) / 3
-            let boxH: CGFloat = 114
+            let boxH: CGFloat = 118
             let boxes: [(String, String, Bool)] = [
                 ("ADULTS", "\(safeAdults)", false),
                 ("KIDS", "\(safeKids)", false),
                 ("TOTAL GUESTS", "\(totalGuests)", true),
             ]
             for (idx, item) in boxes.enumerated() {
-                let bx = leftX + CGFloat(idx) * (boxW + boxGap)
-                let br = CGRect(x: bx, y: dy, width: boxW, height: boxH)
-                let bp = UIBezierPath(roundedRect: br, cornerRadius: 20)
-                (item.2 ? purpleDark : boxFill).setFill()
-                bp.fill()
-                (item.2 ? gold : boxBorder).setStroke()
-                bp.lineWidth = item.2 ? 3 : 2.5
-                bp.stroke()
-
-                let centerPara = NSMutableParagraphStyle()
-                centerPara.alignment = .center
-                let lAttr: [NSAttributedString.Key: Any] = [.font: boxLblFont, .foregroundColor: item.2 ? UIColor.white : purpleLbl, .kern: 0.9, .paragraphStyle: centerPara]
-                let nAttr: [NSAttributedString.Key: Any] = [.font: boxNumFont, .foregroundColor: item.2 ? gold : purpleDark, .paragraphStyle: centerPara]
-                (item.0 as NSString).draw(in: CGRect(x: br.minX + 6, y: br.minY + 18, width: boxW - 12, height: 24), withAttributes: lAttr)
-                (item.1 as NSString).draw(in: CGRect(x: br.minX + 6, y: br.minY + 46, width: boxW - 12, height: 52), withAttributes: nAttr)
+                let br = CGRect(x: leftX + CGFloat(idx) * (boxW + boxGap), y: dy, width: boxW, height: boxH)
+                let bp = UIBezierPath(roundedRect: br, cornerRadius: 22)
+                (item.2 ? purpleDark : boxFill).setFill(); bp.fill()
+                (item.2 ? gold : boxBorder).setStroke(); bp.lineWidth = 2.5; bp.stroke()
+                let lblA: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 18, weight: .bold), .foregroundColor: item.2 ? UIColor.white : purpleLbl, .kern: 0.9, .paragraphStyle: centerPara]
+                let numA: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 44, weight: .heavy), .foregroundColor: item.2 ? gold : purpleDark, .paragraphStyle: centerPara]
+                (item.0 as NSString).draw(in: CGRect(x: br.minX, y: br.minY + 18, width: br.width, height: 24), withAttributes: lblA)
+                (item.1 as NSString).draw(in: CGRect(x: br.minX, y: br.minY + 50, width: br.width, height: 54), withAttributes: numA)
             }
-            dy += boxH + 34
+            dy += boxH + 36
 
-            // DATE
-            if !dateText.isEmpty {
-                ("DATE" as NSString).draw(at: CGPoint(x: leftX, y: dy), withAttributes: secLblAttr)
-                dy += 26 + 8
-                (dateText as NSString).draw(in: CGRect(x: leftX, y: dy, width: contentW, height: 44), withAttributes: valLgAttr)
-                dy += 44 + 30
+            // DATE & LOCATION (2 columns)
+            let rightColX = leftX + dateColW + 32
+            ("DATE" as NSString).draw(at: CGPoint(x: leftX, y: dy), withAttributes: secLblAttrs)
+            ("LOCATION" as NSString).draw(at: CGPoint(x: rightColX, y: dy), withAttributes: secLblAttrs)
+            let rowValY = dy + 30
+            ((dateText.isEmpty ? "TBA" : dateText) as NSString).draw(in: CGRect(x: leftX, y: rowValY, width: dateColW, height: dateH + 6), withAttributes: valMdAttrs)
+            if !dateNoteText.isEmpty {
+                (dateNoteText as NSString).draw(in: CGRect(x: leftX, y: rowValY + dateH + 8, width: dateColW, height: dateNoteH + 6), withAttributes: valSubAttrs)
             }
-
-            // LOCATION
-            if !venueText.isEmpty {
-                ("LOCATION" as NSString).draw(at: CGPoint(x: leftX, y: dy), withAttributes: secLblAttr)
-                dy += 26 + 8
-                (venueText as NSString).draw(in: CGRect(x: leftX, y: dy, width: contentW, height: venueH + 6), withAttributes: venueAttr)
-                dy += venueH
-                if !venueSubText.isEmpty {
-                    dy += 6
-                    (venueSubText as NSString).draw(in: CGRect(x: leftX, y: dy, width: contentW, height: 34), withAttributes: valSubAttr)
-                }
+            ((venueText.isEmpty ? "UAE" : venueText) as NSString).draw(in: CGRect(x: rightColX, y: rowValY, width: locColW, height: venueH + 6), withAttributes: valMdAttrs)
+            if !venueSubText.isEmpty {
+                (venueSubText as NSString).draw(in: CGRect(x: rightColX, y: rowValY + venueH + 8, width: locColW, height: venueSubH + 6), withAttributes: valSubAttrs)
             }
 
-            // 6. Royal Purple & Gold Footer
-            let footTopY = cardRect.maxY - footerH - goldLineH
-            drawGoldLine(at: footTopY)
-            let footRect = CGRect(x: cardRect.minX, y: footTopY + goldLineH, width: cardW, height: footerH)
-            purpleDark.setFill()
-            cg.fill(footRect)
+            y += bodyH
+            drawGoldLine(top: y)
+            y += goldLineH
 
-            let footPara = NSMutableParagraphStyle()
-            footPara.alignment = .center
-            let fgAttr: [NSAttributedString.Key: Any] = [.font: footGoldFont, .foregroundColor: gold, .paragraphStyle: footPara]
-            let fsAttr: [NSAttributedString.Key: Any] = [.font: footSubFont, .foregroundColor: softLav, .paragraphStyle: footPara]
-            ("Show this pass card at the event entrance" as NSString).draw(in: CGRect(x: cardRect.minX + 32, y: footRect.minY + 26, width: cardW - 64, height: 34), withAttributes: fgAttr)
-            ("NAMMALE THEKKEPURAM · FCB Dubai Committee" as NSString).draw(in: CGRect(x: cardRect.minX + 32, y: footRect.minY + 66, width: cardW - 64, height: 30), withAttributes: fsAttr)
+            // 6. Deep Purple Footer
+            drawPurpleGrad(top: y, height: footerH)
+            ("Show this pass card at the event entrance" as NSString).draw(in: CGRect(x: leftX, y: y + 26, width: contentW, height: 32), withAttributes: footGoldAttrs)
+            let footSub = p.organizedByFcb ? "NAMMALE THEKKEPURAM · FCB Dubai Committee" : "NAMMALE THEKKEPURAM"
+            (footSub as NSString).draw(in: CGRect(x: leftX, y: y + 66, width: contentW, height: 28), withAttributes: footSubAttrs)
 
             cg.restoreGState()
         }
     }
 
-    private final class PhotoSaver304: NSObject {
-        static var active: PhotoSaver304?
-        @objc func done(_ image: UIImage, didFinishSavingWithError error: Error?, contextInfo: UnsafeRawPointer) {
-            DispatchQueue.main.async {
-                if error != nil {
-                    Toast.show("Allow Photos access in iPhone Settings to save your pass card")
-                } else {
-                    Toast.show("Pass card saved to Photos")
-                }
-                PhotoSaver304.active = nil
-            }
-        }
-    }
-
-    @MainActor
     static func saveToPhotos(_ image: UIImage) {
-        let saver = PhotoSaver304()
-        PhotoSaver304.active = saver
-        UIImageWriteToSavedPhotosAlbum(image, saver, #selector(PhotoSaver304.done(_:didFinishSavingWithError:contextInfo:)), nil)
+        UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
     }
 
-    @MainActor
     static func share(_ image: UIImage, regNumber: Int) {
-        guard let png = image.pngData() else {
-            ShareFile300.present([image])
-            return
+        let items: [Any] = [image, "My event pass — Registration #\(regNumber)\nNAMMALE THEKKEPURAM"]
+        let av = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let root = scene.windows.first?.rootViewController {
+            var top = root
+            while let p = top.presentedViewController { top = p }
+            av.popoverPresentationController?.sourceView = top.view
+            top.present(av, animated: true)
         }
-        ShareFile300.share(name: "Event-Pass-\(regNumber).png", bytes: png)
     }
 }
 
-/// Live preview thumbnail + Share to WhatsApp & Save to Photos actions for a confirmed Event Pass Card.
 struct EventPassCardPreview304: View {
     let post: Post
     let memberName: String
     let regNumber: Int
     let adults: Int
     let kids: Int
-
-    @State private var cardImage: UIImage? = nil
+    @State private var cardImg: UIImage? = nil
     @State private var showFull = false
+    @State private var savedNote = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: fit(10)) {
-            if let img = cardImage {
-                Button { showFull = true } label: {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxHeight: fit(320))
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: fit(14)))
-                        .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.muted.opacity(0.25), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Preview your Event Pass Card")
+        VStack(spacing: fit(12)) {
+            if let img = cardImg {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: fit(360))
+                    .clipShape(RoundedRectangle(cornerRadius: fit(14)))
+                    .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color(red: 222/255, green: 213/255, blue: 245/255), lineWidth: 1))
+                    .onTapGesture { showFull = true }
             } else {
                 HStack(spacing: fit(8)) {
-                    ProgressView().scaleEffect(0.85)
-                    Text("Preparing your pass card...").font(.nt(size: 13)).foregroundColor(.muted)
+                    ProgressView()
+                    Text("Preparing your pass card…").font(.nt(size: 14)).foregroundColor(.muted)
                 }
-                .frame(maxWidth: .infinity, minHeight: fit(56))
-                .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
+                .frame(maxWidth: .infinity)
+                .padding(fit(16))
             }
 
             Button {
-                let img = cardImage ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
+                let img = cardImg ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
                 EventPassCard304.share(img, regNumber: regNumber)
             } label: {
                 HStack(spacing: fit(8)) {
-                    Image(systemName: "square.and.arrow.up").font(.system(size: fit(15), weight: .semibold))
-                    Text("Share Pass Card to WhatsApp").font(.nt(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    Image(systemName: "square.and.arrow.up")
+                    Text("Share Pass Card to WhatsApp").font(.nt(size: 16, weight: .semibold))
                 }
                 .foregroundColor(.white)
-                .frame(maxWidth: .infinity, minHeight: fit(48))
-                .background(Capsule().fill(Color(argb: 0xFF12703A)))
-            }
-            .buttonStyle(PressStyle320())
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, fit(13))
+                .background(Color(red: 18/255, green: 112/255, blue: 58/255))
+                .clipShape(Capsule())
+            }.buttonStyle(.plain)
 
-            Pill(text: "Save Pass to Photos", icon: "square.and.arrow.down", filled: false, expand: true) {
-                let img = cardImage ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
+            Pill(savedNote ? "Saved to Photos ✓" : "Save Pass to Photos", icon: "arrow.down.circle", filled: false, expand: true) {
+                let img = cardImg ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
                 EventPassCard304.saveToPhotos(img)
+                savedNote = true
             }
         }
-        .task(id: "\(post.id)_\(regNumber)_\(adults)_\(kids)_\(memberName)") {
-            let poster = await EventPassCard304.loadPoster(for: post)
-            let rendered = await Task.detached(priority: .userInitiated) {
-                EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: poster)
-            }.value
-            cardImage = rendered
+        .task(id: "\(post.id)_\(regNumber)_\(adults)_\(kids)") {
+            async let pImg = EventPassCard304.loadPoster(for: post)
+            async let oImg = EventPassCard304.loadOrganizerLogo(for: post)
+            let (poster, orgLogo) = await (pImg, oImg)
+            cardImg = EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: poster, orgLogo: orgLogo)
         }
         .sheet(isPresented: $showFull) {
-            if let img = cardImage {
-                NavigationStack {
-                    ScrollView {
-                        Image(uiImage: img)
-                            .resizable()
-                            .scaledToFit()
-                            .padding(fit(16))
+            NavigationStack {
+                ScrollView {
+                    if let img = cardImg {
+                        Image(uiImage: img).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 16)).padding()
                     }
-                    .background(Color.pageBg.ignoresSafeArea())
-                    .navigationTitle("Event Pass #\(regNumber)")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Close") { showFull = false }
-                        }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                EventPassCard304.share(img, regNumber: regNumber)
-                            } label: {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                        }
-                    }
+                }
+                .navigationTitle("Event Pass #\(regNumber)")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Close") { showFull = false } }
                 }
             }
         }

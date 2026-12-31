@@ -60,14 +60,14 @@ struct RateDetailScreen: View {
             if type != "inr" {
                 Note(type == "gold" ? "Gold is updated by FCB Dubai admins, usually daily." : "UAE petrol prices change monthly and are updated by FCB Dubai admins.")
             }
-            NtCard {
-                let pts = r?.history ?? []
-                Heading("History (last \(pts.count) updates)")
-                if pts.count >= 2 {
-                    RateChart(points: pts).frame(height: fit(120))
-                    ForEach(Array(pts.suffix(5).reversed().enumerated()), id: \.offset) { _, p in KeyValue(fmtDateTime(p.t), fmt2(p.v)) }
-                } else { Note("The chart appears after two or more updates.") }
-            }
+            PremiumHistoryChart307(
+                points: (r?.history ?? []).map { ChartPoint307(t: $0.t, v: $0.v) },
+                unit: rateUnit(type),
+                title: "Price History",
+                showRangePills: true,
+                showRecentRows: true,
+                decimals: 2
+            )
             NtCard {
                 Heading("My price alerts")
                 let mine = alerts.items.filter { $0.type == type }

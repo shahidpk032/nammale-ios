@@ -225,7 +225,7 @@ struct RegisterSheet304: View {
             VStack(alignment: .leading, spacing: fit(2)) {
                 Text("Adult").font(.nt(size: 14, weight: .bold)).foregroundColor(.ink)
                 Text("\(age) Years and Above (\(feeStr))").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.brandText)
-                Stepper304(label: "Adults, with you", n: $adults, range: 1...EventRules304.maxPeople)
+                Stepper304(label: "Adult", n: $adults, range: 1...EventRules304.maxPeople)
             }
             VStack(alignment: .leading, spacing: fit(2)) {
                 Text("Kids").font(.nt(size: 14, weight: .bold)).foregroundColor(.ink)

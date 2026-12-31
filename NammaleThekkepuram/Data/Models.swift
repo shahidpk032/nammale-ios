@@ -368,6 +368,24 @@ struct Post: Identifiable {
     var collectsFee: Bool { (x["collectFee"] as? Bool) == true && feeAmount > 0 }
     /// 3.0.5: custom kids-free age cutoff in years (default 12).
     var kidsFreeUnder305: Int { let n = (x["kidsFreeUnder"] as? NSNumber)?.intValue ?? 0; return n > 0 ? n : 12 }
+    // 3.0.7: Per-event Organizer Logo & FCB Dubai toggle + Eid Day display rule
+    var organizedByFcb: Bool {
+        if let b = x["organizedByFcb"] as? Bool { return b }
+        if let n = x["organizedByFcb"] as? NSNumber { return n.boolValue }
+        if let s = x["organizedByFcb"] as? String {
+            let l = s.lowercased()
+            return l == "true" || l == "yes"
+        }
+        return id == "I7Pdz0eDPzees4Mr4Gyd" || title.lowercased().contains("eid meet")
+    }
+    var organizerName: String { xs("organizerName").trimmed }
+    var organizerLogoUrl: String { xs("organizerLogoUrl").trimmed }
+    var isEidEvent: Bool {
+        if let b = x["isEidEvent"] as? Bool, b { return true }
+        return title.lowercased().contains("eid")
+    }
+    func eventDisplayDate(_ fallbackFormatted: String) -> String { isEidEvent ? "Eid Day" : fallbackFormatted }
+    func eventDateNote() -> String { isEidEvent ? "Date may change with moon sighting" : "" }
     var noExpiry: Bool { Expiry.isNever(expiresAt) }
     /// whole days left before the post disappears (0 = less than a day), nil when it never expires
     func daysLeft(_ now: Int64 = nowMs()) -> Int? {
@@ -401,6 +419,7 @@ struct Post: Identifiable {
         // 2.4.0 #83: event fee collection by QR (cash, recorded in the app)
         "collectFee", "feeAmount",
         "kidsFreeUnder",   // 2.4.1 #84
+        "organizedByFcb", "organizerName", "organizerLogoUrl", "isEidEvent",   // 3.0.7
         // 2.6.0: voice posts ("voice") and the AI draft body before the member's edits, for the server's cleaned_text
         "source", "rawText",
         // 2.8.4 Jobs / Job Seekers: post type, profession / industry chip, seeker experience, "Got the job" answer

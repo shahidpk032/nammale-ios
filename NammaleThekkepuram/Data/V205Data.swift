@@ -20,7 +20,9 @@ final class EngageRepo {
         let b = db.batch()
         b.setData(["at": FieldValue.serverTimestamp()], forDocument: post(p.id).collection("views").document(uid))
         b.updateData(["views": FieldValue.increment(Int64(1))], forDocument: post(p.id))
-        try? await b.commit()     // already counted on another device
+        if (try? await b.commit()) != nil {
+            ReadCache.recordFreshViews(postId: p.id, views: p.views + 1)
+        }     // already counted on another device
     }
 
     /// Ameen on Demise News: once per member.

@@ -162,90 +162,327 @@ struct KnowledgeChallengeHomeCard306: View {
 }
 
 /// Reusable Individual / Tharavadu Leaderboard card for both Funtime and Knowledge Challenge.
+private func kcInitials307(_ name: String) -> String {
+    let parts = name.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    if parts.isEmpty { return "M" }
+    if parts.count == 1 { return String(parts[0].prefix(2)).uppercased() }
+    return (String(parts[0].prefix(1)) + String(parts[1].prefix(1))).uppercased()
+}
+
+private struct PodiumCard307: View {
+    let rank: Int
+    let name: String
+    let subtitle: String
+    let scoreText: String
+    let elevated: Bool
+
+    private var topBg: Color {
+        rank == 1 ? Color(red: 1.0, green: 222/255, blue: 89/255) :
+        rank == 2 ? Color(red: 217/255, green: 222/255, blue: 232/255) :
+                    Color(red: 231/255, green: 194/255, blue: 158/255)
+    }
+    private var cardBg: Color {
+        rank == 1 ? Color(red: 1.0, green: 251/255, blue: 234/255) :
+        rank == 2 ? Color(red: 246/255, green: 247/255, blue: 251/255) :
+                    Color(red: 1.0, green: 246/255, blue: 238/255)
+    }
+    private var borderCol: Color {
+        rank == 1 ? Color(red: 245/255, green: 197/255, blue: 24/255) :
+        rank == 2 ? Color(red: 203/255, green: 210/255, blue: 225/255) :
+                    Color(red: 223/255, green: 176/255, blue: 134/255)
+    }
+    private var ringCol: Color {
+        rank == 1 ? Color(red: 230/255, green: 168/255, blue: 0) :
+        rank == 2 ? Color(red: 140/255, green: 150/255, blue: 170/255) :
+                    Color(red: 184/255, green: 115/255, blue: 51/255)
+    }
+    private var pillBg: Color {
+        rank == 1 ? Color(red: 62/255, green: 16/255, blue: 140/255) :
+        rank == 2 ? Color(red: 232/255, green: 236/255, blue: 244/255) :
+                    Color(red: 245/255, green: 227/255, blue: 211/255)
+    }
+    private var pillText: Color {
+        rank == 1 ? Color(red: 1.0, green: 222/255, blue: 89/255) :
+        rank == 2 ? Color(red: 32/255, green: 2/255, blue: 90/255) :
+                    Color(red: 122/255, green: 68/255, blue: 25/255)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(rank == 1 ? "👑 CHAMPION" : "#\(rank)")
+                .font(.nt(size: rank == 1 ? 10 : 11, weight: .heavy))
+                .foregroundColor(Color(red: 32/255, green: 2/255, blue: 90/255))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, elevated ? 6 : 5)
+                .background(topBg)
+
+            VStack(spacing: 5) {
+                ZStack(alignment: .bottom) {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: elevated ? 54 : 46, height: elevated ? 54 : 46)
+                        .overlay(
+                            Circle()
+                                .fill(topBg.opacity(0.45))
+                                .padding(3)
+                                .overlay(
+                                    Text(kcInitials307(name))
+                                        .font(.nt(size: elevated ? 16 : 14, weight: .heavy))
+                                        .foregroundColor(Color(red: 32/255, green: 2/255, blue: 90/255))
+                                )
+                        )
+                    Text("#\(rank)")
+                        .font(.nt(size: 10, weight: .bold))
+                        .foregroundColor(rank == 1 ? Color(red: 1.0, green: 222/255, blue: 89/255) : .white)
+                        .padding(.horizontal, 7).padding(.vertical, 1)
+                        .background(rank == 1 ? Color(red: 32/255, green: 2/255, blue: 90/255) : ringCol)
+                        .clipShape(Capsule())
+                        .offset(y: 4)
+                }
+                .padding(.bottom, 4)
+
+                Text(name)
+                    .font(.nt(size: 12, weight: .bold))
+                    .foregroundColor(Color(red: 28/255, green: 21/255, blue: 48/255))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.nt(size: 10))
+                        .foregroundColor(.muted)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+
+                Text(scoreText)
+                    .font(.nt(size: 12, weight: .heavy))
+                    .foregroundColor(pillText)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 6).padding(.vertical, 5)
+                    .background(pillBg)
+                    .clipShape(Capsule())
+            }
+            .padding(.horizontal, 8).padding(.vertical, 10)
+        }
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(borderCol, lineWidth: elevated ? 2 : 1.2))
+        .shadow(color: .black.opacity(elevated ? 0.10 : 0.04), radius: elevated ? 8 : 3, y: 3)
+        .padding(.top, elevated ? 0 : 18)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 struct KnowledgeLeaderboardView306: View {
     let lb: KnowledgeLeaderboard306?
     let loading: Bool
     let ml: Bool
     var limit: Int = 50
+    var onPlayClick: (() -> Void)? = nil
     @State private var boardTab = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: fit(10)) {
-            HStack(spacing: fit(8)) {
-                Pill(text: ml ? "വ്യക്തിഗതം" : "Individual", filled: boardTab == 0, expand: true) { boardTab = 0 }
-                Pill(text: ml ? "തറവാട്" : "Tharavadu", filled: boardTab == 1, expand: true) { boardTab = 1 }
+        let meUid = Graph.uid ?? ""
+        let myTharavadu = (Graph.me?.houseName ?? "").trimmed
+        let myScore = lb?.myTotal ?? 0
+        let myRank = lb?.myRank ?? 0
+        let thList = lb?.tharavadu ?? []
+        let myThIdx = myTharavadu.isEmpty ? nil : thList.firstIndex(where: { $0.name.caseInsensitiveCompare(myTharavadu) == .orderedSame })
+        let myThEntry = myThIdx.map { thList[$0] }
+
+        VStack(alignment: .leading, spacing: fit(14)) {
+            // Bold Royal-Purple Personal Scoreboard Hero Card
+            VStack(alignment: .leading, spacing: fit(12)) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ml ? "നിങ്ങളുടെ സ്കോർബോർഡ്" : "YOUR SCOREBOARD")
+                            .font(.nt(size: 11, weight: .heavy))
+                            .foregroundColor(Color(red: 247/255, green: 202/255, blue: 85/255))
+                            .tracking(0.8)
+                        HStack(alignment: .lastTextBaseline, spacing: 6) {
+                            Text("\(myScore)").font(.nt(size: 36, weight: .heavy)).foregroundColor(.white)
+                            Text("pts").font(.nt(size: 16, weight: .bold)).foregroundColor(.white.opacity(0.9))
+                        }
+                        Text(ml ? "ആകെ സ്കോർ" : "Lifelong Score")
+                            .font(.nt(size: 12)).foregroundColor(.white.opacity(0.8))
+                    }
+                    Spacer()
+                    Text("🏆").font(.system(size: 38))
+                    Spacer()
+                    if let onPlay = onPlayClick {
+                        Button(action: onPlay) {
+                            Text(ml ? "കളിക്കാം →" : "Play now →")
+                                .font(.nt(size: 13, weight: .heavy))
+                                .foregroundColor(Color(red: 32/255, green: 2/255, blue: 90/255))
+                                .padding(.horizontal, 16).padding(.vertical, 10)
+                                .background(Color(red: 247/255, green: 202/255, blue: 85/255))
+                                .clipShape(Capsule())
+                        }.buttonStyle(.plain)
+                    }
+                }
+
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(ml ? "റാങ്ക്" : "Rank").font(.nt(size: 11)).foregroundColor(.white.opacity(0.72))
+                        Text(myRank > 0 ? "#\(myRank)" : "—").font(.nt(size: 14, weight: .bold)).foregroundColor(.white)
+                    }
+                    Rectangle().fill(Color.white.opacity(0.22)).frame(width: 1, height: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(ml ? "തറവാട്" : "Tharavadu").font(.nt(size: 11)).foregroundColor(.white.opacity(0.72))
+                        Text(myTharavadu.isEmpty ? (ml ? "പ്രൊഫൈലിൽ ചേർക്കുക" : "Add in Profile") : myTharavadu)
+                            .font(.nt(size: 13, weight: .bold)).foregroundColor(.white).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if let idx = myThIdx, let entry = myThEntry {
+                        Text("#\(idx + 1) · \(entry.totalScore) pts")
+                            .font(.nt(size: 11, weight: .heavy))
+                            .foregroundColor(Color(red: 247/255, green: 202/255, blue: 85/255))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Color(red: 247/255, green: 202/255, blue: 85/255).opacity(0.16))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Color.black.opacity(0.22))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
             }
+            .padding(fit(18))
+            .background(LinearGradient(colors: [Color(red: 32/255, green: 2/255, blue: 90/255), Color(red: 80/255, green: 19/255, blue: 158/255)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+
+            // Individual | Tharavadu Pill Switcher
+            HStack(spacing: 4) {
+                ForEach([(0, ml ? "👤 വ്യക്തിഗതം" : "👤 Individual"), (1, ml ? "👥 തറവാട്" : "👥 Tharavadu")], id: \.0) { idx, lbl in
+                    let active = boardTab == idx
+                    Button { boardTab = idx } label: {
+                        Text(lbl)
+                            .font(.nt(size: 13, weight: .bold))
+                            .foregroundColor(active ? .white : Color(red: 32/255, green: 2/255, blue: 90/255))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(
+                                Group {
+                                    if active {
+                                        LinearGradient(colors: [Color(red: 32/255, green: 2/255, blue: 90/255), Color(red: 80/255, green: 19/255, blue: 158/255)], startPoint: .leading, endPoint: .trailing)
+                                    } else {
+                                        Color.clear
+                                    }
+                                }
+                            )
+                            .clipShape(Capsule())
+                    }.buttonStyle(.plain)
+                }
+            }
+            .padding(4)
+            .background(Color.white)
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color(red: 230/255, green: 222/255, blue: 247/255), lineWidth: 1))
+
             if loading && lb == nil {
-                HStack { Spacer(); ProgressView().tint(.accentText); Spacer() }.padding(.vertical, fit(14))
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(.vertical, 24)
             } else if boardTab == 0 {
                 let rows = Array((lb?.individual ?? []).prefix(limit))
                 if rows.isEmpty {
                     Note(ml ? "ആദ്യമായി കളിച്ചു പോയിന്റുകൾ നേടൂ!" : "Play the Knowledge Challenge to appear on the leaderboard.")
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { idx, r in
-                            let isMe = r.uid == Graph.uid
-                            HStack(spacing: fit(10)) {
-                                Text(idx == 0 ? "🥇" : idx == 1 ? "🥈" : idx == 2 ? "🥉" : "#\(idx + 1)")
-                                    .font(.nt(size: idx < 3 ? 16 : 13, weight: .bold))
-                                    .foregroundColor(.brandText)
-                                    .frame(width: fit(32), alignment: .leading)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(r.name + (isMe ? (ml ? " (നിങ്ങൾ)" : " (You)") : ""))
-                                        .font(.nt(size: 14, weight: isMe ? .bold : .semibold))
-                                        .foregroundColor(isMe ? .accentText : .ink)
-                                        .lineLimit(1)
-                                    if !r.tharavad.isEmpty {
-                                        Text(r.tharavad).font(.nt(size: 11.5)).foregroundColor(.muted).lineLimit(1)
-                                    }
-                                }
-                                Spacer(minLength: 4)
-                                Text("\(nf(r.score)) pts")
-                                    .font(.nt(size: 13.5, weight: .bold))
-                                    .foregroundColor(.brandText)
-                            }
-                            .padding(.vertical, fit(8))
-                            if idx < rows.count - 1 { Divider() }
+                    if let r1 = rows.first {
+                        HStack(alignment: .bottom, spacing: 8) {
+                            if rows.count > 1 {
+                                PodiumCard307(rank: 2, name: rows[1].name, subtitle: rows[1].tharavad, scoreText: "\(rows[1].score) pts", elevated: false)
+                            } else { Spacer().frame(maxWidth: .infinity) }
+                            PodiumCard307(rank: 1, name: r1.name, subtitle: r1.tharavad, scoreText: "\(r1.score) pts", elevated: true)
+                            if rows.count > 2 {
+                                PodiumCard307(rank: 3, name: rows[2].name, subtitle: rows[2].tharavad, scoreText: "\(rows[2].score) pts", elevated: false)
+                            } else { Spacer().frame(maxWidth: .infinity) }
                         }
+                    }
+                    ForEach(Array(rows.dropFirst(3).enumerated()), id: \.element.id) { offset, r in
+                        let rank = offset + 4
+                        let isMe = r.uid == meUid
+                        HStack(spacing: 12) {
+                            Text("#\(rank)")
+                                .font(.nt(size: 12, weight: .heavy)).foregroundColor(.white)
+                                .frame(width: 36, height: 36)
+                                .background(Color(red: 32/255, green: 2/255, blue: 90/255))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.name + (isMe ? (ml ? " (നിങ്ങൾ)" : " (You)") : ""))
+                                    .font(.nt(size: 14, weight: .bold))
+                                    .foregroundColor(Color(red: 28/255, green: 21/255, blue: 48/255))
+                                    .lineLimit(1)
+                                if !r.tharavad.isEmpty {
+                                    Text(r.tharavad).font(.nt(size: 12)).foregroundColor(.muted).lineLimit(1)
+                                }
+                            }
+                            Spacer()
+                            Text("\(r.score) pts")
+                                .font(.nt(size: 13, weight: .heavy))
+                                .foregroundColor(Color(red: 62/255, green: 16/255, blue: 140/255))
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(Color(red: 241/255, green: 233/255, blue: 255/255))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 11)
+                        .background(isMe ? Color(red: 243/255, green: 236/255, blue: 255/255) : Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(isMe ? Color(red: 80/255, green: 19/255, blue: 158/255) : Color(red: 234/255, green: 228/255, blue: 246/255), lineWidth: isMe ? 1.5 : 1))
                     }
                 }
             } else {
-                let rows = Array((lb?.tharavadu ?? []).prefix(limit))
+                let rows = Array(thList.prefix(limit))
                 if rows.isEmpty {
                     Note(ml ? "തറവാട് റാങ്കിംഗ് ഉടൻ ലഭ്യമാകും." : "Add your Tharavadu in Profile and play to lift your family rank.")
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { idx, t in
-                            HStack(spacing: fit(10)) {
-                                Text(idx == 0 ? "🥇" : idx == 1 ? "🥈" : idx == 2 ? "🥉" : "#\(idx + 1)")
-                                    .font(.nt(size: idx < 3 ? 16 : 13, weight: .bold))
-                                    .foregroundColor(.brandText)
-                                    .frame(width: fit(32), alignment: .leading)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(t.name)
-                                        .font(.nt(size: 14, weight: .semibold))
-                                        .foregroundColor(.ink)
-                                        .lineLimit(1)
-                                    Text(ml ? "\(t.membersCount) അംഗങ്ങൾ" : "\(t.membersCount) \(t.membersCount == 1 ? "member" : "members")")
-                                        .font(.nt(size: 11.5))
-                                        .foregroundColor(.muted)
-                                }
-                                Spacer(minLength: 4)
-                                Text("\(nf(t.totalScore)) pts")
-                                    .font(.nt(size: 13.5, weight: .bold))
-                                    .foregroundColor(.brandText)
-                            }
-                            .padding(.vertical, fit(8))
-                            if idx < rows.count - 1 { Divider() }
+                    let mLbl: (Int) -> String = { c in ml ? "\(c) അംഗങ്ങൾ" : "\(c) \(c == 1 ? "member" : "members")" }
+                    if let t1 = rows.first {
+                        HStack(alignment: .bottom, spacing: 8) {
+                            if rows.count > 1 {
+                                PodiumCard307(rank: 2, name: rows[1].name, subtitle: mLbl(rows[1].membersCount), scoreText: "\(rows[1].totalScore) pts", elevated: false)
+                            } else { Spacer().frame(maxWidth: .infinity) }
+                            PodiumCard307(rank: 1, name: t1.name, subtitle: mLbl(t1.membersCount), scoreText: "\(t1.totalScore) pts", elevated: true)
+                            if rows.count > 2 {
+                                PodiumCard307(rank: 3, name: rows[2].name, subtitle: mLbl(rows[2].membersCount), scoreText: "\(rows[2].totalScore) pts", elevated: false)
+                            } else { Spacer().frame(maxWidth: .infinity) }
                         }
+                    }
+                    ForEach(Array(rows.dropFirst(3).enumerated()), id: \.element.id) { offset, t in
+                        let rank = offset + 4
+                        let isMine = !myTharavadu.isEmpty && t.name.caseInsensitiveCompare(myTharavadu) == .orderedSame
+                        HStack(spacing: 12) {
+                            Text("#\(rank)")
+                                .font(.nt(size: 12, weight: .heavy)).foregroundColor(.white)
+                                .frame(width: 36, height: 36)
+                                .background(Color(red: 32/255, green: 2/255, blue: 90/255))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.name)
+                                    .font(.nt(size: 14, weight: .bold))
+                                    .foregroundColor(Color(red: 28/255, green: 21/255, blue: 48/255))
+                                    .lineLimit(1)
+                                Text(mLbl(t.membersCount)).font(.nt(size: 12)).foregroundColor(.muted)
+                            }
+                            Spacer()
+                            Text("\(t.totalScore) pts")
+                                .font(.nt(size: 13, weight: .heavy))
+                                .foregroundColor(Color(red: 62/255, green: 16/255, blue: 140/255))
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(Color(red: 241/255, green: 233/255, blue: 255/255))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 11)
+                        .background(isMine ? Color(red: 243/255, green: 236/255, blue: 255/255) : Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(isMine ? Color(red: 80/255, green: 19/255, blue: 158/255) : Color(red: 234/255, green: 228/255, blue: 246/255), lineWidth: isMine ? 1.5 : 1))
                     }
                 }
             }
+            Spacer().frame(height: 112)
         }
     }
 }
 
-/// Full Knowledge Challenge Screen (Play + Leaderboards, EN / മലയാളം, 5 lives, endless).
 struct KnowledgeChallengeScreen306: View {
     @EnvironmentObject var nav: Nav
     @State private var ml = KnowledgeBank306.isMalayalam
@@ -347,7 +584,7 @@ struct KnowledgeChallengeScreen306: View {
                     }
                 }
                 NtCard {
-                    KnowledgeLeaderboardView306(lb: lb, loading: lbLoading, ml: ml, limit: 50)
+                    KnowledgeLeaderboardView306(lb: lb, loading: lbLoading, ml: ml, limit: 50) { tab = 0; if gameOver { startFreshRun() } }
                 }
             } else if gameOver {
                 GradientCard {
@@ -477,6 +714,12 @@ struct KnowledgeChallengeScreen306: View {
         }
         .task {
             if deck.isEmpty { startFreshRun() }
+            Task {
+                let added = await KnowledgeBank306.refreshRemote()
+                if added > 0 && picked == nil && !gameOver {
+                    await MainActor.run { deck = KnowledgeBank306.nextDeck(excluding: sessionSeen) }
+                }
+            }
             await loadBoard()
         }
     }

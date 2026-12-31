@@ -17,6 +17,7 @@ final class FeedModel: ObservableObject {
     private var liveTask: Task<Void, Never>? = nil
     private var writeObs: NSObjectProtocol? = nil
     private var blockedObs: NSObjectProtocol? = nil
+    private var viewsObs: NSObjectProtocol? = nil
     private var cachedAll: [Post]? = nil
     private let cats: [String]
     private let limit: Int
@@ -35,6 +36,16 @@ final class FeedModel: ObservableObject {
                 Task { @MainActor in
                     guard let self = self, let all = self.cachedAll, self.feed == nil else { return }
                     self.posts = readCachePickPosts(all, cats: cats, ladies: false, limit: limit)
+                }
+            }
+            viewsObs = NotificationCenter.default.addObserver(forName: ReadCache.viewsUpdated, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self = self else { return }
+                    if let all = self.cachedAll, self.feed == nil {
+                        self.posts = readCachePickPosts(all, cats: cats, ladies: false, limit: limit)
+                    } else if let cur = self.posts {
+                        self.posts = ReadCache.applyFreshViews(cur)
+                    }
                 }
             }
         }
@@ -100,6 +111,7 @@ final class FeedModel: ObservableObject {
         cacheTask?.cancel()
         if let o = writeObs { NotificationCenter.default.removeObserver(o) }
         if let o = blockedObs { NotificationCenter.default.removeObserver(o) }
+        if let o = viewsObs { NotificationCenter.default.removeObserver(o) }
     }
 }
 
@@ -116,6 +128,12 @@ struct CategoryScreen: View {
     }
 }
 
+private let classifiedAllCats307: [String] = [
+    "classifieds", "rooms", "school_book", "school_uniform",
+    "school_ride_request", "school_ride_offer", "school_tuition", "school_madrasa",
+    "carpool_offer", "carpool_request", "freebies", "businesses", "ourBusinesses"
+]
+
 private struct CategoryList: View {
     let id: String
     let cat: Cat?
@@ -126,6 +144,7 @@ private struct CategoryList: View {
     @State private var group = "Any"
     @State private var pickTag = "All"   // 2.9.4 Member Picks tag filter
     @State private var travelDir = "All"   // 2.9.4 Senior Travel route filter
+    @State private var classifiedFilter = "All"
     @State private var jobTab = 0   // 2.8.4 Jobs page: 0 Jobs, 1 Job Seekers
     // 2.8.5 Knowledge (was Innovation): 0 Quran, 1 Hadith, 2 Tips (member posts), 3 Did you know
     @State private var knowTab = -1   // 2.8.7: -1 = Knowledge tiles
@@ -152,7 +171,8 @@ private struct CategoryList: View {
         // 3.0.0: Quran, Hadith, Tips and Did you know are pages of their own in Prayer & Knowledge
         if cat == .innovation, let f = focus, let i = ["quran", "hadith", "tips", "dyk"].firstIndex(of: f) { _knowTab = State(initialValue: i) }
         else if cat == .innovation, let f = focus, !f.isEmpty { _knowTab = State(initialValue: 2) }   // 2.8.7: a Home tip opens Tips
-        _vm = StateObject(wrappedValue: FeedModel(cats: cat == nil ? [] : [cat!.rawValue]))
+        let feedCats: [String] = cat == nil ? [] : (cat == .classifieds ? classifiedAllCats307 : [cat!.rawValue])
+        _vm = StateObject(wrappedValue: FeedModel(cats: feedCats))
         if let c = cat { _since = State(initialValue: Graph.local205.lastOpened(Tabs.forCat(c).key)) }
     }
 
@@ -162,7 +182,20 @@ private struct CategoryList: View {
     private func base(_ p: Post) -> Bool {
         (cat != nil || HomeAllowlist290.allowedOnViewAll(p)) &&   // 2.9.0: "View all" uses exact 10-category allowlist & respects hideFromHome
         (emirate == "All" || emirateName(p.emirate) == emirate) &&
-        (cat != .blood || group == "Any" || p.xs("bloodGroup") == group)
+        (cat != .blood || group == "Any" || p.xs("bloodGroup") == group) &&
+        (cat != .classifieds || {
+            switch classifiedFilter {
+            case "All": return true
+            case "Items for sale": return p.category == "classifieds" && p.xs("itemType") != "car"
+            case "Cars": return p.category == "classifieds" && p.xs("itemType") == "car"
+            case "Rooms": return p.category == "rooms"
+            case "School": return p.category.hasPrefix("school_")
+            case "Rides": return p.category == "carpool_offer" || p.category == "carpool_request"
+            case "Freebies": return p.category == "freebies"
+            case "Businesses": return p.category == "businesses" || p.category == "ourBusinesses"
+            default: return true
+            }
+        }())
     }
     private func literal(_ p: Post) -> Bool {
         query.isBlank || hay(p).contains { $0.localizedCaseInsensitiveContains(query.trimmed) }
@@ -214,7 +247,25 @@ private struct CategoryList: View {
                 LazyVStack(alignment: .leading, spacing: fit(12)) {
                     VStack(alignment: .leading, spacing: fit(8)) {
                         if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
-                        if cat == .classifieds { ClassifiedsTiles300(); SectionHead("Items for sale") }   // 3.0.0: Classifieds holds cars, rooms, school, rides and the businesses
+                        if cat == .classifieds {
+                        ClassifiedsTiles300()
+                        SectionHead("All classifieds")
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: fit(8)) {
+                                ForEach(["All", "Items for sale", "Cars", "Rooms", "School", "Rides", "Freebies", "Businesses"], id: \.self) { f in
+                                    let on = f == classifiedFilter
+                                    Button { classifiedFilter = f } label: {
+                                        Text(f)
+                                            .font(.nt(size: 13, weight: .semibold))
+                                            .foregroundColor(on ? .white : .brandText)
+                                            .padding(.horizontal, fit(14)).padding(.vertical, fit(7))
+                                            .background(on ? Color.indigo : Color.lavenderChip)
+                                            .clipShape(Capsule())
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }   // 3.0.0: Classifieds holds cars, rooms, school, rides and the businesses
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { Field("Search", $query) }
                         if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
@@ -362,7 +413,15 @@ struct PostDetailScreen: View {
         // 2.0.5: reason chips; one report per member; 3 reports hide the post until an admin reviews it
         .sheet(isPresented: $reporting) { if let p = live.value { ReportSheet(p: p) } }
         // 2.5.1 #97: opening a post marks it read on this iPhone (its cards then show dimmed)
-        .onAppear { ReadPosts.shared.mark(id) }
+        .onAppear {
+            ReadPosts.shared.mark(id)
+            if let p = live.value, p.views > 0 { ReadCache.recordFreshViews(postId: p.id, views: p.views) }
+        }
+        .onChange(of: live.value?.views ?? 0) { newViews in
+            if let p = live.value, !p.id.isEmpty, newViews > 0 {
+                ReadCache.recordFreshViews(postId: p.id, views: newViews)
+            }
+        }
         .seekerCheck(live.value.map { [$0] })   // 2.8.4: the reminder push opens this post (own posts only)
     }
 

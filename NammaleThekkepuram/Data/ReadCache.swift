@@ -22,6 +22,46 @@ enum ReadCache {
 
     /// posted after this phone creates, edits, closes or deletes a post
     static let localPostWrite = Notification.Name("ntLocalPostWrite")
+    static let viewsUpdated = Notification.Name("ntViewsUpdated307")
+    private static var viewsLock = NSLock()
+    private static var viewsOverrides: [String: Int] = [:]
+
+    static func recordFreshViews(postId: String, views: Int) {
+        guard !postId.isEmpty, views > 0 else { return }
+        var changed = false
+        viewsLock.lock()
+        if views > (viewsOverrides[postId] ?? 0) {
+            viewsOverrides[postId] = views
+            changed = true
+        }
+        viewsLock.unlock()
+        if changed {
+            if var list = memPosts {
+                var memChanged = false
+                for i in list.indices where list[i].id == postId && views > list[i].views {
+                    list[i].views = views
+                    memChanged = true
+                }
+                if memChanged { memPosts = list }
+            }
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: viewsUpdated, object: nil)
+            }
+        }
+    }
+
+    static func applyFreshViews(_ posts: [Post]) -> [Post] {
+        viewsLock.lock()
+        let ov = viewsOverrides
+        viewsLock.unlock()
+        guard !ov.isEmpty else { return posts }
+        return posts.map { p in
+            guard let v = ov[p.id], v > p.views else { return p }
+            var c = p
+            c.views = v
+            return c
+        }
+    }
     static var lastLocalPostWriteMs: Int64 = 0
 
     static func noteLocalPostWrite() {
@@ -189,6 +229,7 @@ enum ReadCache {
 /// Same filtering as PostRepo's feed query + tidy(): approved, matching ladies flag, not expired, category, newest first.
 @MainActor
 func readCachePickPosts(_ all: [Post], cats: [String], ladies: Bool, limit: Int) -> [Post] {
+    let all = ReadCache.applyFreshViews(all)
     let now = nowMs()
     let blocked = Graph.local205.blockedUids()
     let me = Graph.uid, admin = V270Rules.adminCache

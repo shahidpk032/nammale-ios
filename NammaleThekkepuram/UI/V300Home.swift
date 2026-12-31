@@ -701,31 +701,42 @@ private struct EventTile300: View {
     let cardWidth: CGFloat
     let onOpen: () -> Void
     var body: some View {
-        let d = Upcoming300.label(p)
-        let place = p.xs("venue").ifBlank(emirateName(p.emirate))
-        let thumbW = round(cardWidth * Fit320.minor)
-        let tall = round(cardWidth / Fit320.phi)
+        let d = p.eventDisplayDate(Upcoming300.label(p))
+        let note = p.eventDateNote()
+        let place = note.isEmpty ? p.xs("venue").ifBlank(emirateName(p.emirate)) : note
+        let tall: CGFloat = fit(130)
         Button(action: onOpen) {
-            HStack(spacing: 0) {
-                Thumb300(p: p, whole: true).frame(width: thumbW, height: tall)
+            HStack(spacing: fit(12)) {
                 VStack(alignment: .leading, spacing: fit(4)) {
-                    if !d.isBlank { TagChip(d, bg: Color(argb: V3.yellow)) }
-                    Text(p.title).font(.head(14.5)).foregroundColor(.ink).lineLimit(3).minimumScaleFactor(0.88)
-                    if !place.isBlank { Text(place).font(.nt(size: 12.5)).foregroundColor(.muted).lineLimit(2) }
+                    HStack(spacing: fit(6)) {
+                        if !d.isBlank { TagChip(d, bg: Color(argb: V3.yellow)) }
+                        if p.organizedByFcb {
+                            Image("FcbDubaiLogo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: fit(18))
+                        }
+                    }
+                    Text(p.title).font(.head(15)).foregroundColor(.ink).lineLimit(2).minimumScaleFactor(0.88)
+                    if !place.isBlank { Text(place).font(.nt(size: 12)).foregroundColor(.muted).lineLimit(1) }
                     Spacer(minLength: 0)
-                    Text(p.needsReg304 ? "Open and register" : "Open").font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).minimumScaleFactor(0.85)
+                    Text("Open").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText).lineLimit(1)
                 }
                 .multilineTextAlignment(.leading)
-                .padding(fit(11))
-                .frame(maxWidth: .infinity, minHeight: tall, maxHeight: tall, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                Thumb300(p: p, whole: true)
+                    .frame(width: fit(94), height: tall - fit(24))
+                    .clipShape(RoundedRectangle(cornerRadius: fit(14)))
             }
+            .padding(fit(12))
             .frame(width: cardWidth, height: tall)
             .glass()
         }.buttonStyle(PressStyle320())
     }
 }
 
-/// One latest post in the swipe row (posts, podcasts and volunteer needs).
+/// 3.0.7: Compact horizontal Latest post card (details first on left, picture/icon on right).
 private struct FeedTile300: View {
     let r: HomeFeedRow
     let cardWidth: CGFloat
@@ -741,24 +752,36 @@ private struct FeedTile300: View {
     private var label: String { r.post.map { CarLogic.isCar($0) } == true ? "Cars" : r.label }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if let p = r.post { Thumb300(p: p, whole: p.cat == .events) }
-                else { ZStack { r.tint.color.opacity(0.55); NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 48, white: true) } }
-            }
-            .frame(width: cardWidth, height: cardWidth / Fit320.phi).clipped()
+        let tall: CGFloat = fit(118)
+        return HStack(spacing: fit(12)) {
             VStack(alignment: .leading, spacing: fit(4)) {
                 HStack(spacing: fit(6)) {
                     TagChip(label)
                     if let p = r.post, p.isUrgent { UrgentBadge(p: p) }
                 }
-                Text(r.title).font(.nt(size: 14.5, weight: .bold)).foregroundColor(.ink).lineLimit(2)
-                if !facts.isBlank { Text(facts).font(.nt(size: 12.5)).foregroundColor(.accentText).lineLimit(1) }
-                Text(timeAgo(r.at)).font(.nt(size: 11.5)).foregroundColor(.muted)
+                Text(r.title).font(.nt(size: 14, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                if !facts.isBlank { Text(facts).font(.nt(size: 11.5)).foregroundColor(.accentText).lineLimit(1) }
+                Spacer(minLength: 0)
+                Text(timeAgo(r.at)).font(.nt(size: 11)).foregroundColor(.muted)
             }
-            .multilineTextAlignment(.leading).padding(fit(10))
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            Group {
+                if let p = r.post {
+                    Thumb300(p: p, whole: p.cat == .events)
+                } else {
+                    ZStack {
+                        r.tint.color.opacity(0.22)
+                        NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 38, white: false)
+                    }
+                }
+            }
+            .frame(width: fit(86), height: fit(86))
+            .clipShape(RoundedRectangle(cornerRadius: fit(14)))
         }
-        .frame(width: cardWidth, height: cardWidth / Fit320.phi + fit(118), alignment: .topLeading)
+        .padding(fit(12))
+        .frame(width: cardWidth, height: tall)
         .glass()
     }
 }

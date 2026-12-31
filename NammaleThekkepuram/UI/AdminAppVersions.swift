@@ -76,8 +76,19 @@ struct AdminAppVersionsSection: View {
                             Text("No members to show yet.").font(.nt(size: 13)).foregroundColor(.muted)
                         } else {
                             let all = list.reduce(0) { $0 + $1.total }
+                            let known = list.filter { $0.version != AppVersions.notReported }
+                            let top4 = Array(known.prefix(4))
+                            let olderRows = Array(known.dropFirst(4)) + list.filter { $0.version == AppVersions.notReported }
+                            let displayRows: [AppVersionRow] = olderRows.isEmpty ? top4 : top4 + [
+                                AppVersionRow(
+                                    version: "Older versions",
+                                    total: olderRows.reduce(0) { $0 + $1.total },
+                                    android: olderRows.reduce(0) { $0 + $1.android },
+                                    ios: olderRows.reduce(0) { $0 + $1.ios }
+                                )
+                            ]
                             Text("\(all) members").font(.nt(size: 12)).foregroundColor(.muted)
-                            ForEach(list) { r in
+                            ForEach(displayRows) { r in
                                 let pct = all > 0 ? Int((Double(r.total) * 100.0 / Double(all)).rounded()) : 0
                                 VStack(alignment: .leading, spacing: fit(3)) {
                                     HStack {
@@ -93,8 +104,8 @@ struct AdminAppVersionsSection: View {
                                     }
                                 }
                             }
-                            if list.contains(where: { $0.version == AppVersions.notReported }) {
-                                Note("\"Earlier version\" means members whose app has not yet reported its version.")
+                            if !olderRows.isEmpty {
+                                Note("\"Older versions\" groups earlier app versions together.")
                             }
                             NudgeOlderVersions(list: list)
                         }
