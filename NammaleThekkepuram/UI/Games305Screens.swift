@@ -23,20 +23,18 @@ private func open305(_ p: Post) -> Bool {
     return nowMs() < day + EventRules304.dayMs
 }
 
-/// On the event page, for registered members and admins.
+/// On the event page, only for admins and the event organizer.
 struct GamesCard305: View {
     let p: Post
     let admin: Bool
     @EnvironmentObject var nav: Nav
-    @StateObject private var mine: LiveDoc<Registration>
 
     init(p: Post, admin: Bool) {
         self.p = p; self.admin = admin
-        let ref = Graph.events.mineRef(p.id) ?? Graph.events.regs(p.id).document("-")
-        _mine = StateObject(wrappedValue: LiveDoc(ref) { Registration.from(id: $0.documentID, data: $0.data()) })
     }
+
     var body: some View {
-        if open305(p) {
+        if open305(p) && OrganiserLogic.canManage(ownerUid: p.posterUid, myUid: Graph.uid ?? "", isAdmin: admin) {
             NtCard {
                 HStack(spacing: fit(14)) {
                     NtIcon("fun", 40)
@@ -45,8 +43,7 @@ struct GamesCard305: View {
                         Text("Lucky draw, Tambola, quiz and team games, played together at the event.").font(.nt(size: 14)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if admin || mine.value?.attending == true { PrimaryButton("Open event games") { nav.go(.games(p.id, "")) } }
-                else { Note("Register first. Your number is your player number.") }
+                PrimaryButton("Open event games") { nav.go(.games(p.id, "")) }
             }
         }
     }

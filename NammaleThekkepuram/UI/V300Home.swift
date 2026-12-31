@@ -172,7 +172,10 @@ private struct HomeMembersPillDark: View {
             .background(Capsule().fill(Color.white.opacity(0.14)))
         }
         .buttonStyle(PressStyle320())
-        .sheet(isPresented: $showOnline) { OnlineMembersSheet303() }
+        .sheet(isPresented: $showOnline, onDismiss: { online = OnlineCache295.online }) { OnlineMembersSheet303() }
+        .onReceive(NotificationCenter.default.publisher(for: OnlineCache295.sheetUpdated)) { _ in
+            online = OnlineCache295.online
+        }
         .onAppear { homeShown = true }
         .onDisappear { homeShown = false }
         .task(id: scenePhase) {
@@ -181,7 +184,8 @@ private struct HomeMembersPillDark: View {
                 if homeShown {
                     await Graph.community.ping()
                     if let m = await Graph.community.membersCount() { members = m; OnlineCache295.members = m }
-                    if let o = await Graph.community.onlineCount() { let c = max(o, 1); online = c; OnlineCache295.online = c }
+                    let sheetRevision = OnlineCache295.sheetRevision
+                    if let o = await Graph.community.onlineCount(), sheetRevision == OnlineCache295.sheetRevision { let c = max(o, 1); online = c; OnlineCache295.online = c }
                 }
                 try? await Task.sleep(nanoseconds: 180_000_000_000)
             }
@@ -232,19 +236,19 @@ private struct HomeAvatarRing300: View {
     var body: some View {
         Button(action: onTap) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.22), lineWidth: 3).frame(width: fit(40), height: fit(40))
+                Circle().stroke(Color.white.opacity(0.22), lineWidth: 3).frame(width: fit(34), height: fit(34))
                 Circle()
                     .trim(from: 0, to: shown)
                     .stroke(Color(argb: V3.yellow), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .frame(width: fit(40), height: fit(40))
-                Circle().fill(Color.indigo).frame(width: fit(33), height: fit(33))
+                    .frame(width: fit(34), height: fit(34))
+                Circle().fill(Color.indigo).frame(width: fit(29), height: fit(29))
                 Text(initial.ifBlank("M"))
                     .font(.head(14))
                     .foregroundColor(.white)
                     .lineLimit(1)
             }
-            .frame(width: fit(42), height: fit(42))
+            .frame(width: fit(36), height: fit(36))
             .contentShape(Circle())
         }
         .buttonStyle(PressStyle320())
@@ -287,13 +291,13 @@ private struct HomeTop300: View {
     var body: some View {
         let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
         VStack(alignment: .leading, spacing: fit(6)) {   // 3.0.4: a shorter header, so the categories sit near the top of the page
-            // Top bar: 48pt glass menu button + white logo + glass bell + avatar progress ring
-            HStack(alignment: .center, spacing: fit(8)) {
+            // Top bar: compact glass menu button + white logo + glass bell + avatar progress ring
+            HStack(alignment: .center, spacing: fit(6)) {
                 Button(action: openDrawer) {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: fit(18), weight: .semibold))
                         .foregroundColor(.white)
-                        .frame(width: fit(48), height: fit(48))
+                        .frame(width: fit(40), height: fit(40))
                         .heroGlassCircle(level: .base)
                         .contentShape(Circle())
                 }
@@ -318,31 +322,35 @@ private struct HomeTop300: View {
                         .font(.nt(size: 10.5, weight: .medium))
                         .foregroundColor(.white.opacity(0.78))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
-                Spacer(minLength: 8)
-                Button { nav.go(.find) } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: fit(17), weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: fit(40), height: fit(40))
-                        .background(Circle().fill(Color.white.opacity(0.16)))
-                        .contentShape(Circle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .center, spacing: fit(6)) {
+                    Button { nav.go(.find) } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: fit(17), weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: fit(36), height: fit(36))
+                            .background(Circle().fill(Color.white.opacity(0.16)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressStyle320())
+                    .accessibilityLabel("Search")
+                    Button { nav.go(.notifications) } label: {
+                        Image(systemName: "bell")
+                            .font(.system(size: fit(17), weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: fit(36), height: fit(36))
+                            .background(Circle().fill(Color.white.opacity(0.16)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressStyle320())
+                    .accessibilityLabel("Notification settings")
+                    HomeAvatarRing300(initial: initial, pct: session.state.user?.profilePercent ?? 0) { nav.go(.profile) }
                 }
-                .buttonStyle(PressStyle320())
-                .accessibilityLabel("Search")
-                Button { nav.go(.notifications) } label: {
-                    Image(systemName: "bell")
-                        .font(.system(size: fit(17), weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: fit(40), height: fit(40))
-                        .background(Circle().fill(Color.white.opacity(0.16)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(PressStyle320())
-                .accessibilityLabel("Notification settings")
-                HomeAvatarRing300(initial: initial, pct: session.state.user?.profilePercent ?? 0) { nav.go(.profile) }
+                .fixedSize(horizontal: true, vertical: false)
             }
-            .padding(.horizontal, fit(16))
+            .padding(.horizontal, fit(12))
 
             // Greeting
             VStack(alignment: .leading, spacing: 2) {
@@ -498,7 +506,8 @@ struct HomeScreen: View {
         }
         .refreshable {
             await extraFeed.refresh()
-            if let o = await Graph.community.onlineCount() { OnlineCache295.online = max(o, 1) }
+            let sheetRevision = OnlineCache295.sheetRevision
+            if let o = await Graph.community.onlineCount(), sheetRevision == OnlineCache295.sheetRevision { OnlineCache295.online = max(o, 1) }
         }
         // 3.0.3: no .clipped() here — it clipped the hero/page backgrounds at the safe-area edges.
         // Horizontal card rows are already clipped by their own ScrollViews.

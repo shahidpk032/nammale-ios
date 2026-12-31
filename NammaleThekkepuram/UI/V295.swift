@@ -19,6 +19,15 @@ enum OnlineCache295 {
             if let v = newValue, v > 0 { UserDefaults.standard.set(v, forKey: kMembers) }
         }
     }
+    static let sheetUpdated = Notification.Name("OnlineCache295.sheetUpdated")
+    private(set) static var sheetRevision = 0
+
+    static func syncFromSheet(_ count: Int) {
+        online = max(count, 1)
+        sheetRevision += 1
+        NotificationCenter.default.post(name: sheetUpdated, object: nil)
+    }
+
     static var online: Int {
         get { max(1, UserDefaults.standard.integer(forKey: kOnline)) }
         set { if newValue > 0 { UserDefaults.standard.set(newValue, forKey: kOnline) } }

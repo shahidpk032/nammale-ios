@@ -43,7 +43,9 @@ struct OnlineMembersSheet303: View {
     private func reload() {
         Task {
             loading = true
-            data = await V303Api.online()
+            let result = await V303Api.online()
+            data = result
+            if let result = result { OnlineCache295.syncFromSheet(result.count) }
             loading = false
         }
     }
@@ -139,7 +141,11 @@ struct OnlineMembersSheet303: View {
                             }
                             .listStyle(.plain)
                             .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
-                            .refreshable { data = await V303Api.online() }
+                            .refreshable {
+                                let result = await V303Api.online()
+                                data = result
+                                if let result = result { OnlineCache295.syncFromSheet(result.count) }
+                            }
                         }
                     } else {
                         VStack(spacing: fit(8)) {

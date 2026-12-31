@@ -437,7 +437,9 @@ struct PostDetailScreen: View {
         // 2.0.4 Events registration (members) + attendee list (admins)
         if p.cat == .events && p.status == "approved" {
             EventDetails296Card(p: p, isAdmin: session.state.isAdmin, onAttendees: { nav.go(.eventAttendees(p.id)) })
-            GamesCard305(p: p, admin: session.state.isAdmin)   // 3.0.5 event games
+            if session.state.isAdmin || OrganiserLogic.canManage(ownerUid: p.posterUid, myUid: Graph.uid ?? "", isAdmin: false) {
+                GamesCard305(p: p, admin: session.state.isAdmin)   // 3.0.5 event games: admins and organizer only
+            }
             RideCard304(p: p)   // 3.0.4
             if Upcoming300.day(p) == UpcomingEventsLogic296.dubaiTodayYmd() { PrimaryButton("Event photos") { nav.go(.album(p.id)) } }
         }
