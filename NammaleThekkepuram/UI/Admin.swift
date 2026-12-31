@@ -400,6 +400,7 @@ struct AdminRatesScreen: View {
     @State private var s98 = ""
     @State private var s95 = ""
     @State private var e91 = ""
+    @State private var diesel = ""
     @State private var inr = ""
 
     private func num(_ s: String) -> Double? { Double(s.trimmed).flatMap { $0 > 0 ? $0 : nil } }

@@ -1,4 +1,6 @@
 import SwiftUI
+
+private func nf(_ v: Int) -> String { NumberFormatter.localizedString(from: NSNumber(value: v), number: .decimal) }
 import FirebaseAuth
 
 // 3.0.6: Single endless Knowledge Challenge (no 60s timer, no 10-question cap, 5 lives, EN | മലയാളം toggle,

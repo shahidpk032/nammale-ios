@@ -77,9 +77,6 @@ struct GamesScreen305: View {
         return r.regNumber > 0 ? r.regNumber : EventCouponLocalStore.loadRegNo(postId: id, uid: r.uid)
     }
     private var title: String {
-        if g.ladiesOnly && !game.isEmpty {
-            HStack { TagChip("Ladies Only", bg: Color(argb: 0xFFFCE4EC), fg: Color(argb: 0xFF880E4F)); Spacer() }
-        }
         switch game {
         case "lucky": return "Lucky draw"
         case "tambola": return "Tambola"
@@ -122,6 +119,9 @@ struct GamesScreen305: View {
                 Pill(text: "Host", filled: !asPlayer, expand: true) { asPlayer = false }
                 Pill(text: "Player", filled: asPlayer, expand: true) { asPlayer = true }
             }
+        }
+        if g.ladiesOnly && !game.isEmpty {
+            HStack { TagChip("Ladies Only", bg: Color(argb: 0xFFFCE4EC), fg: Color(argb: 0xFF880E4F)); Spacer() }
         }
         switch game {
         case "lucky": LuckyGame305(play: play, l: g.lucky)
