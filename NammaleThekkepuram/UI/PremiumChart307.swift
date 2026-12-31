@@ -45,7 +45,7 @@ struct PremiumHistoryChart307: View {
     @State private var selectedIdx: Int = -1
 
     private func fmtVal(_ x: Double) -> String {
-        String(format: "%.(decimals)f", x)
+        String(format: "%." + String(decimals) + "f", x)
     }
 
     private var filtered: [ChartPoint307] {
