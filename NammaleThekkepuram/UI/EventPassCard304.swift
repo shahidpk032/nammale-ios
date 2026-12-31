@@ -20,7 +20,7 @@ enum EventPassCard304 {
     private static let dashColor  = UIColor(red: 217/255, green: 209/255, blue: 236/255, alpha: 1)  // #D9D1EC
 
     static func loadPoster(for p: Post) async -> UIImage? {
-        if p.inlinePhoto, let data = await Graph.posts.photoData(p.id), let img = UIImage(data: data) {
+        if p.inlinePhoto, let data = await Graph.posts.photoBytes(p.id), let img = UIImage(data: data) {
             return img
         }
         let raw = p.photoUrl.trimmed
@@ -96,7 +96,7 @@ enum EventPassCard304 {
 
         let titleText = p.title.trimmed.isEmpty ? "Community Event" : p.title.trimmed
         let nameText = memberName.trimmed.isEmpty ? "Member" : memberName.trimmed
-        let tharavaduText = (tharavadu ?? Graph.me?.houseName ?? "").trimmed
+        let tharavaduText = (tharavadu ?? Graph.me.houseName).trimmed
         let dateText = p.eventDisplayDate(formatDate(p.xs("eventDate")))
         let dateNoteText = p.eventDateNote()
         let venueText = p.xs("venue").trimmed.isEmpty ? emirateName(p.emirate).trimmed : p.xs("venue").trimmed
@@ -165,10 +165,18 @@ enum EventPassCard304 {
         let venueSubH = venueSubText.isEmpty ? 0 : measure(venueSubText, valSubAttrs, width: locColW, maxH: 80)
         let bottomRowH = max(30 + dateH + (dateNoteH > 0 ? 8 + dateNoteH : 0), 30 + venueH + (venueSubH > 0 ? 8 + venueSubH : 0))
 
-        let bodyH: CGFloat = 20 + memberBlockH + 34 + 28 + 14 + 118 + 36 + bottomRowH + 40
+        let guestsBlockH: CGFloat = 34 + 28 + 14 + 118
+        let memberSectionH: CGFloat = 20 + memberBlockH + guestsBlockH
+        let detailsSectionH: CGFloat = 36 + bottomRowH + 40
+        let bodyH: CGFloat = memberSectionH + detailsSectionH
         let footerH: CGFloat = 122
 
-        let cardH = headerH + goldLineH + (posterSectionH > 0 ? posterSectionH + goldLineH : 0) + bannerH + goldLineH + tearH + bodyH + goldLineH + footerH
+        let posterBlockH: CGFloat = posterSectionH > 0 ? posterSectionH + goldLineH : 0
+        let topH: CGFloat = headerH + goldLineH + posterBlockH
+        let middleH: CGFloat = bannerH + goldLineH + tearH
+        let lowerH: CGFloat = bodyH + goldLineH + footerH
+        let topAndMiddleH: CGFloat = topH + middleH
+        let cardH: CGFloat = topAndMiddleH + lowerH
         let canvasH = ceil(cardH + outerPad * 2)
 
         let format = UIGraphicsImageRendererFormat()
@@ -241,7 +249,7 @@ enum EventPassCard304 {
                 cg.saveGState()
                 UIBezierPath(roundedRect: pRect, cornerRadius: 22).addClip()
                 poster.draw(in: pRect)
-                cg.restore()
+                cg.restoreGState()
                 y += posterSectionH
                 drawGoldLine(top: y)
                 y += goldLineH
@@ -425,7 +433,7 @@ struct EventPassCardPreview304: View {
                 .clipShape(Capsule())
             }.buttonStyle(.plain)
 
-            Pill(savedNote ? "Saved to Photos ✓" : "Save Pass to Photos", icon: "arrow.down.circle", filled: false, expand: true) {
+            Pill(text: savedNote ? "Saved to Photos ✓" : "Save Pass to Photos", icon: "arrow.down.circle", filled: false, expand: true) {
                 let img = cardImg ?? EventPassCard304.render(post: post, memberName: memberName, regNumber: regNumber, adults: adults, kids: kids, poster: nil)
                 EventPassCard304.saveToPhotos(img)
                 savedNote = true

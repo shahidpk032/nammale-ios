@@ -285,7 +285,7 @@ struct KnowledgeLeaderboardView306: View {
 
     var body: some View {
         let meUid = Graph.uid ?? ""
-        let myTharavadu = (Graph.me?.houseName ?? "").trimmed
+        let myTharavadu = Graph.me.houseName.trimmed
         let myScore = lb?.myTotal ?? 0
         let myRank = lb?.myRank ?? 0
         let thList = lb?.tharavadu ?? []
