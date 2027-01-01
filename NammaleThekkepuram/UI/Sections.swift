@@ -38,27 +38,53 @@ struct RateDetailScreen: View {
     var body: some View {
         let r = rates.items.first { $0.type == type }
         Screen(rateTitle(type), onBack: { nav.back() }) {
-            if type == "petrol" {
-                PetrolCardSection306(rate: r)
-            } else {
-            GradientCard {
-                Text(rateUnit(type)).font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
-                Text(r != nil && r!.value > 0 ? fmt2(r!.value) : "Not set yet").font(.nt(size: 34, weight: .bold)).foregroundColor(.white)
-                if let r = r {
-                    if r.change != 0 {
-                        Text((r.change > 0 ? "▲ " : "▼ ") + fmt2(abs(r.change)) + " since the last update").font(.nt(size: 13)).foregroundColor(.white)
+            VStack(alignment: .leading, spacing: fit(8)) {
+                if type == "petrol" {
+                    PetrolCardSection306(rate: r)
+                } else {
+                    VStack(alignment: .leading, spacing: fit(4)) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(r != nil && r!.value > 0 ? fmt2(r!.value) : "Not set yet")
+                                .font(.nt(size: 30, weight: .bold)).foregroundColor(.white)
+                            Text(rateUnit(type))
+                                .font(.nt(size: 12.5, weight: .medium)).foregroundColor(.white.opacity(0.85))
+                            Spacer(minLength: 0)
+                            if let r = r, r.change != 0 {
+                                Text((r.change > 0 ? "▲ " : "▼ ") + fmt2(abs(r.change)))
+                                    .font(.nt(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, fit(8)).padding(.vertical, fit(3))
+                                    .background(Capsule().fill(Color.white.opacity(0.18)))
+                            }
+                        }
+                        if let r = r {
+                            Text("Updated \(fmtDateTime(r.updatedAt))" + (r.source.isBlank ? "" : " · \(r.source)"))
+                                .font(.nt(size: 11.5)).foregroundColor(.white.opacity(0.82)).lineLimit(1)
+                        }
                     }
-                    Text("Last updated \(fmtDateTime(r.updatedAt))" + (r.source.isBlank ? "" : " · \(r.source)"))
-                        .font(.nt(size: 12)).foregroundColor(.white.opacity(0.85))
+                    .padding(.horizontal, fit(16)).padding(.vertical, fit(12))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LinearGradient(colors: [.heroTop, .heroBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.card))
+                    .padding(.top, fit(2))
+                    if let r = r, !r.values.isEmpty {
+                        let vals = r.orderedValues
+                        HStack(spacing: fit(8)) {
+                            ForEach(vals.indices, id: \.self) { i in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(VALUE_LABELS[vals[i].0] ?? vals[i].0)
+                                        .font(.nt(size: 11, weight: .medium)).foregroundColor(.muted).lineLimit(1).minimumScaleFactor(0.8)
+                                    Text(fmt2(vals[i].1))
+                                        .font(.nt(size: 15, weight: .bold)).foregroundColor(.brandText).lineLimit(1)
+                                }
+                                .padding(.horizontal, fit(12)).padding(.vertical, fit(8))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.cardBg))
+                                .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
+                            }
+                        }
+                    }
                 }
-            }
-            if let r = r, !r.values.isEmpty {
-                let vals = r.orderedValues
-                NtCard { ForEach(vals.indices, id: \.self) { i in KeyValue(VALUE_LABELS[vals[i].0] ?? vals[i].0, fmt2(vals[i].1)) } }
-            }
-            }
-            if type != "inr" {
-                Note(type == "gold" ? "Gold is updated by FCB Dubai admins, usually daily." : "UAE petrol prices change monthly and are updated by FCB Dubai admins.")
             }
             PremiumHistoryChart307(
                 points: (r?.history ?? []).map { ChartPoint307(t: $0.t, v: $0.v) },
@@ -269,6 +295,7 @@ struct LadiesScreen: View {
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var session: Session
     @State private var tab = 0
+    @State private var query = ""
     @StateObject private var posts = FeedModel(cats: [Cat.ladies.rawValue], ladies: true)
     @StateObject private var discounts = FeedModel(cats: [Cat.ladiesDiscount.rawValue], ladies: true)
 
@@ -284,10 +311,13 @@ struct LadiesScreen: View {
                     Text("This section is open only to women members of the community and FCB Dubai admins.").foregroundColor(.muted)
                 }
             } else {
+                InlineSearchBar308(placeholder: "Search Ladies Only…", text: $query)
                 PillTabs(labels: ["Posts", "Discounts"], index: tab) { tab = $0 }
-                if let list = (tab == 0 ? posts.posts : discounts.posts) {
-                    if list.isEmpty { Empty(tab == 0 ? "No posts yet. Tap + Post to start." : "No discounts yet. Tap + Post to share a shop offer.") }
-                    PagedList(list, resetKey: "\(tab)") { p in
+                if let raw = (tab == 0 ? posts.posts : discounts.posts) {
+                    let q = query.trimmed
+                    let list = q.isEmpty ? raw : raw.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.description.localizedCaseInsensitiveContains(q) || $0.area.localizedCaseInsensitiveContains(q) }
+                    if list.isEmpty { Empty(q.isEmpty ? (tab == 0 ? "No posts yet. Tap + Post to start." : "No discounts yet. Tap + Post to share a shop offer.") : "No matching posts.") }
+                    PagedList(list, resetKey: "\(tab)_\(q)") { p in
                         PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) })
                     }
                 } else { ProgressView().tint(.accentText) }
@@ -326,36 +356,44 @@ struct PrayerScreen: View {
         let day = Prayer.times(now, lat: place.lat, lng: place.lng)
         let next = Prayer.next(lat: place.lat, lng: place.lng, now: now)
         let df: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US"); f.timeZone = Prayer.dubai; f.dateFormat = "EEEE, d MMM yyyy"; return f }()
-        Screen("Prayer Times", onBack: nil) {
-            RamadanCard(fajr: day.fajr, maghrib: day.maghrib)   // 2.3.1 #74
-            Dropdown(label: "Emirate", value: Loc.isAuto && Loc.autoPlace() != nil ? "📍 \(place.name) (current location)" : place.name,
-                     options: [AUTO_LABEL] + PRAYER_PLACES.map { $0.name }) { n in
-                if n == AUTO_LABEL { loc.useAuto() }
-                else if let p = PRAYER_PLACES.first(where: { $0.name == n }) { loc.setManual(p.code); reschedule() }
-            }
-            Group {
-                if starrySky {
-                    VStack(alignment: .leading, spacing: fit(4)) {
-                        HStack {
-                            Text("Next prayer").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
-                            Spacer()
-                            Text("✦  ✧  🌙  ✦").font(.nt(size: 16)).foregroundColor(Color(argb: 0xFFFFE8A3))
-                        }
-                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.nt(size: 28, weight: .bold)).foregroundColor(.white)
-                        let h = hijriToday()
-                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
-                    }
-                    .padding(fit(18)).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(LinearGradient(colors: [Color(argb: 0xFF09021F), Color(argb: 0xFF1F0C5A), Color(argb: 0xFF3B1B8C)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .clipShape(RoundedRectangle(cornerRadius: Corner.card))
-                } else {
-                    GradientCard {
-                        Text("Next prayer").font(.nt(size: 13)).foregroundColor(.white.opacity(0.85))
-                        Text("\(next.0) · \(Prayer.hm(next.1))").font(.nt(size: 28, weight: .bold)).foregroundColor(.white)
-                        let h = hijriToday()
-                        Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.nt(size: 13)).foregroundColor(.white.opacity(0.9))
-                    }
+        Screen("Prayer Times", onBack: nil, actions: {
+            Menu {
+                Button(AUTO_LABEL) { loc.useAuto() }
+                ForEach(PRAYER_PLACES, id: \.code) { p in
+                    Button(p.name) { loc.setManual(p.code); reschedule() }
                 }
+            } label: {
+                HStack(spacing: fit(4)) {
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: fit(11), weight: .semibold))
+                    Text(place.name).font(.nt(size: 12, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: fit(9), weight: .bold))
+                }
+                .foregroundColor(.indigo)
+                .padding(.horizontal, fit(10)).padding(.vertical, fit(6))
+                .background(Capsule().fill(Color.white.opacity(0.85)))
+            }
+        }) {
+            RamadanCard(fajr: day.fajr, maghrib: day.maghrib)   // 2.3.1 #74
+            Group {
+                let h = hijriToday()
+                VStack(alignment: .leading, spacing: fit(3)) {
+                    HStack {
+                        Text("Next prayer").font(.nt(size: 12, weight: .medium)).foregroundColor(.white.opacity(0.85))
+                        Spacer()
+                        if starrySky { Text("✦ ✧ 🌙 ✦").font(.nt(size: 14)).foregroundColor(Color(argb: 0xFFFFE8A3)) }
+                    }
+                    Text("\(next.0) · \(Prayer.hm(next.1))").font(.nt(size: 24, weight: .bold)).foregroundColor(.white)
+                    Text(df.string(from: now) + (h.isBlank ? "" : " · \(h)")).font(.nt(size: 12)).foregroundColor(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.82)
+                }
+                .padding(.horizontal, fit(16)).padding(.vertical, fit(12))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    LinearGradient(
+                        colors: starrySky ? [Color(argb: 0xFF09021F), Color(argb: 0xFF1F0C5A), Color(argb: 0xFF3B1B8C)] : [.heroTop, .heroBottom],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card))
             }
             .onTapGesture {
                 let now = Date()
@@ -377,10 +415,10 @@ struct PrayerScreen: View {
                     let item = list[i]
                     let now = item.0 == next.0
                     HStack {
-                        Text(item.0).font(.nt(size: 16, weight: now ? .bold : .regular)).foregroundColor(now ? .brandText : .ink)
+                        Text(item.0).font(.nt(size: 15, weight: now ? .bold : .regular)).foregroundColor(now ? .brandText : .ink)
                         Spacer()
-                        Text(Prayer.hm(item.1)).font(.nt(size: 16, weight: now ? .bold : .medium)).foregroundColor(now ? .brandText : .ink)
-                    }.padding(.vertical, fit(4))
+                        Text(Prayer.hm(item.1)).font(.nt(size: 15, weight: now ? .bold : .medium)).foregroundColor(now ? .brandText : .ink)
+                    }.padding(.vertical, fit(2))
                 }
             }
             Note("Calculated for UAE (Fajr & Isha 18.2°, Asr Shafi'i). Follow your local masjid for exact times.")
@@ -434,23 +472,31 @@ struct EmergencyScreen: View {
     private func call300(_ icon: String, _ label: String, _ number: String, _ color: UInt32) -> some View {
         Button { Outbound.call(number) } label: {
             VStack(spacing: fit(3)) {
-                NtIcon(icon, 40, white: true)
-                Text(number).font(.head(24)).foregroundColor(.brandText)
-                Text(label).font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText).multilineTextAlignment(.center).lineLimit(2)
-                Spacer(minLength: 0)
+                NtIcon(icon, 30, white: true)
+                Text(number).font(.head(21)).foregroundColor(.brandText)
+                Text(label).font(.nt(size: 11.5, weight: .semibold)).foregroundColor(.brandText).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.82)
             }
-            .padding(.vertical, fit(14)).padding(.horizontal, fit(6)).frame(maxWidth: .infinity, minHeight: fit(138))
-            .background(RoundedRectangle(cornerRadius: Corner.card).fill(Color(argb: color)))
+            .padding(.vertical, fit(10)).padding(.horizontal, fit(6))
+            .frame(maxWidth: .infinity, minHeight: fit(98))
+            .background(RoundedRectangle(cornerRadius: fit(18)).fill(Color(argb: color)))
         }
-        .buttonStyle(.plain).accessibilityLabel("Call " + label + ", " + number)
+        .buttonStyle(PressStyle320()).accessibilityLabel("Call " + label + ", " + number)
     }
 
     private func row(_ label: String, _ number: String, wa: String? = nil) -> some View {
-        HStack(spacing: fit(8)) {
-            Text(label).font(.nt(size: 14)).foregroundColor(.ink).frame(maxWidth: .infinity, alignment: .leading)
-            if let w = wa { Pill(text: "WhatsApp", filled: true) { Outbound.whatsApp(w, "Assalamu Alaikum") } }
-            Pill(text: number, icon: "phone", filled: false) { Outbound.call(number) }
+        VStack(alignment: .leading, spacing: fit(5)) {
+            Text(label).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: fit(8)) {
+                if let w = wa {
+                    Pill(text: "WhatsApp", filled: true) { Outbound.whatsApp(w, "Assalamu Alaikum") }
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                Pill(text: number, icon: "phone", filled: false) { Outbound.call(number) }
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+            }
         }
+        .padding(.vertical, fit(2))
     }
 
     var body: some View {

@@ -15,14 +15,8 @@ final class EngageRepo {
 
     /// "Seen by N": one marker doc per member + a +1 on the post, in one batch (the rules check both).
     func markSeen(_ p: Post) async {
-        guard let uid = Graph.uid, p.posterUid != uid, p.status == "approved", !Graph.local205.viewed(p.id) else { return }
-        Graph.local205.markViewed(p.id)
-        let b = db.batch()
-        b.setData(["at": FieldValue.serverTimestamp()], forDocument: post(p.id).collection("views").document(uid))
-        b.updateData(["views": FieldValue.increment(Int64(1))], forDocument: post(p.id))
-        if (try? await b.commit()) != nil {
-            ReadCache.recordFreshViews(postId: p.id, views: p.views + 1)
-        }     // already counted on another device
+        guard p.status == "approved" else { return }
+        await SeenBy308.shared.recordOpen(postId: p.id, baseline: p.views)
     }
 
     /// Ameen on Demise News: once per member.

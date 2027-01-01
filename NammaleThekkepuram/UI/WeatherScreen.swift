@@ -16,36 +16,44 @@ struct WeatherScreen: View {
     }
 
     var body: some View {
-        Screen("Weather", onBack: { nav.back() }) {
+        Screen("Weather", onBack: { nav.back() }, actions: {
+            Button { choosePlace = true } label: {
+                HStack(spacing: fit(4)) {
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: fit(11), weight: .semibold))
+                    Text(report?.placeName ?? loc.place.name).font(.nt(size: 12, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: fit(9), weight: .bold))
+                }
+                .foregroundColor(.indigo)
+                .padding(.horizontal, fit(10)).padding(.vertical, fit(6))
+                .background(Capsule().fill(Color.white.opacity(0.85)))
+            }.buttonStyle(.plain)
+        }) {
             if let r = report {
                 let (emoji, words) = Weather.describe(r.code)
                 ForEach(Weather.alerts(r)) { a in
                     NtCard(bg: Tint.pink.color.opacity(0.35)) {
-                        TagChip(a.title, bg: .urgentRed, fg: .white)
-                        Text(a.text).font(.nt(size: 14)).foregroundColor(.ink)
+                        HStack(spacing: fit(8)) {
+                            TagChip(a.title, bg: .urgentRed, fg: .white)
+                            Text(a.text).font(.nt(size: 13)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 NtCard {
-                    HStack {
-                        TagChip(r.placeName)
-                        Spacer()
-                        Button { choosePlace = true } label: {
-                            Text("Change").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
-                        }.buttonStyle(.plain)
-                    }
                     HStack(spacing: fit(12)) {
-                        Text(emoji).font(.nt(size: 40))
+                        Text(emoji).font(.nt(size: 36))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(Int(r.temp.rounded()))°C").font(.nt(size: 28, weight: .bold)).foregroundColor(.ink)
-                            Text(words).font(.nt(size: 14)).foregroundColor(.muted)
+                            Text("\(Int(r.temp.rounded()))°C").font(.nt(size: 26, weight: .bold)).foregroundColor(.ink)
+                            Text("\(words) · Feels \(Int(r.feels.rounded()))°C").font(.nt(size: 13)).foregroundColor(.muted).lineLimit(1)
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
                     }
-                    Text("Feels like \(Int(r.feels.rounded()))°C · Humidity \(r.humidity)% · Wind \(Int(r.wind.rounded())) km/h")
-                        .font(.nt(size: 13)).foregroundColor(.muted)
-                    Text("UV \(Int(r.uv.rounded())) (\(Weather.uvWords(r.uv)))" + (r.visibility >= 0 ? " · Visibility \(visText(r.visibility))" : ""))
-                        .font(.nt(size: 13)).foregroundColor(.muted)
-                    Text(Weather.tip(r)).font(.nt(size: 13)).foregroundColor(.brandText)
+                    HStack(spacing: fit(6)) {
+                        weatherMetric("Wind", "\(Int(r.wind.rounded())) km/h")
+                        weatherMetric("Humidity", "\(r.humidity)%")
+                        weatherMetric("UV", "\(Int(r.uv.rounded()))")
+                        if r.visibility >= 0 { weatherMetric("Vis", visText(r.visibility)) }
+                    }
+                    Text(Weather.tip(r)).font(.nt(size: 12.5)).foregroundColor(.brandText).fixedSize(horizontal: false, vertical: true)
                 }
                 if !r.hours.isEmpty {
                     NtCard {
@@ -107,6 +115,16 @@ struct WeatherScreen: View {
         }
         .placeChooser(isPresented: $choosePlace)
         .task(id: loc.place.code + String(loc.place.lat)) { await reload() }
+    }
+
+    private func weatherMetric(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(title).font(.nt(size: 10.5)).foregroundColor(.muted).lineLimit(1)
+            Text(value).font(.nt(size: 12.5, weight: .bold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.vertical, fit(6)).padding(.horizontal, fit(6))
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: fit(10)).fill(Color.soft))
     }
 
     private func visText(_ m: Double) -> String { m >= 10_000 ? "\(Int((m / 1000).rounded())) km" : m >= 1000 ? String(format: "%.1f km", m / 1000) : "\(Int(m)) m" }

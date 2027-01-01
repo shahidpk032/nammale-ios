@@ -52,7 +52,7 @@ struct Thumb300: View {
                 if whole { Image(uiImage: i).resizable().scaledToFit() }
                 else { Color.clear.overlay(Image(uiImage: i).resizable().scaledToFill()).clipped() }
             } else {
-                NtIcon(page.icon, 52, white: !has)
+                NtIcon(page.key == "demise" ? "demise_dua" : page.icon, 44, white: !has)
             }
             if ClassifiedPhotos.countOf(p) > 1 {
                 VStack { Spacer(); HStack { Spacer(); PhotoCountChip310(n: ClassifiedPhotos.countOf(p)) } }
@@ -290,7 +290,7 @@ private struct HomeTop300: View {
 
     var body: some View {
         let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
-        VStack(alignment: .leading, spacing: fit(6)) {   // 3.0.4: a shorter header, so the categories sit near the top of the page
+        VStack(alignment: .leading, spacing: fit(5)) {   // 3.0.8: sleeker purple header so 6 Categories + Upcoming events + Latest posts show on first screen
             // Top bar: compact glass menu button + white logo + glass bell + avatar progress ring
             HStack(alignment: .center, spacing: fit(6)) {
                 Button(action: openDrawer) {
@@ -432,8 +432,8 @@ private struct HomeTop300: View {
             .heroGlass(cornerRadius: Corner.card, level: .float)
             .padding(.horizontal, fit(16))
         }
-        .padding(.top, fit(4))
-        .padding(.bottom, fit(36))
+        .padding(.top, fit(2))
+        .padding(.bottom, fit(26))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(OpeningRise320())
         .background(HeroLightBackground(nextPrayer: next.0).ignoresSafeArea(edges: .top))
@@ -470,7 +470,7 @@ struct HomeScreen: View {
     private var screenW: CGFloat { Fit320.width }   // width of the design; fit() turns it into this iPhone
     private var eventCardW: CGFloat { fit(min(max(screenW - 56, 286), 328)) }
     private var todayCardW: CGFloat { fit(min(max(screenW - 56, 286), 312)) }
-    private var feedCardW: CGFloat { fit(min(max(screenW * 0.62, 224), 252)) }
+    private var feedCardW: CGFloat { fit(min(max(screenW - 56, 276), 312)) }   // 3.0.8: clean full horizontal card width with zero clipping
 
     var body: some View {
         ZStack {
@@ -518,7 +518,7 @@ struct HomeScreen: View {
         .task { await AdsConfig305.shared.refresh(); await extraFeed.refresh(); Task { await OffHomeNudge294.maybeNotify() } }
         .task(id: vm.posts != nil) { if let ps = vm.posts, welcome == nil { welcome = await WelcomeBack.line(posts: ps) } }
         .task(id: stamp) { share() }
-        .onReceive(vm.$posts) { snaps.update($0, cats: nil) }
+        .onReceive(vm.$posts) { ps in snaps.update(ps, cats: nil); if let ids = ps?.prefix(30).map({ $0.id }), !ids.isEmpty { Task { await SeenBy308.shared.prefetch(ids: ids) } } }
     }
 
     /// Changes when any source of the unread counts changes.
@@ -563,18 +563,28 @@ struct HomeScreen: View {
         }
     }
 
-    // ---------------------------------------------------------------- categories (3x3, under the search bar)
+    // ---------------------------------------------------------------- categories (3.0.8: compact 6-icon 3x2 grid, all 9 via See all / Edit)
     private var categoriesGrid: some View {
-        let eventsDirectlyBelow = !showPlane && RamadanMode.day() <= 0 && importantPosts.isEmpty
-            && !Upcoming300.pick((vm.posts ?? []).filter { !Moderation.hidden($0) }).isEmpty
-        return VStack(alignment: .leading, spacing: fit(-6)) {
-            SectionHead("Categories", action: "Edit") { nav.go(.categoriesEdit) }
-            TileGrid300(pages: keys.map { V3.page($0) }, per: 3, gap: fit(-2)) { p in
+        let top6 = Array(keys.prefix(6)).map { V3.page($0) }
+        return VStack(alignment: .leading, spacing: fit(4)) {
+            HStack(spacing: fit(10)) {
+                Text("Categories").font(.head(17)).foregroundColor(.brandText).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button("See all") { nav.tab(.categories) }
+                    .font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText)
+                    .buttonStyle(.plain)
+                Text("·").font(.nt(size: 13)).foregroundColor(.muted)
+                Button("Edit") { nav.go(.categoriesEdit) }
+                    .font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText)
+                    .buttonStyle(.plain)
+            }
+            .padding(.top, fit(2))
+            TileGrid300(pages: top6, per: 3, gap: fit(4)) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
                 Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked, compact: true) { opened300(p); nav.go(p.route) }
             }
         }
-        .padding(.bottom, eventsDirectlyBelow ? fit(-18) : 0)
+        .padding(.bottom, fit(2))
     }
 
     // ---------------------------------------------------------------- Important (25 Dec 2026)
@@ -621,7 +631,7 @@ struct HomeScreen: View {
                     ForEach(events) { e in EventTile300(p: e, cardWidth: eventCardW) { nav.go(.post(e.id)) } }
                 }.padding(.horizontal, fit(16))
             }
-            .frame(height: eventCardW / Fit320.phi + 2)
+            .frame(height: fit(136))   // 3.0.8: tight height around compact 130pt EventTile300 (zero blank gap)
         }
     }
 
@@ -669,7 +679,7 @@ struct HomeScreen: View {
                         allTile
                     }.padding(.horizontal, fit(16))
                 }
-                .frame(height: feedCardW / Fit320.phi + fit(122))
+                .frame(height: fit(126))   // 3.0.8: tight height around compact 120pt FeedTile300 (zero blank gap above Knowledge Challenge)
             }
         } else {
             ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(20))
@@ -682,7 +692,7 @@ struct HomeScreen: View {
                 NtIcon("bulk", 38)
                 Text("View all posts").font(.nt(size: 14.5, weight: .semibold)).foregroundColor(.brandText)
             }
-            .frame(width: fit(142), height: feedCardW / Fit320.phi + fit(118)).background(RoundedRectangle(cornerRadius: Corner.card).fill(Color.soft))
+            .frame(width: fit(136), height: fit(120)).background(RoundedRectangle(cornerRadius: Corner.card).fill(Color.soft))
         }.buttonStyle(PressStyle320())
     }
 }
@@ -751,21 +761,39 @@ private struct FeedTile300: View {
     private var facts: String { r.post.map { postFacts($0) } ?? "" }
     private var label: String { r.post.map { CarLogic.isCar($0) } == true ? "Cars" : r.label }
 
+    @ObservedObject private var seen308 = SeenBy308.shared
+
     private var card: some View {
-        let tall: CGFloat = fit(118)
-        return HStack(spacing: fit(12)) {
+        let tall: CGFloat = fit(120)
+        let seenN = r.post.map { seen308.count(for: $0.id, baseline: $0.views) } ?? 0
+        return HStack(alignment: .center, spacing: fit(10)) {
             VStack(alignment: .leading, spacing: fit(4)) {
                 HStack(spacing: fit(6)) {
                     TagChip(label)
                     if let p = r.post, p.isUrgent { UrgentBadge(p: p) }
                 }
-                Text(r.title).font(.nt(size: 14, weight: .bold)).foregroundColor(.ink).lineLimit(2)
-                if !facts.isBlank { Text(facts).font(.nt(size: 11.5)).foregroundColor(.accentText).lineLimit(1) }
+                Text(r.title)
+                    .font(.nt(size: 14, weight: .bold))
+                    .foregroundColor(.ink)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !facts.isBlank {
+                    Text(facts)
+                        .font(.nt(size: 11.5))
+                        .foregroundColor(.accentText)
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 0)
-                Text(timeAgo(r.at)).font(.nt(size: 11)).foregroundColor(.muted)
+                HStack(spacing: fit(8)) {
+                    Text(timeAgo(r.at)).font(.nt(size: 11)).foregroundColor(.muted).lineLimit(1)
+                    if seenN > 0 {
+                        Text("· Seen by \(seenN)").font(.nt(size: 11)).foregroundColor(.muted).lineLimit(1)
+                    }
+                }
             }
             .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
 
             Group {
                 if let p = r.post {
@@ -773,15 +801,17 @@ private struct FeedTile300: View {
                 } else {
                     ZStack {
                         r.tint.color.opacity(0.22)
-                        NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 38, white: false)
+                        NtIcon(V3.byRoute(r.route)?.icon ?? "podcast", 36, white: false)
                     }
                 }
             }
-            .frame(width: fit(86), height: fit(86))
-            .clipShape(RoundedRectangle(cornerRadius: fit(14)))
+            .frame(width: fit(82), height: fit(82))
+            .clipShape(RoundedRectangle(cornerRadius: fit(12)))
         }
-        .padding(fit(12))
+        .padding(.horizontal, fit(12))
+        .padding(.vertical, fit(10))
         .frame(width: cardWidth, height: tall)
+        .clipped()
         .glass()
     }
 }
@@ -846,7 +876,7 @@ struct CategoriesScreen300: View {
         Screen(edit ? "Edit Home" : "Categories", onBack: editing ? { nav.back() } : nil,
                subtitle: edit ? "Choose 9 for Home (\(keys.count) of 9)" : "Everything in 9 categories",
                actions: { Pill(text: edit ? "Done" : "Edit Home", filled: edit) { done() } }) {
-            Field("Search: ride, tailor, room…", $q)
+            InlineSearchBar308(placeholder: "Search: ride, tailor, room…", text: $q)
             if !q.isBlank { results } else if edit { chooser } else { overview }
         }
         .fab(Route?.none)
@@ -870,38 +900,48 @@ struct CategoriesScreen300: View {
     }
 
     @ViewBuilder private var overview: some View {
+        // 3.0.8: Symmetrical 3x3 compact pastel grid fitting all 9 categories on one screen with NOTHING below
         let all = V3.home.map { V3.page($0) }
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)], spacing: 12) {
+        let cols = [
+            GridItem(.flexible(), spacing: fit(9), alignment: .top),
+            GridItem(.flexible(), spacing: fit(9), alignment: .top),
+            GridItem(.flexible(), spacing: fit(9), alignment: .top),
+        ]
+        LazyVGrid(columns: cols, spacing: fit(9)) {
             ForEach(all) { p in card(p) }
-        }
-        let most = Use300.most(4)
-        if !most.isEmpty {
-            SectionHead("You use most")
-            TileGrid300(pages: most, per: 4) { p in Tile300(page: p, count: feed.count(p.key)) { open(p) } }
         }
     }
 
     private func inside(_ p: V3.Page) -> String {
-        if p.key == "jobs" { return "Openings, job seekers, CV Maker" }
+        if p.key == "jobs" { return "Jobs, Seekers, CV" }
         let kids = V3.children(p.key)
-        if kids.isEmpty { return p.sub }
-        let names = kids.prefix(4).map { $0.label }.joined(separator: ", ")
-        return kids.count > 4 ? names + " and \(kids.count - 4) more" : names
+        if kids.isEmpty { return "Sisters only" }
+        return kids.prefix(2).map { $0.label }.joined(separator: ", ")
     }
 
     private func card(_ p: V3.Page) -> some View {
         let locked = p.key == "ladies" && !Access.canSeeLadies()
         return Button { open(p) } label: {
             VStack(alignment: .leading, spacing: fit(4)) {
-                NtIcon(p.icon, 40, white: true)
-                Text(p.label).font(.head(16)).foregroundColor(.brandText).padding(.top, fit(4))
-                Text(inside(p)).font(.nt(size: 13)).foregroundColor(Color(argb: 0xFF3A2A66))
+                NtIcon(p.icon, 32, white: true)
+                Text(p.label)
+                    .font(.head(13))
+                    .foregroundColor(.brandText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.82)
+                    .padding(.top, fit(2))
+                Text(inside(p))
+                    .font(.nt(size: 10.5))
+                    .foregroundColor(Color(argb: 0xFF3A2A66))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
             .multilineTextAlignment(.leading)
-            .padding(fit(14)).frame(maxWidth: .infinity, minHeight: fit(156), alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: Corner.card).fill(p.color.opacity(0.45)))
-            .overlay(alignment: .topTrailing) { UnreadBadge(n: locked ? 0 : feed.count(p.key)).padding(fit(14)) }
+            .padding(fit(10))
+            .frame(maxWidth: .infinity, minHeight: fit(112), alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: fit(18)).fill(p.color.opacity(0.45)))
+            .overlay(alignment: .topTrailing) { UnreadBadge(n: locked ? 0 : feed.count(p.key)).padding(fit(8)) }
         }.buttonStyle(PressStyle320())
     }
 }
@@ -909,29 +949,156 @@ struct CategoriesScreen300: View {
 // =====================================================================================
 // A category page: its pages as a list, then the latest posts from them
 // =====================================================================================
+/// 3.0.8: Unified compact inline search bar (reused across Categories tab and all 9 Category hubs).
+struct InlineSearchBar308: View {
+    let placeholder: String
+    @Binding var text: String
+    var body: some View {
+        HStack(spacing: fit(8)) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: fit(14), weight: .semibold))
+                .foregroundColor(.muted)
+            TextField(placeholder, text: $text)
+                .font(.nt(size: 14))
+                .foregroundColor(.ink)
+                .submitLabel(.search)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: fit(15)))
+                        .foregroundColor(.muted)
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, fit(14))
+        .frame(height: fit(42))
+        .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.cardBg))
+        .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
+    }
+}
+
+/// 3.0.8: Single-row horizontally scrollable sub-category/tool icon strip (scroll-safe Button tiles).
+struct HorizontalIconStrip308: View {
+    let pages: [V3.Page]
+    let onOpen: (V3.Page) -> Void
+    @ObservedObject private var feed = Feed300.shared
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: fit(10)) {
+                ForEach(pages) { p in
+                    let n = feed.unread[p.tab ?? ""] ?? 0
+                    Button { onOpen(p) } label: {
+                        VStack(spacing: fit(5)) {
+                            ZStack(alignment: .topTrailing) {
+                                RoundedRectangle(cornerRadius: fit(16))
+                                    .fill(p.color.opacity(0.45))
+                                    .frame(width: fit(52), height: fit(52))
+                                    .overlay(NtIcon(p.key == "demise" ? "demise_dua" : p.icon, 28, white: true))
+                                if n > 0 { UnreadBadge(n: n).offset(x: 4, y: -4) }
+                            }
+                            Text(p.label)
+                                .font(.nt(size: 11.5, weight: .semibold))
+                                .foregroundColor(.brandText)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.82)
+                                .frame(width: fit(66))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle320())
+                }
+            }
+            .padding(.vertical, fit(2))
+        }
+    }
+}
+
+/// 3.0.8: Unified compact Category Hub used by ALL category groups (including Faith & Knowledge):
+/// Sleek colored header, single-row horizontally scrollable icon strip, inline search + filter pills, and live posts/tips directly below.
 struct GroupScreen300: View {
     let routeKey: String
     @EnvironmentObject var nav: Nav
     @ObservedObject private var feed = Feed300.shared
+    @State private var query = ""
+    @State private var selectedFilter = "All"
+
+    private func defaultCreateCat(for groupKey: String) -> String? {
+        switch groupKey {
+        case "g_news": return Cat.news.rawValue
+        case "g_help": return Cat.help.rawValue
+        case "g_uae": return Cat.carry.rawValue
+        case "g_faith": return Cat.innovation.rawValue
+        case "g_fun": return Cat.gems.rawValue
+        default: return nil
+        }
+    }
 
     var body: some View {
         let page = V3.page(V3.groupKey(routeKey))
         let pages = V3.children(page.key)
-        let latest = newest(pages)
+        let filterPages = pages.filter { $0.tab != nil }
+        let filterOptions = ["All"] + filterPages.map { $0.label }
+        let items = filteredPosts(pages: pages, filterPages: filterPages)
+        let createCat = defaultCreateCat(for: page.key)
+
         Screen(page.label, onBack: { nav.back() }, subtitle: page.sub) {
-            PageRows300(pages: pages) { p in opened300(p); nav.go(p.route) }
-            if !latest.isEmpty {
-                SectionHead("Latest here")
-                ForEach(latest) { p in CompactHomeCard(p: p) { nav.go(.post(p.id)) } }
+            VStack(alignment: .leading, spacing: fit(10)) {
+                HorizontalIconStrip308(pages: pages) { p in opened300(p); nav.go(p.route) }
+                InlineSearchBar308(placeholder: "Search in \(page.label)…", text: $query)
+                if filterOptions.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: fit(7)) {
+                            ForEach(filterOptions, id: \.self) { opt in
+                                let on = opt == selectedFilter
+                                Button { selectedFilter = opt } label: {
+                                    Text(opt)
+                                        .font(.nt(size: 12.5, weight: .semibold))
+                                        .foregroundColor(on ? .white : .brandText)
+                                        .padding(.horizontal, fit(12))
+                                        .padding(.vertical, fit(6))
+                                        .background(on ? Color.indigo : Color.lavenderChip)
+                                        .clipShape(Capsule())
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                if page.key == "g_faith" && query.isBlank && selectedFilter == "All" {
+                    DailyReflectionCard302()
+                }
+                if items.isEmpty {
+                    Empty(query.isBlank ? "Tap any icon above or + Post to share with the community." : "No posts match your search.")
+                } else {
+                    ForEach(items) { p in
+                        PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) })
+                    }
+                }
             }
         }
-        .fab(Route?.none)
+        .fab(createCat.map { Route.create(cat: $0, share: false, edit: nil) })
+        .task(id: items.count) {
+            let ids = items.prefix(40).map { $0.id }
+            if !ids.isEmpty { await SeenBy308.shared.prefetch(ids: ids) }
+        }
     }
 
-    private func newest(_ pages: [V3.Page]) -> [Post] {
-        let tabs = Set(pages.compactMap { $0.tab })
-        let hits = feed.posts.filter { $0.status == "approved" && !Moderation.hidden($0) && $0.cat != .committee && tabs.contains(Tabs.forCat($0.cat).key) }
-        return Array(hits.prefix(5))
+    private func filteredPosts(pages: [V3.Page], filterPages: [V3.Page]) -> [Post] {
+        let tabs: Set<String>
+        if selectedFilter != "All", let chosen = filterPages.first(where: { $0.label == selectedFilter }), let t = chosen.tab {
+            tabs = [t]
+        } else {
+            var set = Set(pages.compactMap { $0.tab })
+            if V3.groupKey(routeKey) == "g_faith" { set.insert(Tabs.innovation.key) }
+            tabs = set
+        }
+        let q = query.trimmed
+        let hits = feed.posts.filter { p in
+            p.status == "approved" && !Moderation.hidden(p) && p.cat != .committee && tabs.contains(Tabs.forCat(p.cat).key)
+            && (q.isEmpty || p.title.localizedCaseInsensitiveContains(q) || p.description.localizedCaseInsensitiveContains(q) || p.area.localizedCaseInsensitiveContains(q))
+        }
+        return Array(hits.prefix(30))
     }
 }
 
@@ -1010,11 +1177,8 @@ struct FindScreen300: View {
 /// Tiles on top of Classifieds: cars, rooms, school, rides, businesses, map, offers, freebies.
 struct ClassifiedsTiles300: View {
     @EnvironmentObject var nav: Nav
-    @ObservedObject private var feed = Feed300.shared
     var body: some View {
-        TileGrid300(pages: V3.children("classifieds"), per: 4) { p in
-            Tile300(page: p, count: feed.unread[p.tab ?? ""] ?? 0) { opened300(p); nav.go(p.route) }
-        }
+        HorizontalIconStrip308(pages: V3.children("classifieds")) { p in opened300(p); nav.go(p.route) }
     }
 }
 

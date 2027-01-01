@@ -131,7 +131,7 @@ struct CategoryScreen: View {
 private let classifiedAllCats307: [String] = [
     "classifieds", "rooms", "school_book", "school_uniform",
     "school_ride_request", "school_ride_offer", "school_tuition", "school_madrasa",
-    "carpool_offer", "carpool_request", "freebies", "businesses", "ourBusinesses"
+    "carpool_offer", "carpool_request", "hajj", "businesses", "ourBusinesses"
 ]
 
 private struct CategoryList: View {
@@ -185,13 +185,13 @@ private struct CategoryList: View {
         (cat != .blood || group == "Any" || p.xs("bloodGroup") == group) &&
         (cat != .classifieds || {
             switch classifiedFilter {
-            case "All": return true
+            case "All": return p.category != "freebies"
             case "Items for sale": return p.category == "classifieds" && p.xs("itemType") != "car"
             case "Cars": return p.category == "classifieds" && p.xs("itemType") == "car"
             case "Rooms": return p.category == "rooms"
             case "School": return p.category.hasPrefix("school_")
             case "Rides": return p.category == "carpool_offer" || p.category == "carpool_request"
-            case "Freebies": return p.category == "freebies"
+            case "Hajj & Umrah": return p.category == "hajj"
             case "Businesses": return p.category == "businesses" || p.category == "ourBusinesses"
             default: return true
             }
@@ -249,10 +249,9 @@ private struct CategoryList: View {
                         if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
                         if cat == .classifieds {
                         ClassifiedsTiles300()
-                        SectionHead("All classifieds")
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: fit(8)) {
-                                ForEach(["All", "Items for sale", "Cars", "Rooms", "School", "Rides", "Freebies", "Businesses"], id: \.self) { f in
+                            HStack(spacing: fit(7)) {
+                                ForEach(["All", "Items for sale", "Cars", "Rooms", "School", "Rides", "Hajj & Umrah", "Businesses"], id: \.self) { f in
                                     let on = f == classifiedFilter
                                     Button { classifiedFilter = f } label: {
                                         Text(f)
@@ -267,7 +266,7 @@ private struct CategoryList: View {
                         }
                     }   // 3.0.0: Classifieds holds cars, rooms, school, rides and the businesses
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
-                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { Field("Search", $query) }
+                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { InlineSearchBar308(placeholder: "Search…", text: $query) }
                         if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
                         if let tip = (id == "all" ? nil : SmartEngine290.categoryTip(id)), query.isBlank { AdaptiveTipCard(tip: tip) }
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
@@ -361,7 +360,7 @@ private struct CategoryList: View {
              : cat == .jobs ? Route.create(cat: cat!.rawValue, share: false, edit: nil, jobType: jobTab == 1 ? JobsLogic.seeker : nil)   // 2.8.4
              : Route.create(cat: cat!.rawValue, share: false, edit: nil))
         .seekerCheck(cat == .jobs ? vm.posts : nil)   // 2.8.4 30-day check for the member's own seeker post
-        .onReceive(vm.$posts) { snaps.update($0, cats: cat.map { [$0.rawValue] }) }
+        .onReceive(vm.$posts) { ps in snaps.update(ps, cats: cat.map { [$0.rawValue] }); if let ids = ps?.prefix(50).map({ $0.id }), !ids.isEmpty { Task { await SeenBy308.shared.prefetch(ids: ids) } } }
     }
 
     private var catSnaps: [Post] {

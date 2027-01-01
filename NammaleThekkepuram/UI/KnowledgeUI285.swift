@@ -286,20 +286,21 @@ private struct QuranTab: View {
                 case "Browse surahs":
                     if surahs.isEmpty { ProgressView().tint(.accentText) }
                     ForEach(surahs) { s in
-                        HStack(spacing: fit(12)) {
-                            Text("\(s.n)").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
-                                .frame(width: fit(34), height: fit(34)).background(Circle().fill(Color.lavenderChip))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.name).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
-                                Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.nt(size: 12)).foregroundColor(.muted)
+                        Button { nav.go("knowledge/surah/\(s.n)") } label: {
+                            HStack(spacing: fit(12)) {
+                                Text("\(s.n)").font(.nt(size: 13, weight: .bold)).foregroundColor(.brandText)
+                                    .frame(width: fit(34), height: fit(34)).background(Circle().fill(Color.lavenderChip))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(s.name).font(.nt(size: 15, weight: .bold)).foregroundColor(.ink)
+                                    Text("\(s.meaning) · \(s.count) ayahs · \(s.place)").font(.nt(size: 12)).foregroundColor(.muted)
+                                }
+                                Spacer()
+                                Text(s.arabic).font(.nt(size: 22)).foregroundColor(.brandText)
                             }
-                            Spacer()
-                            Text(s.arabic).font(.nt(size: 22)).foregroundColor(.brandText)
-                        }
-                        .padding(.horizontal, fit(16)).padding(.vertical, fit(12)).frame(maxWidth: .infinity)
-                        .glass()
-                        .contentShape(RoundedRectangle(cornerRadius: Corner.card))
-                        .onTapGesture { nav.go("knowledge/surah/\(s.n)") }
+                            .padding(.horizontal, fit(16)).padding(.vertical, fit(12)).frame(maxWidth: .infinity)
+                            .glass()
+                            .contentShape(RoundedRectangle(cornerRadius: Corner.card))
+                        }.buttonStyle(PressStyle320())
                     }
                 case "Saved": SavedAyahs(surahs: surahs)
                 default: AyahOfDay(surahs: surahs)
@@ -440,7 +441,7 @@ struct HadithCard: View {
             }
             let nar = KnowledgeLogic.narrator(h.en)
             if !nar.isBlank { Text("Narrated by " + nar).font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText) }
-            Text(h.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3).lineLimit(full ? nil : 6)
+            Text(h.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3).lineLimit(full ? nil : 6).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             let by = KnowledgeLogic.gradedBy(h.book, h.grades)
             if !by.isBlank { Text("Grade: " + by).font(.nt(size: 12)).foregroundColor(.muted) }
         }

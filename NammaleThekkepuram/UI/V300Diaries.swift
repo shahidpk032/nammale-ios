@@ -232,13 +232,12 @@ private struct DiaryViewer300: View {
         }
     }
 
-    /// "Seen by N": members who opened this photo (number only). One marker per member, so re-opening never counts twice.
+    /// 3.0.8: Global open-to-read "Seen by N" backed by /v308/post-seen (deduplicated per member).
     private func countView(_ id: String) async {
-        let views = Graph.db.collection("diaries").document(id).collection("views")
-        if let uid = Graph.uid, let s = try? await views.document(uid).getDocument(), !s.exists {
-            try? await views.document(uid).setData(["at": FieldValue.serverTimestamp()])
-        }
-        if let q = try? await views.getDocuments() { seen[id] = q.documents.count }
+        let key = "diary_" + id
+        await SeenBy308.shared.recordOpen(postId: key, baseline: seen[id] ?? 0)
+        let n = SeenBy308.shared.count(for: key, baseline: seen[id] ?? 0)
+        if n > 0 { seen[id] = n }
     }
 
     private func delete(_ d: DiaryPhoto) {

@@ -180,10 +180,12 @@ func daysLeftText(_ p: Post) -> String? {
 struct PostFooterLine: View {
     let p: Post
     @ObservedObject private var st = V205State.shared
+    @ObservedObject private var seen308 = SeenBy308.shared
     var body: some View {
+        let seenN = seen308.count(for: p.id, baseline: p.views)
         HStack(spacing: fit(10)) {
             if let t = daysLeftText(p) { Text(t).font(.nt(size: 12)).foregroundColor(.muted) }
-            if p.views > 0 { Text("Seen by \(p.views)").font(.nt(size: 12)).foregroundColor(.muted) }
+            if seenN > 0 { Text("Seen by \(seenN)").font(.nt(size: 12)).foregroundColor(.muted) }
             if p.cat == .demise {
                 let mine = st.tick >= 0 && Graph.local205.ameened(p.id)
                 Button { st.ameen(p) } label: {
@@ -232,6 +234,7 @@ struct PostDetail205: View {
     let onGone: () -> Void
     var adminAtBottom: Bool = true   // 3.0.0 (build 46)
     @ObservedObject private var st = V205State.shared
+    @ObservedObject private var seen308 = SeenBy308.shared
     @StateObject private var helping: LiveDoc<Bool>
     @State private var showUntil = false
 
@@ -255,7 +258,8 @@ struct PostDetail205: View {
             }
             HStack(spacing: fit(10)) {
                 if let t = daysLeftText(p) { Text(t).font(.nt(size: 13)).foregroundColor(.muted) }
-                if p.views > 0 { Text("Seen by \(p.views)").font(.nt(size: 13)).foregroundColor(.muted) }
+                let seenN = seen308.count(for: p.id, baseline: p.views)
+                if seenN > 0 { Text("Seen by \(seenN)").font(.nt(size: 13)).foregroundColor(.muted) }
             }
 
             // the poster: resolve, extend (max twice = 30 days), let it go

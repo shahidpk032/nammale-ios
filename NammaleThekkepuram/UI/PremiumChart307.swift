@@ -75,11 +75,11 @@ struct PremiumHistoryChart307: View {
             let rangePrefix = (!showRangePills || range == "All") ? "ALL" : range
 
             NtCard {
-                VStack(alignment: .leading, spacing: fit(12)) {
+                VStack(alignment: .leading, spacing: fit(8)) {
                     // Header + Range Pills
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(title).font(.nt(size: 18, weight: .bold)).foregroundColor(cPurpleDark)
+                            Text(title).font(.nt(size: 16, weight: .bold)).foregroundColor(cPurpleDark)
                             Text("Tap or drag on chart to inspect").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Spacer()

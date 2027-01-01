@@ -316,15 +316,13 @@ struct MainShell: View {
 
             // Main app surface pushed aside when the menu opens
             ZStack(alignment: .bottom) {
-                VStack(spacing: 0) {
-                    NavigationStack(path: $nav.path) {
-                        RouteView(route: .home)
-                            .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
-                    }
-                    .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
-                    .ignoresSafeArea(edges: .bottom)
-                    if showsAd { AdBannerRow(route: nav.current, isLoaded: $adLoaded, adHeight: $adHeight) }
+                // 3.0.8: NavigationStack stays full-height; AdBannerRow overlays at bottom with reserved scroll clearance so loading an ad NEVER squeezes any screen
+                NavigationStack(path: $nav.path) {
+                    RouteView(route: .home)
+                        .navigationDestination(for: Route.self) { r in RouteView(route: r).id(r) }
                 }
+                .scrollIndicators(.hidden)   // 3.0.3: no visible scroll bars
+                .ignoresSafeArea(edges: .bottom)
 
                 // Scrim for expanded Post menu or tab Shortcut card
                 if postMenuOpen || shortcutTab != nil {
@@ -377,6 +375,12 @@ struct MainShell: View {
                     )
                 }
                 .padding(.bottom, (showsAd && adLoaded) ? adHeight + 6 : 0)
+
+                if showsAd {
+                    AdBannerRow(route: nav.current, isLoaded: $adLoaded, adHeight: $adHeight)
+                        .frame(maxWidth: .infinity)
+                        .ignoresSafeArea(edges: .bottom)
+                }
 
                 if drawerOpen {
                     Color(argb: 0xFF14003F).opacity(0.28 * Double(max(0, 1 + drawerDrag / max(NavConst310.drawerWidth, 1))))

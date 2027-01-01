@@ -242,23 +242,45 @@ struct CategorizedHadithStudySection302: View {
         }
         ForEach(entries) { h in
             NtCard {
-                HStack {
+                HStack(spacing: fit(6)) {
                     TagChip(h.reference, bg: Color(argb: 0xFFE6F4EA), fg: Color(argb: 0xFF137333))
-                    Spacer()
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength: fit(4))
                     TagChip(h.category)
+                        .lineLimit(1).minimumScaleFactor(0.75)
                 }
-                Text(h.arabic).font(.system(size: fit(19))).lineSpacing(8).foregroundColor(.headingInk)
-                    .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
-                Text(h.english).font(.nt(size: 14.5)).foregroundColor(.ink)
-                Text(h.malayalam).font(.nt(size: 13.5)).foregroundColor(.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(h.arabic)
+                    .font(.system(size: fit(18)))
+                    .lineSpacing(7)
+                    .foregroundColor(.headingInk)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Text(h.english)
+                    .font(.nt(size: 14.5))
+                    .foregroundColor(.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(h.malayalam)
+                    .font(.nt(size: 13.5))
+                    .foregroundColor(.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Daily life tip").font(.nt(size: 12, weight: .bold)).foregroundColor(.accentText)
-                    Text(h.lifeTip).font(.nt(size: 13)).foregroundColor(.ink)
+                    Text(h.lifeTip)
+                        .font(.nt(size: 13))
+                        .foregroundColor(.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(fit(10))
                 .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
         }
     }
 }
@@ -289,7 +311,7 @@ struct DailyReflectionCard302: View {
                 .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
             }
             .buttonStyle(.plain)
-            if !r.hadithRef.isEmpty { Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink) }
+            if !r.hadithRef.isEmpty { Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
         }
     }

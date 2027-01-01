@@ -43,7 +43,7 @@ struct SeenOnPause: ViewModifier {
             .task(id: visible) {
                 guard visible, p.status == "approved", p.posterUid != Graph.uid, !Graph.local205.viewed(p.id) else { return }
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                if !Task.isCancelled && visible { await Graph.engage.markSeen(p) }
+                // 3.0.8: Views are recorded ONLY when a member opens and reads a post (never on passive feed scroll)
             }
     }
     private func update(_ f: CGRect) {

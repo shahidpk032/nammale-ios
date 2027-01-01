@@ -8,7 +8,7 @@ import SwiftUI
 // =====================================================================================
 
 enum NavConst310 {
-    static var navClear: CGFloat { fit(88) }
+    static var navClear: CGFloat { fit(112) }   // 3.0.8: clean clearance for floating nav + AdMob banner
     static var drawerWidth: CGFloat { fit(296) }
     static let tabs: [Route] = [.home, .categories, .prayer, .emergency]
 }
@@ -258,7 +258,7 @@ struct NavDrawer310: View {
     let onPick: (String) -> Void
 
     private var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.0.3"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.0.8"
     }
 
     var body: some View {
@@ -333,12 +333,16 @@ struct NavDrawer310: View {
                 Image("FcbDubaiLogo")
                     .resizable()
                     .scaledToFit()
-                    .frame(height: fit(52), alignment: .leading)
+                    .frame(height: fit(48), alignment: .leading)
+                    .padding(.leading, fit(20))
+                    .padding(.top, fit(4))
                     .padding(.bottom, fit(2))
                 Text("An initiative by FCB Dubai · v" + version)
                     .font(.nt(size: Ts.caption))
                     .foregroundColor(.onDark)
-                    .padding(fit(16))
+                    .padding(.leading, fit(20))
+                    .padding(.trailing, fit(16))
+                    .padding(.vertical, fit(10))
             }
             .padding(.bottom, fit(32))
         }
