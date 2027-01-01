@@ -260,8 +260,9 @@ private struct CategoryList: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil, actions: {
-                if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) {
+            let hasLocalSearch = (!knowledge || knowTab == 2) && !(gems && gemsTab == 0)
+            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil, showGlobalSearch: !hasLocalSearch, actions: {
+                if hasLocalSearch {
                     HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
                 }
             }) {
@@ -547,7 +548,8 @@ struct PostDetailScreen: View {
                 MemberPickRecommendRow(p: p)
             }
             let showShare = p.cat != .ladies && p.cat != .ladiesDiscount
-            if !p.isAuto || showShare {
+            // Build 78: an approved Event shows Register + WhatsApp (or the compact pass actions) right below the post instead
+            if (!p.isAuto || showShare) && !(p.cat == .events && p.status == "approved") {
                 let phone = Outbound.contactFor(p)
                 CallWhatsAppRow(
                     onCall: { Outbound.call(phone) },
@@ -563,13 +565,17 @@ struct PostDetailScreen: View {
             }
         }
 
+        // Build 78: Event registration / compact Event Pass directly below the event post
+        if p.cat == .events && p.status == "approved" {
+            EventDetails296Card(p: p, isAdmin: session.state.isAdmin, onAttendees: { nav.go(.eventAttendees(p.id)) })
+        }
+
         // 2.0.5: Ameen, I can help, seen by, days left, resolve / extend / let go, admin pin and Show until
         PostDetail205(p: p, mine: mine, isAdmin: session.state.isAdmin, onConfirm: { confirmSpec = $0 }) { nav.back() }
 
         // 2.0.4 Events registration (members) + attendee list (admins)
         if p.cat == .events && p.status == "approved" {
             MemberGamesCard309(p: p, admin: session.state.isAdmin)   // 3.0.9: registered members join a game from here
-            EventDetails296Card(p: p, isAdmin: session.state.isAdmin, onAttendees: { nav.go(.eventAttendees(p.id)) })
             if session.state.isAdmin || OrganiserLogic.canManage(ownerUid: p.posterUid, myUid: Graph.uid ?? "", isAdmin: false) {
                 GamesCard305(p: p, admin: session.state.isAdmin)   // 3.0.5 event games: admins and organizer only
             }
@@ -771,6 +777,9 @@ struct DetailFacts: View {
         ForEach(r.indices, id: \.self) { i in
             let k = r[i].0, v = r[i].1
             if k == "Venue" || k == "Masjid" { KeyValue(k, v) { openPlace(v) } } else { KeyValue(k, v) }   // 2.3.2 #78
+            if k == "Date" && p.cat == .events && !p.eventDateNote().isEmpty {
+                Text(p.eventDateNote()).font(.nt(size: 12)).foregroundColor(.muted)   // Eid Day: "Date may change with moon sighting"
+            }
         }
         if p.expiresAt > 0 && !p.noExpiry && p.status == "approved" { Note("Stays in the app until \(fmtDateTime(p.expiresAt))") }
     }
@@ -797,7 +806,7 @@ struct DetailFacts: View {
         case .freebies: return [("Until", DateWords.full(p.xs("eventDate")))]
         case .rooms: return [("Type", p.xs("roomType")), ("Rent", anyText(p.x["rent"]).isBlank ? "" : "AED \(anyText(p.x["rent"]))")]
         case .jobs: return [("Role", p.xs("role")), ("Company", p.xs("company")), ("Skills", anyText(p.x["skills"]))]
-        case .events: return [("Date", DateWords.full(p.xs("eventDate"))), ("Register by", DateWords.full(p.xs("registrationLastDate"))), ("Venue", p.xs("venue"))]
+        case .events: return [("Date", p.eventDisplayDate(DateWords.full(p.xs("eventDate")))), ("Register by", DateWords.full(p.xs("registrationLastDate"))), ("Venue", p.xs("venue"))]
         case .demise: return [("Name", p.xs("deceasedName")), ("Masjid", p.xs("masjid")), ("Janaza prayer", p.xs("prayerTime")),
                               ("Family WhatsApp", Phone.display(p.xs("familyContact")))]   // 2.8.2: local form with 0
         case .carpoolOffer, .carpoolRequest:

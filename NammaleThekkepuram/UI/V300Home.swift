@@ -874,6 +874,7 @@ struct CategoriesScreen300: View {
     var body: some View {
         Screen(edit ? "Edit Home" : "Categories", onBack: editing ? { nav.back() } : nil,
                scroll: edit || !q.isBlank, subtitle: edit ? "Choose 9 for Home (\(keys.count) of 9)" : nil,
+               showGlobalSearch: false,
                actions: {
                    HStack(spacing: fit(8)) {
                        HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
@@ -1062,7 +1063,7 @@ struct GroupScreen300: View {
         let items = filteredPosts(pages: pages, filterPages: filterPages)
         let createCat = defaultCreateCat(for: page.key)
 
-        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub, actions: {
+        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub, showGlobalSearch: false, actions: {
             HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
         }) {
             VStack(alignment: .leading, spacing: Compact.gap) {

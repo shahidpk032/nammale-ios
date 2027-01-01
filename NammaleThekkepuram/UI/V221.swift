@@ -143,7 +143,9 @@ struct ReactionBar: View {
             }
             HStack(spacing: fit(6)) {
                 let myEmoji: String? = mine.isEmpty ? nil : rxEmoji(mine)
+                // Build 78: the emoji and "React" / "Reacted" always stay on one line (never stacked or broken mid-word)
                 Text(myEmoji != nil ? "\(myEmoji!) Reacted" : "👍 React").font(.nt(size: 12, weight: .semibold))
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     .foregroundColor(myEmoji != nil ? .brandText : .muted)
                     .padding(.horizontal, fit(8)).padding(.vertical, 2)
                     .background(Capsule().fill(myEmoji != nil ? Color.lavenderChip : Color.clear))
@@ -153,12 +155,14 @@ struct ReactionBar: View {
                     HStack(spacing: fit(6)) {
                         ForEach(local.filter { $0.value > 0 }.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map { $0.key }, id: \.self) { k in
                             Text("\(rxEmoji(k)) \(local[k] ?? 0)").font(.nt(size: 12)).foregroundColor(.brandText)
+                                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, fit(7)).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                                 .onTapGesture { apply(mine == k ? nil : k) }
                         }
                     }
                 }
                 Text("☺︎+").font(.nt(size: 13, weight: .semibold)).foregroundColor(.brandText)
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, fit(8)).padding(.vertical, 2).background(Capsule().fill(Color.lavenderChip))
                     .onTapGesture { bar.toggle() }
             }

@@ -203,6 +203,8 @@ struct HeroHeader<Actions: View>: View {
     let title: String
     let sub: String
     let onBack: (() -> Void)?
+    /// Build 78: false when the page puts its own search lens in `actions` (one search icon only).
+    var showGlobalSearch: Bool = true
     @ViewBuilder var actions: () -> Actions
     @EnvironmentObject var nav: Nav
 
@@ -217,7 +219,9 @@ struct HeroHeader<Actions: View>: View {
                 .accessibilityLabel(title + ". " + sub).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             actions()
-            RoundButton(label: "Search the app", onClick: { nav.go(.find) }) { Image(systemName: "magnifyingglass").font(.system(size: fit(17), weight: .semibold)).foregroundColor(.indigo) }
+            if showGlobalSearch {
+                RoundButton(label: "Search the app", onClick: { nav.go(.find) }) { Image(systemName: "magnifyingglass").font(.system(size: fit(17), weight: .semibold)).foregroundColor(.indigo) }
+            }
         }
         .padding(.horizontal, Compact.side)
         .frame(height: Compact.bar)
@@ -310,13 +314,14 @@ struct HeroPage300<Actions: View, Content: View>: View {
     let sub: String
     let onBack: (() -> Void)?
     let scroll: Bool
+    var showGlobalSearch: Bool = true
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         let strip = TabStrip300.pages(page).count > 1
         VStack(spacing: 0) {
-            HeroHeader(page: page, title: title, sub: sub, onBack: onBack, actions: actions)
+            HeroHeader(page: page, title: title, sub: sub, onBack: onBack, showGlobalSearch: showGlobalSearch, actions: actions)
             if strip { TabStrip300(page: page) }
             if scroll {
                 ScrollView(showsIndicators: false) {

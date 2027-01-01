@@ -15,7 +15,7 @@ struct CarsScreen: View {
     @State private var price = 0
 
     var body: some View {
-        Screen("Cars", onBack: { nav.back() }, actions: {
+        Screen("Cars", onBack: { nav.back() }, showGlobalSearch: false, actions: {
             HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
         }) {
             ExpandableSearchBar308(placeholder: "Search make, model or year", text: Binding(get: { q }, set: { q = $0.take(60) }), isOpen: $searchOpen)

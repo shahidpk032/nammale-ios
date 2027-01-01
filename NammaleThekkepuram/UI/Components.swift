@@ -154,18 +154,20 @@ struct Screen<Content: View, Actions: View>: View {
     var onBack: (() -> Void)?
     var scroll: Bool = true
     var subtitle: String? = nil
+    /// Build 78: false when the page puts its own search lens in `actions`, so the header never shows two search icons.
+    var showGlobalSearch: Bool = true
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
     @Environment(\.screenRoute) private var route
 
-    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil,
+    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil, showGlobalSearch: Bool = true,
          @ViewBuilder actions: @escaping () -> Actions, @ViewBuilder content: @escaping () -> Content) {
-        self.title = title; self.onBack = onBack; self.scroll = scroll; self.subtitle = subtitle; self.actions = actions; self.content = content
+        self.title = title; self.onBack = onBack; self.scroll = scroll; self.subtitle = subtitle; self.showGlobalSearch = showGlobalSearch; self.actions = actions; self.content = content
     }
 
     var body: some View {
         if let page = V3.byRoute(route.text300) {
-            HeroPage300(page: page, title: title, sub: (subtitle ?? "").ifBlank(page.sub), onBack: onBack, scroll: scroll, actions: actions, content: content)
+            HeroPage300(page: page, title: title, sub: (subtitle ?? "").ifBlank(page.sub), onBack: onBack, scroll: scroll, showGlobalSearch: showGlobalSearch, actions: actions, content: content)
         } else {
             VStack(spacing: 0) {
                 PlainBar(title: title, sub: subtitle, onBack: onBack, actions: actions)
@@ -433,8 +435,14 @@ struct PostCard: View {
                 if p.cat == .memberPicks {
                     MemberPickRecommendRow(p: p)
                     PostFooterLine(p: p, compact: true)
+                } else if p.cat == .demise {
+                    // Build 78: no React on Demise posts; Seen by, Ameen and Save stay on one clean line
+                    HStack(spacing: fit(8)) {
+                        Spacer(minLength: 0)
+                        PostFooterLine(p: p, compact: true).fixedSize(horizontal: true, vertical: false)
+                    }
                 } else {
-                    HStack(alignment: .bottom, spacing: fit(8)) {
+                    HStack(alignment: .center, spacing: fit(8)) {
                         ReactionBar(p: p)
                         PostFooterLine(p: p, compact: true).fixedSize(horizontal: true, vertical: false)
                     }

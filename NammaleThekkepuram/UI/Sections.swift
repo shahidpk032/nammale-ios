@@ -302,7 +302,7 @@ struct LadiesScreen: View {
 
     var body: some View {
         let allowed = Access.canSeeLadies()
-        Screen("Ladies Only", onBack: { nav.back() }, subtitle: sectionSubtitle("ladies"), actions: {
+        Screen("Ladies Only", onBack: { nav.back() }, subtitle: sectionSubtitle("ladies"), showGlobalSearch: !allowed, actions: {
             if allowed { HeaderSearchLensButton308(isOpen: $searchOpen, query: $query) }
         }) {
             if !allowed {

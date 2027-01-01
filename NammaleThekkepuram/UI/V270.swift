@@ -183,7 +183,7 @@ struct SupermarketScreen: View {
     @State private var searchOpen = false
 
     var body: some View {
-        Screen("Supermarket", onBack: { nav.back() }, actions: {
+        Screen("Supermarket", onBack: { nav.back() }, showGlobalSearch: false, actions: {
             HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
         }) {
             ExpandableSearchBar308(placeholder: "Search tomato, thakkali, തക്കാളി…", text: Binding(get: { q }, set: { q = $0.take(40) }), isOpen: $searchOpen)

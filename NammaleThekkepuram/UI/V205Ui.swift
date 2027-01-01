@@ -187,11 +187,12 @@ struct PostFooterLine: View {
         let seenN = seen308.count(for: p.id, baseline: p.views)
         HStack(spacing: fit(8)) {
             if !compact, let t = daysLeftText(p) { Text(t).font(.nt(size: 12)).foregroundColor(.muted) }
-            if seenN > 0 { Text("Seen by \(seenN)").font(.nt(size: 12)).foregroundColor(.muted) }
+            if seenN > 0 { Text("Seen by \(seenN)").font(.nt(size: 12)).foregroundColor(.muted).lineLimit(1).fixedSize(horizontal: true, vertical: false) }
             if p.cat == .demise {
                 let mine = st.tick >= 0 && Graph.local205.ameened(p.id)
                 Button { st.ameen(p) } label: {
                     Text("🤲 Ameen" + (p.ameen > 0 ? " · \(p.ameen)" : "")).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, fit(8)).padding(.vertical, 2).background(Capsule().fill(mine ? Color.lavenderChip : Color.clear))
                 }.buttonStyle(.plain).disabled(mine)
             }
@@ -199,6 +200,7 @@ struct PostFooterLine: View {
             let on = st.saved.contains(p.id)
             Button { st.toggleSave(p.id) } label: {
                 Text(on ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(on ? .brandText : .muted)
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, fit(8)).padding(.vertical, fit(3)).background(Capsule().fill(on ? Color.lavenderChip : Color.clear)).contentShape(Capsule())
             }.buttonStyle(.plain)
         }
