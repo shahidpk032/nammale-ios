@@ -268,7 +268,7 @@ private struct CategoryList: View {
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { InlineSearchBar308(placeholder: "Search…", text: $query) }
                         if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
-                        if let tip = (id == "all" ? nil : SmartEngine290.categoryTip(id)), query.isBlank { AdaptiveTipCard(tip: tip) }
+                        // 3.0.8: Uncluttered feed — keep real posts as hero right at the top
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: fit(8)) {
                                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in
@@ -276,7 +276,15 @@ private struct CategoryList: View {
                                 }
                             }
                         } }
-                        if cat == .blood { ChipRow(options: ["Any"] + BLOOD_GROUPS, selected: group) { group = $0 } }
+                        if cat == .blood {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(7)) {
+                                    ForEach(["Any"] + BLOOD_GROUPS, id: \.self) { g in
+                                        ChoiceChip(text: g, on: g == group) { group = g }
+                                    }
+                                }
+                            }
+                        }
                         if cat == .memberPicks {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: fit(8)) {
@@ -287,12 +295,53 @@ private struct CategoryList: View {
                             }
                         }
                         if cat == .seniorTravel {
-                            ChipRow(options: ["All", "UAE → Kerala", "Kerala → UAE"], selected: travelDir) { travelDir = $0 }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(7)) {
+                                    ForEach(["All", "UAE → Kerala", "Kerala → UAE"], id: \.self) { dir in
+                                        ChoiceChip(text: dir, on: dir == travelDir) { travelDir = dir }
+                                    }
+                                }
+                            }
                         }
-                        if cat == .jobs { PillTabs(labels: ["Jobs", "Job Seekers"], index: jobTab) { jobTab = $0 } }   // 2.8.4 existing pill tabs
-                        if cat == .jobs { Pill(text: "Make my CV with Smart Helper", filled: false, expand: true) { nav.go(.cvMaker) } }   // 2.8.5
-                        if let c = cat, [Cat.demise, .blood, .rooms, .jobs, .classifieds].contains(c) {
-                            Pill(text: "Paste a WhatsApp message", filled: false, expand: true) { nav.go(.paste) }   // 3.0.0
+                        if cat == .jobs {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(7)) {
+                                    ChoiceChip(text: "Jobs", on: jobTab == 0) { jobTab = 0 }
+                                    ChoiceChip(text: "Job Seekers", on: jobTab == 1) { jobTab = 1 }
+                                    Button { nav.go(.cvMaker) } label: {
+                                        HStack(spacing: fit(4)) {
+                                            Image(systemName: "doc.text.fill").font(.system(size: fit(11)))
+                                            Text("CV Maker").font(.nt(size: 12.5, weight: .semibold))
+                                        }
+                                        .foregroundColor(.brandText)
+                                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                                        .background(Capsule().fill(Color.lavenderChip))
+                                    }.buttonStyle(.plain)
+                                    Button { nav.go(.paste) } label: {
+                                        HStack(spacing: fit(4)) {
+                                            Image(systemName: "doc.on.clipboard").font(.system(size: fit(11)))
+                                            Text("Paste WhatsApp").font(.nt(size: 12.5, weight: .semibold))
+                                        }
+                                        .foregroundColor(.brandText)
+                                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                                        .background(Capsule().fill(Color.lavenderChip))
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        if let c = cat, [Cat.demise, .blood, .rooms, .classifieds].contains(c) {
+                            HStack {
+                                Button { nav.go(.paste) } label: {
+                                    HStack(spacing: fit(5)) {
+                                        Image(systemName: "doc.on.clipboard").font(.system(size: fit(11)))
+                                        Text("Paste WhatsApp").font(.nt(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundColor(.brandText)
+                                    .padding(.horizontal, fit(11)).padding(.vertical, fit(5))
+                                    .background(Capsule().fill(Color.lavenderChip))
+                                }.buttonStyle(.plain)
+                                Spacer(minLength: 0)
+                            }
                         }
                         if cat == .demise {
                             Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 18)).foregroundColor(.brandText)
@@ -454,7 +503,7 @@ struct PostDetailScreen: View {
                     Outbound.openUrl(p.xs("link"))
                 }
             }
-            let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
+            let place = dedupPlace(p.area, p.emirate)
             if !place.isBlank {
                 // 2.3.2 #78: tap the location to pick a maps app (same text, no visual change)
                 Text(place).font(.nt(size: 14)).foregroundColor(.muted).onTapGesture {
@@ -709,7 +758,7 @@ struct DetailFacts: View {
     private func openPlace(_ v: String) {
         let pinM = p.x.sub("mapPin")
         if let la = pinM.num("lat") ?? p.lat, let lo = pinM.num("lng") ?? p.lng { Outbound.openMaps(la, lo, label: v); return }
-        let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
+        let place = dedupPlace(p.area, p.emirate)
         Outbound.openAddress(place.isBlank || (!p.area.isBlank && v.localizedCaseInsensitiveContains(p.area)) ? v : "\(v), \(place)")
     }
 

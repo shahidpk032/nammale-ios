@@ -197,7 +197,21 @@ struct SupermarketScreen: View {
         } else {
             if let l = d.line { Text(l).font(.nt(size: 12, weight: .semibold)).foregroundColor(.brandText) }   // AI daily line
             let stores = SmLogic.stores.filter { s in latest.values.contains { $0[s] != nil } }
-            ChipRow(options: ["All stores"] + stores, selected: store) { store = $0 }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: fit(7)) {
+                    ForEach(["All stores"] + stores, id: \.self) { st in
+                        let on = st == store
+                        Button { store = st } label: {
+                            Text(st)
+                                .font(.nt(size: 12.5, weight: .semibold))
+                                .foregroundColor(on ? .white : .brandText)
+                                .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                                .background(on ? Color.indigo : Color.lavenderChip)
+                                .clipShape(Capsule())
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
             // 3.0.0: results in place of the basket; the store filter shows that store's own price
             if !q.isBlank { SmSearch300(q: q.trimmed, store: store, d: d, latest: latest) } else { basket(d, latest, stores) }
         }

@@ -54,7 +54,7 @@ private struct CarCard300: View {
         return [CarLogic.km(p), p.xs("carGear"), p.xs("carFuel"), s.isBlank || s == "Not sure" ? "" : s + " specs"].filter { !$0.isBlank }.joined(separator: " · ")
     }
     private var place: String {
-        [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ") + " · " + timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)
+        dedupPlace(p.area, p.emirate) + " · " + timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)
     }
     var body: some View {
         Button(action: onOpen) {

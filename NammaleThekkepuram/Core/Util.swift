@@ -385,3 +385,13 @@ extension String {
     /// "female" -> "Female"
     var capitalizedFirst: String { isEmpty ? self : prefix(1).uppercased() + dropFirst() }
 }
+
+/// 3.0.8: Deduplicate area + emirate when identical (e.g. "Dubai, Dubai" -> "Dubai").
+func dedupPlace(_ area: String, _ emirate: String) -> String {
+    let a = area.trimmingCharacters(in: .whitespacesAndNewlines)
+    let e = emirateName(emirate).trimmingCharacters(in: .whitespacesAndNewlines)
+    if a.isEmpty { return e }
+    if e.isEmpty { return a }
+    if a.caseInsensitiveCompare(e) == .orderedSame { return e }
+    return "\(a), \(e)"
+}

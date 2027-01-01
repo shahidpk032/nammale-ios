@@ -913,35 +913,45 @@ struct CategoriesScreen300: View {
     }
 
     private func inside(_ p: V3.Page) -> String {
-        if p.key == "jobs" { return "Jobs, Seekers, CV" }
-        let kids = V3.children(p.key)
-        if kids.isEmpty { return "Sisters only" }
-        return kids.prefix(2).map { $0.label }.joined(separator: ", ")
+        switch p.key {
+        case "g_news": return "News, Events, Demise & UAE Govt"
+        case "g_help": return "Help, Blood, Volunteer & Picks"
+        case "classifieds": return "Cars, Rooms, Rides, Hajj & Freebies"
+        case "jobs": return "Openings, Seekers & CV Maker"
+        case "g_uae": return "Market, Weather, Travel & Flights"
+        case "g_faith": return "Quran, Hadith, Duas, Zakat & Tips"
+        case "g_ourt": return "Heritage, Diaries, Podcast & Roots"
+        case "g_fun": return "Games, Fitness, Sports & Tools"
+        case "ladies": return "Safe space for sisters & discounts"
+        default:
+            let kids = V3.children(p.key)
+            return kids.isEmpty ? p.sub : kids.prefix(3).map { $0.label }.joined(separator: ", ")
+        }
     }
 
     private func card(_ p: V3.Page) -> some View {
         let locked = p.key == "ladies" && !Access.canSeeLadies()
         return Button { open(p) } label: {
-            VStack(alignment: .leading, spacing: fit(4)) {
-                NtIcon(p.icon, 32, white: true)
+            VStack(alignment: .leading, spacing: fit(5)) {
+                NtIcon(p.icon, 38, white: true)
                 Text(p.label)
-                    .font(.head(13))
+                    .font(.head(14))
                     .foregroundColor(.brandText)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-                    .padding(.top, fit(2))
+                    .minimumScaleFactor(0.84)
+                    .padding(.top, fit(4))
                 Text(inside(p))
-                    .font(.nt(size: 10.5))
+                    .font(.nt(size: 11.5))
                     .foregroundColor(Color(argb: 0xFF3A2A66))
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
             .multilineTextAlignment(.leading)
-            .padding(fit(10))
-            .frame(maxWidth: .infinity, minHeight: fit(112), alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: fit(18)).fill(p.color.opacity(0.45)))
-            .overlay(alignment: .topTrailing) { UnreadBadge(n: locked ? 0 : feed.count(p.key)).padding(fit(8)) }
+            .padding(fit(12))
+            .frame(maxWidth: .infinity, minHeight: fit(166), alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: fit(20)).fill(p.color.opacity(0.45)))
+            .overlay(alignment: .topTrailing) { UnreadBadge(n: locked ? 0 : feed.count(p.key)).padding(fit(9)) }
         }.buttonStyle(PressStyle320())
     }
 }

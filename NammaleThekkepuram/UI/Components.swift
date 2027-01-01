@@ -422,7 +422,7 @@ struct PostCard: View {
             if !p.photoUrl.isBlank || p.inlinePhoto { PostPhoto(p: p) }
             let facts = postFacts(p)
             if !facts.isBlank { Text(facts).font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText) }
-            let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
+            let place = dedupPlace(p.area, p.emirate)
             if !place.isBlank {
                 HStack(spacing: 2) {
                     Image(systemName: "mappin.and.ellipse").font(.system(size: fit(12))).foregroundColor(.muted)
