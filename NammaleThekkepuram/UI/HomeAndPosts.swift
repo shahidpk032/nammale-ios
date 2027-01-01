@@ -259,9 +259,10 @@ private struct CategoryList: View {
     }
 
     var body: some View {
+        let hasLocalSearch = (!knowledge || knowTab == 2) && !(gems && gemsTab == 0)
         ScrollViewReader { proxy in
-            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil, actions: {
-                if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) {
+            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil, showGlobalSearch: !hasLocalSearch, actions: {
+                if hasLocalSearch {
                     HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
                 }
             }) {
@@ -677,7 +678,7 @@ struct PostAdminSection300: View {
                     }
                 }
                 if p.eventLocked304 {   // 3.0.4
-                    InfoLine304(text: "This event cannot be deleted. It goes away by itself after \(EventRules304.niceDate(p.xs("eventDate"))).", lock: true)
+                    InfoLine304(text: "This event cannot be deleted. It goes away by itself after \(p.eventDisplayDate(EventRules304.niceDate(p.xs("eventDate")))).", lock: true)
                     if isAdmin {
                         Pill(text: "Hide event", filled: false, expand: true) {
                             onConfirm(ConfirmSpec(title: "Hide this event?", text: "Members will not see it. Registrations stay saved. Press Keep to show it again.", confirm: "Hide") {
@@ -795,7 +796,7 @@ struct DetailFacts: View {
         case .freebies: return [("Until", DateWords.full(p.xs("eventDate")))]
         case .rooms: return [("Type", p.xs("roomType")), ("Rent", anyText(p.x["rent"]).isBlank ? "" : "AED \(anyText(p.x["rent"]))")]
         case .jobs: return [("Role", p.xs("role")), ("Company", p.xs("company")), ("Skills", anyText(p.x["skills"]))]
-        case .events: return [("Date", DateWords.full(p.xs("eventDate"))), ("Register by", DateWords.full(p.xs("registrationLastDate"))), ("Venue", p.xs("venue"))]
+        case .events: return [("Date", p.eventDisplayDate(DateWords.full(p.xs("eventDate")))), ("Register by", DateWords.full(p.xs("registrationLastDate"))), ("Venue", p.xs("venue"))]
         case .demise: return [("Name", p.xs("deceasedName")), ("Masjid", p.xs("masjid")), ("Janaza prayer", p.xs("prayerTime")),
                               ("Family WhatsApp", Phone.display(p.xs("familyContact")))]   // 2.8.2: local form with 0
         case .carpoolOffer, .carpoolRequest:

@@ -370,7 +370,7 @@ struct MushafQuranView308: View {
                     sharePayload = payload
                 }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.fraction(0.72), .large])
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $sharePayload) { payload in
@@ -611,7 +611,9 @@ private struct MushafAyahDetailSheet308: View {
                         onShareCard()
                     }
                 }
-                .padding(fit(16))
+                .padding(.horizontal, fit(16))
+                .padding(.top, fit(16))
+                .padding(.bottom, fit(28))
             }
             .background(Color.pageBg.ignoresSafeArea())
             .navigationTitle(ayah.citation)

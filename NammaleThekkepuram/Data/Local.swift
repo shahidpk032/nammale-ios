@@ -72,6 +72,8 @@ final class Local {
     // ---- prayer place, pending deep link / invite email ----
     var prayerPlace: String { get { s("prayerPlace") } set { sp.set(newValue, forKey: "prayerPlace") } }
     var pendingPostId: String { get { s("pendingPost") } set { sp.set(newValue, forKey: "pendingPost") } }
+    /// 3.0.8 Build 77: queues ANY tapped notification route (rate/petrol, prayer, events, quran, admin, post/..., etc.) across cold start until MainShell is ready.
+    var pendingRoute: String { get { s("pendingRoute") } set { sp.set(newValue, forKey: "pendingRoute") } }
     var pendingInviteEmail: String { get { s("pendingInviteEmail") } set { sp.set(newValue, forKey: "pendingInviteEmail") } }
     var prayerAlertsOn: Bool { get { b("prayerAlertsOn", true) } set { sp.set(newValue, forKey: "prayerAlertsOn") } }
     func prayerAlert(_ name: String) -> Bool { b("prayerAlert_\(name)", true) }

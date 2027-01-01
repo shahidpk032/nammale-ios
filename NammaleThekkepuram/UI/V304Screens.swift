@@ -113,7 +113,7 @@ struct CalendarButton304: View {
 }
 
 @MainActor private func sendToMyWhatsApp304(_ p: Post, phone: String, number: Int, adults: Int, kids: Int) {
-    Outbound.whatsApp(phone, EventRules304.whatsAppText(number: number, title: p.title, eventDate: p.xs("eventDate"), venue: p.venue304, adults: adults, kids: kids,
+    Outbound.whatsApp(phone, EventRules304.whatsAppText(number: number, title: p.title, eventDate: p.eventDisplayDate(p.xs("eventDate")), venue: p.venue304, adults: adults, kids: kids,
                                                        locked: EventSafeguards302.isRegistrationLocked(p)))
 }
 
@@ -656,7 +656,8 @@ final class AutoScroll304: ObservableObject {
 
     private func resumeTimerIfNeeded() {
         guard timer == nil, !rows.isEmpty, UIApplication.shared.applicationState == .active else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 2.2, repeats: true) { _ in Task { @MainActor in AutoScroll304.shared.tick() } }
+        // 3.0.8 Build 77: calm, unhurried glide interval (4.8s per turn) instead of fast 2.2s jumps
+        timer = Timer.scheduledTimer(withTimeInterval: 4.8, repeats: true) { _ in Task { @MainActor in AutoScroll304.shared.tick() } }
     }
 
     func add(_ id: String, _ move: @escaping @MainActor () -> Bool) {
@@ -699,6 +700,11 @@ struct AutoRow304<Content: View>: View {
                 })
             }
             .coordinateSpace(name: name)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { _ in box.held = Date() }
+                    .onEnded { _ in box.held = Date() }
+            )
             .background(GeometryReader { g in
                 let f = g.frame(in: .global)
                 Color.clear.onAppear { box.view = f.width; box.midY = f.midY }.onChange(of: f) { n in box.view = n.width; box.midY = n.midY }
@@ -712,12 +718,13 @@ struct AutoRow304<Content: View>: View {
     /// Goes to the next item, or back to the first one at the end. false = nothing moved.
     @MainActor private func move(_ proxy: ScrollViewProxy) -> Bool {
         let screen = UIScreen.main.bounds.height
-        guard ids.count > 1, box.content > box.view + 8, box.midY > 100, box.midY < screen - 80, Date().timeIntervalSince(box.held) >= 8 else { return false }
+        guard ids.count > 1, box.content > box.view + 8, box.midY > 100, box.midY < screen - 80, Date().timeIntervalSince(box.held) >= 6 else { return false }
         let atEnd = -box.x + box.view >= box.content - 8
         let now = Int((-box.x / (itemWidth + gap)).rounded())
         let next = atEnd ? 0 : min(max(now + 1, 0), ids.count - 1)
         let room = box.view - itemWidth
-        withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(ids[next], anchor: UnitPoint(x: room > 1 ? min(fit(16) / room, 1) : 0, y: 0.5)) }
+        box.autoUntil = Date().addingTimeInterval(1.6)
+        withAnimation(.easeInOut(duration: 1.35)) { proxy.scrollTo(ids[next], anchor: UnitPoint(x: room > 1 ? min(fit(16) / room, 1) : 0, y: 0.5)) }
         return true
     }
 }
@@ -730,20 +737,41 @@ struct AutoHead304: View {
     let onAction: () -> Void
     @ObservedObject private var auto = AutoScroll304.shared
     var body: some View {
-        HStack(spacing: 0) {
-            SectionHead(title)
+        // 3.0.8 Build 77: keep pause (||) and See all / View all beside the title on the left
+        // so the floating + Post and 📣 buttons on the right never overlap them.
+        HStack(spacing: fit(8)) {
+            Text(title)
+                .font(.head(17))
+                .foregroundColor(.brandText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .accessibilityAddTraits(.isHeader)
             if canMove {
                 Button { auto.on.toggle() } label: {
-                    Image(systemName: auto.on ? "pause.fill" : "play.fill").font(.system(size: fit(12), weight: .bold)).foregroundColor(.brandText)
-                        .frame(width: fit(32), height: fit(32)).background(Circle().fill(Color.lavenderChip))
-                        .frame(width: fit(44), height: fit(44)).contentShape(Rectangle())
+                    Image(systemName: auto.on ? "pause.fill" : "play.fill")
+                        .font(.system(size: fit(11), weight: .bold))
+                        .foregroundColor(.brandText)
+                        .frame(width: fit(28), height: fit(28))
+                        .background(Circle().fill(Color.lavenderChip))
+                        .contentShape(Circle())
                 }
-                .buttonStyle(PressStyle320()).padding(.top, fit(6))
+                .buttonStyle(PressStyle320())
                 .accessibilityLabel(auto.on ? "Stop auto scroll" : "Start auto scroll")
             }
             Button(action: onAction) {
-                Text(action).font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText).lineLimit(1).fixedSize(horizontal: true, vertical: false).padding(.horizontal, fit(6)).frame(minHeight: fit(34)).contentShape(Rectangle())
-            }.buttonStyle(PressStyle320()).padding(.top, fit(6))
+                Text(action)
+                    .font(.nt(size: 13.5, weight: .semibold))
+                    .foregroundColor(.accentText)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, fit(6))
+                    .frame(minHeight: fit(30))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle320())
+            Spacer(minLength: fit(12))
         }
+        .padding(.top, fit(6))
+        .padding(.bottom, fit(2))
     }
 }

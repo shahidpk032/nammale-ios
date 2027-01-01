@@ -574,7 +574,7 @@ struct ShareFaithCardSheet308: View {
                     }
                 }
                 .padding(.horizontal, fit(16))
-                .padding(.bottom, fit(28))
+                .padding(.bottom, fit(32))
             }
             .background(Color.pageBg.ignoresSafeArea())
             .navigationTitle("Share Card Studio")

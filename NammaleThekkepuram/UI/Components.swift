@@ -154,18 +154,19 @@ struct Screen<Content: View, Actions: View>: View {
     var onBack: (() -> Void)?
     var scroll: Bool = true
     var subtitle: String? = nil
+    var showGlobalSearch: Bool = true
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
     @Environment(\.screenRoute) private var route
 
-    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil,
+    init(_ title: String, onBack: (() -> Void)?, scroll: Bool = true, subtitle: String? = nil, showGlobalSearch: Bool = true,
          @ViewBuilder actions: @escaping () -> Actions, @ViewBuilder content: @escaping () -> Content) {
-        self.title = title; self.onBack = onBack; self.scroll = scroll; self.subtitle = subtitle; self.actions = actions; self.content = content
+        self.title = title; self.onBack = onBack; self.scroll = scroll; self.subtitle = subtitle; self.showGlobalSearch = showGlobalSearch; self.actions = actions; self.content = content
     }
 
     var body: some View {
         if let page = V3.byRoute(route.text300) {
-            HeroPage300(page: page, title: title, sub: (subtitle ?? "").ifBlank(page.sub), onBack: onBack, scroll: scroll, actions: actions, content: content)
+            HeroPage300(page: page, title: title, sub: (subtitle ?? "").ifBlank(page.sub), onBack: onBack, scroll: scroll, showGlobalSearch: showGlobalSearch, actions: actions, content: content)
         } else {
             VStack(spacing: 0) {
                 PlainBar(title: title, sub: subtitle, onBack: onBack, actions: actions)
@@ -369,7 +370,7 @@ func postFacts(_ p: Post) -> String {
     case .classifieds: parts = CarLogic.isCar(p) ? [CarLogic.facts(p)] : []   // 3.0.0
     case .rooms: parts = [p.xs("roomType"), opt(p.xs("rent")) { "AED \($0)" }]
     case .jobs: parts = p.isSeeker ? [p.xs("role"), p.xs("experience")] : [p.xs("role"), p.xs("company")]   // 2.8.4 Job Seekers
-    case .events: parts = [DateWords.short(p.xs("eventDate")), opt(p.xs("registrationLastDate")) { "Register by \(DateWords.short($0))" }, p.xs("venue")]
+    case .events: parts = [p.eventDisplayDate(DateWords.short(p.xs("eventDate"))), opt(p.xs("registrationLastDate")) { "Register by \(DateWords.short($0))" }, p.xs("venue")]
     case .demise: parts = [p.xs("masjid"), p.xs("prayerTime")]
     case .ladiesDiscount: parts = [p.xs("shop"), p.xs("offer"), opt(p.xs("validity")) { "valid till \(DateWords.short($0))" }]
     case .schoolBook: parts = [p.xs("school"), opt(p.xs("grade")) { "Grade \($0)" }, p.xs("subject"), p.xs("condition"), p.xs("mode")]

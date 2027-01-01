@@ -12,7 +12,7 @@ struct CarpoolScreen: View {
     @State private var emirate = "All"   // 2.8.0
 
     var body: some View {
-        Screen("Carpool", onBack: { nav.back() }, subtitle: sectionSubtitle("carpool"), actions: {
+        Screen("Carpool", onBack: { nav.back() }, subtitle: sectionSubtitle("carpool"), showGlobalSearch: false, actions: {
             HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
         }) {
             NtCard {

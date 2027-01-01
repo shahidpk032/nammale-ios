@@ -15,13 +15,16 @@ extension Outbound {
         let app = "on the Nammale Thekkepuram app"
         func opt(_ v: String, _ f: (String) -> String) -> String { v.isBlank ? "" : f(v) }
         let body: String
+        if let reqType = requestTypeLabel(p) {
+            body = "I saw your \(reqType) request \(t) \(app). Are you still looking? I can share details."
+        } else {
         switch p.cat {
         case .help: body = "I saw your help request \(t) \(app). I would like to help. How can I support?"
         case .blood: body = "I saw your blood request \(t) \(app)\(opt(p.xs("bloodGroup")) { " (\($0))" }). I would like to help. Is blood still needed?"
         case .rooms: body = "I saw your room for rent post \(t) \(app). Is it still available? Please share the details."
         case .jobs: body = "I saw your job post \(t)\(opt(p.xs("role")) { " for the \($0) role" }). I am interested. Is the position still open?"
         case .businesses, .ourBusinesses: body = "I found your business post \(t) \(app). I would like to know more about your products and services."
-        case .events: body = "I saw your event \(t) \(app)\(opt(p.xs("eventDate")) { " on \($0)" }). Please share more details."
+        case .events: body = "I saw your event \(t) \(app)\(p.isEidEvent ? " on Eid Day" : opt(p.xs("eventDate")) { " on \($0)" }). Please share more details."
         case .classifieds: body = "I saw your classified ad \(t) \(app). Is it still available?"
         case .news: body = "I read your news post \(t) \(app) and would like to know more."
         case .innovation: body = "I saw your tip \(t) \(app). I find it useful and would like to know more."
@@ -45,9 +48,37 @@ extension Outbound {
         case .seniorTravel: body = "I saw your Senior Travel flight companion post \(t). I may be able to help or connect."   // 2.9.4
         case .demise: body = ""
         }
+        }
         // next build: job applications (Jobs and Job Seekers WhatsApp) never mention the app and carry no app link
         if p.cat == .jobs || p.cat == .freebies { return "Assalamu Alaikum, I'm \(me). \(body)" }
         return "Assalamu Alaikum, I'm \(me). \(body)\n\(Links.post(p.id))"
+    }
+
+    /// 3.0.8 Build 77: detect request / wanted / looking-for posts so WhatsApp says "Are you still looking?" instead of "Is it still available?".
+    private static func requestTypeLabel(_ p: Post) -> String? {
+        let titleLow = p.title.lowercased()
+        let postType = p.xs("postType").lowercased().trimmed
+        let listType = p.xs("listingType").lowercased().trimmed
+        let mode = p.xs("mode").lowercased().trimmed
+        let flagged = p.isSeeker
+            || (p.x["wanted"] as? Bool) == true
+            || (p.x["need"] as? Bool) == true
+            || (p.x["isRequest"] as? Bool) == true
+            || ["request", "wanted", "need", "looking", "seeker"].contains(postType)
+            || ["request", "wanted", "need", "looking"].contains(listType)
+            || ["request", "wanted", "need"].contains(mode)
+        let kwMatch = ["looking for", "looking", "need", "wanted", "request", "required", "seeking"].contains { titleLow.contains($0) }
+        guard flagged || kwMatch else { return nil }
+        switch p.cat {
+        case .rooms: return "room"
+        case .jobs: return "job"
+        case .classifieds: return CarLogic.isCar(p) ? "car" : "item"
+        case .carpoolOffer, .schoolRideOffer: return "ride"
+        case .schoolBook: return "school book"
+        case .schoolUniform: return "school uniform"
+        case .freebies: return "freebie"
+        default: return nil
+        }
     }
 
     private static func route(_ p: Post) -> String {

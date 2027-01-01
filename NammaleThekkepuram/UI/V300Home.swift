@@ -290,7 +290,8 @@ private struct HomeTop300: View {
 
     var body: some View {
         let next = Prayer.next(lat: loc.place.lat, lng: loc.place.lng)
-        VStack(alignment: .leading, spacing: fit(5)) {   // 3.0.8: sleeker purple header so 6 Categories + Upcoming events + Latest posts show on first screen
+        // 3.0.8 Build 77: evenly balanced Apple-style vertical rhythm inside Home purple header
+        VStack(alignment: .leading, spacing: 0) {
             // Top bar: compact glass menu button + white logo + glass bell + avatar progress ring
             HStack(alignment: .center, spacing: fit(6)) {
                 Button(action: openDrawer) {
@@ -350,7 +351,8 @@ private struct HomeTop300: View {
                 }
                 .fixedSize(horizontal: true, vertical: false)
             }
-            .padding(.horizontal, fit(12))
+            .padding(.horizontal, fit(16))
+            .padding(.bottom, fit(10))
 
             // Greeting
             VStack(alignment: .leading, spacing: 2) {
@@ -365,6 +367,7 @@ private struct HomeTop300: View {
                 }
             }
             .padding(.horizontal, fit(16))
+            .padding(.bottom, fit(8))
 
             // Translucent purple info pills in ONE clean row
             HStack(spacing: fit(6)) {
@@ -389,9 +392,10 @@ private struct HomeTop300: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, fit(16))
+            .padding(.bottom, fit(10))
 
             // 3.1.0: One glass panel — next prayer + My Tharavadu pill on top, 4 daily figures in darker inlay below
-            VStack(spacing: fit(4)) {
+            VStack(spacing: fit(8)) {
                 // 3.0.4: the next prayer in one line instead of two
                 HStack(spacing: fit(8)) {
                     Button { nav.tab(.prayer) } label: {
@@ -415,8 +419,7 @@ private struct HomeTop300: View {
                     .buttonStyle(PressStyle320())
                     HomeTharavaduPillDark { nav.go(.tharavadu) }
                 }
-                .padding(.leading, fit(8)).padding(.trailing, fit(4))
-                .frame(minHeight: fit(48))
+                .frame(minHeight: fit(44))
 
                 RatesBar300(
                     rates: rates,
@@ -428,12 +431,12 @@ private struct HomeTop300: View {
                 )
                 .heroInlay(cornerRadius: Corner.item)
             }
-            .padding(fit(4))
+            .padding(fit(12))
             .heroGlass(cornerRadius: Corner.card, level: .float)
             .padding(.horizontal, fit(16))
         }
-        .padding(.top, fit(2))
-        .padding(.bottom, fit(26))
+        .padding(.top, fit(4))
+        .padding(.bottom, fit(28))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(OpeningRise320())
         .background(HeroLightBackground(nextPrayer: next.0).ignoresSafeArea(edges: .top))
@@ -566,7 +569,7 @@ struct HomeScreen: View {
     // ---------------------------------------------------------------- categories (3.0.8: compact 6-icon 3x2 grid, all 9 via See all / Edit)
     private var categoriesGrid: some View {
         let top6 = Array(keys.prefix(6)).map { V3.page($0) }
-        return VStack(alignment: .leading, spacing: fit(4)) {
+        return VStack(alignment: .leading, spacing: fit(10)) {
             HStack(spacing: fit(10)) {
                 Text("Categories").font(.head(17)).foregroundColor(.brandText).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -578,13 +581,13 @@ struct HomeScreen: View {
                     .font(.nt(size: 13.5, weight: .semibold)).foregroundColor(.accentText)
                     .buttonStyle(.plain)
             }
-            .padding(.top, fit(2))
-            TileGrid300(pages: top6, per: 3, gap: fit(4)) { p in
+            .padding(.top, fit(4))
+            TileGrid300(pages: top6, per: 3, gap: fit(10)) { p in
                 let locked = p.key == "ladies" && !Access.canSeeLadies()
                 Tile300(page: p, count: locked ? 0 : feed300.count(p.key), locked: locked, compact: true) { opened300(p); nav.go(p.route) }
             }
         }
-        .padding(.bottom, fit(2))
+        .padding(.bottom, fit(6))
     }
 
     // ---------------------------------------------------------------- Important (25 Dec 2026)
@@ -876,6 +879,7 @@ struct CategoriesScreen300: View {
     var body: some View {
         Screen(edit ? "Edit Home" : "Categories", onBack: editing ? { nav.back() } : nil,
                subtitle: edit ? "Choose 9 for Home (\(keys.count) of 9)" : "Everything in 9 categories",
+               showGlobalSearch: false,
                actions: {
                    HStack(spacing: fit(8)) {
                        HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
@@ -1060,7 +1064,7 @@ struct GroupScreen300: View {
         let items = filteredPosts(pages: pages, filterPages: filterPages)
         let createCat = defaultCreateCat(for: page.key)
 
-        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub, actions: {
+        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub, showGlobalSearch: false, actions: {
             HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
         }) {
             VStack(alignment: .leading, spacing: fit(10)) {

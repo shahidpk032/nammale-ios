@@ -229,24 +229,43 @@ struct AyahCard: View {
             HStack(spacing: fit(6)) {
                 TagChip(highlighted ? "Selected ayah" : "Quran", bg: highlighted ? Color.accentText.opacity(0.18) : .lavenderChip, fg: highlighted ? .accentText : .brandText)
                 TagChip([surahName, a.key].filter { !$0.isBlank }.joined(separator: " "))
-                Spacer()
-                let sa = keyOf(a.key)
-                let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
-                Text(bm ? "★ Bookmarked" : "☆ Bookmark").font(.nt(size: 12, weight: .semibold)).foregroundColor(bm ? .accentText : .muted)
-                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                    .onTapGesture { qPref.toggleBookmark(surah: sa.0, ayah: sa.1, surahName: surahName) }
-                Text(saved ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
-                    .onTapGesture { KnowPrefs.toggle(a.key); saved.toggle() }
+                Spacer(minLength: 0)
             }
             if !a.ar.isBlank { Text(a.ar).font(.nt(size: 22)).lineSpacing(10).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
             if qPref.showMeaning && !a.en.isBlank { Text(a.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3) }
             if qPref.showMeaning && !a.ml.isBlank { Text(a.ml).font(.nt(size: 14)).foregroundColor(.muted).lineSpacing(4) }
-            HStack {
+            HStack(spacing: fit(10)) {
+                let sa = keyOf(a.key)
+                let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
+                Button { qPref.toggleBookmark(surah: sa.0, ayah: sa.1, surahName: surahName) } label: {
+                    Text(bm ? "★ Bookmarked" : "☆ Bookmark")
+                        .font(.nt(size: 12.5, weight: .semibold))
+                        .foregroundColor(bm ? .accentText : .muted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.vertical, fit(5))
+                }
+                .buttonStyle(.plain)
+
+                Button { KnowPrefs.toggle(a.key); saved.toggle() } label: {
+                    Text(saved ? "Saved" : "Save")
+                        .font(.nt(size: 12.5, weight: .semibold))
+                        .foregroundColor(saved ? .accentText : .muted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.vertical, fit(5))
+                }
+                .buttonStyle(.plain)
+
                 Spacer(minLength: 0)
+
                 Button { showShare = true } label: {
                     HStack(spacing: fit(5)) {
                         Image(systemName: "square.and.arrow.up").font(.system(size: fit(12), weight: .semibold))
-                        Text("Share Card").font(.nt(size: 12.5, weight: .semibold))
+                        Text("Share Card")
+                            .font(.nt(size: 12.5, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundColor(.brandText)
                     .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
@@ -254,7 +273,7 @@ struct AyahCard: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.top, fit(2))
+            .padding(.top, fit(4))
         }
         .onAppear { saved = KnowPrefs.isSaved(a.key) }
         .sheet(isPresented: $showShare) {

@@ -205,6 +205,7 @@ struct HeroHeader<Actions: View>: View {
     let onBack: (() -> Void)?
     let fold: CGFloat
     let height: CGFloat
+    var showGlobalSearch: Bool = true
     @ViewBuilder var actions: () -> Actions
     @EnvironmentObject var nav: Nav
 
@@ -241,7 +242,9 @@ struct HeroHeader<Actions: View>: View {
                 .opacity(Double(min(1, max(0, (fold - 0.5) * 2)))).accessibilityHidden(true)
             Spacer(minLength: 0)
             actions()
-            RoundButton(label: "Search the app", onClick: { nav.go(.find) }) { Image(systemName: "magnifyingglass").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.indigo) }
+            if showGlobalSearch {
+                RoundButton(label: "Search the app", onClick: { nav.go(.find) }) { Image(systemName: "magnifyingglass").font(.system(size: fit(18), weight: .semibold)).foregroundColor(.indigo) }
+            }
         }
         .frame(height: fit(60))
     }
@@ -331,6 +334,7 @@ struct HeroPage300<Actions: View, Content: View>: View {
     let sub: String
     let onBack: (() -> Void)?
     let scroll: Bool
+    var showGlobalSearch: Bool = true
     @ViewBuilder var actions: () -> Actions
     @ViewBuilder var content: () -> Content
 
@@ -339,7 +343,7 @@ struct HeroPage300<Actions: View, Content: View>: View {
     var body: some View {
         let strip: CGFloat = TabStrip300.pages(page).count > 1 ? TabStrip300.height : 0
         VStack(spacing: 0) {
-            HeroHeader(page: page, title: title, sub: sub, onBack: onBack, fold: 0, height: headerHeight, actions: actions)
+            HeroHeader(page: page, title: title, sub: sub, onBack: onBack, fold: 0, height: headerHeight, showGlobalSearch: showGlobalSearch, actions: actions)
             if strip > 0 { TabStrip300(page: page) }
             if scroll {
                 ScrollView(showsIndicators: false) {

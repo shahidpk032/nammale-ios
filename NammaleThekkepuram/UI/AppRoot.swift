@@ -451,10 +451,28 @@ struct MainShell: View {
             await Steps.shared.refresh()
             // 2.0.4: current location, asked once after notifications; the fix stays on this device (Data/Loc.swift)
             await Loc.shared.maybeAsk()
-            // content kept while the member was signing in / waiting for approval
+            // content kept while the member was signing in / waiting for approval or cold-starting from a notification tap
             if bus.request == nil {
-                let postId = Graph.local.pendingPostId
-                if !postId.isBlank { Graph.local.pendingPostId = ""; nav.go(.post(postId)) }
+                let pendingR = Graph.local.pendingRoute
+                if !pendingR.isBlank {
+                    Graph.local.pendingRoute = ""
+                    if pendingR.hasPrefix("post/") { Graph.local.pendingPostId = "" }
+                    nav.go(pendingR)
+                } else {
+                    let postId = Graph.local.pendingPostId
+                    if !postId.isBlank { Graph.local.pendingPostId = ""; nav.go(.post(postId)) }
+                }
+            }
+        }
+        .onAppear {
+            // Drain queued cold-start notification route right away once MainShell is mounted
+            if bus.request == nil {
+                let pendingR = Graph.local.pendingRoute
+                if !pendingR.isBlank {
+                    Graph.local.pendingRoute = ""
+                    if pendingR.hasPrefix("post/") { Graph.local.pendingPostId = "" }
+                    nav.go(pendingR)
+                }
             }
         }
         .onChange(of: phase) { p in
@@ -463,6 +481,7 @@ struct MainShell: View {
         .onReceive(bus.$request) { r in
             guard let r = r else { return }
             bus.request = nil
+            Graph.local.pendingRoute = ""
             if r.hasPrefix("post/") { Graph.local.pendingPostId = "" }
             nav.go(r)
         }

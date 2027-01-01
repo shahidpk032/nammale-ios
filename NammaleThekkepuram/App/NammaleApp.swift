@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if let remote = launchOptions?[.remoteNotification] as? [AnyHashable: Any],
            let r = NotifRoute.route(from: remote) {
             Task { @MainActor in
+                Graph.local.pendingRoute = r
                 if r.hasPrefix("post/") { Graph.local.pendingPostId = String(r.dropFirst(5)) }
                 NavBus.shared.go(r)
             }
@@ -96,6 +97,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                     return
                 }
                 if r == "welcome" { r = "rules" }
+                Graph.local.pendingRoute = r
                 if r.hasPrefix("post/") { Graph.local.pendingPostId = String(r.dropFirst(5)) }
                 NavBus.shared.go(r)
             }
