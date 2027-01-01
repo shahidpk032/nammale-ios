@@ -236,6 +236,21 @@ private struct CategoryList: View {
         return V3.byRoute("cat/" + c.rawValue)?.label ?? c.label
     }
 
+    @ViewBuilder
+    private func feedRow308(i: Int, p: Post) -> some View {
+        if cat == .events {
+            if i == 0 && query.isBlank {
+                EventHeroCard308(p: p) { nav.go(.post(p.id)) }
+            } else {
+                EventRowCard308(p: p) { nav.go(.post(p.id)) }
+            }
+        } else {
+            PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
+                     onCall: { Outbound.call(Outbound.contactFor(p)) },
+                     onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+        }
+    }
+
     private func scrollToFocus(_ proxy: ScrollViewProxy) {
         guard let f = focus, !focusDone, let list = shown, let idx = list.firstIndex(where: { $0.id == f }) else { return }
         if idx >= visibleCount { visibleCount = idx + 1 }
@@ -376,17 +391,7 @@ private struct CategoryList: View {
                             let jm = p.isSeeker ? [] : JobMatch.matches(p, jobTerms)   // 2.8.4: no match line on Job Seeker posts
                             JobMatchLine(skills: jm)   // 2.6.0 #100: shown only on matching jobs
                             SuggestLine(p: p, shownMatch: !jm.isEmpty)   // 2.7.0 #105
-                            if cat == .events {
-                                if i == 0 && query.isBlank {
-                                    EventHeroCard308(p: p) { nav.go(.post(p.id)) }
-                                } else {
-                                    EventRowCard308(p: p) { nav.go(.post(p.id)) }
-                                }
-                            } else {
-                                PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
-                                         onCall: { Outbound.call(Outbound.contactFor(p)) },
-                                         onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
-                            }
+                            feedRow308(i: i, p: p)
                                 .id(p.id)
                                 .onAppear {
                                     if i >= min(visibleCount, list.count) - 2 && visibleCount < list.count {
