@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import UserNotifications
 import FirebaseMessaging
 
 /// 2.0.5 server push (port of notify/Notify.kt Topics + FcmService).
@@ -10,6 +11,8 @@ import FirebaseMessaging
 @MainActor
 final class Push: NSObject, MessagingDelegate {
     static let shared = Push()
+    /// 2.4.0 #81: this phone has an FCM token, so server alerts reach it (the poller then only marks posts as shown).
+    nonisolated static var hasToken: Bool { Messaging.messaging().fcmToken != nil }
 
     nonisolated static func configure() {
         Task { @MainActor in Messaging.messaging().delegate = shared }
@@ -17,6 +20,18 @@ final class Push: NSObject, MessagingDelegate {
 
     nonisolated static func setApnsToken(_ token: Data) {
         Task { @MainActor in Messaging.messaging().apnsToken = token }
+    }
+
+    /// 2.9.7: Request notification permission and save push token right at sign-up while pending approval
+    static func registerForPending() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in
+            DispatchQueue.main.async {
+                UIApplication.shared.registerForRemoteNotifications()
+                Messaging.messaging().token { tok, _ in
+                    if let tok = tok, !tok.isEmpty { Task { await Graph.community.saveToken(tok) } }
+                }
+            }
+        }
     }
 
     /// After the member is in the app: register with APNs, follow the tab switches, save the token.
@@ -32,21 +47,44 @@ final class Push: NSObject, MessagingDelegate {
         let u = Graph.me
         let l = Graph.local
         let m = Messaging.messaging()
+        // 16 Dec 2026: without an FCM token the topic calls cannot run; never queue an unsubscribe before the token
+        // exists, so topics added server-side for this phone are not removed. Subscribe failures are logged.
+        let hasTok = m.fcmToken != nil
         func set(_ topic: String, _ on: Bool) {
-            if on { m.subscribe(toTopic: topic) } else { m.unsubscribe(fromTopic: topic) }
+            if on {
+                m.subscribe(toTopic: topic) { err in
+                    if let err = err { print("NT push: subscribe \(topic) failed: \(err.localizedDescription)") }
+                }
+            } else if hasTok && topic != "all" && topic != "important" {
+                // 16 Dec 2026: "all" and "important" always stay subscribed, whatever the in-app switches say
+                m.unsubscribe(fromTopic: topic)
+            }
         }
         set("all", true)
         set("important", true)
         for t in Tabs.all where t != Tabs.members && t != Tabs.yourPosts {
             let on = (t.notifKey == nil || l.notif(t.notifKey!)) && (t != Tabs.ladies || u.isFemale)
+                && !(V280Quiet.bundle && V280Quiet.lowTabs.contains(t.key))   // 2.8.0: low-priority tabs come in the morning digest
             set(t.topic, on)
         }
+        // 2.2.1 smart teaser topics follow the profile switches (Worker sends the visible alert)
+        set("alert_gold", u.alert("rates")); set("alert_inr", u.alert("rates")); set("alert_fuel", u.alert("fuel"))
+        set("alert_flights", u.alert("flights")); set("alert_news", u.alert("news") && !V280Quiet.bundle); set("alert_occasions", u.alert("occasions"))
+        set("daily_gold", u.alert("rates"))   // 2.7.0 #106 morning gold rate push (Worker sends, follows the rates switch)
+        set("alert_bigmove", l.notif(NotifKeys.bigmove))   // 2.5.0 #94 big rate moves (Worker sends, >5% in a day)
         if !u.uid.isBlank { set("u_\(u.uid)", true) }
+        V280Emirate.syncTopics(set)   // 2.8.0 em_<emirate> + em_set
     }
 
     nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
         guard let tok = fcmToken else { return }
-        Task { @MainActor in if Graph.uid != nil { await Graph.community.saveToken(tok) } }
+        Task { @MainActor in
+            guard Graph.uid != nil else { return }   // signed in
+            await Graph.community.saveToken(tok)
+            // 16 Dec 2026: follow the tab switches again once the FCM token exists (iPhone topic subscriptions
+            // were never completed when syncTopics ran before the token was ready)
+            Push.syncTopics()
+        }
     }
 
     /// A data push from the workers.
@@ -80,9 +118,12 @@ final class Push: NSObject, MessagingDelegate {
                               postId: id, tag: "exp_\(id)")
             }
             return
+        case "smart":   // 2.2.1: the APNs alert is already shown by iOS; nothing to post locally
+            return
         case "volunteer", "govt":
             guard let tab = Tabs.of(d["type"]) else { return }
             if let k = tab.notifKey, !l.notif(k) { return }
+            if V280Quiet.bundle && V280Quiet.lowTabs.contains(tab.key) { return }   // 2.8.0 bundled into the digest
             let id = d["id"] ?? ""
             if l5.once("\(tab.key)_\(id)") {
                 Notifier.show(.category, title: tab.label, body: d["title"] ?? "", route: tab.route, tag: "\(tab.key)_\(id)")

@@ -31,4 +31,4 @@ All the 2.0.4 features are ported (schema: `v2.0.4/OUTPUT/SCHEMA.md` in the Andr
 | Flights one way / return with date ranges | `Data/FlightsData.swift` (FlightSearch), `UI/Flights.swift` |
 | Condolence signed with first + last name; Demise group share with store links | `Share/Intro.swift`, `Share/Outbound.swift` |
 | Sign in with Apple (iOS only) | `Auth/AppleSignIn.swift`, `UI/AuthScreens.swift` |
-| Not ported | dissolve animation on expired posts |
+| Dissolve ("Thanos snap") animation on expired posts | `UI/Snap.swift` (SnapDissolve, SnapTracker, SnapItem), `Data/Local205.swift` (shown record), `UI/HomeAndPosts.swift` (Home feed + category lists). Ported in 2.8.5; Reduce Motion uses a simple fade |

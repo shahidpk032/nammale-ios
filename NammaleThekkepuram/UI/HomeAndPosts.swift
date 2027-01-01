@@ -12,10 +12,43 @@ final class FeedModel: ObservableObject {
     private var rateList: LiveList<Rate>?
     private var bag: [AnyCancellable] = []
 
+    // 2.9.3: general (non-ladies) feeds read the shared copy first; the Firestore listener only as fallback or right after this phone changes a post
+    private var cacheTask: Task<Void, Never>? = nil
+    private var liveTask: Task<Void, Never>? = nil
+    private var writeObs: NSObjectProtocol? = nil
+    private var blockedObs: NSObjectProtocol? = nil
+    private var viewsObs: NSObjectProtocol? = nil
+    private var cachedAll: [Post]? = nil
+    private let cats: [String]
+    private let limit: Int
+
     init(cats: [String], ladies: Bool = false, limit: Int = 200, withRates: Bool = false) {
-        let f = LiveList<Post>(Graph.posts.feedQuery(cats, ladies: ladies, limit: limit), map: PostRepo.mapFeed)
-        feed = f
-        bag.append(f.$items.combineLatest(f.$loaded).sink { [weak self] items, loaded in self?.posts = loaded ? items : nil })
+        self.cats = cats
+        self.limit = limit
+        if ladies {
+            attachLive(cats: cats, ladies: ladies, limit: limit)
+        } else {
+            cacheTask = Task { [weak self] in await self?.runCache(cats: cats, limit: limit) }
+            writeObs = NotificationCenter.default.addObserver(forName: ReadCache.localPostWrite, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.switchToLive(cats: cats, ladies: ladies, limit: limit) }
+            }
+            blockedObs = NotificationCenter.default.addObserver(forName: .ntBlockedChanged, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self = self, let all = self.cachedAll, self.feed == nil else { return }
+                    self.posts = readCachePickPosts(all, cats: cats, ladies: false, limit: limit)
+                }
+            }
+            viewsObs = NotificationCenter.default.addObserver(forName: ReadCache.viewsUpdated, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self = self else { return }
+                    if let all = self.cachedAll, self.feed == nil {
+                        self.posts = readCachePickPosts(all, cats: cats, ladies: false, limit: limit)
+                    } else if let cur = self.posts {
+                        self.posts = ReadCache.applyFreshViews(cur)
+                    }
+                }
+            }
+        }
         if withRates {
             let r = LiveList<Rate>(Graph.rates.query, map: RatesRepo.mapRates)
             rateList = r
@@ -24,205 +57,61 @@ final class FeedModel: ObservableObject {
             })
         }
     }
-}
 
-private struct Tile: Identifiable {
-    let label: String, emoji: String, tint: Tint, route: String
-    var locked = false
-    var id: String { label }
-}
+    private func attachLive(cats: [String], ladies: Bool, limit: Int) {
+        let f = LiveList<Post>(Graph.posts.feedQuery(cats, ladies: ladies, limit: limit), map: PostRepo.mapFeed)
+        feed = f
+        bag.append(f.$items.combineLatest(f.$loaded).sink { [weak self] items, loaded in self?.posts = loaded ? items : nil })
+    }
 
-/// Home grid, 4 per row, in the exact Android 2.0.4 order. Ladies Only is open to women members and admins.
-private func homeTiles(canSeeLadies: Bool) -> [Tile] {
-    func c(_ cat: Cat) -> Tile { Tile(label: cat.label, emoji: cat.emoji, tint: cat.tint, route: "cat/\(cat.rawValue)") }
-    return [
-        c(.help), c(.blood), c(.rooms), c(.jobs),
-        c(.businesses), Tile(label: "Our Businesses", emoji: Cat.ourBusinesses.emoji, tint: .sky, route: "biz"), c(.events), c(.demise),
-        Tile(label: "Prayer Times", emoji: "🕌", tint: .yellow, route: "tab:prayer"), c(.classifieds), c(.news),
-        Tile(label: "Emergency", emoji: "✱", tint: .pink, route: "tab:emergency"),
-        c(.innovation), Tile(label: "Ladies Only", emoji: Cat.ladies.emoji, tint: .pink, route: "ladies", locked: !canSeeLadies),
-        Tile(label: "School", emoji: "🎒", tint: .sky, route: "school"),
-        // 2.0.4: new tiles in the next free grid slots, same style
-        Tile(label: "Flights", emoji: "✈️", tint: .pink, route: "flights"),
-        Tile(label: "Carpool", emoji: Cat.carpoolOffer.emoji, tint: .yellow, route: "carpool"),
-        // 2.0.5: new tiles in the next free grid slots, same style
-        Tile(label: "Volunteer", emoji: "🙌", tint: .sky, route: "volunteer"),
-        Tile(label: "UAE Govt Announcements", emoji: "🏛️", tint: .pink, route: "govt"),
-        Tile(label: "Walkers", emoji: "🚶", tint: .yellow, route: "walkers"),
-        // There is no Ladies Discounts tile: it is a tab inside Ladies Only.
-    ]
-}
+    private func switchToLive(cats: [String], ladies: Bool, limit: Int) {
+        guard feed == nil else { return }
+        cacheTask?.cancel(); cacheTask = nil
+        cachedAll = nil
+        attachLive(cats: cats, ladies: ladies, limit: limit)
+    }
 
-// =====================================================================================
-// Home: header, greeting, live rates strip, Ask AI, tiles, latest posts. No banner slot on Home.
-// =====================================================================================
-struct HomeScreen: View {
-    @EnvironmentObject var nav: Nav
-    @EnvironmentObject var session: Session
-    @StateObject private var vm = FeedModel(cats: [], limit: 200, withRates: true)   // sorted by newest on the device
-    @ObservedObject private var loc = Loc.shared
-    @State private var choosePlace = false
-    // 2.0.5 unread counts: new approved posts since each tab was last opened
-    @StateObject private var needs = LiveList<VolunteerNeed>(Graph.volunteer.needsQuery, map: VolunteerRepo.map)
-    @StateObject private var gov = LiveList<GovItem>(Graph.gov.approvedQuery, map: GovRepo.map)
-    @State private var opened = 0
-
-    private var unread: [String: Int] {
-        _ = opened
-        let l5 = Graph.local205
-        var m: [String: Int] = [:]
-        for p in vm.posts ?? [] {
-            let t = Tabs.forCat(p.cat)
-            if (p.approvedAt > 0 ? p.approvedAt : p.createdAt) > l5.lastOpened(t.key) { m[t.key, default: 0] += 1 }
+    func refreshNow() async {
+        guard feed == nil else { return }
+        if let next = await ReadCache.posts(force: true) {
+            cachedAll = next
+            posts = readCachePickPosts(next, cats: cats, ladies: false, limit: limit)
         }
-        m["volunteer"] = needs.items.filter { $0.createdAt > l5.lastOpened("volunteer") }.count
-        m["govt"] = gov.items.filter { $0.publishedAt > l5.lastOpened("govt") }.count
-        return m
     }
 
-    var body: some View {
-        let me = session.state.user
-        ScrollView {
-            LazyVStack(spacing: 12) {
-                LogoHeader(onBell: { nav.go(.notifications) }, showMembers: true)
-                GradientCard {
-                    HStack(alignment: .center) {
-                        Text("Assalamu Alaikum").font(.system(size: 24, weight: .bold)).foregroundColor(.white)
-                        Spacer()
-                        // 2.0.4: current location (auto) with a manual override on tap
-                        Button { choosePlace = true } label: {
-                            HStack(spacing: 2) {
-                                Image(systemName: "mappin.and.ellipse").font(.system(size: 11)).foregroundColor(.white)
-                                Text(" " + loc.place.name.ifBlank(emirateName(me?.emirate).ifBlank("UAE"))).font(.system(size: 12)).foregroundColor(.white)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.18)))
-                        }.buttonStyle(.plain)
-                    }
-                    Text(((me?.fullName).map { $0.isBlank ? "" : "\($0), here are " } ?? "") +
-                         "Calicut community updates, support, and local connections across the Emirates.")
-                        .font(.system(size: 13)).foregroundColor(.white.opacity(0.9))
-                }.padding(.horizontal, 16)
-                RatesStrip(rates: vm.rates) { nav.go(.rate($0)) }
-                HStack {
-                    Button { nav.go(.askai) } label: {
-                        HStack(spacing: 0) {
-                            Text("✦").font(.system(size: 13)).foregroundColor(.white).frame(width: 26, height: 26).background(Circle().fill(Color.indigo))
-                            Text("  Ask AI").font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo)
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white))
-                    }.buttonStyle(.plain)
-                    Spacer()
-                }.padding(.horizontal, 16)
-                tiles(canSeeLadies: Access.canSeeLadies())
-                HStack {
-                    Text("Latest posts").font(.system(size: 18, weight: .bold)).foregroundColor(.ink)
-                    Spacer()
-                    Button("View all") { nav.go(.cat("all")) }.font(.system(size: 15, weight: .semibold)).foregroundColor(.indigo).padding(6)
-                }.padding(.horizontal, 16)
-                if let list = vm.posts {
-                    if list.isEmpty {
-                        Empty("No posts yet. Tap + Post to share something with the community.").padding(.horizontal, 16)
-                    } else {
-                        ForEach(Array(list.sorted { $0.approvedAt > $1.approvedAt }.prefix(20))) { p in
-                            PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
-                                     onCall: { Outbound.call(Outbound.contactFor(p)) },
-                                     onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
-                                .padding(.horizontal, 16)
-                        }
-                    }
-                } else {
-                    ProgressView().tint(.violet).padding(24)
-                }
-            }.padding(.bottom, 96)
+    private func runCache(cats: [String], limit: Int) async {
+        if posts == nil, let disk = await ReadCache.diskPostsAsync() {
+            cachedAll = disk
+            posts = readCachePickPosts(disk, cats: cats, ladies: false, limit: limit)
         }
-        .fab(Route.create(cat: nil, share: false, edit: nil))
-        .placeChooser(isPresented: $choosePlace)
-        .onAppear { opened += 1 }
-    }
-
-    private func tiles(canSeeLadies: Bool) -> some View {
-        let all = homeTiles(canSeeLadies: canSeeLadies)
-        let counts = unread
-        let rows = stride(from: 0, to: all.count, by: 4).map { Array(all[$0..<min($0 + 4, all.count)]) }
-        return VStack(spacing: 10) {
-            ForEach(rows.indices, id: \.self) { i in
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(rows[i]) { t in
-                        let tab = Tabs.all.first { $0.route == t.route && $0 != Tabs.members && $0 != Tabs.yourPosts }
-                        TileView(t: t, count: (t.locked || tab == nil) ? 0 : counts[tab!.key] ?? 0) { nav.go(t.route) }.frame(maxWidth: .infinity)
-                    }
-                    ForEach(0..<(4 - rows[i].count), id: \.self) { _ in Spacer().frame(maxWidth: .infinity) }
-                }
+        let first = await ReadCache.posts()
+        if let first = first {
+            if Task.isCancelled || feed != nil { return }
+            cachedAll = first
+            posts = readCachePickPosts(first, cats: cats, ladies: false, limit: limit)
+        } else if posts == nil {
+            if !Task.isCancelled && feed == nil { attachLive(cats: cats, ladies: false, limit: limit) }
+            return
+        }
+        var backoffNs: UInt64 = (first == nil) ? 30_000_000_000 : ReadCache.postsRefreshNs
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: ReadCache.jitterNs(backoffNs))
+            if Task.isCancelled || feed != nil { return }
+            if let next = await ReadCache.posts() {
+                cachedAll = next
+                posts = readCachePickPosts(next, cats: cats, ladies: false, limit: limit)
+                backoffNs = ReadCache.postsRefreshNs
+            } else {
+                backoffNs = min(backoffNs * 2, ReadCache.postsRefreshNs)
             }
-        }.padding(.horizontal, 12)
+        }
     }
-}
 
-private struct TileView: View {
-    let t: Tile
-    var count: Int = 0
-    let onClick: () -> Void
-    var body: some View {
-        Button(action: onClick) {
-            VStack(spacing: 0) {
-                ZStack(alignment: .topTrailing) {
-                    Text(t.emoji).font(.system(size: 24)).frame(width: 54, height: 54).background(Circle().fill(t.tint.color))
-                    if t.locked {
-                        Image(systemName: "lock.fill").font(.system(size: 10)).foregroundColor(.white)
-                            .frame(width: 20, height: 20).background(Circle().fill(Color.indigo))
-                            .accessibilityLabel("Women members only")
-                    } else if count > 0 {
-                        UnreadBadge(n: count).offset(x: 4, y: -2)
-                    }
-                }
-                Text(t.label).font(.system(size: 12)).foregroundColor(.ink).multilineTextAlignment(.center).lineLimit(2)
-                    .padding(.top, 4).padding(.horizontal, 2)
-            }
-            .padding(.vertical, 6).frame(maxWidth: .infinity).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-}
-
-/// Live rates strip: gold, petrol, INR. All three cards fit the screen width (no sideways scroll).
-struct RatesStrip: View {
-    let rates: [String: Rate]
-    let onOpen: (String) -> Void
-    var body: some View {
-        let gold = rates["gold"], petrol = rates["petrol"], inr = rates["inr"]
-        let k22 = gold?.values["k22"] ?? gold.flatMap { $0.value > 0 ? $0.value : nil }
-        let s95 = petrol?.values["special95"] ?? petrol.flatMap { $0.value > 0 ? $0.value : nil }
-        HStack(spacing: 8) {
-            RateChip(title: "Gold · AED/g", r: gold, value: k22.map { "22K \(fmt2($0))" } ?? "") { onOpen("gold") }
-            RateChip(title: "Petrol · AED/L", r: petrol, value: s95.map { "Sp95 \(fmt2($0))" } ?? "") { onOpen("petrol") }
-            RateChip(title: "1 AED in INR", r: inr, value: (inr?.value ?? 0) > 0 ? "₹\(fmt2(inr!.value))" : "") { onOpen("inr") }
-        }.padding(.horizontal, 12)
-    }
-}
-
-private struct RateChip: View {
-    let title: String
-    let r: Rate?
-    let value: String
-    let onClick: () -> Void
-    var body: some View {
-        Button(action: onClick) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 11)).foregroundColor(.muted).lineLimit(1).minimumScaleFactor(0.7)
-                HStack(spacing: 0) {
-                    Text(value.ifBlank("Not set yet")).font(.system(size: 15, weight: .bold)).foregroundColor(.indigo)
-                        .lineLimit(1).minimumScaleFactor(0.65)
-                    let ch = r?.change ?? 0
-                    if ch != 0 {
-                        Text(ch > 0 ? " ▲" : " ▼").font(.system(size: 11)).foregroundColor(ch > 0 ? Color(argb: 0xFF2E7D32) : .urgentRed)
-                    }
-                }
-                Text(r != nil && r!.updatedAt > 0 ? "Updated \(timeAgo(r!.updatedAt))" : "Tap for details")
-                    .font(.system(size: 10)).foregroundColor(.muted).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .padding(.horizontal, 8).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
-        }.buttonStyle(.plain)
+    deinit {
+        cacheTask?.cancel()
+        if let o = writeObs { NotificationCenter.default.removeObserver(o) }
+        if let o = blockedObs { NotificationCenter.default.removeObserver(o) }
+        if let o = viewsObs { NotificationCenter.default.removeObserver(o) }
     }
 }
 
@@ -231,11 +120,19 @@ private struct RateChip: View {
 // =====================================================================================
 struct CategoryScreen: View {
     let id: String
+    var focus: String? = nil
+    var query: String = ""   // 2.6.0: opened from a job skill chip
     var body: some View {
         let cat: Cat? = id == "all" ? nil : Cat.of(id)
-        if let c = cat, c.ladiesOnly { LadiesScreen() } else { CategoryList(id: id, cat: cat) }
+        if let c = cat, c.ladiesOnly { LadiesScreen() } else { CategoryList(id: id, cat: cat, focus: focus, initialQuery: query) }
     }
 }
+
+private let classifiedAllCats307: [String] = [
+    "classifieds", "rooms", "school_book", "school_uniform",
+    "school_ride_request", "school_ride_offer", "school_tuition", "school_madrasa",
+    "carpool_offer", "carpool_request", "hajj", "businesses", "ourBusinesses"
+]
 
 private struct CategoryList: View {
     let id: String
@@ -245,63 +142,297 @@ private struct CategoryList: View {
     @StateObject private var vm: FeedModel
     @State private var emirate = "All"
     @State private var group = "Any"
+    @State private var pickTag = "All"   // 2.9.4 Member Picks tag filter
+    @State private var travelDir = "All"   // 2.9.4 Senior Travel route filter
+    @State private var classifiedFilter = "All"
+    @State private var jobTab = 0   // 2.8.4 Jobs page: 0 Jobs, 1 Job Seekers
+    // 2.8.5 Knowledge (was Innovation): 0 Quran, 1 Hadith, 2 Tips (member posts), 3 Did you know
+    @State private var knowTab = -1   // 2.8.7: -1 = Knowledge tiles
+    private var knowledge: Bool { cat == .innovation }
+    // 2.8.7 Hidden Gems: 0 Weekly Gems (config/hiddenGems), 1 Member Places (posts)
+    @State private var gemsTab = 0
+    private var gems: Bool { cat == .gems }
+    private func setQuiet() { V270AdState.shared.quiet = knowledge && (0...1).contains(knowTab) }   // 2.8.7: the tile hub keeps the banner;   // no banner on Quran / Hadith
     @State private var query = ""
+    @State private var searchOpen = false
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
+    @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
 
-    init(id: String, cat: Cat?) {
-        self.id = id; self.cat = cat
-        _vm = StateObject(wrappedValue: FeedModel(cats: cat == nil ? [] : [cat!.rawValue]))
+    let focus: String?
+    @State private var focusDone = false
+    @State private var visibleCount = V301.pageSize
+
+    // 2.6.0 #101 smart search: a natural phrase with no direct hits is mapped (Gemini, cached) to category, emirate and keywords
+    @State private var smart: AI.SmartQuery? = nil
+
+    init(id: String, cat: Cat?, focus: String? = nil, initialQuery: String = "") {
+        self.id = id; self.cat = cat; self.focus = focus
+        _query = State(initialValue: initialQuery)
+        _searchOpen = State(initialValue: !initialQuery.isBlank)
+        // 3.0.0: Quran, Hadith, Tips and Did you know are pages of their own in Prayer & Knowledge
+        if cat == .innovation, let f = focus, let i = ["quran", "hadith", "tips", "dyk"].firstIndex(of: f) { _knowTab = State(initialValue: i) }
+        else if cat == .innovation, let f = focus, !f.isEmpty { _knowTab = State(initialValue: 2) }   // 2.8.7: a Home tip opens Tips
+        let feedCats: [String] = cat == nil ? [] : (cat == .classifieds ? classifiedAllCats307 : [cat!.rawValue])
+        _vm = StateObject(wrappedValue: FeedModel(cats: feedCats))
         if let c = cat { _since = State(initialValue: Graph.local205.lastOpened(Tabs.forCat(c).key)) }
     }
 
+    private func hay(_ p: Post) -> [String] {
+        [p.title, p.description, p.cleanedText, p.area, postFacts(p), p.extractedSkills.joined(separator: " ")]
+    }
+    private func base(_ p: Post) -> Bool {
+        (cat != nil || HomeAllowlist290.allowedOnViewAll(p)) &&   // 2.9.0: "View all" uses exact 10-category allowlist & respects hideFromHome
+        (emirate == "All" || emirateName(p.emirate) == emirate) &&
+        (cat != .blood || group == "Any" || p.xs("bloodGroup") == group) &&
+        (cat != .classifieds || {
+            switch classifiedFilter {
+            case "All": return p.category != "freebies"
+            case "Items for sale": return p.category == "classifieds" && p.xs("itemType") != "car"
+            case "Cars": return p.category == "classifieds" && p.xs("itemType") == "car"
+            case "Rooms": return p.category == "rooms"
+            case "School": return p.category.hasPrefix("school_")
+            case "Rides": return p.category == "carpool_offer" || p.category == "carpool_request"
+            case "Hajj & Umrah": return p.category == "hajj"
+            case "Businesses": return p.category == "businesses" || p.category == "ourBusinesses"
+            default: return true
+            }
+        }())
+    }
+    private func literal(_ p: Post) -> Bool {
+        query.isBlank || hay(p).contains { $0.localizedCaseInsensitiveContains(query.trimmed) }
+    }
+    private func smartHit(_ p: Post) -> Bool {
+        guard let s = smart else { return false }
+        return (cat != nil || s.category.isEmpty || p.category == s.category) &&
+            (s.emirate.isEmpty || p.emirate == s.emirate) &&
+            (s.keywords.isEmpty || s.keywords.contains { k in hay(p).contains { $0.localizedCaseInsensitiveContains(k) } })
+    }
+    private func runSmartSearch() async {
+        smart = nil
+        let q = query.trimmed
+        guard let posts = vm.posts, q.split(whereSeparator: { $0.isWhitespace }).count >= 3 else { return }
+        try? await Task.sleep(nanoseconds: 900_000_000)   // typing pause
+        if Task.isCancelled || posts.contains(where: { base($0) && literal($0) }) { return }
+        smart = await AI.smartSearch(q)
+    }
+
     private var shown: [Post]? {
-        vm.posts?.filter { p in
-            (emirate == "All" || emirateName(p.emirate) == emirate) &&
-            (cat != .blood || group == "Any" || p.xs("bloodGroup") == group) &&
-            (query.isBlank || [p.title, p.description, p.area, postFacts(p)].contains { $0.localizedCaseInsensitiveContains(query.trimmed) })
+        return vm.posts?.filter { p in base(p) && (literal(p) || smartHit(p))
+            && (cat != .jobs || JobsLogic.inTab(category: p.category, jobType: p.jobType, tab: jobTab))   // 2.8.4 Jobs | Job Seekers
+            && (cat != .memberPicks || pickTag == "All" || p.xs("pickCategory").caseInsensitiveCompare(pickTag) == .orderedSame)
+            && (cat != .seniorTravel || travelDir == "All" || p.xs("direction").ifBlank(p.xs("travelRoute")) == travelDir)
         }.sorted { a, b in
-            a.pinned != b.pinned ? a.pinned : a.isImportant != b.isImportant ? a.isImportant : a.createdAt > b.createdAt
+            // 19 Dec 2026 (Mohamed): every new post comes to the top in every category and "View all":
+            // strictly newest first; pinned / important / same-emirate never lift an older post above a newer one.
+            a.createdAt > b.createdAt
         }
     }
 
+    /// 3.0.0: the header already shows the page's own name, icon and line
+    private var title300: String {
+        if knowledge && knowTab >= 0 { return KnowledgeHub.labels[knowTab] }
+        guard let c = cat else { return "All posts" }
+        return V3.byRoute("cat/" + c.rawValue)?.label ?? c.label
+    }
+
+    @ViewBuilder
+    private func feedRow308(i: Int, p: Post) -> some View {
+        if cat == .events {
+            if i == 0 && query.isBlank {
+                EventHeroCard308(p: p) { nav.go(.post(p.id)) }
+            } else {
+                EventRowCard308(p: p) { nav.go(.post(p.id)) }
+            }
+        } else {
+            PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
+                     onCall: { Outbound.call(Outbound.contactFor(p)) },
+                     onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+        }
+    }
+
+    private func scrollToFocus(_ proxy: ScrollViewProxy) {
+        guard let f = focus, !focusDone, let list = shown, let idx = list.firstIndex(where: { $0.id == f }) else { return }
+        if idx >= visibleCount { visibleCount = idx + 1 }
+        focusDone = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.24)) }
+    }
+
     var body: some View {
-        Screen(cat?.label ?? "All posts", onBack: { nav.back() }, scroll: false) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Field("Search", $query)
+        ScrollViewReader { proxy in
+            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil, actions: {
+                if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) {
+                    HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
+                }
+            }) {
+                LazyVStack(alignment: .leading, spacing: Compact.gap) {
+                    VStack(alignment: .leading, spacing: fit(8)) {
+                        if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
+                        if cat == .classifieds {
+                        ClassifiedsTiles300()
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: fit(7)) {
+                                ForEach(["All", "Items for sale", "Cars", "Rooms", "School", "Rides", "Hajj & Umrah", "Businesses"], id: \.self) { f in
+                                    let on = f == classifiedFilter
+                                    Button { classifiedFilter = f } label: {
+                                        Text(f)
+                                            .font(.nt(size: 13, weight: .semibold))
+                                            .foregroundColor(on ? .white : .brandText)
+                                            .padding(.horizontal, Compact.card).padding(.vertical, fit(7))
+                                            .background(on ? Color.indigo : Color.lavenderChip)
+                                            .clipShape(Capsule())
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }   // 3.0.0: Classifieds holds cars, rooms, school, rides and the businesses
+                        if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
+                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ExpandableSearchBar308(placeholder: "Search…", text: $query, isOpen: $searchOpen) }
+                        if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
+                        // 3.0.8: Uncluttered feed — keep real posts as hero right at the top
+                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: fit(8)) {
                                 ForEach(["All"] + EMIRATES.map { $0.name }, id: \.self) { e in
                                     ChoiceChip(text: e, on: e == emirate) { emirate = e }
                                 }
                             }
+                        } }
+                        if cat == .blood {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(7)) {
+                                    ForEach(["Any"] + BLOOD_GROUPS, id: \.self) { g in
+                                        ChoiceChip(text: g, on: g == group) { group = g }
+                                    }
+                                }
+                            }
                         }
-                        if cat == .blood { ChipRow(options: ["Any"] + BLOOD_GROUPS, selected: group) { group = $0 } }
+                        if cat == .memberPicks {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(8)) {
+                                    ForEach(["All"] + MEMBER_PICK_TAGS, id: \.self) { tag in
+                                        ChoiceChip(text: tag, on: tag == pickTag) { pickTag = tag }
+                                    }
+                                }
+                            }
+                        }
+                        if cat == .seniorTravel {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(7)) {
+                                    ForEach(["All", "UAE → Kerala", "Kerala → UAE"], id: \.self) { dir in
+                                        ChoiceChip(text: dir, on: dir == travelDir) { travelDir = dir }
+                                    }
+                                }
+                            }
+                        }
+                        if cat == .jobs {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: fit(7)) {
+                                    ChoiceChip(text: "Jobs", on: jobTab == 0) { jobTab = 0 }
+                                    ChoiceChip(text: "Job Seekers", on: jobTab == 1) { jobTab = 1 }
+                                    Button { nav.go(.cvMaker) } label: {
+                                        HStack(spacing: fit(4)) {
+                                            Image(systemName: "doc.text.fill").font(.system(size: fit(11)))
+                                            Text("CV Maker").font(.nt(size: 12.5, weight: .semibold))
+                                        }
+                                        .foregroundColor(.brandText)
+                                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                                        .background(Capsule().fill(Color.lavenderChip))
+                                    }.buttonStyle(.plain)
+                                    Button { nav.go(.paste) } label: {
+                                        HStack(spacing: fit(4)) {
+                                            Image(systemName: "doc.on.clipboard").font(.system(size: fit(11)))
+                                            Text("Paste WhatsApp").font(.nt(size: 12.5, weight: .semibold))
+                                        }
+                                        .foregroundColor(.brandText)
+                                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                                        .background(Capsule().fill(Color.lavenderChip))
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        if let c = cat, [Cat.demise, .blood, .rooms, .classifieds].contains(c) {
+                            HStack {
+                                Button { nav.go(.paste) } label: {
+                                    HStack(spacing: fit(5)) {
+                                        Image(systemName: "doc.on.clipboard").font(.system(size: fit(11)))
+                                        Text("Paste WhatsApp").font(.nt(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundColor(.brandText)
+                                    .padding(.horizontal, fit(11)).padding(.vertical, fit(5))
+                                    .background(Capsule().fill(Color.lavenderChip))
+                                }.buttonStyle(.plain)
+                                Spacer(minLength: 0)
+                            }
+                        }
                         if cat == .demise {
-                            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 18)).foregroundColor(.indigo)
+                            Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 18)).foregroundColor(.brandText)
                                 .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
-                    if let list = shown {
-                        if list.isEmpty { Empty("Nothing here right now.") }
+                    if gems && gemsTab == 0 {
+                        WeeklyGemsBody()   // 2.8.7
+                    } else if knowledge && knowTab < 0 {
+                        EmptyView()   // 2.8.7 the tiles above are the whole hub
+                    } else if knowledge && knowTab != 2 {
+                        KnowledgeBody(tab: knowTab).id("knowledge_\(knowTab)")   // 2.8.5
+                    } else if let list = shown {
+                        if list.isEmpty && catSnaps.isEmpty {
+                            // 2.6.0 #101: one warm line in the member's language (only when the section itself is empty, not a search)
+                            if query.isBlank && emirate == "All" { SmartEmpty(section: cat?.label ?? "All posts", fallback: "Nothing here right now.") }
+                            else { Empty("Nothing here right now.") }
+                        }
+                        // 2.0.5: posts that expired since this member last saw them dissolve once
+                        ForEach(catSnaps) { p in SnapItem(p: p) { snaps.remove(p.id) } }
+                        let jobTerms = cat == .jobs ? JobMatch.terms(Graph.me) : []   // 2.6.0 #100
                         let divider = cat == nil ? -1 : dividerIndex(list, since: since)
-                        ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
+                        let page = Array(list.prefix(visibleCount).enumerated())
+                        ForEach(page, id: \.element.id) { i, p in
                             if i == divider { NewSinceDivider() }
-                            PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
-                                     onCall: { Outbound.call(Outbound.contactFor(p)) },
-                                     onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+                            let jm = p.isSeeker ? [] : JobMatch.matches(p, jobTerms)   // 2.8.4: no match line on Job Seeker posts
+                            JobMatchLine(skills: jm)   // 2.6.0 #100: shown only on matching jobs
+                            SuggestLine(p: p, shownMatch: !jm.isEmpty)   // 2.7.0 #105
+                            feedRow308(i: i, p: p)
+                                .id(p.id)
+                                .onAppear {
+                                    if i >= min(visibleCount, list.count) - 2 && visibleCount < list.count {
+                                        visibleCount = min(visibleCount + V301.pageSize, list.count)
+                                    }
+                                }
+                        }
+                        if visibleCount < list.count {
+                            Button("Load more") { visibleCount = min(visibleCount + V301.pageSize, list.count) }
+                                .font(.nt(size: 15, weight: .semibold)).foregroundColor(.brandText)
+                                .frame(maxWidth: .infinity).padding(.vertical, fit(8))
                         }
                     } else {
-                        ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                        ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(16))
                     }
-                }.padding(.bottom, 96)
+                }
             }
+            // 2.4.0 (5) #86: coming from a compact Home card, scroll once to that post so the full card is in view
+            .onChange(of: shown?.count ?? 0) { _ in scrollToFocus(proxy) }
+            .onChange(of: query) { _ in visibleCount = V301.pageSize }
+            .onChange(of: emirate) { _ in visibleCount = V301.pageSize }
+            .refreshable { await vm.refreshNow() }
+            .onAppear { scrollToFocus(proxy) }
         }
-        .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) } }
+        .onAppear { if let c = cat { Graph.local205.markOpened(Tabs.forCat(c).key) }; if id != "all" { SmartEngine290.recordVisit(id) } }
+        .task(id: "\(query)|\(vm.posts != nil)") { await runSmartSearch() }
+        .task { await Suggest.shared.refresh() }   // 2.7.0 #105 server suggestions
+        .onAppear { setQuiet() }
+        .onChange(of: knowTab) { _ in setQuiet() }
+        .onDisappear { V270AdState.shared.quiet = false }
         .fab(cat == nil ? Route.create(cat: nil, share: false, edit: nil)
-             : (cat!.adminPostOnly && !session.state.isAdmin) ? nil : Route.create(cat: cat!.rawValue, share: false, edit: nil))
+             : (knowledge && knowTab != 2) ? nil   // 2.8.5: + Post only on Tips
+             : (cat!.adminPostOnly && !session.state.isAdmin) ? nil
+             : cat == .jobs ? Route.create(cat: cat!.rawValue, share: false, edit: nil, jobType: jobTab == 1 ? JobsLogic.seeker : nil)   // 2.8.4
+             : Route.create(cat: cat!.rawValue, share: false, edit: nil))
+        .seekerCheck(cat == .jobs ? vm.posts : nil)   // 2.8.4 30-day check for the member's own seeker post
+        .onReceive(vm.$posts) { ps in snaps.update(ps, cats: cat.map { [$0.rawValue] }); if let ids = ps?.prefix(50).map({ $0.id }), !ids.isEmpty { Task { await SeenBy308.shared.prefetch(ids: ids) } } }
+    }
+
+    private var catSnaps: [Post] {
+        snaps.snaps.filter { cat != nil || $0.category != Cat.news.rawValue }
     }
 }
 
@@ -325,108 +456,152 @@ struct PostDetailScreen: View {
     var body: some View {
         Screen("Back to posts", onBack: { nav.back() }) {
             if !live.loaded {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(16))
             } else if let p = live.value {
                 detail(p)
             } else {
                 Empty("This post is not available. It may have been removed, or it is waiting for approval.")
+                    // Next build: a tapped notification whose post is gone opens the post's category page instead
+                    .onAppear {
+                        if let fb = NotifRoute.fallbackRoute, NotifRoute.fallbackPostId == id {
+                            NotifRoute.fallbackRoute = nil
+                            nav.back()
+                            nav.go(fb)
+                        }
+                    }
             }
         }
-        .confirm($confirmSpec)
+        // Next update: the confirmation alert sits on its own hidden host view. On the post page the alert shared one view
+        // with the Report sheet and the job-seeker sheet, and iOS can silently drop an alert that shares a view with sheets,
+        // so "Let it go" (and Block / Delete / Approve confirmations) never opened.
+        .background {
+            Color.clear.frame(width: 0, height: 0).confirm($confirmSpec).accessibilityHidden(true)
+        }
         // 2.0.5: reason chips; one report per member; 3 reports hide the post until an admin reviews it
         .sheet(isPresented: $reporting) { if let p = live.value { ReportSheet(p: p) } }
+        // 2.5.1 #97: opening a post marks it read on this iPhone (its cards then show dimmed)
+        .onAppear {
+            ReadPosts.shared.mark(id)
+            if let p = live.value, p.views > 0 { ReadCache.recordFreshViews(postId: p.id, views: p.views) }
+        }
+        .onChange(of: live.value?.views ?? 0) { newViews in
+            if let p = live.value, !p.id.isEmpty, newViews > 0 {
+                ReadCache.recordFreshViews(postId: p.id, views: newViews)
+            }
+        }
+        .seekerCheck(live.value.map { [$0] })   // 2.8.4: the reminder push opens this post (own posts only)
     }
 
     @ViewBuilder
     private func detail(_ p: Post) -> some View {
         let mine = p.posterUid == Graph.uid
+        // 3.0.0 (build 46): compact post page; every admin option sits together at the very bottom
+        VStack(alignment: .leading, spacing: fit(8)) {
         NtCard {
-            HStack(spacing: 6) {
-                TagChip(p.cat.label, bg: p.cat.tint.color.opacity(0.45))
-                if p.isUrgent { UrgentBadge() }
+            if p.cat == .classifieds { Color.clear.frame(height: 0).modifier(ClassifiedWhileShown309(on: true)) }   // 3.0.9: the advert shows here
+            HStack(spacing: fit(6)) {
+                TagChip(tagLabel300(p), bg: pageOf(p.cat).color.opacity(0.45))
+                if p.isSeeker { TagChip("Looking for work") }   // 2.8.4
+                if p.isUrgent { UrgentBadge(p: p) }
                 Spacer()
-                Text("Posted \(timeAgo(p.createdAt))").font(.system(size: 12)).foregroundColor(.muted)
+                Text("Posted \(timeAgo(p.createdAt))" + (p.editedAt > 0 ? " · Edited" : "")).font(.nt(size: 12)).foregroundColor(.muted)
             }
             if let s = statusLabel(p), mine || session.state.isAdmin { TagChip(s, bg: Color(argb: 0xFFFDD95E).opacity(0.5)) }
-            if p.pinned || p.resolved { HStack(spacing: 6) { PostTopChips(p: p) } }
-            if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.system(size: 17)).foregroundColor(.indigo) }
-            Text(p.title).font(.system(size: 21, weight: .bold)).foregroundColor(.ink)
-            PostPhoto(p: p)
-            if !p.description.isBlank { Text(p.description).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
-            if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.system(size: 15)).foregroundColor(Color(argb: 0xFF3A3350)) }
+            if p.pinned || p.resolved { HStack(spacing: fit(6)) { PostTopChips(p: p) } }
+            if p.cat == .demise { Text("إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ").font(.nt(size: 17)).foregroundColor(.brandText).modifier(NoAdsWhileShown()) }   // 2.7.0 #111
+            Text(p.title).font(.nt(size: 21, weight: .bold)).foregroundColor(.ink)
+            if CarLogic.isCar(p) || ClassifiedPhotos.countOf(p) > 1 { CarPhotos300(p: p) } else { PostPhoto(p: p) }   // 3.1.0: Classifieds up to 4 photos
+            SuggestedCategoryLabel(p: p)   // 2.6.0 #102 (nothing when missing or the same)
+            PostBody260(p: p)   // 2.3.1 #66 links; 2.6.0 cleaned_text + "Original", translate link
+            SkillChips(p: p) { s in nav.go(.catSearch("jobs", s)) }   // 2.6.0 #102 extracted_skills
+            PostAiLines(p: p, mine: mine, isAdmin: session.state.isAdmin)   // 2.7.0 #111 quiet AI lines + #104 soft warning (nothing when missing)
+            if !p.xs("descriptionMl").isBlank { Text(p.xs("descriptionMl")).font(.nt(size: 15)).foregroundColor(Color.bodyInk) }
             DetailFacts(p: p)
-            let place = [p.area, emirateName(p.emirate)].filter { !$0.isBlank }.joined(separator: ", ")
-            if !place.isBlank { Text("📍 \(place)").font(.system(size: 14)).foregroundColor(.muted) }
-            if !p.posterName.isBlank { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid, size: 14) }
+            // 2.0.7: auto news links to the full story (same style as the Govt page's "Official link")
+            if !p.xs("link").isBlank {
+                Pill(text: ["Read full story", p.xs("sourceName")].filter { !$0.isBlank }.joined(separator: " · "), filled: false, expand: true) {
+                    Outbound.openUrl(p.xs("link"))
+                }
+            }
+            let place = dedupPlace(p.area, p.emirate)
+            if !place.isBlank {
+                // 2.3.2 #78: tap the location to pick a maps app (same text, no visual change)
+                Text(place).font(.nt(size: 14)).foregroundColor(.muted).onTapGesture {
+                    let pinM = p.x.sub("mapPin")
+                    if let la = pinM.num("lat") ?? p.lat, let lo = pinM.num("lng") ?? p.lng { Outbound.openMaps(la, lo, label: place) }
+                    else { Outbound.openAddress(place) }
+                }
+            }
+            if !p.posterName.isBlank && !p.isAuto { NameWithBadge(prefix: "Posted by ", name: p.posterName, uid: p.posterUid, size: 14) }
             // map pin: janaza masjid, or the post's own location
             let pin = p.x.sub("mapPin")
             if let lat = pin.num("lat") ?? p.lat, let lng = pin.num("lng") ?? p.lng {
                 Pill(text: p.cat == .demise ? "Directions to the masjid" : "Directions", icon: "mappin.and.ellipse", filled: false, expand: true) {
-                    Outbound.openMaps(lat, lng)
+                    Outbound.openMaps(lat, lng, label: p.cat == .demise ? p.xs("masjid") : p.xs("venue"))
                 }
             }
-            Divider().background(Color.line)
-            let phone = Outbound.contactFor(p)
-            CallWhatsAppRow(onCall: { Outbound.call(phone) }, onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
-                            waLabel: p.cat == .demise ? "Condolence" : nil)
+            if p.cat == .demise {
+                JanazahDetailsBlock(p: p, canEdit: mine || session.state.isAdmin)
+            }
+            if p.cat == .memberPicks && p.status == "approved" {
+                MemberPickRecommendRow(p: p)
+            }
+            let showShare = p.cat != .ladies && p.cat != .ladiesDiscount
+            if !p.isAuto || showShare {
+                let phone = Outbound.contactFor(p)
+                CallWhatsAppRow(
+                    onCall: { Outbound.call(phone) },
+                    onWhatsApp: { Outbound.whatsApp(phone, Outbound.introFor(p)) },
+                    waLabel: p.cat == .demise ? "Condolence" : nil,
+                    onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil,
+                    showContact: Outbound.showsDirectContact(p)
+                )
+                // 2.5.0: job with a contact email: opens Mail with an editable cover letter (nothing is sent automatically)
+                if !p.isAuto && p.cat == .jobs && Outbound.isEmail(p.xs("contactEmail")) && p.posterUid != Graph.uid {
+                    ApplyByEmailButton(p: p)   // 2.8.5: attach the app-made CV or a file from the phone
+                }
+            }
         }
 
         // 2.0.5: Ameen, I can help, seen by, days left, resolve / extend / let go, admin pin and Show until
-        PostDetail205(p: p, mine: mine, isAdmin: session.state.isAdmin) { nav.back() }
+        PostDetail205(p: p, mine: mine, isAdmin: session.state.isAdmin, onConfirm: { confirmSpec = $0 }) { nav.back() }
 
         // 2.0.4 Events registration (members) + attendee list (admins)
         if p.cat == .events && p.status == "approved" {
-            EventRegistrationCard(p: p, isAdmin: session.state.isAdmin) { nav.go(.eventAttendees(p.id)) }
-        }
-
-        if p.status == "approved" {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(p.cat == .demise ? "Condolence message" : "WhatsApp Preview").font(.system(size: 16, weight: .bold)).foregroundColor(.indigo)
-                    Spacer()
-                    Text(p.cat == .demise ? "To the family" : "Auto intro").font(.system(size: 12)).foregroundColor(.muted)
-                }
-                Text(Outbound.introFor(p)).font(.system(size: 14)).foregroundColor(.ink)
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
-                PrimaryButton(p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp") {
-                    Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p))
-                }
-                // WhatsApp only (not a share sheet); the post link travels with the message
-                SecondaryButton("Send to a WhatsApp group") { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }
+            MemberGamesCard309(p: p, admin: session.state.isAdmin)   // 3.0.9: registered members join a game from here
+            EventDetails296Card(p: p, isAdmin: session.state.isAdmin, onAttendees: { nav.go(.eventAttendees(p.id)) })
+            if session.state.isAdmin || OrganiserLogic.canManage(ownerUid: p.posterUid, myUid: Graph.uid ?? "", isAdmin: false) {
+                GamesCard305(p: p, admin: session.state.isAdmin)   // 3.0.5 event games: admins and organizer only
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color.lavenderChip))
+            RideCard304(p: p)   // 3.0.4
+            if Upcoming300.day(p) == UpcomingEventsLogic296.dubaiTodayYmd() { PrimaryButton("Event photos") { nav.go(.album(p.id)) } }
         }
+        if p.cat == .events { EventCardTools300(p: p, canEdit: mine || session.state.isAdmin) }   // 3.0.0 invite picture
 
-        if mine {
-            NtCard {
-                Heading("Your post")
-                HStack(spacing: 10) {
-                    Pill(text: "Edit", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
-                    Pill(text: "Delete", filled: false, expand: true) {
-                        confirmSpec = ConfirmSpec(title: "Delete this post?", text: "This cannot be undone.", confirm: "Delete") {
-                            launch { try? await Graph.posts.delete(p); nav.back() }
-                        }
+        // 3.0.0 (build 46): no "WhatsApp Preview" / "Auto intro" box in any category; the pre-filled intro goes straight into WhatsApp to edit there
+        if p.status == "approved" && !p.isAuto {
+            HStack(spacing: fit(8)) {
+                // Demise News: the condolence goes only to the relative's number; hidden when none was entered
+                if Outbound.showsDirectContact(p) {
+                    Pill(text: p.cat == .demise ? "Send condolence on WhatsApp" : "Send on WhatsApp", icon: "paperplane", filled: true, expand: true) {
+                        Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p))
                     }
                 }
-                if p.cat.canClose && !p.closed && !p.cat.canResolve {
-                    let label = p.cat == .rooms ? "Mark as filled" : (p.cat == .blood || p.cat == .help) ? "Mark as resolved" : "Mark as closed"
-                    SecondaryButton(label) { launch { try? await Graph.posts.close(p); nav.back() } }
-                }
-                Note(Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
-                     : "Editing sends the post back to FCB Dubai for approval.")
+                // WhatsApp only (not a share sheet); the post link travels with the message
+                Pill(text: "Send to a WhatsApp group", icon: "person.3", filled: false, expand: true) { Outbound.whatsAppGroup(Outbound.summaryFor(p)) }
             }
-        } else if p.status == "approved" {
-            HStack(spacing: 10) {
+        }
+
+        if !mine && !session.state.isAdmin && p.status == "approved" && !p.isAuto {
+            HStack(spacing: Compact.gap) {
                 Button("Report this post") { reporting = true }
-                    .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                    .font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                 if !p.posterUid.isBlank {
                     if v205.blocked[p.posterUid] != nil {
                         Button("Unblock this member") {
                             launch { await Graph.engage.unblock(p.posterUid); Toast.show("Member unblocked") }
                         }
-                        .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                        .font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                     } else {
                         Button("Block this member") {
                             confirmSpec = ConfirmSpec(title: "Block this member?",
@@ -439,22 +614,150 @@ struct PostDetailScreen: View {
                                 }
                             }
                         }
-                        .font(.system(size: 13)).foregroundColor(.muted).padding(6)
+                        .font(.nt(size: 13)).foregroundColor(.muted).padding(fit(6))
                     }
                 }
             }
         }
 
-        if session.state.isAdmin {
+        // 3.0.0 (build 46): all admin options (and the poster's own Edit / Delete) together at the very bottom
+        PostAdminSection300(p: p, mine: mine, isAdmin: session.state.isAdmin,
+                            onConfirm: { confirmSpec = $0 },
+                            onEdit: { nav.go(editRoute300(p)) },
+                            onDelete: {
+                                let isEv302 = p.cat == .events
+                                confirmSpec = ConfirmSpec(
+                                    title: isEv302 ? "Are you sure you want to delete this event?" : "Delete this post?",
+                                    text: isEv302 ? "The event and all its registrations will be backed up safely before removal." : "This cannot be undone.",
+                                    confirm: "Delete"
+                                ) {
+                                    launch { try? await Graph.posts.delete(p); nav.back() }
+                                }
+                            },
+                            onGone: { nav.back() })
+        }
+    }
+}
+
+// =====================================================================================
+// 3.0.0 (build 46): one compact section at the very bottom of a post page with every admin option:
+// pin / Show until, auto attendance by location, Edit / Delete (admin or the poster), Edit event card,
+// important notification, Approve / Keep / Remove. Members who are not the poster never see it.
+// =====================================================================================
+struct PostAdminSection300: View {
+    let p: Post
+    let mine: Bool
+    let isAdmin: Bool
+    let onConfirm: (ConfirmSpec) -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onGone: () -> Void
+    @EnvironmentObject var nav: Nav
+    @State private var showUntil = false
+    @State private var autoOn: Bool = false
+    @State private var expanded: Bool = false
+
+    var body: some View {
+        if mine || isAdmin {
             NtCard {
-                Heading("Admin")
-                SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off") { v in
-                    launch { try? await Graph.admin.setImportant(p, v) }
+                Button { withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
+                    HStack(spacing: fit(6)) {
+                        Image(systemName: isAdmin ? "shield.lefthalf.filled" : "pencil").font(.system(size: fit(13), weight: .semibold)).foregroundColor(.headingInk)
+                        Text(isAdmin ? "Admin tools" : "Your post").font(.head(14.5)).foregroundColor(.headingInk)
+                        Spacer()
+                        Text(expanded ? "Hide ▴" : "Show ▾").font(.nt(size: 12.5, weight: .semibold)).foregroundColor(.accentText)
+                    }
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if !isAdmin || expanded {
+
+                HStack(spacing: fit(8)) {
+                    Pill(text: "Edit", filled: false, expand: true, onClick: onEdit)
+                    if !p.deleteLocked302 { Pill(text: "Delete", filled: false, expand: true, onClick: onDelete) }   // 3.0.2: hidden on locked posts
+                    if p.cat == .events {
+                        Pill(text: "Event poster", filled: false, expand: true) { nav.go(.create(cat: nil, share: false, edit: p.id)) }
+                    }
                 }
-                HStack(spacing: 10) {
-                    if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { launch { try? await Graph.admin.keepFlagged(p) } } }
-                    else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { launch { try? await Graph.admin.approvePost(p) } } }
-                    if p.status != "rejected" { Pill(text: "Remove", filled: false, expand: true) { launch { try? await Graph.admin.rejectPost(p); nav.back() } } }
+                if p.eventLocked304 {   // 3.0.4
+                    InfoLine304(text: "This event cannot be deleted. It goes away by itself after \(EventRules304.niceDate(p.xs("eventDate"))).", lock: true)
+                    if isAdmin {
+                        Pill(text: "Hide event", filled: false, expand: true) {
+                            onConfirm(ConfirmSpec(title: "Hide this event?", text: "Members will not see it. Registrations stay saved. Press Keep to show it again.", confirm: "Hide") {
+                                launch { if await Api304.hideEvent(p) { Toast.show("Event hidden") } else { Toast.show("Could not hide the event") } }
+                            })
+                        }
+                    }
+                }
+                if mine && p.cat.canClose && !p.closed && !p.cat.canResolve {
+                    let label = p.cat == .classifieds ? "Mark as sold" : p.cat == .rooms ? "Mark as filled" : (p.cat == .blood || p.cat == .help) ? "Mark as resolved" : "Mark as closed"
+                    SecondaryButton(label) { launch { try? await Graph.posts.close(p); onGone() } }
+                }
+
+                if isAdmin {
+                    if p.status == "approved" {
+                        SwitchRow(label: "Pin to the top of \(Tabs.forCat(p.cat).label)", checked: p.pinned, sub: "One pinned post per tab") { on in
+                            launch { try? await Graph.engage.pin(p, on) }
+                        }
+                        if p.cat == .events {
+                            // 3.0.2: "Pin to Upcoming Events on Home" toggle removed; Home shows all open upcoming events automatically
+                            SwitchRow(label: "Auto attendance by location", checked: autoOn,
+                                      sub: "Members who stay at the venue for 15 minutes are marked attending" + (p.lat == nil ? ". Add a map location to this event first." : "")) { v in
+                                autoOn = v
+                                launch {
+                                    do { try await Graph.posts.doc(p.id).updateData(["autoAttendance": v]) }
+                                    catch { autoOn = !v; Toast.show("Could not change it: " + error.localizedDescription) }
+                                }
+                            }
+                        }
+                        HStack {
+                            Text(p.noExpiry ? "Show until: No expiry" : "Show until: \(fmtDateTime(p.expiresAt))")
+                                .font(.nt(size: 13)).foregroundColor(.muted)
+                            Spacer()
+                            Pill(text: "Change", filled: false) { showUntil = true }
+                        }
+                        if p.extendCount >= Expiry.MAX_EXTENDS {
+                            Pill(text: "Extend 10 more days", filled: false, expand: true) {
+                                launch { try? await Graph.engage.setShowUntil(p, max(p.expiresAt, nowMs()) + Expiry.DAYS * Expiry.DAY) }
+                            }
+                        }
+                    }
+                    // Home Important: only Help, Blood and Demise can be marked Important
+                    if HomeImportant.eligible(p.cat) {
+                    SwitchRow(label: "Important notification", checked: p.important, sub: "Members cannot switch important notifications off. First in Latest posts on Home for 24 hours.") { v in
+                        launch { try? await Graph.admin.setImportant(p, v) }
+                    }
+                    }
+                    // 3.0.2: duplicate "Remove" button removed; the single Delete button above (with confirmation + event backup) is the only delete action
+                    if p.status == "flagged" || p.status != "approved" {
+                        HStack(spacing: fit(8)) {
+                            if p.status == "flagged" { Pill(text: "Keep", filled: true, expand: true) { onConfirm(ConfirmSpec(title: "Are you sure?", text: "Keep \"\(p.title)\" live in the community?", confirm: "Keep") { launch { try? await Graph.admin.keepFlagged(p) } }) } }
+                            else if p.status != "approved" { Pill(text: "Approve", filled: true, expand: true) { onConfirm(ConfirmSpec(title: "Are you sure?", text: "Approve and publish \"\(p.title)\" for all members?", confirm: "Approve") { launch { try? await Graph.admin.approvePost(p) } }) } }
+                        }
+                    }
+                }
+                Note(isAdmin ? "Admin edits keep the post's status and end date."
+                     : Graph.posts.publishesInstantly(p) && p.status == "approved" ? "Edits to this post go live at once."
+                     : "Editing sends the post back to FCB Dubai for approval.")
+                }
+            }
+            .onAppear {
+                autoOn = p.autoAttendance
+                let t: String = {
+                    switch p.cat {
+                    case .jobs: return "jobs"
+                    case .help, .blood: return "help"
+                    case .businesses, .ourBusinesses: return "business"
+                    case .events: return "events"
+                    default: return "general"
+                    }
+                }()
+                DailyTips302.recordInterest(t)
+            }
+            .onChange(of: p.autoAttendance) { autoOn = $0 }
+        .sheet(isPresented: $showUntil) {
+                ShowUntilSheet(current: (!p.noExpiry && p.expiresAt > 0) ? p.expiresAt : nil) { ms in
+                    showUntil = false
+                    launch { try? await Graph.engage.setShowUntil(p, ms) }
                 }
             }
         }
@@ -465,25 +768,45 @@ struct DetailFacts: View {
     let p: Post
     var body: some View {
         let r = rows()
-        ForEach(r.indices, id: \.self) { i in KeyValue(r[i].0, r[i].1) }
+        ForEach(r.indices, id: \.self) { i in
+            let k = r[i].0, v = r[i].1
+            if k == "Venue" || k == "Masjid" { KeyValue(k, v) { openPlace(v) } } else { KeyValue(k, v) }   // 2.3.2 #78
+        }
         if p.expiresAt > 0 && !p.noExpiry && p.status == "approved" { Note("Stays in the app until \(fmtDateTime(p.expiresAt))") }
+    }
+
+    /// 2.3.2 #78: Venue / Masjid open the maps chooser (exact pin when the post has one)
+    private func openPlace(_ v: String) {
+        let pinM = p.x.sub("mapPin")
+        if let la = pinM.num("lat") ?? p.lat, let lo = pinM.num("lng") ?? p.lng { Outbound.openMaps(la, lo, label: v); return }
+        let place = dedupPlace(p.area, p.emirate)
+        Outbound.openAddress(place.isBlank || (!p.area.isBlank && v.localizedCaseInsensitiveContains(p.area)) ? v : "\(v), \(place)")
     }
 
     private func rows() -> [(String, String)] {
         switch p.cat {
-        case .blood: return [("Blood group", p.xs("bloodGroup")), ("Hospital", p.xs("hospital")), ("Units needed", anyText(p.x["unitsNeeded"]))]
+        case .blood: return [("Blood group", p.xs("bloodGroup")), ("Hospital", p.xs("hospital")), ("Units needed", anyText(p.x["unitsNeeded"])), ("Needed by", p.xs("neededBy"))]
+        case .classifieds:   // 3.0.0 cars
+            if !CarLogic.isCar(p) { return [] }
+            let n = CarLogic.price(p)
+            return [("Price", n > 0 ? "AED " + CarLogic.group(n) : ""), ("Year", p.xs("carYear")), ("Kilometres", CarLogic.km(p)), ("Gearbox", p.xs("carGear")), ("Fuel", p.xs("carFuel")),
+                    ("Specs", p.xs("carSpecs")), ("Owners", p.xs("carOwners")), ("Accidents", p.xs("carAccident")), ("Registered until", p.xs("carRegUntil"))]
+        case .memberPicks: return [("Category", p.xs("pickCategory"))]
+        case .hajj: return [("Trip", p.xs("tripType")), ("Travel date", DateWords.full(p.xs("travelDate"))), ("Group", p.xs("groupName"))]
+        case .carry, .seniorTravel: return [("Direction", p.xs("direction").ifBlank(p.xs("travelRoute"))), ("Travel date", DateWords.full(p.xs("travelDate"))), ("Flight", p.xs("flightNumber")), ("Airports", p.xs("airports")), ("Can carry", p.xs("canCarry"))]
+        case .freebies: return [("Until", DateWords.full(p.xs("eventDate")))]
         case .rooms: return [("Type", p.xs("roomType")), ("Rent", anyText(p.x["rent"]).isBlank ? "" : "AED \(anyText(p.x["rent"]))")]
         case .jobs: return [("Role", p.xs("role")), ("Company", p.xs("company")), ("Skills", anyText(p.x["skills"]))]
-        case .events: return [("Date", p.xs("eventDate")), ("Venue", p.xs("venue"))]
+        case .events: return [("Date", DateWords.full(p.xs("eventDate"))), ("Register by", DateWords.full(p.xs("registrationLastDate"))), ("Venue", p.xs("venue"))]
         case .demise: return [("Name", p.xs("deceasedName")), ("Masjid", p.xs("masjid")), ("Janaza prayer", p.xs("prayerTime")),
-                              ("Family WhatsApp", p.xs("familyContact"))]
+                              ("Family WhatsApp", Phone.display(p.xs("familyContact")))]   // 2.8.2: local form with 0
         case .carpoolOffer, .carpoolRequest:
             let forLabel = p.xs("carpoolFor") == "work" ? "Work" : p.xs("carpoolFor") == "school" ? "School" : ""
-            return [("From", p.xs("carpoolFrom")), ("To", p.xs("carpoolTo")), ("Time", p.xs("carpoolTime")), ("Days", p.xs("carpoolDays")),
+            return [("From", p.xs("carpoolFrom")), ("To", p.xs("carpoolTo")), ("Time", DateWords.time(p.xs("carpoolTime"))), ("Days", p.xs("carpoolDays")),
                     ("For", forLabel),
                     p.cat == .carpoolOffer ? ("Seats free", anyText(p.x["seatsFree"])) : ("Seats needed", anyText(p.x["seatsNeeded"]))]
         case .ladies: return [("Topic", p.xs("ladiesCategory"))]
-        case .ladiesDiscount: return [("Shop", p.xs("shop")), ("Offer", p.xs("offer")), ("Valid till", p.xs("validity"))]
+        case .ladiesDiscount: return [("Shop", p.xs("shop")), ("Offer", p.xs("offer")), ("Valid till", DateWords.full(p.xs("validity")))]
         case .schoolBook: return [("School", p.xs("school")), ("Curriculum", p.xs("curriculum")), ("Grade", anyText(p.x["grade"])),
                                   ("Subject", p.xs("subject")), ("Condition", p.xs("condition")), ("Swap / give away", p.xs("mode"))]
         case .schoolUniform: return [("School", p.xs("school")), ("Size", anyText(p.x["size"])), ("Condition", p.xs("condition")), ("Swap / give away", p.xs("mode"))]
@@ -505,12 +828,36 @@ struct MyPostsScreen: View {
     @StateObject private var list = LiveList<Post>(Graph.posts.mineQuery()) { $0.posts() }
     var body: some View {
         Screen("My posts", onBack: { nav.back() }) {
-            if list.items.isEmpty { Empty("You have not posted anything yet.") }
-            ForEach(list.items) { p in
-                PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
-                         onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+            if !list.loaded {
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(16))
+            } else if list.items.isEmpty {
+                Empty("You have not posted anything yet.")
+            } else {
+                PagedList(list.items) { p in
+                    PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) },
+                             onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) }, showStatus: true)
+                }
             }
         }
         .fab(Route.create(cat: nil, share: false, edit: nil))
+    }
+}
+
+
+/// 2.2.0: "4 Badges" pill (same white pill style); tap opens My Badges & Achievements.
+struct HomeBadgesPill: View {
+    let uid: String
+    @State private var count = 0
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: {
+            HStack(spacing: 0) {
+                NtIcon("medal", 18)
+                Text(" \(count) Badges").font(.nt(size: 14, weight: .semibold)).foregroundColor(.brandText).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, fit(10)).padding(.vertical, fit(8)).background(Capsule().fill(Color.cardBg))
+        }.buttonStyle(.plain)
+        .task(id: uid) { if !uid.isEmpty { count = await Graph.community.badgesOf(uid).filter { $0 != .creator }.count + (FirstMember.isFirst(uid) ? 1 : 0) } }
+        .sheet(isPresented: $open) { AchievementsSheet(uid: uid, name: "My") }
     }
 }

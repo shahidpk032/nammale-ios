@@ -8,7 +8,7 @@
 	<key>signingStyle</key><string>manual</string>
 	<key>signingCertificate</key><string>Apple Distribution</string>
 	<key>provisioningProfiles</key>
-	<dict><key>com.mythekkepuram.app</key><string>Nammale AppStore</string></dict>
+	<dict><key>com.mythekkepuram.app</key><string>Nammale AppStore</string><key>com.mythekkepuram.app.ShareExtension</key><string>Nammale Share AppStore</string></dict>
 	<key>uploadSymbols</key><true/>
 	<key>manageAppVersionAndBuildNumber</key><false/>
 	<key>testFlightInternalTestingOnly</key><false/>

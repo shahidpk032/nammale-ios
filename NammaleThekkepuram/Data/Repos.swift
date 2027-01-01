@@ -23,7 +23,9 @@ private extension Array where Element == Post {
     /// 2.0.6: posts of members this member blocked are hidden.
     func tidy() -> [Post] {
         let blocked = Graph.local205.blockedUids()
-        return filter { !$0.closed && !blocked.contains($0.posterUid) }.sorted { $0.createdAt > $1.createdAt }
+        let me = Graph.uid, admin = V270Rules.adminCache
+        // 2.7.0 #110 old blood posts hidden; #104 AI-blocked posts and #111 expired offers hidden (poster + admins still see them)
+        return filter { !$0.closed && !blocked.contains($0.posterUid) && V270Rules.visible($0, me: me, admin: admin) }.sorted { $0.createdAt > $1.createdAt }
     }
 }
 
@@ -42,6 +44,7 @@ final class UserRepo {
             invite = Invite.from(id: s.documentID, data: s.data())
         }
         var q = p; q.email = email
+        q = await withSpouse(q)
         var data = q.ownerFields()
         data["status"] = "pending"
         data["blocked"] = false
@@ -50,6 +53,9 @@ final class UserRepo {
         if let inv = invite, !inv.invitedBy.isBlank {
             data["invitedBy"] = inv.invitedBy
             data["invitedByName"] = inv.invitedByName
+        } else if !Graph.local.pendingInviteByUid.isBlank && Graph.local.pendingInviteByUid != u.uid {
+            data["invitedBy"] = Graph.local.pendingInviteByUid
+            if !Graph.local.pendingInviteBy.isBlank { data["invitedByName"] = Graph.local.pendingInviteBy }
         }
         try await db.collection("users").document(u.uid).setData(data)
         if invite != nil {
@@ -58,13 +64,30 @@ final class UserRepo {
             ])
         }
         Graph.local.pendingInviteEmail = ""
+        Graph.local.pendingInviteByUid = ""
+        Graph.local.pendingInviteBy = ""
+        await MainActor.run { Push.registerForPending() }
+        await Graph.family.indexMyEmail()
+        if q.family != nil { await Graph.family.saveLink(q.linkedSpouseUid) }
+    }
+
+    /// 2.1.1: looks up the spouse's email; linkedSpouseUid is "" when no member has that email (yet).
+    func withSpouse(_ p: UserProfile) async -> UserProfile {
+        guard let f = p.family else { return p }
+        let me = (Graph.auth.currentUser?.email ?? "").lowercased()
+        let e = f.hasSpouse ? p.spouseEmail.trimmed.lowercased() : ""
+        let found = (e.isEmpty || e == me) ? "" : await Graph.family.findUid(e)
+        var q = p; q.spouseEmail = e; q.linkedSpouseUid = found == Graph.uid ? "" : found
+        return q
     }
 
     /// Later edits from Settings. Admin-only fields are never sent.
     func updateProfile(_ p: UserProfile) async throws {
         guard let uid = Graph.uid else { return }
-        try await db.collection("users").document(uid).updateData(p.ownerFields())
-        var q = p; q.uid = uid
+        var q = await withSpouse(p)
+        try await db.collection("users").document(uid).updateData(q.ownerFields())
+        if q.family != nil { await Graph.family.saveLink(q.linkedSpouseUid) }
+        q.uid = uid
         await syncDirectory(q)
     }
 
@@ -75,10 +98,16 @@ final class UserRepo {
         let contact = db.collection("businessContact").document(uid)
         do {
             if p.hasBusiness && !p.businessName.isBlank {
-                try await dir.setData([
+                let parsed = GoogleMapsLinkParser.parseCoords(p.businessMapUrl)
+                let lat = p.businessLat ?? parsed?.0
+                let lng = p.businessLng ?? parsed?.1
+                var dirData: Doc = [
                     "displayName": p.fullName, "businessName": p.businessName,
-                    "businessType": p.businessType, "emirate": p.emirate, "area": p.area,
-                ])
+                    "businessType": p.businessType, "emirate": p.businessEmirate.ifBlank(p.emirate), "area": p.area,
+                    "mapUrl": p.businessMapUrl.trimmed,
+                ]
+                if let lat = lat, let lng = lng { dirData["lat"] = lat; dirData["lng"] = lng }
+                try await dir.setData(dirData)
                 try await contact.setData(["phone": p.phone])
             } else {
                 try await dir.delete(); try await contact.delete()
@@ -124,17 +153,26 @@ final class UserRepo {
     func deleteAccount() async throws {
         guard let u = Graph.auth.currentUser else { return }
         let uid = u.uid
+        // 3.0.4: a live event cannot be deleted, so it passes to FCB Dubai first; ride posts, album photos and event contact details go too
+        await Api304.leave()
+        Docs304.clear(); await Docs304.schedule()
         let mine = try await db.collection("posts").whereField("posterUid", isEqualTo: uid).getDocuments()
         let docs = mine.documents
         var i = 0
         while i < docs.count {
             let b = db.batch()
-            for d in docs[i..<min(i + 200, docs.count)] {
+            for d in docs[i..<min(i + 60, docs.count)] {   // up to 7 deletes a post, 500 in a batch
                 b.deleteDocument(d.reference)
                 b.deleteDocument(db.collection("postPhotos").document(d.documentID))
+                let extra = ClassifiedPhotos.countOf(d.data()["photoCount"], hasPhoto: false)
+                if extra >= 2 {
+                    for k in 2...extra {
+                        b.deleteDocument(db.collection("postPhotos").document(d.documentID + "_\(k)"))
+                    }
+                }
             }
             try await b.commit()
-            i += 200
+            i += 60
         }
         try? await db.collection("businessDirectory").document(uid).delete()
         try? await db.collection("businessContact").document(uid).delete()
@@ -144,10 +182,13 @@ final class UserRepo {
         // 2.0.4: flight alerts and event registrations
         await Graph.flights.deleteAllAlerts()
         await Graph.events.deleteMine()
+        // 2.1.1: spouse link and email lookup
+        await Graph.family.deleteMine(email: u.email ?? "")
         // 2.0.5: presence, push tokens, walkers leaderboard entry, saved posts
         await Graph.community.deleteMine()
         try? await db.collection("users").document(uid).collection("settings").document("saved").delete()
         try? await db.collection("users").document(uid).collection("settings").document("blocked").delete()
+        await SpouseRootsStore303.deleteMine()   // 3.0.3 spouse roots
         try? await db.collection("users").document(uid).collection("settings").document("notifications").delete()
         try await db.collection("users").document(uid).delete()
         try await u.delete()      // may throw "recent login required": the UI asks the member to sign in again
@@ -203,23 +244,30 @@ final class PostRepo {
     func photoBytes(_ postId: String) async -> Data? {
         guard let b64 = try? await db.collection("postPhotos").document(postId).getDocument().data()?["b64"] as? String
         else { return nil }
+        if b64.hasPrefix("https://"), let u = URL(string: b64) { return await V301.photoData(from: u) }
         return Data(base64Encoded: b64, options: .ignoreUnknownCharacters)
     }
 
-    /// 2.0.5: every post lasts 10 days (Demise News too). Events stay until the day after the event date.
-    func expiryFor(_ cat: Cat, dateMs: Int64?) -> Int64 {
+    /// 2.9.4: all posts default 5 days (+5 extend once), except Committee (2d), Member Picks (30d), Travel (travel date), Events/Freebies (date if set).
+    func expiryFor(_ cat: Cat, dateMs: Int64?, car: Bool = false) -> Int64 {
         let now = nowMs()
-        let ten = now + Expiry.DAYS * DAY
-        if cat == .events, let d = dateMs { return max(d + DAY, now + DAY) }                     // event date + 1
-        if cat == .ladiesDiscount, let d = dateMs { return min(max(d + DAY, now + DAY), ten) }   // validity, max 10 days
-        return ten
+        if car { return now + CarLogic.days * DAY }   // 3.0.0
+        let defaultLife = now + Expiry.DAYS * DAY
+        if cat == .committee { return now + 2 * DAY }
+        if cat == .memberPicks { return now + 30 * DAY }
+        if cat.isTravel, let d = dateMs { return TravelLogic.expiry(d, now: now) }
+        if cat == .events, let d = dateMs { return max(d + DAY, now + DAY) }
+        if cat == .freebies, let d = dateMs { return max(d + DAY, now + DAY) }
+        if cat == .ladiesDiscount, let d = dateMs { return min(max(d + DAY, now + DAY), defaultLife) }
+        return defaultLife
     }
 
     /// 2.0.5: true when this post can go live at once (general post, poster not flagged needsApproval).
     @MainActor
-    func publishesInstantly(_ p: Post) -> Bool {
+    func publishesInstantly(_ p: Post, dailyDirectCount: Int = 0) -> Bool {
         Approval.instant(p.cat, priority: p.priority, moneyHelp: (p.x["moneyHelp"] as? Bool) != false,
-                         needsApproval: Graph.me.needsApproval, aiFlagged: p.aiFlagged, admin: Graph.isAdmin)
+                         needsApproval: Graph.me.needsApproval, aiFlagged: p.aiFlagged, admin: Graph.isAdmin,
+                         dailyDirectCount: dailyDirectCount)
     }
 
     private func contentMap(_ p: Post) -> Doc {
@@ -233,22 +281,26 @@ final class PostRepo {
             "aiFlags": ["duplicateOf": p.aiDuplicateOf, "spamScore": p.aiSpamScore],
         ]
         if let la = p.lat, let ln = p.lng { m["location"] = ["lat": la, "lng": ln] } else { m["location"] = NSNull() }
+        if (p.x["hideFromHome"] as? Bool) == true { m["hideFromHome"] = true }   // 2.9.6: member posts in all public categories appear on Home
         for (k, v) in p.x where Post.categoryKeys.contains(k) && !(v is NSNull) { m[k] = v }
         return m
     }
 
     /// 2.0.5: general posts publish at once; important posts (and repeat offenders) wait for an admin. Returns the new id.
     @MainActor
-    func create(_ p: Post, photo: Data?) async throws -> String {
+    func create(_ p: Post, photo: Data?, dailyDirectCount: Int = 0, markImportant: Bool = false) async throws -> String {
         guard let uid = Graph.uid else { throw AppError("Not signed in") }
         let ref = col.document()
         var data = contentMap(p)
         data["posterUid"] = uid
         data["posterName"] = Graph.me.fullName
-        let instant = publishesInstantly(p)
+        // Home Important: only Help, Blood and Demise; a regular member's request waits for an admin
+        let wantsImportant = HomeImportant.savedToggle(p.cat, markImportant)
+        let instant = publishesInstantly(p, dailyDirectCount: dailyDirectCount) && !(wantsImportant && !Graph.isAdmin)
         data["status"] = instant ? "approved" : "pending"
         if instant { data["approvedAt"] = FieldValue.serverTimestamp() }
-        data["important"] = false
+        data["important"] = false   // rules: a new post always starts with important = false
+        if wantsImportant && !Graph.isAdmin { data["importantRequested"] = true }
         data["closed"] = false
         data["createdAt"] = FieldValue.serverTimestamp()
         data["photoUrl"] = ""
@@ -257,26 +309,50 @@ final class PostRepo {
         await attachPhoto(ref.documentID, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch)
         batch.setData(data, forDocument: ref)
         try await batch.commit()
+        // Home Important: an admin's new post is marked Important straight away (admins may change "important")
+        if wantsImportant && Graph.isAdmin && instant {
+            try? await ref.updateData(["important": true, "importantAt": nowMs()])
+        }
+        V230Api.moderateLater(ref.documentID)   // 2.3.0 #57 soft moderation
+        ReadCache.noteLocalPostWrite()
         return ref.documentID
     }
 
     /// Editing: a live general post stays live (keeping its end date); otherwise it goes back to admin approval.
     @MainActor
-    func update(_ p: Post, photo: Data?, before: Post? = nil) async throws {
+    func update(_ p: Post, photo: Data?, before: Post? = nil, removePhoto: Bool = false) async throws {
         var data = contentMap(p)
-        let stayLive = before?.status == "approved" && publishesInstantly(p)
-        data["status"] = stayLive ? "approved" : "pending"
-        if stayLive, p.cat != .events, let b = before { data["expiresAt"] = tsOf(b.expiresAt) }
+        if Graph.isAdmin, let b = before {
+            // 2.2.2: admin edits (any post) keep the post's status and end date
+            data["status"] = b.status
+            if p.cat != .events && !p.cat.isTravel { data["expiresAt"] = tsOf(b.expiresAt) }   // 2.8.5: travel posts follow the travel date
+            if b.posterUid != Graph.uid { data["editedBy"] = Graph.uid ?? "" }
+        } else {
+            let stayLive = before?.status == "approved" && publishesInstantly(p)
+            data["status"] = stayLive ? "approved" : "pending"
+            if stayLive, p.cat != .events, !p.cat.isTravel, let b = before { data["expiresAt"] = tsOf(b.expiresAt) }
+        }
         data["updatedAt"] = FieldValue.serverTimestamp()
+        data["editedAt"] = FieldValue.serverTimestamp()
         let batch = db.batch()
-        if photo != nil { await attachPhoto(p.id, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch) }
+        if photo != nil { await attachPhoto(p.id, ladies: p.cat.ladiesOnly, photo: photo, data: &data, batch: batch, owner: before?.posterUid) }
+        else if removePhoto {
+            batch.deleteDocument(db.collection("postPhotos").document(p.id))
+            data["inlinePhoto"] = false; data["photoUrl"] = ""
+        }
         batch.updateData(data, forDocument: col.document(p.id))
         try await batch.commit()
+        ReadCache.noteLocalPostWrite()
     }
 
     @MainActor
-    private func attachPhoto(_ postId: String, ladies: Bool, photo: Data?, data: inout Doc, batch: WriteBatch) async {
+    private func attachPhoto(_ postId: String, ladies: Bool, photo: Data?, data: inout Doc, batch: WriteBatch, owner: String? = nil) async {
         guard let photo = photo, let uid = Graph.uid else { return }
+        if let link = await V301.uploadPhoto(photo) {
+            data["photoUrl"] = link
+            data["inlinePhoto"] = false
+            return
+        }
         if Graph.config.useStorage {
             let ref = Storage.storage().reference().child("posts/\(uid)/\(postId).jpg")
             if (try? await ref.putDataAsync(photo)) != nil, let url = try? await ref.downloadURL() {
@@ -287,24 +363,81 @@ final class PostRepo {
         }
         // Spark fallback: compressed photo stored inline, in its own document
         batch.setData([
-            "posterUid": uid, "ladiesOnly": ladies, "b64": photo.base64EncodedString(),
+            "posterUid": (owner ?? "").isEmpty ? uid : owner!, "ladiesOnly": ladies, "b64": photo.base64EncodedString(),
         ], forDocument: db.collection("postPhotos").document(postId))
         data["inlinePhoto"] = true
         data["photoUrl"] = ""
     }
 
     /// Mark filled / resolved / closed: the post leaves the feed at once.
+    /// 2.9.4: Poster or admin adds/updates Janazah prayer time, Masjid, and location later, then notifies members.
+    @MainActor
+    func updateJanazah(_ p: Post, time: String, masjid: String, location: String) async throws {
+        let t = String(time.trimmed.prefix(200))
+        let m = String(masjid.trimmed.prefix(200))
+        let loc = String(location.trimmed.prefix(400))
+        let data: Doc = [
+            "prayerTime": t,
+            "janazahTime": t,
+            "masjid": m,
+            "janazahMasjid": m,
+            "janazahLocation": loc,
+            "janazahUpdatedAt": FieldValue.serverTimestamp(),
+            "updatedAt": FieldValue.serverTimestamp(),
+        ]
+        try await col.document(p.id).updateData(data)
+        ReadCache.noteLocalPostWrite()
+        V230Api.janazahNotify(postId: p.id, name: p.xs("deceasedName").ifBlank(p.title), time: t, masjid: m, location: loc)
+    }
+
     func close(_ p: Post) async throws {
         var m: Doc = ["closed": true, "expiresAt": Timestamp(date: Date()), "updatedAt": FieldValue.serverTimestamp()]
         if p.cat == .rooms { m["filled"] = true }
         try await col.document(p.id).updateData(m)
+        ReadCache.noteLocalPostWrite()
     }
 
     func delete(_ p: Post) async throws {
+        // 3.0.2: back up event document + all registrations to deletedEvents/{postId} before deleting
+        if p.cat == .events {
+            let postSnap = try? await col.document(p.id).getDocument()
+            let regSnap = try? await col.document(p.id).collection("registrations").getDocuments()
+            let regs: [[String: Any]] = (regSnap?.documents ?? []).map { d in
+                var m = d.data()
+                m["uid"] = d.documentID
+                return m
+            }
+            try? await db.collection("deletedEvents").document(p.id).setData([
+                "postId": p.id,
+                "deletedBy": Graph.uid ?? "",
+                "deletedAt": FieldValue.serverTimestamp(),
+                "eventData": postSnap?.data() ?? [:],
+                "registrations": regs,
+                "registrationCount": regs.count,
+                "photoUrl": p.photoUrl,
+            ])
+        }
         let b = db.batch()
         b.deleteDocument(col.document(p.id))
         b.deleteDocument(db.collection("postPhotos").document(p.id))
+        // 3.0.0: the extra pictures go with the post
+        let extra = min(CarLogic.photoCount(p) ?? 1, CarLogic.maxPhotos)
+        for i in stride(from: 2, through: extra, by: 1) { b.deleteDocument(db.collection("postPhotos").document(p.id + "_\(i)")) }
+        if p.cat == .events && p.xs("cardKind") == "design" { for s in ["logo", "bg"] { b.deleteDocument(db.collection("postPhotos").document(p.id + "_" + s)) } }
         try await b.commit()
+        ReadCache.noteLocalPostWrite()
+    }
+
+    /// 3.0.0: extra pictures of a post (car photos 2 to 6, the event logo) in their own small documents. nil deletes.
+    func saveExtra(_ postId: String, _ slot: String, _ bytes: Data?, owner: String? = nil) async throws {
+        let ref = db.collection("postPhotos").document(postId + "_" + slot)
+        guard let b = bytes else { try await ref.delete(); return }
+        let who = (owner ?? "").isBlank ? (Graph.uid ?? "") : (owner ?? "")
+        try await ref.setData(["posterUid": who, "ladiesOnly": false, "b64": b.base64EncodedString()])
+    }
+    func setPhotoCount(_ postId: String, _ n: Int) async throws {
+        try await col.document(postId).updateData(["photoCount": NSNumber(value: Int64(n)), "updatedAt": FieldValue.serverTimestamp()])
+        ReadCache.noteLocalPostWrite()
     }
 
     func report(_ p: Post, reason: String) async throws {
@@ -492,26 +625,58 @@ final class AdminRepo {
         db.collection("users").whereField("status", isEqualTo: "pending").order(by: "createdAt", descending: true).limit(to: 200)
     }
 
-    func members() async throws -> [UserProfile] {
-        try await db.collection("users").limit(to: 3000).getDocuments().users()
+    private var cachedMembers: [UserProfile]? = nil
+    private var membersFetchedAt: Int64 = 0
+    private let membersTtlMs: Int64 = 5 * 60_000
+
+    func invalidateMembersCache() {
+        cachedMembers = nil
+        membersFetchedAt = 0
+    }
+
+    func members(force: Bool = false) async throws -> [UserProfile] {
+        if !force, let hit = cachedMembers, (nowMs() - membersFetchedAt) < membersTtlMs {
+            return hit
+        }
+        let fresh = try await db.collection("users").limit(to: 3000).getDocuments().users()
             .sorted { $0.fullName.lowercased() < $1.fullName.lowercased() }
+        cachedMembers = fresh
+        membersFetchedAt = nowMs()
+        return fresh
     }
 
     func setUserStatus(_ u: UserProfile, _ status: String) async throws {
         try await db.collection("users").document(u.uid).updateData([
             "status": status, "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp(),
         ])
+        invalidateMembersCache()
         if status == "approved" && !u.email.isBlank {
             try? await db.collection("invites").document(u.email.lowercased()).updateData(["status": "approved"])
         }
     }
 
+    /// 2.8.5 Reject request: decline without blocking; counts the chance, keeps the optional reason and an admin log entry.
+    @MainActor
+    func rejectRequest(_ u: UserProfile, reason: String) async throws {
+        let count = u.rejectCount + 1
+        let who = Graph.me.fullName.ifBlank(Graph.auth.currentUser?.email ?? "").take(60)
+        let r = reason.trimmed.take(300)
+        try await db.collection("users").document(u.uid).updateData([
+            "status": "rejected", "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp(),
+            "rejectCount": count, "rejectReason": r,
+            "rejectedAt": FieldValue.serverTimestamp(), "rejectedBy": Graph.uid ?? "", "rejectedByName": who,
+            "rejectLog": FieldValue.arrayUnion([["by": Graph.uid ?? "", "byName": who, "at": nowMs(), "reason": r, "count": count] as [String: Any]]),
+        ])
+    }
+
     func setBlocked(_ uid: String, _ blocked: Bool) async throws {
         try await db.collection("users").document(uid).updateData(["blocked": blocked])
+        invalidateMembersCache()
     }
 
     func setVerifiedParent(_ uid: String, _ v: Bool) async throws {
         try await db.collection("users").document(uid).updateData(["verifiedParent": v])
+        invalidateMembersCache()
     }
 
     func postsByStatus(_ status: String) -> Query {
@@ -525,8 +690,14 @@ final class AdminRepo {
     /// 2.0.5: approval starts the 10-day life (unless an admin set "Show until", or it is an event with a date).
     func approvePost(_ p: Post) async throws {
         var m: Doc = ["status": "approved", "approvedBy": Graph.uid ?? "", "approvedAt": FieldValue.serverTimestamp()]
-        if !p.adminExpiry && p.cat != .events { m["expiresAt"] = tsOf(nowMs() + Expiry.DAYS * DAY) }
+        // Home Important: a requested (or already marked) Important post starts its 24 hours when approved
+        if HomeImportant.eligible(p.cat) && (p.important || p.importantRequested) {
+            m["important"] = true
+            m["importantAt"] = nowMs()
+        }
+        if !p.adminExpiry && p.cat != .events && !p.isSeeker && p.cat != .gems { m["expiresAt"] = tsOf(nowMs() + Expiry.DAYS * DAY) }   // 2.8.4: a Job Seeker post keeps "No expiry"; 2.8.7 gems keep 365 days
         try await db.collection("posts").document(p.id).updateData(m)
+        V301.refreshShared()
         // approving the one checked post of a repeat offender lets them post freely again
         if !p.posterUid.isBlank, let u = try? await db.collection("users").document(p.posterUid).getDocument(),
            (u.data()?["needsApproval"] as? Bool) == true {
@@ -540,6 +711,7 @@ final class AdminRepo {
         var m: Doc = ["status": "rejected", "approvedBy": Graph.uid ?? ""]
         if wasPublic { m["removedAt"] = FieldValue.serverTimestamp() }
         try await db.collection("posts").document(p.id).updateData(m)
+        V301.refreshShared()
         if wasPublic && !p.posterUid.isBlank { try? await checkOffender(p.posterUid) }
     }
 
@@ -580,7 +752,11 @@ final class AdminRepo {
     func clearFlag(_ p: Post) async throws { try await db.collection("posts").document(p.id).updateData(["aiFlagged": false]) }
 
     func setImportant(_ p: Post, _ important: Bool) async throws {
-        try await db.collection("posts").document(p.id).updateData(["important": important])
+        // Home Important: only Help, Blood and Demise can be marked Important
+        if important && !HomeImportant.eligible(p.cat) { return }
+        var m: Doc = ["important": important]
+        if important { m["importantAt"] = nowMs() }   // the 24 hours start now
+        try await db.collection("posts").document(p.id).updateData(m)
     }
 
     var reportsQuery: Query {

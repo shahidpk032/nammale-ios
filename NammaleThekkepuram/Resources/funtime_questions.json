@@ -1,0 +1,1985 @@
+{
+"version": 1,
+"questions": [
+{
+"id": "u001",
+"cat": "uae",
+"q": "What is the capital of the UAE?",
+"o": [
+"Dubai",
+"Sharjah",
+"Al Ain",
+"Abu Dhabi"
+],
+"a": 3
+},
+{
+"id": "u002",
+"cat": "uae",
+"q": "How many emirates make up the UAE?",
+"o": [
+"5",
+"7",
+"6",
+"9"
+],
+"a": 1
+},
+{
+"id": "u003",
+"cat": "uae",
+"q": "On which date is UAE National Day celebrated?",
+"o": [
+"18 December",
+"1 January",
+"23 September",
+"2 December"
+],
+"a": 3
+},
+{
+"id": "u004",
+"cat": "uae",
+"q": "In which year was the UAE formed?",
+"o": [
+"1971",
+"1968",
+"1975",
+"1980"
+],
+"a": 0
+},
+{
+"id": "u005",
+"cat": "uae",
+"q": "Who was the founding father and first President of the UAE?",
+"o": [
+"Sheikh Rashid bin Saeed Al Maktoum",
+"Sheikh Saqr bin Mohammed Al Qasimi",
+"Sheikh Zayed bin Sultan Al Nahyan",
+"Sheikh Rashid bin Humaid Al Nuaimi"
+],
+"a": 2
+},
+{
+"id": "u006",
+"cat": "uae",
+"q": "What is the currency of the UAE?",
+"o": [
+"UAE Dirham",
+"Riyal",
+"Dinar",
+"Rupee"
+],
+"a": 0
+},
+{
+"id": "u007",
+"cat": "uae",
+"q": "What is the name of the world's tallest building, in Dubai?",
+"o": [
+"Burj Al Arab",
+"Almas Tower",
+"Burj Khalifa",
+"Cayan Tower"
+],
+"a": 2
+},
+{
+"id": "u008",
+"cat": "uae",
+"q": "Which emirate joined the UAE in 1972?",
+"o": [
+"Fujairah",
+"Ajman",
+"Umm Al Quwain",
+"Ras Al Khaimah"
+],
+"a": 3
+},
+{
+"id": "u009",
+"cat": "uae",
+"q": "Which is the largest emirate by area?",
+"o": [
+"Dubai",
+"Abu Dhabi",
+"Sharjah",
+"Ras Al Khaimah"
+],
+"a": 1
+},
+{
+"id": "u010",
+"cat": "uae",
+"q": "Which emirate lies almost entirely on the Gulf of Oman coast?",
+"o": [
+"Fujairah",
+"Ajman",
+"Umm Al Quwain",
+"Abu Dhabi"
+],
+"a": 0
+},
+{
+"id": "u011",
+"cat": "uae",
+"q": "What was the name of the UAE's Mars mission launched in 2020?",
+"o": [
+"Rashid",
+"Falcon",
+"Hope (Al Amal)",
+"Zayed"
+],
+"a": 2
+},
+{
+"id": "u012",
+"cat": "uae",
+"q": "What is the name of the UAE's first lunar rover?",
+"o": [
+"Rashid",
+"Hope",
+"Khalifa",
+"Saqr"
+],
+"a": 0
+},
+{
+"id": "u013",
+"cat": "uae",
+"q": "Who was the first Emirati astronaut to go to space (2019)?",
+"o": [
+"Sultan Al Neyadi",
+"Nora Al Matrooshi",
+"Hazzaa Al Mansoori",
+"Mohammed Al Mulla"
+],
+"a": 2
+},
+{
+"id": "u014",
+"cat": "uae",
+"q": "Which Emirati astronaut made the first spacewalk by an Arab, in 2023?",
+"o": [
+"Hazzaa Al Mansoori",
+"Sultan Al Neyadi",
+"Nora Al Matrooshi",
+"Mohammed Al Mulla"
+],
+"a": 1
+},
+{
+"id": "u015",
+"cat": "uae",
+"q": "In which city is Sheikh Zayed Grand Mosque?",
+"o": [
+"Dubai",
+"Sharjah",
+"Al Ain",
+"Abu Dhabi"
+],
+"a": 3
+},
+{
+"id": "u016",
+"cat": "uae",
+"q": "What is the national bird of the UAE?",
+"o": [
+"Eagle",
+"Falcon",
+"Flamingo",
+"Peacock"
+],
+"a": 1
+},
+{
+"id": "u017",
+"cat": "uae",
+"q": "Which colours are on the UAE flag?",
+"o": [
+"Red, white and blue",
+"Green, white and gold",
+"Black, gold and red",
+"Red, green, white and black"
+],
+"a": 3
+},
+{
+"id": "u018",
+"cat": "uae",
+"q": "Which is known as the UAE's highest mountain?",
+"o": [
+"Jebel Hafeet",
+"Jebel Ali",
+"Jebel Jais",
+"Jebel Faya"
+],
+"a": 2
+},
+{
+"id": "u019",
+"cat": "uae",
+"q": "Jebel Hafeet is near which city?",
+"o": [
+"Al Ain",
+"Fujairah",
+"Dibba",
+"Khor Fakkan"
+],
+"a": 0
+},
+{
+"id": "u020",
+"cat": "uae",
+"q": "Which city hosted Expo 2020?",
+"o": [
+"Abu Dhabi",
+"Sharjah",
+"Doha",
+"Dubai"
+],
+"a": 3
+},
+{
+"id": "u021",
+"cat": "uae",
+"q": "Etihad Airways is based in which emirate?",
+"o": [
+"Dubai",
+"Abu Dhabi",
+"Sharjah",
+"Ras Al Khaimah"
+],
+"a": 1
+},
+{
+"id": "u022",
+"cat": "uae",
+"q": "Air Arabia is headquartered in which emirate?",
+"o": [
+"Dubai",
+"Abu Dhabi",
+"Fujairah",
+"Sharjah"
+],
+"a": 3
+},
+{
+"id": "u023",
+"cat": "uae",
+"q": "On which island is the Louvre Abu Dhabi?",
+"o": [
+"Yas Island",
+"Saadiyat Island",
+"Al Reem Island",
+"Al Maryah Island"
+],
+"a": 1
+},
+{
+"id": "u024",
+"cat": "uae",
+"q": "On which island is Ferrari World?",
+"o": [
+"Saadiyat Island",
+"Palm Jumeirah",
+"Yas Island",
+"Bluewaters Island"
+],
+"a": 2
+},
+{
+"id": "u025",
+"cat": "uae",
+"q": "In which year did the Dubai Metro open?",
+"o": [
+"2009",
+"2005",
+"2011",
+"2013"
+],
+"a": 0
+},
+{
+"id": "u026",
+"cat": "uae",
+"q": "What is the official language of the UAE?",
+"o": [
+"English",
+"Urdu",
+"Arabic",
+"Persian"
+],
+"a": 2
+},
+{
+"id": "u027",
+"cat": "uae",
+"q": "Which emirate was named Cultural Capital of the Arab World by UNESCO in 1998?",
+"o": [
+"Sharjah",
+"Dubai",
+"Abu Dhabi",
+"Ajman"
+],
+"a": 0
+},
+{
+"id": "u028",
+"cat": "uae",
+"q": "What is the small traditional wooden water taxi on Dubai Creek called?",
+"o": [
+"Kettuvallam",
+"Abra",
+"Gondola",
+"Felucca"
+],
+"a": 1
+},
+{
+"id": "u029",
+"cat": "uae",
+"q": "In which traditional UAE race are robot jockeys used?",
+"o": [
+"Horse racing",
+"Dhow racing",
+"Falcon racing",
+"Camel racing"
+],
+"a": 3
+},
+{
+"id": "u030",
+"cat": "uae",
+"q": "Hatta is part of which emirate?",
+"o": [
+"Sharjah",
+"Fujairah",
+"Dubai",
+"Ajman"
+],
+"a": 2
+},
+{
+"id": "u031",
+"cat": "uae",
+"q": "Khor Fakkan belongs to which emirate?",
+"o": [
+"Sharjah",
+"Fujairah",
+"Dubai",
+"Ras Al Khaimah"
+],
+"a": 0
+},
+{
+"id": "u032",
+"cat": "uae",
+"q": "Al Ain is in which emirate?",
+"o": [
+"Dubai",
+"Sharjah",
+"Abu Dhabi",
+"Fujairah"
+],
+"a": 2
+},
+{
+"id": "u033",
+"cat": "uae",
+"q": "Liwa Oasis is in which emirate?",
+"o": [
+"Abu Dhabi",
+"Dubai",
+"Ras Al Khaimah",
+"Sharjah"
+],
+"a": 0
+},
+{
+"id": "u034",
+"cat": "uae",
+"q": "What is the UAE's international dialling code?",
+"o": [
+"+966",
+"+974",
+"+968",
+"+971"
+],
+"a": 3
+},
+{
+"id": "u035",
+"cat": "uae",
+"q": "Palm Jumeirah is in which emirate?",
+"o": [
+"Abu Dhabi",
+"Dubai",
+"Ajman",
+"Sharjah"
+],
+"a": 1
+},
+{
+"id": "u036",
+"cat": "uae",
+"q": "What is the great desert in the south of the UAE that stretches into Saudi Arabia?",
+"o": [
+"Sahara",
+"Thar",
+"Gobi",
+"Rub' al Khali (Empty Quarter)"
+],
+"a": 3
+},
+{
+"id": "u037",
+"cat": "uae",
+"q": "Which is the smallest emirate by area?",
+"o": [
+"Umm Al Quwain",
+"Ajman",
+"Fujairah",
+"Sharjah"
+],
+"a": 1
+},
+{
+"id": "u038",
+"cat": "uae",
+"q": "In which emirate is the Museum of the Future?",
+"o": [
+"Dubai",
+"Abu Dhabi",
+"Sharjah",
+"Ras Al Khaimah"
+],
+"a": 0
+},
+{
+"id": "u039",
+"cat": "uae",
+"q": "Who became President of the UAE in 2022?",
+"o": [
+"Sheikh Mohammed bin Rashid Al Maktoum",
+"Sheikh Hamdan bin Mohammed Al Maktoum",
+"Sheikh Mohamed bin Zayed Al Nahyan",
+"Sheikh Sultan bin Muhammad Al Qasimi"
+],
+"a": 2
+},
+{
+"id": "u040",
+"cat": "uae",
+"q": "Who is the Ruler of Dubai and Vice President of the UAE?",
+"o": [
+"Sheikh Mohamed bin Zayed Al Nahyan",
+"Sheikh Mohammed bin Rashid Al Maktoum",
+"Sheikh Saud bin Saqr Al Qasimi",
+"Sheikh Hamad bin Mohammed Al Sharqi"
+],
+"a": 1
+},
+{
+"id": "u041",
+"cat": "uae",
+"q": "Since January 2022, which days are the UAE government weekend?",
+"o": [
+"Friday and Saturday",
+"Thursday and Friday",
+"Sunday only",
+"Saturday and Sunday"
+],
+"a": 3
+},
+{
+"id": "i001",
+"cat": "islamic",
+"q": "How many surahs are in the Holy Quran?",
+"o": [
+"114",
+"99",
+"110",
+"124"
+],
+"a": 0
+},
+{
+"id": "i002",
+"cat": "islamic",
+"q": "What is the first surah of the Quran?",
+"o": [
+"Al-Baqarah",
+"Al-Ikhlas",
+"Al-Fatihah",
+"An-Nas"
+],
+"a": 2
+},
+{
+"id": "i003",
+"cat": "islamic",
+"q": "What is the last surah in the order of the Quran?",
+"o": [
+"An-Nas",
+"Al-Falaq",
+"Al-Ikhlas",
+"Al-Kawthar"
+],
+"a": 0
+},
+{
+"id": "i004",
+"cat": "islamic",
+"q": "Which is the longest surah of the Quran?",
+"o": [
+"Al-Imran",
+"An-Nisa",
+"Yasin",
+"Al-Baqarah"
+],
+"a": 3
+},
+{
+"id": "i005",
+"cat": "islamic",
+"q": "In which month do Muslims fast?",
+"o": [
+"Shaban",
+"Ramadan",
+"Muharram",
+"Rajab"
+],
+"a": 1
+},
+{
+"id": "i006",
+"cat": "islamic",
+"q": "How many pillars of Islam are there?",
+"o": [
+"4",
+"6",
+"7",
+"5"
+],
+"a": 3
+},
+{
+"id": "i007",
+"cat": "islamic",
+"q": "How many obligatory prayers are there each day?",
+"o": [
+"3",
+"5",
+"4",
+"6"
+],
+"a": 1
+},
+{
+"id": "i008",
+"cat": "islamic",
+"q": "Muslims face the Kaaba when praying. In which city is it?",
+"o": [
+"Makkah",
+"Madinah",
+"Jerusalem",
+"Taif"
+],
+"a": 0
+},
+{
+"id": "i009",
+"cat": "islamic",
+"q": "In which city was the Prophet Muhammad ﷺ born?",
+"o": [
+"Madinah",
+"Taif",
+"Makkah",
+"Jerusalem"
+],
+"a": 2
+},
+{
+"id": "i010",
+"cat": "islamic",
+"q": "To which city did the Prophet ﷺ migrate in the Hijrah?",
+"o": [
+"Taif",
+"Jerusalem",
+"Damascus",
+"Madinah"
+],
+"a": 3
+},
+{
+"id": "i011",
+"cat": "islamic",
+"q": "The Islamic calendar starts from which event?",
+"o": [
+"The birth of the Prophet ﷺ",
+"The Hijrah",
+"The Battle of Badr",
+"The conquest of Makkah"
+],
+"a": 1
+},
+{
+"id": "i012",
+"cat": "islamic",
+"q": "What is the first month of the Islamic calendar?",
+"o": [
+"Ramadan",
+"Safar",
+"Rajab",
+"Muharram"
+],
+"a": 3
+},
+{
+"id": "i013",
+"cat": "islamic",
+"q": "In which Islamic month is Hajj performed?",
+"o": [
+"Ramadan",
+"Dhul Hijjah",
+"Shawwal",
+"Muharram"
+],
+"a": 1
+},
+{
+"id": "i014",
+"cat": "islamic",
+"q": "Which Eid is celebrated after Ramadan?",
+"o": [
+"Eid al-Adha",
+"Both",
+"Eid al-Fitr",
+"Neither"
+],
+"a": 2
+},
+{
+"id": "i015",
+"cat": "islamic",
+"q": "Which night is described in the Quran as better than a thousand months?",
+"o": [
+"Laylat al-Qadr",
+"The night of Eid",
+"The night of Arafah",
+"The first night of Ramadan"
+],
+"a": 0
+},
+{
+"id": "i016",
+"cat": "islamic",
+"q": "Which angel brought the revelation to the Prophet ﷺ?",
+"o": [
+"Mikaeel (Michael)",
+"Israfeel",
+"Jibreel (Gabriel)",
+"Malik"
+],
+"a": 2
+},
+{
+"id": "i017",
+"cat": "islamic",
+"q": "Which prophet built the Kaaba with his son Ismail?",
+"o": [
+"Ibrahim",
+"Nuh",
+"Musa",
+"Adam"
+],
+"a": 0
+},
+{
+"id": "i018",
+"cat": "islamic",
+"q": "Which prophet was swallowed by a great fish?",
+"o": [
+"Yusuf",
+"Yunus",
+"Ayyub",
+"Musa"
+],
+"a": 1
+},
+{
+"id": "i019",
+"cat": "islamic",
+"q": "Which prophet built the ark?",
+"o": [
+"Ibrahim",
+"Hud",
+"Salih",
+"Nuh"
+],
+"a": 3
+},
+{
+"id": "i020",
+"cat": "islamic",
+"q": "Which prophet understood the speech of the ants and birds?",
+"o": [
+"Sulaiman",
+"Dawud",
+"Musa",
+"Isa"
+],
+"a": 0
+},
+{
+"id": "i021",
+"cat": "islamic",
+"q": "Which surah is named after the mother of Prophet Isa?",
+"o": [
+"An-Nisa",
+"Al-Imran",
+"Maryam",
+"Taha"
+],
+"a": 2
+},
+{
+"id": "i022",
+"cat": "islamic",
+"q": "Who was the first wife of the Prophet Muhammad ﷺ?",
+"o": [
+"Khadijah",
+"Aishah",
+"Hafsah",
+"Sawdah"
+],
+"a": 0
+},
+{
+"id": "i023",
+"cat": "islamic",
+"q": "Who was the first caliph after the Prophet ﷺ?",
+"o": [
+"Umar",
+"Uthman",
+"Abu Bakr",
+"Ali"
+],
+"a": 2
+},
+{
+"id": "i024",
+"cat": "islamic",
+"q": "Who was the second caliph?",
+"o": [
+"Abu Bakr",
+"Umar ibn al-Khattab",
+"Uthman ibn Affan",
+"Ali ibn Abi Talib"
+],
+"a": 1
+},
+{
+"id": "i025",
+"cat": "islamic",
+"q": "In which cave did the first revelation come?",
+"o": [
+"Thawr",
+"Uhud",
+"Safa",
+"Hira"
+],
+"a": 3
+},
+{
+"id": "i026",
+"cat": "islamic",
+"q": "In which cave did the Prophet ﷺ and Abu Bakr hide during the Hijrah?",
+"o": [
+"Hira",
+"Thawr",
+"Uhud",
+"Arafat"
+],
+"a": 1
+},
+{
+"id": "i027",
+"cat": "islamic",
+"q": "What is the usual rate of zakat on savings held for a year?",
+"o": [
+"5%",
+"10%",
+"20%",
+"2.5%"
+],
+"a": 3
+},
+{
+"id": "i028",
+"cat": "islamic",
+"q": "What is the call to prayer called?",
+"o": [
+"Iqamah",
+"Dua",
+"Adhan",
+"Khutbah"
+],
+"a": 2
+},
+{
+"id": "i029",
+"cat": "islamic",
+"q": "What is the washing before prayer called?",
+"o": [
+"Wudu",
+"Ghusl",
+"Tayammum",
+"Sajdah"
+],
+"a": 0
+},
+{
+"id": "i030",
+"cat": "islamic",
+"q": "How many fard rak'ahs are in the Fajr prayer?",
+"o": [
+"3",
+"2",
+"4",
+"1"
+],
+"a": 1
+},
+{
+"id": "i031",
+"cat": "islamic",
+"q": "How many fard rak'ahs are in the Maghrib prayer?",
+"o": [
+"2",
+"4",
+"5",
+"3"
+],
+"a": 3
+},
+{
+"id": "i032",
+"cat": "islamic",
+"q": "Which surah does not begin with Bismillah?",
+"o": [
+"Al-Fatihah",
+"At-Tawbah",
+"Yasin",
+"Al-Mulk"
+],
+"a": 1
+},
+{
+"id": "i033",
+"cat": "islamic",
+"q": "Into how many juz is the Quran divided?",
+"o": [
+"40",
+"20",
+"60",
+"30"
+],
+"a": 3
+},
+{
+"id": "i034",
+"cat": "islamic",
+"q": "What is the Prophet's ﷺ mosque in Madinah called?",
+"o": [
+"Al-Masjid an-Nabawi",
+"Masjid Quba",
+"Al-Masjid al-Haram",
+"Masjid al-Qiblatayn"
+],
+"a": 0
+},
+{
+"id": "i035",
+"cat": "islamic",
+"q": "In which city is Al-Aqsa Mosque?",
+"o": [
+"Makkah",
+"Madinah",
+"Jerusalem (Al-Quds)",
+"Cairo"
+],
+"a": 2
+},
+{
+"id": "i036",
+"cat": "islamic",
+"q": "What was the first major battle of Islam, in 2 AH?",
+"o": [
+"Badr",
+"Uhud",
+"Khandaq",
+"Hunayn"
+],
+"a": 0
+},
+{
+"id": "i037",
+"cat": "islamic",
+"q": "What is the name of the blessed well in Makkah?",
+"o": [
+"Kawthar",
+"Salsabil",
+"Zamzam",
+"Badr"
+],
+"a": 2
+},
+{
+"id": "i038",
+"cat": "islamic",
+"q": "Between which two hills do pilgrims walk during Sa'i?",
+"o": [
+"Uhud and Thawr",
+"Arafat and Mina",
+"Hira and Thawr",
+"Safa and Marwah"
+],
+"a": 3
+},
+{
+"id": "i039",
+"cat": "islamic",
+"q": "Ayat al-Kursi (the Verse of the Throne) is in which surah?",
+"o": [
+"Al-Imran",
+"Al-Baqarah",
+"Al-Kahf",
+"Yasin"
+],
+"a": 1
+},
+{
+"id": "i040",
+"cat": "islamic",
+"q": "Which prophet's story is called the best of stories in the Quran?",
+"o": [
+"Musa",
+"Ibrahim",
+"Yusuf",
+"Nuh"
+],
+"a": 2
+},
+{
+"id": "i041",
+"cat": "islamic",
+"q": "The Day of Arafah is which day of Dhul Hijjah?",
+"o": [
+"9th",
+"10th",
+"8th",
+"1st"
+],
+"a": 0
+},
+{
+"id": "k001",
+"cat": "kerala",
+"q": "What is the capital of Kerala?",
+"o": [
+"Kochi",
+"Kozhikode",
+"Thrissur",
+"Thiruvananthapuram"
+],
+"a": 3
+},
+{
+"id": "k002",
+"cat": "kerala",
+"q": "On which date was the state of Kerala formed?",
+"o": [
+"15 August 1947",
+"1 November 1956",
+"26 January 1950",
+"1 May 1960"
+],
+"a": 1
+},
+{
+"id": "k003",
+"cat": "kerala",
+"q": "Thekkepuram is an old town area of which city?",
+"o": [
+"Kochi",
+"Kannur",
+"Malappuram",
+"Kozhikode (Calicut)"
+],
+"a": 3
+},
+{
+"id": "k004",
+"cat": "kerala",
+"q": "In which year did Vasco da Gama land near Calicut?",
+"o": [
+"1498",
+"1492",
+"1510",
+"1600"
+],
+"a": 0
+},
+{
+"id": "k005",
+"cat": "kerala",
+"q": "What was the title of the old rulers of Calicut?",
+"o": [
+"Nizam",
+"Raja of Cochin",
+"Zamorin (Samoothiri)",
+"Arakkal Ali Raja"
+],
+"a": 2
+},
+{
+"id": "k006",
+"cat": "kerala",
+"q": "Which historic mosque in Kuttichira, Kozhikode, was named after the trader who built it?",
+"o": [
+"Mishkal Mosque",
+"Cheraman Juma Masjid",
+"Jama Masjid Delhi",
+"Palayam Juma Masjid"
+],
+"a": 0
+},
+{
+"id": "k007",
+"cat": "kerala",
+"q": "Kuttichira is in which city?",
+"o": [
+"Kochi",
+"Kannur",
+"Kozhikode",
+"Kasaragod"
+],
+"a": 2
+},
+{
+"id": "k008",
+"cat": "kerala",
+"q": "What is SM Street in Kozhikode also known as?",
+"o": [
+"Marine Drive",
+"Jew Town",
+"Broadway",
+"Mittai Theruvu (Sweet Street)"
+],
+"a": 3
+},
+{
+"id": "k009",
+"cat": "kerala",
+"q": "Kozhikode is famous for which sweet?",
+"o": [
+"Jalebi",
+"Halwa",
+"Rasgulla",
+"Peda"
+],
+"a": 1
+},
+{
+"id": "k010",
+"cat": "kerala",
+"q": "Which Malabar town gives its name to a famous biryani?",
+"o": [
+"Thalassery",
+"Munnar",
+"Alappuzha",
+"Kottayam"
+],
+"a": 0
+},
+{
+"id": "k011",
+"cat": "kerala",
+"q": "Which thin rice-flour flatbread is popular in Malabar homes?",
+"o": [
+"Puttu",
+"Idiyappam",
+"Pathiri",
+"Unniyappam"
+],
+"a": 2
+},
+{
+"id": "k012",
+"cat": "kerala",
+"q": "What is the official language of Kerala?",
+"o": [
+"Malayalam",
+"Tamil",
+"Kannada",
+"Tulu"
+],
+"a": 0
+},
+{
+"id": "k013",
+"cat": "kerala",
+"q": "How many districts does Kerala have?",
+"o": [
+"12",
+"13",
+"14",
+"16"
+],
+"a": 2
+},
+{
+"id": "k014",
+"cat": "kerala",
+"q": "Which is the longest river in Kerala?",
+"o": [
+"Bharathapuzha",
+"Periyar",
+"Pamba",
+"Chaliyar"
+],
+"a": 1
+},
+{
+"id": "k015",
+"cat": "kerala",
+"q": "Which is the highest peak in Kerala?",
+"o": [
+"Meesapulimala",
+"Agasthyamala",
+"Chembra Peak",
+"Anamudi"
+],
+"a": 3
+},
+{
+"id": "k016",
+"cat": "kerala",
+"q": "Kerala lies on which coast of India?",
+"o": [
+"Coromandel Coast",
+"Malabar Coast",
+"Konkan Coast",
+"Kutch Coast"
+],
+"a": 1
+},
+{
+"id": "k017",
+"cat": "kerala",
+"q": "What is a Kerala backwater houseboat called?",
+"o": [
+"Abra",
+"Shikara",
+"Dhow",
+"Kettuvallam"
+],
+"a": 3
+},
+{
+"id": "k018",
+"cat": "kerala",
+"q": "The Nehru Trophy Boat Race is held on which lake?",
+"o": [
+"Vembanad Lake at Kochi",
+"Ashtamudi Lake",
+"Punnamada Lake",
+"Sasthamkotta Lake"
+],
+"a": 2
+},
+{
+"id": "k019",
+"cat": "kerala",
+"q": "What is the state animal of Kerala?",
+"o": [
+"Elephant",
+"Tiger",
+"Leopard",
+"Gaur"
+],
+"a": 0
+},
+{
+"id": "k020",
+"cat": "kerala",
+"q": "What is the state bird of Kerala?",
+"o": [
+"Peacock",
+"Kingfisher",
+"Myna",
+"Great hornbill"
+],
+"a": 3
+},
+{
+"id": "k021",
+"cat": "kerala",
+"q": "What is the state tree of Kerala?",
+"o": [
+"Banyan tree",
+"Coconut tree",
+"Teak",
+"Mango tree"
+],
+"a": 1
+},
+{
+"id": "k022",
+"cat": "kerala",
+"q": "Which fruit was declared Kerala's state fruit in 2018?",
+"o": [
+"Banana",
+"Mango",
+"Pineapple",
+"Jackfruit"
+],
+"a": 3
+},
+{
+"id": "k023",
+"cat": "kerala",
+"q": "Which tourism slogan is Kerala known by?",
+"o": [
+"Land of Five Rivers",
+"God's Own Country",
+"Pink City",
+"Garden City"
+],
+"a": 1
+},
+{
+"id": "k024",
+"cat": "kerala",
+"q": "Calicut International Airport is at which place?",
+"o": [
+"Nedumbassery",
+"Mattannur",
+"Karipur",
+"Beypore"
+],
+"a": 2
+},
+{
+"id": "k025",
+"cat": "kerala",
+"q": "What are the traditional folk songs of Malabar Muslims called?",
+"o": [
+"Mappila Pattu",
+"Kathakali",
+"Thiruvathira",
+"Theyyam"
+],
+"a": 0
+},
+{
+"id": "k026",
+"cat": "kerala",
+"q": "Oppana is traditionally performed at which occasion?",
+"o": [
+"Harvest",
+"Boat races",
+"Weddings",
+"School sports"
+],
+"a": 2
+},
+{
+"id": "k027",
+"cat": "kerala",
+"q": "Kochi is often called the Queen of which sea?",
+"o": [
+"Arabian Sea",
+"Red Sea",
+"Bay of Bengal",
+"Andaman Sea"
+],
+"a": 0
+},
+{
+"id": "k028",
+"cat": "kerala",
+"q": "Kerala's coast faces which sea?",
+"o": [
+"Bay of Bengal",
+"Arabian Sea",
+"Red Sea",
+"Andaman Sea"
+],
+"a": 1
+},
+{
+"id": "k029",
+"cat": "kerala",
+"q": "Which two states border Kerala?",
+"o": [
+"Goa and Karnataka",
+"Tamil Nadu and Andhra Pradesh",
+"Karnataka and Maharashtra",
+"Tamil Nadu and Karnataka"
+],
+"a": 3
+},
+{
+"id": "k030",
+"cat": "kerala",
+"q": "At which beach near Kozhikode did Vasco da Gama land?",
+"o": [
+"Kovalam",
+"Varkala",
+"Kappad",
+"Cherai"
+],
+"a": 2
+},
+{
+"id": "k031",
+"cat": "kerala",
+"q": "Cheraman Juma Masjid, one of India's oldest mosques, is in which town?",
+"o": [
+"Kodungallur",
+"Ponnani",
+"Kozhikode",
+"Kannur"
+],
+"a": 0
+},
+{
+"id": "k032",
+"cat": "kerala",
+"q": "Which Kerala spice was called 'black gold' by traders?",
+"o": [
+"Cardamom",
+"Cloves",
+"Black pepper",
+"Cinnamon"
+],
+"a": 2
+},
+{
+"id": "k033",
+"cat": "kerala",
+"q": "What does the Malayalam word 'Nanni' mean?",
+"o": [
+"Thank you",
+"Hello",
+"Goodbye",
+"Please"
+],
+"a": 0
+},
+{
+"id": "k034",
+"cat": "kerala",
+"q": "What does the Malayalam word 'Vellam' mean?",
+"o": [
+"Rice",
+"Fire",
+"House",
+"Water"
+],
+"a": 3
+},
+{
+"id": "k035",
+"cat": "kerala",
+"q": "'Kallummakkaya', loved in Malabar, is which seafood?",
+"o": [
+"Prawns",
+"Mussels",
+"Crab",
+"Squid"
+],
+"a": 1
+},
+{
+"id": "k036",
+"cat": "kerala",
+"q": "In which year was Kozhikode named India's first UNESCO City of Literature?",
+"o": [
+"2015",
+"2019",
+"2021",
+"2023"
+],
+"a": 3
+},
+{
+"id": "k037",
+"cat": "kerala",
+"q": "Beypore near Kozhikode is famous for building which wooden ships?",
+"o": [
+"Kettuvallam",
+"Uru (dhow)",
+"Snake boats",
+"Catamarans"
+],
+"a": 1
+},
+{
+"id": "k038",
+"cat": "kerala",
+"q": "Which writer was known as the 'Beypore Sultan'?",
+"o": [
+"Vaikom Muhammad Basheer",
+"M. T. Vasudevan Nair",
+"S. K. Pottekkatt",
+"Thakazhi Sivasankara Pillai"
+],
+"a": 0
+},
+{
+"id": "k039",
+"cat": "kerala",
+"q": "Who was the first Chief Minister of Kerala?",
+"o": [
+"C. Achutha Menon",
+"K. Karunakaran",
+"E. M. S. Namboodiripad",
+"Pattom Thanu Pillai"
+],
+"a": 2
+},
+{
+"id": "k040",
+"cat": "kerala",
+"q": "Malayalam written in Arabic script is called?",
+"o": [
+"Urdu",
+"Arabi Malayalam",
+"Sanskrit",
+"Tamil"
+],
+"a": 1
+},
+{
+"id": "k041",
+"cat": "kerala",
+"q": "What is the traditional Kerala meal served on a banana leaf called?",
+"o": [
+"Thali",
+"Biryani",
+"Kanji",
+"Sadya"
+],
+"a": 3
+},
+{
+"id": "g001",
+"cat": "general",
+"q": "Which is the largest planet in our solar system?",
+"o": [
+"Saturn",
+"Earth",
+"Neptune",
+"Jupiter"
+],
+"a": 3
+},
+{
+"id": "g002",
+"cat": "general",
+"q": "Which planet is closest to the Sun?",
+"o": [
+"Venus",
+"Mercury",
+"Mars",
+"Earth"
+],
+"a": 1
+},
+{
+"id": "g003",
+"cat": "general",
+"q": "Which planet is called the Red Planet?",
+"o": [
+"Jupiter",
+"Venus",
+"Mercury",
+"Mars"
+],
+"a": 3
+},
+{
+"id": "g004",
+"cat": "general",
+"q": "At sea level, water boils at what temperature?",
+"o": [
+"100 °C",
+"90 °C",
+"80 °C",
+"120 °C"
+],
+"a": 0
+},
+{
+"id": "g005",
+"cat": "general",
+"q": "Which is the largest ocean?",
+"o": [
+"Atlantic Ocean",
+"Indian Ocean",
+"Pacific Ocean",
+"Arctic Ocean"
+],
+"a": 2
+},
+{
+"id": "g006",
+"cat": "general",
+"q": "How many continents are there?",
+"o": [
+"7",
+"5",
+"6",
+"8"
+],
+"a": 0
+},
+{
+"id": "g007",
+"cat": "general",
+"q": "How many days are in a leap year?",
+"o": [
+"365",
+"364",
+"366",
+"360"
+],
+"a": 2
+},
+{
+"id": "g008",
+"cat": "general",
+"q": "Which gas do plants take in to make food?",
+"o": [
+"Oxygen",
+"Nitrogen",
+"Helium",
+"Carbon dioxide"
+],
+"a": 3
+},
+{
+"id": "g009",
+"cat": "general",
+"q": "What is the largest mammal?",
+"o": [
+"Elephant",
+"Blue whale",
+"Giraffe",
+"Whale shark"
+],
+"a": 1
+},
+{
+"id": "g010",
+"cat": "general",
+"q": "What is the fastest land animal?",
+"o": [
+"Cheetah",
+"Lion",
+"Horse",
+"Gazelle"
+],
+"a": 0
+},
+{
+"id": "g011",
+"cat": "general",
+"q": "What is the hardest natural substance?",
+"o": [
+"Gold",
+"Iron",
+"Diamond",
+"Granite"
+],
+"a": 2
+},
+{
+"id": "g012",
+"cat": "general",
+"q": "What is the chemical formula of water?",
+"o": [
+"H2O",
+"CO2",
+"O2",
+"NaCl"
+],
+"a": 0
+},
+{
+"id": "g013",
+"cat": "general",
+"q": "What is the chemical symbol for gold?",
+"o": [
+"Ag",
+"Go",
+"Au",
+"Gd"
+],
+"a": 2
+},
+{
+"id": "g014",
+"cat": "general",
+"q": "How many bones are in an adult human body?",
+"o": [
+"180",
+"206",
+"250",
+"300"
+],
+"a": 1
+},
+{
+"id": "g015",
+"cat": "general",
+"q": "What is the largest hot desert in the world?",
+"o": [
+"Arabian Desert",
+"Thar",
+"Kalahari",
+"Sahara"
+],
+"a": 3
+},
+{
+"id": "g016",
+"cat": "general",
+"q": "Which organ pumps blood around the body?",
+"o": [
+"Lungs",
+"Heart",
+"Liver",
+"Kidney"
+],
+"a": 1
+},
+{
+"id": "g017",
+"cat": "general",
+"q": "How many sides does a hexagon have?",
+"o": [
+"5",
+"7",
+"8",
+"6"
+],
+"a": 3
+},
+{
+"id": "g018",
+"cat": "general",
+"q": "How many legs does a spider have?",
+"o": [
+"6",
+"10",
+"8",
+"12"
+],
+"a": 2
+},
+{
+"id": "g019",
+"cat": "general",
+"q": "What is the capital of Japan?",
+"o": [
+"Tokyo",
+"Osaka",
+"Kyoto",
+"Seoul"
+],
+"a": 0
+},
+{
+"id": "g020",
+"cat": "general",
+"q": "What is the capital of Saudi Arabia?",
+"o": [
+"Jeddah",
+"Makkah",
+"Dammam",
+"Riyadh"
+],
+"a": 3
+},
+{
+"id": "g021",
+"cat": "general",
+"q": "What is the capital of India?",
+"o": [
+"Mumbai",
+"New Delhi",
+"Kolkata",
+"Bengaluru"
+],
+"a": 1
+},
+{
+"id": "g022",
+"cat": "general",
+"q": "What is the capital of Egypt?",
+"o": [
+"Alexandria",
+"Giza",
+"Luxor",
+"Cairo"
+],
+"a": 3
+},
+{
+"id": "g023",
+"cat": "general",
+"q": "What is the capital of Oman?",
+"o": [
+"Salalah",
+"Muscat",
+"Sohar",
+"Nizwa"
+],
+"a": 1
+},
+{
+"id": "g024",
+"cat": "general",
+"q": "What is the capital of Qatar?",
+"o": [
+"Manama",
+"Kuwait City",
+"Doha",
+"Riyadh"
+],
+"a": 2
+},
+{
+"id": "g025",
+"cat": "general",
+"q": "What is the capital of Australia?",
+"o": [
+"Canberra",
+"Sydney",
+"Melbourne",
+"Perth"
+],
+"a": 0
+},
+{
+"id": "g026",
+"cat": "general",
+"q": "What is the capital of Canada?",
+"o": [
+"Toronto",
+"Vancouver",
+"Ottawa",
+"Montreal"
+],
+"a": 2
+},
+{
+"id": "g027",
+"cat": "general",
+"q": "What is the smallest prime number?",
+"o": [
+"2",
+"1",
+"3",
+"0"
+],
+"a": 0
+},
+{
+"id": "g028",
+"cat": "general",
+"q": "What is 12 × 12?",
+"o": [
+"124",
+"144",
+"132",
+"148"
+],
+"a": 1
+},
+{
+"id": "g029",
+"cat": "general",
+"q": "What is the square root of 81?",
+"o": [
+"8",
+"7",
+"18",
+"9"
+],
+"a": 3
+},
+{
+"id": "g030",
+"cat": "general",
+"q": "At what temperature does water freeze?",
+"o": [
+"10 °C",
+"-10 °C",
+"0 °C",
+"32 °C"
+],
+"a": 2
+},
+{
+"id": "g031",
+"cat": "general",
+"q": "Which gas do we need to breathe to live?",
+"o": [
+"Oxygen",
+"Carbon dioxide",
+"Nitrogen",
+"Hydrogen"
+],
+"a": 0
+},
+{
+"id": "g032",
+"cat": "general",
+"q": "Which instrument measures temperature?",
+"o": [
+"Barometer",
+"Speedometer",
+"Thermometer",
+"Compass"
+],
+"a": 2
+},
+{
+"id": "g033",
+"cat": "general",
+"q": "How many colours are in a rainbow?",
+"o": [
+"7",
+"5",
+"6",
+"8"
+],
+"a": 0
+},
+{
+"id": "g034",
+"cat": "general",
+"q": "Which is the largest country by area?",
+"o": [
+"Canada",
+"China",
+"USA",
+"Russia"
+],
+"a": 3
+},
+{
+"id": "g035",
+"cat": "general",
+"q": "Which country has the largest population (since 2023)?",
+"o": [
+"China",
+"India",
+"USA",
+"Indonesia"
+],
+"a": 1
+},
+{
+"id": "g036",
+"cat": "general",
+"q": "Which is the tallest mountain above sea level?",
+"o": [
+"K2",
+"Kangchenjunga",
+"Mont Blanc",
+"Mount Everest"
+],
+"a": 3
+},
+{
+"id": "g037",
+"cat": "general",
+"q": "Which planet is famous for its bright rings?",
+"o": [
+"Mars",
+"Saturn",
+"Mercury",
+"Venus"
+],
+"a": 1
+},
+{
+"id": "g038",
+"cat": "general",
+"q": "How many players does a football team have on the field?",
+"o": [
+"11",
+"9",
+"10",
+"12"
+],
+"a": 0
+},
+{
+"id": "g039",
+"cat": "general",
+"q": "How many balls are in one over in cricket?",
+"o": [
+"5",
+"8",
+"6",
+"10"
+],
+"a": 2
+},
+{
+"id": "g040",
+"cat": "general",
+"q": "What is the longest bone in the human body?",
+"o": [
+"Spine",
+"Femur (thigh bone)",
+"Skull",
+"Rib"
+],
+"a": 1
+},
+{
+"id": "g041",
+"cat": "general",
+"q": "Which bird is the fastest animal when diving?",
+"o": [
+"Eagle",
+"Ostrich",
+"Pigeon",
+"Peregrine falcon"
+],
+"a": 3
+},
+{
+"id": "g042",
+"cat": "general",
+"q": "About how long does sunlight take to reach the Earth?",
+"o": [
+"8 seconds",
+"8 minutes",
+"1 hour",
+"1 day"
+],
+"a": 1
+}
+]
+}

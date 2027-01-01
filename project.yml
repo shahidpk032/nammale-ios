@@ -12,8 +12,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.0.5"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "3.0.9"
+    CURRENT_PROJECT_VERSION: "77"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_PREVIEWS: YES
@@ -24,6 +24,9 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     majorVersion: 9.0.0
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    majorVersion: 12.0.0
 targets:
   NammaleThekkepuram:
     type: application
@@ -36,6 +39,8 @@ targets:
       - path: NammaleThekkepuram/Resources/GoogleService-Info.plist
         optional: true
         buildPhase: resources
+      # 2.8.2 build 24: share-in hand-off shared with the share extension
+      - path: NammaleShare/ShareStore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mythekkepuram.app
@@ -71,3 +76,31 @@ targets:
         product: FirebaseMessaging
       - package: GoogleSignIn
         product: GoogleSignIn
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
+      # 2.8.2 build 24: iPhone share extension (share from WhatsApp or any app into New Post)
+      - target: NammaleShare
+  NammaleShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NammaleShare
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mythekkepuram.app.ShareExtension
+        PRODUCT_NAME: NammaleShare
+        INFOPLIST_FILE: NammaleShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: NammaleShare/NammaleShare.entitlements
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: $(NT_DEVELOPMENT_TEAM)
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+      configs:
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          PROVISIONING_PROFILE_SPECIFIER: "Nammale Share AppStore"

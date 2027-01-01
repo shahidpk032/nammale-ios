@@ -63,7 +63,7 @@ struct FlightsScreen: View {
         if isReturn { guard let x = ret else { return }; r = x }
         searching = true
         do { results = try await FlightSearch.search(from: from, departFrom: d.0, departTo: d.1, returnFrom: r?.0, returnTo: r?.1) }
-        catch { searchError = "Could not search these dates right now. Showing the latest cached fares." }
+        catch { searchError = "Could not search these dates right now. Showing the latest saved fares." }
         searching = false
     }
 
@@ -81,18 +81,18 @@ struct FlightsScreen: View {
     }
 
     var body: some View {
-        Screen("Flights", onBack: { nav.back() }) {
+        Screen("Flights", onBack: { nav.back() }, subtitle: sectionSubtitle("flights")) {
             ChipRow(options: FLIGHT_ORIGINS.map { $0.chip }, selected: FLIGHT_ORIGINS.first { $0.code == from }?.chip) { c in
                 if let o = FLIGHT_ORIGINS.first(where: { $0.chip == c }) {
                     from = o.code; Graph.local.flightOrigin = o.code; vm.watch(o.code)
                 }
             }
             ChipRow(options: ["One way", "Return"], selected: trip) { trip = $0 }
-            HStack(spacing: 8) {
+            HStack(spacing: fit(8)) {
                 Pill(text: depart.map { "Depart \(rangeText($0))" } ?? "Departure dates", filled: false, expand: true) { picking = "depart" }
                 if isReturn { Pill(text: ret.map { "Return \(rangeText($0))" } ?? "Return dates", filled: false, expand: true) { picking = "return" } }
             }
-            if searching { ProgressView().tint(.violet).frame(maxWidth: .infinity) }
+            if searching { ProgressView().tint(.accentText).frame(maxWidth: .infinity) }
             if let e = searchError { Note(e) }
             if let list = vm.routes {
                 ForEach(list) { r in
@@ -111,7 +111,7 @@ struct FlightsScreen: View {
                 }
                 if !list.contains(where: { $0.available }) { Note("Fares appear here once they have been fetched. You can still tap Book to search.") }
             } else {
-                ProgressView().tint(.violet).frame(maxWidth: .infinity).padding(24)
+                ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(16))
             }
             Note("Prices are indicative and may change")
         }
@@ -139,39 +139,39 @@ private struct FlightCard: View {
     var isReturn = false
     var body: some View {
         NtCard {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to)) (\(r.to))").font(.system(size: 16, weight: .bold)).foregroundColor(.ink)
+            HStack(alignment: .center, spacing: Compact.gap) {
+                VStack(alignment: .leading, spacing: fit(3)) {
+                    Text("\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to)) (\(r.to))").font(.nt(size: 16, weight: .bold)).foregroundColor(.ink)
                     if let rf = range {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Text("\(rf.currency) \(Int(rf.price))").font(.system(size: 20, weight: .bold)).foregroundColor(.indigo)
-                            Text(isReturn ? " return" : " one-way").font(.system(size: 12)).foregroundColor(.muted)
+                            Text("\(rf.currency) \(Int(rf.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.brandText)
+                            Text(isReturn ? " return" : " one-way").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         let back = isReturn && !FlightsRepo.fmtDay(rf.returnAt).isBlank ? "back \(FlightsRepo.fmtDay(rf.returnAt))" : ""
                         Text([Airlines.name(rf.airline), FlightsRepo.stops(rf.transfers), FlightsRepo.fmtDay(rf.departAt), back]
                                 .filter { !$0.isBlank }.joined(separator: " · "))
-                            .font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
+                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText)
                     } else if searched {
-                        Text("No fare found for these dates").font(.system(size: 14)).foregroundColor(.muted)
+                        Text("No fare found for these dates").font(.nt(size: 14)).foregroundColor(.muted)
                     } else if let f = r.best {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Text("\(r.currency) \(Int(f.price))").font(.system(size: 20, weight: .bold)).foregroundColor(.indigo)
-                            Text(" one-way").font(.system(size: 12)).foregroundColor(.muted)
+                            Text("\(r.currency) \(Int(f.price))").font(.nt(size: 20, weight: .bold)).foregroundColor(.brandText)
+                            Text(" one-way").font(.nt(size: 12)).foregroundColor(.muted)
                         }
                         Text([Airlines.name(f.airline), FlightsRepo.stops(f.transfers), FlightsRepo.fmtDay(f.departAt)]
                                 .filter { !$0.isBlank }.joined(separator: " · "))
-                            .font(.system(size: 13, weight: .medium)).foregroundColor(.violet)
-                        if r.updatedAt > 0 { Text("Updated \(timeAgo(r.updatedAt))").font(.system(size: 12)).foregroundColor(.muted) }
+                            .font(.nt(size: 13, weight: .medium)).foregroundColor(.accentText)
+                        if r.updatedAt > 0 { Text("Updated \(timeAgo(r.updatedAt))").font(.nt(size: 12)).foregroundColor(.muted) }
                     } else {
-                        Text("Fare not available yet").font(.system(size: 14)).foregroundColor(.muted)
+                        Text("Fare not available yet").font(.nt(size: 14)).foregroundColor(.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(spacing: 8) {
+                VStack(spacing: fit(8)) {
                     Pill(text: "Book", filled: true, expand: true, onClick: onBook)
-                    Pill(text: hasAlert ? "Alert on" : "Price alert", icon: "bell.fill", filled: false, expand: true, onClick: onAlert)
+                    Pill(text: hasAlert ? "Alert on" : "Price alert", icon: "bell", filled: false, expand: true, onClick: onAlert)
                 }
-                .frame(width: 138)
+                .frame(width: fit(138))
             }
         }
     }
@@ -188,8 +188,8 @@ private struct FlightAlertSheet: View {
     var body: some View {
         let title = "\(FlightsRepo.city(r.from)) → \(FlightsRepo.city(r.to))"
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: fit(8)) {
                     ForEach(existing) { a in
                         HStack {
                             Text(a.mode == "target" ? "Below AED \(Int(a.target))" : "Any price drop").foregroundColor(.ink)
@@ -197,19 +197,19 @@ private struct FlightAlertSheet: View {
                             Toggle("", isOn: Binding(get: { a.on }, set: { on in
                                 var c = a; c.on = on
                                 launch { try? await Graph.flights.saveAlert(c, currentPrice: r.best?.price) }
-                            })).labelsHidden().tint(.indigo)
+                            })).labelsHidden().tint(.brandText)
                             Button("Delete") { launch { try? await Graph.flights.deleteAlert(a.id) } }.foregroundColor(.urgentRed)
                         }
                     }
                     if !existing.isEmpty { Divider().background(Color.line) }
-                    Text("New alert").font(.system(size: 16, weight: .semibold)).foregroundColor(.ink)
+                    Text("New alert").font(.nt(size: 16, weight: .semibold)).foregroundColor(.ink)
                     ChipRow(options: ["Any price drop", "Below a price"], selected: below ? "Below a price" : "Any price drop") { below = $0 == "Below a price" }
                     if below {
                         Field("Alert me below (AED)", Binding(get: { target }, set: { target = String($0.filter { $0.isNumber }.prefix(5)) }), keyboard: .numberPad)
                     }
-                    Note("The app checks fares every few hours and notifies you once. Fares are cached prices seen by travellers, not a guaranteed seat.")
+                    Note("Checked every few hours; you are told once. Fares are recent prices seen by travellers, not a guaranteed seat.")
                 }
-                .padding(20)
+                .padding(fit(16))
             }
             .navigationTitle("Price alert: \(title)")
             .navigationBarTitleDisplayMode(.inline)
@@ -242,11 +242,11 @@ private struct RangePickerSheet: View {
     var body: some View {
         let today = Calendar.current.startOfDay(for: Date())
         let last = Calendar.current.date(byAdding: .day, value: 330, to: today)!
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: Compact.gap) {
                 Heading(title)
-                DatePicker("From", selection: $a, in: today...last, displayedComponents: .date).tint(.indigo)
-                DatePicker("To", selection: $b, in: a...min(last, Calendar.current.date(byAdding: .day, value: 30, to: a)!), displayedComponents: .date).tint(.indigo)
+                DatePicker("From", selection: $a, in: today...last, displayedComponents: .date).tint(.brandText)
+                DatePicker("To", selection: $b, in: a...min(last, Calendar.current.date(byAdding: .day, value: 30, to: a)!), displayedComponents: .date).tint(.brandText)
                 PrimaryButton("OK") {
                     func noon(_ d: Date) -> Int64 {
                         Int64((Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: d) ?? d).timeIntervalSince1970 * 1000)
@@ -254,7 +254,7 @@ private struct RangePickerSheet: View {
                     onPick(noon(a), noon(max(a, b)))
                 }
                 SecondaryButton("Cancel") { dismiss() }
-            }.padding(20)
+            }.padding(fit(16))
         }
         .background(Color.lavender.ignoresSafeArea())
         .presentationDetents([.medium])

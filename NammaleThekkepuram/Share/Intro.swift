@@ -6,6 +6,10 @@ extension Outbound {
     /// Demise News is the exception: its WhatsApp button is the condolence message (see `condolence()`).
     static func introFor(_ p: Post) -> String {
         if p.cat == .demise { return condolence() }
+        // 2.3.0 #53: Job Portal jobs get a clean application message (no app name, no link)
+        if (p.x["jobPortal"] as? Bool) == true || (p.x["externalJob"] as? Bool) == true {
+            return "Hi,\n\nI am writing to apply for the \(p.title.trimmed) position. Please find attached my CV for your consideration. I would welcome the opportunity to discuss my application.\n\nThank you."
+        }
         let me = Graph.me.fullName.ifBlank("a member")
         let t = "'\(p.title.trimmed)'"
         let app = "on the Nammale Thekkepuram app"
@@ -15,12 +19,12 @@ extension Outbound {
         case .help: body = "I saw your help request \(t) \(app). I would like to help. How can I support?"
         case .blood: body = "I saw your blood request \(t) \(app)\(opt(p.xs("bloodGroup")) { " (\($0))" }). I would like to help. Is blood still needed?"
         case .rooms: body = "I saw your room for rent post \(t) \(app). Is it still available? Please share the details."
-        case .jobs: body = "I saw your job post \(t) \(app)\(opt(p.xs("role")) { " for the \($0) role" }). I am interested. Is the position still open?"
+        case .jobs: body = "I saw your job post \(t)\(opt(p.xs("role")) { " for the \($0) role" }). I am interested. Is the position still open?"
         case .businesses, .ourBusinesses: body = "I found your business post \(t) \(app). I would like to know more about your products and services."
         case .events: body = "I saw your event \(t) \(app)\(opt(p.xs("eventDate")) { " on \($0)" }). Please share more details."
         case .classifieds: body = "I saw your classified ad \(t) \(app). Is it still available?"
         case .news: body = "I read your news post \(t) \(app) and would like to know more."
-        case .innovation: body = "I saw your innovation post \(t) \(app). I find it interesting and would like to know more."
+        case .innovation: body = "I saw your tip \(t) \(app). I find it useful and would like to know more."
         case .committee: body = "I saw the committee notice \(t) \(app) and have a question."
         case .support: body = "I saw the Support Thekkepuram post \(t) \(app). I would like to support. Please share details."
         case .ladies: body = "I saw your post \(t) in Ladies Only \(app) and would like to know more."
@@ -31,8 +35,18 @@ extension Outbound {
         case .schoolRideOffer: body = "I saw your school pick-up & drop offer\(opt(p.xs("school")) { " for \($0)" }) \(app). Is a seat still free?"
         case .carpoolOffer: body = "I saw your carpool offer\(route(p)) \(app). Is a seat still available?"
         case .carpoolRequest: body = "I saw your carpool request\(route(p)) \(app). I am going that way and can offer a ride."
+        case .schoolTuition: body = "I saw your home tuition post \(t) \(app). I would like to know more."   // 2.8.0
+        case .schoolMadrasa: body = "I saw your madrasa post \(t) \(app). I would like to know more."
+        case .hajj: body = "I saw your \(p.xs("tripType").ifBlank("Hajj / Umrah")) post \(t) \(app). I am going around the same time, can we connect?"   // 2.8.5
+        case .carry: body = "I saw your Carry for me post \(t) \(app). Could you help me carry a small item? Please let me know."
+        case .gems: body = "I saw your Hidden Gems place \(t) \(app). Thanks for sharing, I would like to know more."   // 2.8.7
+        case .freebies: body = "I saw your freebie post \(t). Is it still available?"   // 2.9.0
+        case .memberPicks: body = "I saw your Member Picks recommendation \(t) and would like to know more."   // 2.9.4
+        case .seniorTravel: body = "I saw your Senior Travel flight companion post \(t). I may be able to help or connect."   // 2.9.4
         case .demise: body = ""
         }
+        // next build: job applications (Jobs and Job Seekers WhatsApp) never mention the app and carry no app link
+        if p.cat == .jobs || p.cat == .freebies { return "Assalamu Alaikum, I'm \(me). \(body)" }
         return "Assalamu Alaikum, I'm \(me). \(body)\n\(Links.post(p.id))"
     }
 
@@ -52,6 +66,11 @@ extension Outbound {
         return "Innalillahi wa inna ilayhi rajioon. Allahumma yarhamhu." + (name.isEmpty ? "" : "\n\n\(name)")
     }
 
-    /// WhatsApp number for a post's contact buttons: the relative's number on Demise News, else the poster's.
-    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").ifBlank(p.contactPhone) : p.contactPhone }
+    /// WhatsApp number for a post's contact buttons: on Demise News ONLY the relative's number entered on the post
+    /// (never the poster's contactPhone), else the poster's.
+    static func contactFor(_ p: Post) -> String { p.cat == .demise ? p.xs("familyContact").trimmed : p.xs("altPhone").ifBlank(p.contactPhone) }   // 2.3.0 #47
+
+    /// Demise News: Call / Condolence / "Send condolence on WhatsApp" show only when a relative's number was entered.
+    /// Every other category always shows its contact buttons.
+    static func showsDirectContact(_ p: Post) -> Bool { p.cat != .demise || !p.xs("familyContact").trimmed.isBlank }
 }

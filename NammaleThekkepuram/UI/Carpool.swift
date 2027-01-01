@@ -8,34 +8,39 @@ struct CarpoolScreen: View {
     @StateObject private var vm = FeedModel(cats: [Cat.carpoolOffer.rawValue, Cat.carpoolRequest.rawValue])
     @State private var filter = "All"
     @State private var query = ""
+    @State private var searchOpen = false
+    @State private var emirate = "All"   // 2.8.0
 
     var body: some View {
-        Screen("Carpool", onBack: { nav.back() }) {
+        Screen("Carpool", onBack: { nav.back() }, subtitle: sectionSubtitle("carpool"), actions: {
+            HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
+        }) {
             NtCard {
                 Heading("Going to work or school?")
-                Note("Offer the free seats in your car, or ask if anyone is going your way. Share the fuel cost between you.")
-                HStack(spacing: 10) {
+                HStack(spacing: Compact.gap) {
                     Pill(text: "Offer a ride", filled: true, expand: true) { nav.go(.create(cat: Cat.carpoolOffer.rawValue, share: false, edit: nil)) }
                     Pill(text: "Find a ride", filled: false, expand: true) { nav.go(.create(cat: Cat.carpoolRequest.rawValue, share: false, edit: nil)) }
                 }
             }
-            Field("Search area, e.g. Al Nahda", $query)
+            ExpandableSearchBar308(placeholder: "Search area, e.g. Al Nahda", text: $query, isOpen: $searchOpen)
             ChipRow(options: ["All", "Offers", "Requests"], selected: filter) { filter = $0 }
+            V280EmirateChips(selected: $emirate)
             if let all = vm.posts {
                 let q = query.trimmed
                 let list = all.filter { p in
+                    (emirate == "All" || emirateName(V280Emirate.norm(p.emirate)) == emirate) &&
                     (filter == "All" || (filter == "Offers") == (p.cat == .carpoolOffer)) &&
                     (q.isEmpty || [p.title, p.description, p.area, postFacts(p)].contains { $0.localizedCaseInsensitiveContains(q) })
-                }
+                }.sorted { $0.createdAt > $1.createdAt }   // 19 Dec 2026 (Mohamed): newest first (was same emirate first)
                 if list.isEmpty { Empty("No carpool posts yet. Offer a ride or ask for one.") }
-                ForEach(list) { p in
+                PagedList(list, resetKey: "\(emirate)|\(filter)|\(q)") { p in
                     PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(p.contactPhone) },
                              onWhatsApp: { Outbound.whatsApp(p.contactPhone, Outbound.introFor(p)) })
                 }
             } else {
-                ProgressView().tint(.violet)
+                ProgressView().tint(.accentText)
             }
-            Note("For safety, meet in public places and share your trip with family. Pick-up & drop for school children is under School.")
+            Note("Share the fuel cost. For safety, meet in public places and share your trip with family. School pick-up and drop is under School.")
         }
         .fab(Route?.none)
     }

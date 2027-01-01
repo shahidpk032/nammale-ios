@@ -15,12 +15,8 @@ final class EngageRepo {
 
     /// "Seen by N": one marker doc per member + a +1 on the post, in one batch (the rules check both).
     func markSeen(_ p: Post) async {
-        guard let uid = Graph.uid, p.posterUid != uid, p.status == "approved", !Graph.local205.viewed(p.id) else { return }
-        Graph.local205.markViewed(p.id)
-        let b = db.batch()
-        b.setData(["at": FieldValue.serverTimestamp()], forDocument: post(p.id).collection("views").document(uid))
-        b.updateData(["views": FieldValue.increment(Int64(1))], forDocument: post(p.id))
-        try? await b.commit()     // already counted on another device
+        guard p.status == "approved" else { return }
+        await SeenBy308.shared.recordOpen(postId: p.id, baseline: p.views)
     }
 
     /// Ameen on Demise News: once per member.
@@ -149,6 +145,33 @@ final class EngageRepo {
         try await b.commit()
     }
 
+    // ---- 2.9.6 admin: pin up to 2 event posts to the Upcoming Events Home strip ----
+    func pinHomeEvent(_ p: Post, _ on: Bool) async throws {
+        let b = db.batch()
+        if on {
+            let snap = try await db.collection("posts")
+                .whereField("category", isEqualTo: Cat.events.id)
+                .whereField("pinnedHomeEvent", isEqualTo: true)
+                .limit(to: 10).getDocuments()
+            let others = snap.documents
+                .filter { $0.documentID != p.id }
+                .sorted { a, c in
+                    let ta = (a.data()["pinnedHomeEventAt"] as? Timestamp)?.dateValue().timeIntervalSince1970 ?? 0
+                    let tc = (c.data()["pinnedHomeEventAt"] as? Timestamp)?.dateValue().timeIntervalSince1970 ?? 0
+                    return ta < tc
+                }
+            let excess = max(0, others.count - 1)
+            for d in others.prefix(excess) {
+                b.updateData(["pinnedHomeEvent": false, "pinnedHomeEventAt": NSNull()], forDocument: d.reference)
+            }
+        }
+        b.updateData([
+            "pinnedHomeEvent": on,
+            "pinnedHomeEventAt": on ? FieldValue.serverTimestamp() : NSNull(),
+        ], forDocument: post(p.id))
+        try await b.commit()
+    }
+
     /// Mark as resolved: the post stays with a "Resolved ✓" label until it expires.
     func resolve(_ p: Post) async throws {
         try await post(p.id).updateData(["resolved": true, "resolvedAt": FieldValue.serverTimestamp(),
@@ -163,6 +186,7 @@ final class EngageRepo {
                       "updatedAt": FieldValue.serverTimestamp()]
         if p.status == "expired" { m["status"] = "approved" }
         try await post(p.id).updateData(m)
+        Graph.local205.forgetShown([p.id])   // 2.8.5: a post that is live again is not snapped
     }
 
     /// Admin "Show until": a date (end of that day) or nil = No expiry.
@@ -171,6 +195,7 @@ final class EngageRepo {
         var m: Doc = ["expiresAt": tsOf(exp), "adminExpiry": true, "updatedAt": FieldValue.serverTimestamp()]
         if p.status == "expired" && exp > nowMs() { m["status"] = "approved" }
         try await post(p.id).updateData(m)
+        Graph.local205.forgetShown([p.id])   // 2.8.5: a post that is live again is not snapped
     }
 }
 
@@ -213,12 +238,17 @@ struct WelcomeText: Equatable {
 
 /// Achievement badges, awarded only by the server (worker cron). Order = priority for the one badge shown.
 enum Badge: String, CaseIterable {
-    case admin, founder, volunteer, helper, carpool, reporter, events, walker, business
+    case creator, admin, founder, volunteer, helper, carpool, reporter, events, walker, business
+    // 2.2.1 milestone badges (awarded by the Worker)
+    case helpful, connector, one_year, verified, first_post
+    case top_member   // 2.4.2 #90 weekly top member
     var emoji: String {
         switch self {
         case .admin: return "🛡"; case .founder: return "🌟"; case .volunteer: return "🙌"; case .helper: return "🤝"
         case .carpool: return "🚘"; case .reporter: return "📰"; case .events: return "📅"; case .walker: return "🚶"
         case .business: return "🏪"
+        case .creator: return "🥇"; case .helpful: return "💜"; case .connector: return "🔗"; case .one_year: return "🎖"; case .verified: return "✅"; case .first_post: return "✍️"
+        case .top_member: return "🏆"
         }
     }
     var label: String {
@@ -226,6 +256,9 @@ enum Badge: String, CaseIterable {
         case .admin: return "Admin"; case .founder: return "Founder Member"; case .volunteer: return "Volunteer"
         case .helper: return "Helper"; case .carpool: return "Carpool Hero"; case .reporter: return "Reporter"
         case .events: return "Event Regular"; case .walker: return "Walker"; case .business: return "Business"
+        case .creator: return "1st"; case .helpful: return "Helpful Member"; case .connector: return "Community Connector"
+        case .one_year: return "1 Year Member"; case .verified: return "Verified Member"; case .first_post: return "First Post"
+        case .top_member: return "Top Member"
         }
     }
     var how: String {
@@ -235,6 +268,10 @@ enum Badge: String, CaseIterable {
         case .carpool: return "Offered 5 rides"; case .reporter: return "3 approved news posts"
         case .events: return "Attended 5 events"; case .walker: return "Hits the daily step goal regularly"
         case .business: return "Has an approved business listing"
+        case .creator: return "First member of NAMMALE THEKKEPURAM"; case .helpful: return "Offered help on 3 posts"
+        case .connector: return "Invited 3 members who joined"; case .one_year: return "One year in the community"
+        case .verified: return "Approved and agreed to the house rules"; case .first_post: return "Shared a first post"
+        case .top_member: return "Picked as the weekly top member"
         }
     }
     static func of(_ k: String?) -> Badge? { Badge(rawValue: k ?? "") }
@@ -243,29 +280,55 @@ enum Badge: String, CaseIterable {
 final class CommunityRepo {
     private var db: Firestore { Graph.db }
 
-    /// lastActive, written at most every 3 minutes while the app is open. presence/{uid} holds nothing else.
+    /// server clock minus this phone's clock, in ms (0 until measured), so Android and iPhone use the same 5-minute window
+    private(set) var serverOffsetMs: Int64 = 0
+    private var serverOffsetKnown = false
+
+    /// lastActive (+ appVersion/platform, same write), written at most every 3 minutes while the app is open.
     func ping(force: Bool = false) async {
         guard let uid = Graph.uid else { return }
         let now = nowMs()
-        if !force && now - Graph.local205.lastPresenceMs < 3 * 60_000 { return }
+        // until the server-time offset is known, write even inside the 3-minute throttle (once per app start)
+        if !force && serverOffsetKnown && now - Graph.local205.lastPresenceMs < 5 * 60_000 { return }
         Graph.local205.lastPresenceMs = now
-        try? await db.collection("presence").document(uid).setData(["lastActive": FieldValue.serverTimestamp()])
+        let ref = db.collection("presence").document(uid)
+        do { try await ref.setData(["lastActive": FieldValue.serverTimestamp(), "appVersion": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""), "platform": "ios"]) } catch { return }
+        // read our own lastActive back from the server: it is the server's clock at the write.
+        // 2.9.2 Firestore reads: only until the offset is known (once per app start), not on every 3-minute ping.
+        if !serverOffsetKnown, let snap = try? await ref.getDocument(source: .server),
+           let ts = snap.get("lastActive") as? Timestamp {
+            serverOffsetMs = Int64(ts.dateValue().timeIntervalSince1970 * 1000) - nowMs()
+            serverOffsetKnown = true
+        }
     }
 
     /// members active in the last 5 minutes (aggregate count query)
     func onlineCount() async -> Int? {
-        let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() - 5 * 60_000))
+        if let n = await ReadCache.stats()?.onlineCount { return n }   // 2.9.3 shared copy first
+        let q = db.collection("presence").whereField("lastActive", isGreaterThan: tsOf(nowMs() + serverOffsetMs - 10 * 60_000))
         guard let s = try? await q.count.getAggregation(source: .server) else { return nil }
         return s.count.intValue
     }
 
-    /// approved members: stats/members.count (worker cron); admins fall back to their own count query
+    private var cachedMembersCount: Int? = nil
+    private var cachedMembersAt: Int64 = 0
+    @MainActor func invalidateMembersCount() { cachedMembersAt = 0 }
+
+    /// approved members: stats/members.count (cached 10 min in memory to cut Firestore reads); admins fall back to count query
     @MainActor
     func membersCount() async -> Int? {
-        if let s = try? await db.document("stats/members").getDocument(), let n = s.data()?.num("count"), n > 0 { return Int(n) }
+        let now = nowMs()
+        if let c = cachedMembersCount, now - cachedMembersAt < 60_000 { return c }
+        if let v = await ReadCache.stats()?.membersCount { cachedMembersCount = v; cachedMembersAt = now; return v }   // 2.9.3 shared copy first
+        if let s = try? await db.document("stats/members").getDocument(), let n = s.data()?.num("count"), n > 0 {
+            let v = Int(n); cachedMembersCount = v; cachedMembersAt = now; return v
+        }
         guard Graph.isAdmin else { return nil }
         let q = db.collection("users").whereField("status", isEqualTo: "approved")
-        return (try? await q.count.getAggregation(source: .server))?.count.intValue
+        if let v = (try? await q.count.getAggregation(source: .server))?.count.intValue {
+            cachedMembersCount = v; cachedMembersAt = now; return v
+        }
+        return nil
     }
 
     /// uid -> top badge key (stats/badges.top)
@@ -320,6 +383,7 @@ struct VolunteerNeed: Identifiable, Equatable {
     var notes = ""
     var createdAt: Int64 = 0
     var createdByName = ""
+    var createdBy = ""   // 2.8.1: Home shows only member-made items
     var full: Bool { slots > 0 && count >= slots }
     var typeLabel: String { VolunteerRepo.types.first { $0.0 == type }?.1 ?? "Other" }
 
@@ -327,7 +391,8 @@ struct VolunteerNeed: Identifiable, Equatable {
         guard let d = d else { return nil }
         return VolunteerNeed(id: id, title: d.str("title"), type: d.strOrNil("type") ?? "other", startAt: d.ms("startAt"),
                              place: d.str("place"), slots: Int(d.num("slots") ?? 0), count: Int(d.num("count") ?? 0),
-                             notes: d.str("notes"), createdAt: d.ms("createdAt"), createdByName: d.str("createdByName"))
+                             notes: d.str("notes"), createdAt: d.ms("createdAt"), createdByName: d.str("createdByName"),
+                       createdBy: d.str("createdBy"))
     }
 }
 
@@ -343,7 +408,8 @@ final class VolunteerRepo {
     var needsQuery: Query {
         col.whereField("startAt", isGreaterThan: tsOf(nowMs() - 2 * Expiry.DAY)).order(by: "startAt").limit(to: 50)
     }
-    static func map(_ s: QuerySnapshot) -> [VolunteerNeed] { s.documents.compactMap { VolunteerNeed.from(id: $0.documentID, data: $0.data()) } }
+    /// 19 Dec 2026 (Mohamed): newest posted volunteer need first (was ordered by start date).
+    static func map(_ s: QuerySnapshot) -> [VolunteerNeed] { s.documents.compactMap { VolunteerNeed.from(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt } }
 
     func createdSince(_ ms: Int64) async -> [VolunteerNeed] {
         guard let s = try? await col.whereField("createdAt", isGreaterThan: tsOf(ms)).order(by: "createdAt").limit(to: 10).getDocuments()
@@ -401,11 +467,17 @@ struct WalkGroup: Identifiable, Equatable {
     var ladiesOnly = false
     var note = "", createdBy = "", createdByName = ""
     var members: [String] = []
+    // 2.3.0 #52 challenge group
+    var name = ""
+    var daily = 0, milestone = 0
+    var createdAt: Int64 = 0
 
     static func from(id: String, data d: Doc?) -> WalkGroup? {
         guard let d = d else { return nil }
         return WalkGroup(id: id, park: d.str("park"), time: d.ms("time"), ladiesOnly: d.bool("ladiesOnly"), note: d.str("note"),
-                         createdBy: d.str("createdBy"), createdByName: d.str("createdByName"), members: d.strList("members"))
+                         createdBy: d.str("createdBy"), createdByName: d.str("createdByName"), members: d.strList("members"),
+                         name: d.str("name"), daily: Int((d["daily"] as? NSNumber)?.intValue ?? 0), milestone: Int((d["milestone"] as? NSNumber)?.intValue ?? 0),
+                         createdAt: d.ms("createdAt"))
     }
 }
 
@@ -463,11 +535,17 @@ final class WalkersRepo {
     @MainActor
     func createGroup(_ g: WalkGroup) async throws {
         guard let uid = Graph.uid else { return }
-        _ = try await db.collection("walkGroups").addDocument(data: [
+        var m: [String: Any] = [
             "park": String(g.park.trimmed.prefix(80)), "time": tsOf(g.time), "ladiesOnly": g.ladiesOnly,
             "note": String(g.note.trimmed.prefix(300)), "createdBy": uid, "createdByName": Graph.me.fullName,
             "members": [uid], "createdAt": FieldValue.serverTimestamp(),
-        ])
+        ]
+        if !g.name.trimmed.isEmpty { m["name"] = String(g.name.trimmed.prefix(60)) }
+        if g.daily > 0 { m["daily"] = g.daily }
+        if g.milestone > 0 { m["milestone"] = g.milestone }
+        if g.park.trimmed.isEmpty { m.removeValue(forKey: "park"); m["anytime"] = true }
+        let ref = try await db.collection("walkGroups").addDocument(data: m)
+        V230Api.walkNotify(ref.documentID)   // 2.3.0 #52: Interested walkers only
     }
 
     func join(_ g: WalkGroup, _ on: Bool) async throws {
@@ -488,13 +566,15 @@ struct GovItem: Identifiable, Equatable {
     var status = "approved"
     var auto = true
     var submittedByName = ""
+    var createdAt: Int64 = 0   // 19 Dec 2026: when the item was added to the app (sorting only; the card still shows publishedAt)
 
     static func from(id: String, data d: Doc?) -> GovItem? {
         guard let d = d else { return nil }
         let pub = d.ms("publishedAt")
         return GovItem(id: id, title: d.str("title"), source: d.str("source"), url: d.str("url"), summary: d.str("summary"),
                        publishedAt: pub > 0 ? pub : d.ms("createdAt"), status: d.strOrNil("status") ?? "approved",
-                       auto: d.bool("auto"), submittedByName: d.str("submittedByName"))
+                       auto: d.bool("auto"), submittedByName: d.str("submittedByName"),
+                       createdAt: d.ms("createdAt") > 0 ? d.ms("createdAt") : pub)
     }
 }
 
@@ -507,7 +587,8 @@ final class GovRepo {
     func minePendingQuery() -> Query? {
         Graph.uid.map { col.whereField("submittedBy", isEqualTo: $0).whereField("status", isEqualTo: "pending").limit(to: 20) }
     }
-    static func map(_ s: QuerySnapshot) -> [GovItem] { s.documents.compactMap { GovItem.from(id: $0.documentID, data: $0.data()) } }
+    /// 19 Dec 2026 (Mohamed): newest added first (createdAt), whatever the article's publish date.
+    static func map(_ s: QuerySnapshot) -> [GovItem] { s.documents.compactMap { GovItem.from(id: $0.documentID, data: $0.data()) }.sorted { $0.createdAt > $1.createdAt } }
 
     func approvedSince(_ ms: Int64) async -> [GovItem] {
         guard let s = try? await col.whereField("status", isEqualTo: "approved").whereField("publishedAt", isGreaterThan: tsOf(ms))

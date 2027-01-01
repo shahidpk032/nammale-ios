@@ -25,21 +25,34 @@ enum Notifier {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    static func show(_ channel: Channel, title: String, body: String, postId: String? = nil, route: String? = nil, tag: String? = nil) {
+    static func show(_ channel: Channel, title: String, body: String, postId: String? = nil, route: String? = nil, tag: String? = nil, customSound: String? = nil, category: String? = nil) {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
         // 2.0.5 quiet hours: member-set night window, delivered silently (no sound, no banner)
         let quiet = Graph.local205.inQuietHours()
-        c.sound = quiet ? nil : .default
+        // 2.3.0 #48: custom sound ("" = the member chose Silent)
+        c.sound = quiet ? nil : (customSound == nil ? .default : (customSound!.isEmpty ? nil : UNNotificationSound(named: UNNotificationSoundName(customSound!))))
         c.threadIdentifier = channel.rawValue
         if #available(iOS 15.0, *) { c.interruptionLevel = quiet ? .passive : channel == .important ? .timeSensitive : .active }
         var info: [String: String] = [:]
         if let p = postId { info["postId"] = p }
         if let r = route { info["route"] = r }
+        if let c = category, !c.isEmpty { info["category"] = c }   // next build: category fallback for the tap
         c.userInfo = info
         let id = tag ?? postId ?? route ?? UUID().uuidString
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+    }
+
+    /// 2.4.0 #81: post ids of alerts still in Notification Center (server pushes carry postId; their id is the post id via apns-collapse-id).
+    static func deliveredPostIds() async -> Set<String> {
+        let list = await UNUserNotificationCenter.current().deliveredNotifications()
+        var out = Set<String>()
+        for n in list {
+            out.insert(n.request.identifier)
+            if let pid = n.request.content.userInfo["postId"] as? String, !pid.isEmpty { out.insert(pid) }
+        }
+        return out
     }
 
     static func showPost(_ channel: Channel, _ p: Post, prefix: String = "") {
@@ -53,13 +66,14 @@ enum Notifier {
         let body = p.cat == .demise
             ? [p.xs("masjid"), p.xs("prayerTime")].filter { !$0.isBlank }.joined(separator: " · ").ifBlank(p.title)
             : p.title
-        show(channel, title: title, body: body, postId: p.id, tag: p.id)
+        show(channel, title: title, body: body, postId: p.id, tag: p.id,
+             customSound: p.cat == .demise ? (V230Prefs.demiseAudio ? "inna_lillahi.caf" : "") : nil, category: p.category)   // 2.3.0 #48
     }
 
-    /// Notification tap -> route.
+    /// Notification tap -> route. 2.8.2: one mapping for every notification (see NotifRoute).
+    /// Next build: reads top-level and nested payload keys, key variants and category (NotifRoute.route(from:)).
     static func route(from info: [AnyHashable: Any]) -> String? {
-        if let p = info["postId"] as? String, !p.isEmpty { return "post/\(p)" }
-        return info["route"] as? String
+        NotifRoute.route(from: info)
     }
 }
 
@@ -69,6 +83,8 @@ enum NotifyRules {
         if p.posterUid == l.uid { return nil }
         // 1. Important: urgent posts, janaza, and anything an admin marked important. Cannot be switched off.
         if p.isImportant { return .important }
+        // 2.8.0: low-priority categories wait for the morning digest when bundling is on (urgent stays instant)
+        if V280Quiet.bundle && V280Quiet.isLow(p.cat) { return nil }
         // 2. Events go to everybody; a member may turn them off unless EVENTS_LOCKED.
         if p.cat == .events { return (EVENTS_LOCKED || l.notif(NotifKeys.events)) ? .events : nil }
         // 3. Everything else: the member's own choice, then smart matching on the member's profile.
@@ -135,6 +151,7 @@ enum Poller {
 
     static func runAll() async {
         await postAlerts()
+        await PrayerAlerts.reschedule()   // keep the next days of prayer alerts scheduled even if the app is not opened
         let l = Graph.local
         let now = nowMs()
         if now - (UserDefaults.standard.object(forKey: "lastRateCheck") as? NSNumber ?? 0).int64Value > 3 * 3_600_000 {
@@ -161,9 +178,14 @@ enum Poller {
             if l.gender == "female" { fresh += (try? await Graph.posts.approvedSince(since, ladies: true)) ?? [] }
             var newest = since
             var myRides: [Post]? = nil
+            // 2.4.0 #81: the server already sends iPhones a visible alert for every post (topics follow the same switches).
+            // Posts still in Notification Center, and every post while this phone has a push token, are only marked as shown.
+            let delivered = await Notifier.deliveredPostIds()
+            let pushActive = Push.hasToken
             for p in fresh.sorted(by: { $0.approvedAt < $1.approvedAt }) {
                 if p.approvedAt > newest { newest = p.approvedAt }
                 if !p.isLive || p.posterUid == l.uid { continue }
+                if p.isSeeker { continue }   // 2.8.4: Job Seeker posts send no "new Jobs post" alert
                 if p.cat.isRide && !p.isImportant {
                     // School pick-up & drop: only matched parents are notified
                     if !l.notif(NotifKeys.school) { continue }
@@ -176,6 +198,7 @@ enum Poller {
                     continue
                 }
                 guard let ch = NotifyRules.channelFor(p, l) else { continue }
+                if delivered.contains(p.id) || pushActive { _ = l.markNotified(p.id); continue }
                 if l.markNotified(p.id) { Notifier.showPost(ch, p) }
             }
             l.lastSeenPostMs = newest
@@ -208,7 +231,7 @@ enum Poller {
     /// One morning notification, built locally (never an AI call per member).
     static func digest() async {
         let l = Graph.local
-        guard Graph.uid != nil, l.approved, l.notif(NotifKeys.digest) else { return }
+        guard Graph.uid != nil, l.approved, l.notif(NotifKeys.digest) || V280Quiet.bundle else { return }
         do {
             let since = l.lastDigestMs
             var posts = try await Graph.posts.approvedSince(since, ladies: false)
@@ -275,7 +298,7 @@ enum PrayerAlerts {
                 guard let at = cal.date(byAdding: .minute, value: mins, to: day), at > now.addingTimeInterval(5) else { continue }
                 let c = UNMutableNotificationContent()
                 c.title = "It's time for \(name) (\(Prayer.hm(h)))"
-                c.sound = .default
+                c.sound = V230Prefs.adhanAudio ? UNNotificationSound(named: UNNotificationSoundName("adhan_short.caf")) : nil   // 2.3.0 #44
                 c.threadIdentifier = "prayer"
                 c.userInfo = ["route": "prayer"]
                 var comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: at)

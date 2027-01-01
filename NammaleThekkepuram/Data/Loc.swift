@@ -10,12 +10,14 @@ import Combine
 @MainActor
 final class Loc: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = Loc()
-    private static let REFRESH_MS: Int64 = 3 * 3_600_000
+    private static let REFRESH_MS: Int64 = 30 * 60_000   // 3.0.0: 30 minutes (was 3 hours)
     /// a fix further than this from every UAE place (e.g. the member is in Kerala) is ignored
     private static let MAX_KM = 150.0
 
     /// the effective place; SwiftUI views observe it
-    @Published private(set) var place: Emirate = Loc.current()
+    @Published private(set) var place: Emirate = Loc.current() {
+        didSet { V280Emirate.placeChanged() }   // 2.8.0: re-follow the emirate topics when the emirate changes
+    }
 
     private let manager = CLLocationManager()
     private var waiting: [CheckedContinuation<CLLocation?, Never>] = []

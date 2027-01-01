@@ -37,7 +37,7 @@ final class Local {
     func setNotif(_ key: String, _ on: Bool) { sp.set(on, forKey: "n_\(key)") }
     func allNotif() -> [String: Bool] {
         var m: [String: Bool] = [:]
-        for k in NotifKeys.choices.map({ $0.1 }) + [NotifKeys.events, NotifKeys.ladies, NotifKeys.rates, NotifKeys.digest] { m[k] = notif(k) }
+        for k in NotifKeys.choices.map({ $0.1 }) + [NotifKeys.events, NotifKeys.ladies, NotifKeys.rates, NotifKeys.digest, NotifKeys.bigmove] { m[k] = notif(k) }
         return m
     }
 
@@ -82,6 +82,7 @@ final class Local {
     /// the last email this device sent an invite link to (used if the link is opened on the same device)
     var lastInviteSentEmail: String { get { s("lastInviteSent") } set { sp.set(newValue, forKey: "lastInviteSent") } }
     var pendingInviteBy: String { get { s("pendingInviteBy") } set { sp.set(newValue, forKey: "pendingInviteBy") } }
+    var pendingInviteByUid: String { get { s("pendingInviteByUid") } set { sp.set(newValue, forKey: "pendingInviteByUid") } }
 
     // ---- 2.0.4: current-location finder. Stays on this device only (never written to Firestore). ----
     /// "auto" = follow the device location (default); "manual" = the place in `prayerPlace`.

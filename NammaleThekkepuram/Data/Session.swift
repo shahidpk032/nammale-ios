@@ -17,6 +17,9 @@ enum Graph {
     // 2.0.4
     static let flights = FlightsRepo()
     static let events = EventsRepo()
+    // 2.1.1 family details, spouse link, event headcount, profile ring
+    static let family = FamilyRepo()
+    static let profileLocal = ProfileLocal()
     // 2.0.5
     static let local205 = Local205()
     static let engage = EngageRepo()
@@ -113,6 +116,7 @@ final class Session: ObservableObject {
         else if p!.status == "rejected" { gate = .rejected }
         else { gate = .pending }
         if let p = p, p.blocked { try? Graph.auth.signOut(); return }
+        V270Rules.adminCache = isAdmin   // 2.7.0: read by the feed filter (#104 #111)
         state = SessionState(gate: gate, user: p, config: config, email: email, isAdmin: isAdmin)
 
         if gate == .approved, var p = p {
@@ -131,6 +135,7 @@ final class Session: ObservableObject {
         Task {
             await Poller.pollNow()
             await PrayerAlerts.reschedule()
+            await EventAlerts.syncAll()
             do {
                 if isAdmin && p.status != "approved" {
                     try await Graph.db.collection("users").document(p.uid).updateData([
@@ -138,7 +143,12 @@ final class Session: ObservableObject {
                     ])
                 }
                 await Graph.users.syncDirectory(p)
+                // 2.1.1: so a spouse can find this member by email (once per account on this phone)
+                if Graph.profileLocal.emailIndexedFor != p.uid {
+                    await Graph.family.indexMyEmail(); Graph.profileLocal.emailIndexedFor = p.uid
+                }
                 await Graph.users.pullNotificationSettings()
+                await AppLang.sync(p)   // 2.6.0: app language for the server (cleaned_text)
                 if isAdmin {
                     await Graph.admin.cleanupExpired()
                     await Graph.rates.refreshInrIfDue()

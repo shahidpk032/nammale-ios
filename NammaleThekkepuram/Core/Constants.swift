@@ -8,14 +8,17 @@ enum Links {
     static let linkDomain = "my-thekkepuram.firebaseapp.com"
     static let play = "https://play.google.com/store/apps/details?id=com.mythekkepuram.app"
     /// Fill in when the iPhone app is live on the App Store (then use it next to the Play link).
-    static let appStore = ""
+    static let appStore = "https://apps.apple.com/ae/app/id6845664119"
+    /// 2.3.0 #56: smart link host (opens the app if installed, else Google Play + App Store buttons)
+    static let smart = "https://nammale-live-rates.mshahid.workers.dev"
+    static var download: String { "\(smart)/open" }
     /// Store links for share texts: Play always, App Store once the iOS app is live (fill appStore then).
     static var storeLinks: String { appStore.isEmpty ? play : "\(play)\niPhone: \(appStore)" }
     static let privacy = "\(host)/privacy.html"
     /// 2.0.5: the nammale-live-rates worker (flight search by date range; the app holds no API token)
     static let worker = "https://nammale-live-rates.mshahid.workers.dev"
 
-    static func post(_ id: String) -> String { "\(host)/p/\(id)" }
+    static func post(_ id: String) -> String { "\(smart)/p/\(id)" }
     static func invite(email: String, byUid: String) -> String {
         "\(host)/invite?e=\(enc(email))&by=\(enc(byUid))"
     }
@@ -82,6 +85,7 @@ let BUSINESS_TYPES = [
 ]
 
 let SKILL_SUGGESTIONS = [
+    "Visa/PRO", "Medical", "Legal", "Tuition", "Tech",
     "Accounting", "Sales", "Driving", "Engineering", "IT", "Teaching", "Nursing", "Cooking",
     "Electrician", "Plumbing", "Design", "Marketing", "HR", "Logistics", "Customer service",
 ]
@@ -119,9 +123,18 @@ enum Cat: String, CaseIterable, Identifiable {
     case schoolUniform = "school_uniform"
     case schoolRideRequest = "school_ride_request"
     case schoolRideOffer = "school_ride_offer"
+    case schoolTuition = "school_tuition"   // 2.8.0
+    case schoolMadrasa = "school_madrasa"   // 2.8.0
     // 2.0.4: work / school carpool for members (separate from the parents' school pick-up & drop)
     case carpoolOffer = "carpool_offer"
     case carpoolRequest = "carpool_request"
+    // 2.8.5: Help & Volunteer tiles. Both expire on the member's travel date (mandatory). Hajj & Umrah posts show on Home; Carry for me never does.
+    case hajj = "hajj"
+    case carry = "carry"
+    case gems = "gems"   // 2.8.7 Hidden Gems member places (Fun & Fitness; admin approval, 365 days, never on Home)
+    case freebies = "freebies"   // 2.9.0 Freebies inside Market (hidden from Home)
+    case memberPicks = "member_picks"   // 2.9.4 Help & Volunteer (30d, hidden from Home)
+    case seniorTravel = "senior_travel"   // 2.9.4 Help & Volunteer (travel date, hidden from Home)
 
     var id: String { rawValue }
 
@@ -131,13 +144,13 @@ enum Cat: String, CaseIterable, Identifiable {
         case .blood: return "Blood Needed"
         case .rooms: return "Rooms for Rent"
         case .jobs: return "Jobs"
-        case .businesses: return "Businesses"
+        case .businesses: return "Offers & Deals"
         case .ourBusinesses: return "Our Businesses"
         case .events: return "Events"
         case .demise: return "Demise News"
         case .classifieds: return "Classifieds"
         case .news: return "News"
-        case .innovation: return "Innovation"
+        case .innovation: return "Knowledge"   // 2.8.5: Innovation tile renamed Knowledge (Tips are these posts)
         case .committee: return "Committee"
         case .support: return "Support Thekkepuram"
         case .ladies: return "Ladies Only"
@@ -146,8 +159,16 @@ enum Cat: String, CaseIterable, Identifiable {
         case .schoolUniform: return "School uniforms"
         case .schoolRideRequest: return "Pick-up & drop request"
         case .schoolRideOffer: return "Pick-up & drop offer"
+        case .schoolTuition: return "Home Tuition"
+        case .schoolMadrasa: return "Madrasa"
         case .carpoolOffer: return "Carpool offer"
         case .carpoolRequest: return "Carpool request"
+        case .hajj: return "Hajj & Umrah companions"   // 2.8.5
+        case .carry: return "Carry for me"
+        case .gems: return "Hidden Gems"
+        case .freebies: return "Freebies"
+        case .memberPicks: return "Member Picks"
+        case .seniorTravel: return "Senior Travel"
         }
     }
 
@@ -172,16 +193,24 @@ enum Cat: String, CaseIterable, Identifiable {
         case .schoolUniform: return "👕"
         case .schoolRideRequest: return "🚸"
         case .schoolRideOffer: return "🚗"
+        case .schoolTuition: return "🧑‍🏫"
+        case .schoolMadrasa: return "🕌"
         case .carpoolOffer: return "🚘"
         case .carpoolRequest: return "🙋"
+        case .hajj: return "🕋"   // 2.8.5
+        case .carry: return "🧳"
+        case .gems: return "💎"
+        case .freebies: return "🎁"
+        case .memberPicks: return "👍"
+        case .seniorTravel: return "✈️"
         }
     }
 
     var tint: Tint {
         switch self {
-        case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer: return .sky
-        case .blood, .events, .classifieds, .ladies, .ladiesDiscount, .schoolRideRequest: return .pink
-        case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest: return .yellow
+        case .help, .jobs, .ourBusinesses, .demise, .news, .schoolUniform, .schoolRideOffer, .schoolTuition, .gems, .freebies, .seniorTravel: return .sky
+        case .blood, .events, .classifieds, .ladies, .ladiesDiscount, .schoolRideRequest, .carry, .memberPicks: return .pink
+        case .rooms, .businesses, .innovation, .schoolBook, .carpoolOffer, .carpoolRequest, .schoolMadrasa, .hajj: return .yellow
         case .committee, .support: return .lav
         }
     }
@@ -190,13 +219,13 @@ enum Cat: String, CaseIterable, Identifiable {
         switch self {
         case .help: return 14
         case .blood: return 3
-        case .rooms, .jobs, .classifieds, .news, .carpoolOffer, .carpoolRequest: return 30
-        case .businesses, .ourBusinesses: return 365
-        case .events, .ladiesDiscount: return 0
+        case .rooms, .jobs, .classifieds, .news, .carpoolOffer, .carpoolRequest, .freebies, .memberPicks: return 30
+        case .businesses, .ourBusinesses, .gems: return 365
+        case .events, .ladiesDiscount, .hajj, .carry, .seniorTravel: return 0   // 2.8.5 / 2.9.4: travel posts end on the travel date
         case .demise: return 7
         case .innovation: return 180
         case .committee, .support: return 3650
-        case .ladies, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer: return 60
+        case .ladies, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer, .schoolTuition, .schoolMadrasa: return 60
         }
     }
 
@@ -205,19 +234,87 @@ enum Cat: String, CaseIterable, Identifiable {
     var canClose: Bool {
         switch self {
         case .help, .blood, .rooms, .jobs, .classifieds, .schoolBook, .schoolUniform, .schoolRideRequest, .schoolRideOffer,
-             .carpoolOffer, .carpoolRequest: return true
+             .carpoolOffer, .carpoolRequest, .schoolTuition, .schoolMadrasa, .hajj, .carry, .freebies, .memberPicks, .seniorTravel: return true
         default: return false
         }
     }
     var isSchool: Bool { rawValue.hasPrefix("school_") }
     var isRide: Bool { self == .schoolRideRequest || self == .schoolRideOffer }
     var isCarpool: Bool { self == .carpoolOffer || self == .carpoolRequest }
+    /// 2.8.5: posts that expire on their travel date (Hajj & Umrah companions, Carry for me)
+    var isTravel: Bool { self == .hajj || self == .carry || self == .seniorTravel }
+
+    /// 2.9.4: Short 1-line explanation shown directly under every category title.
+    var subtitle: String {
+        switch self {
+        case .help: return "Ask for or offer a helping hand in the UAE"
+        case .blood: return "Urgent blood donor requests from our community"
+        case .rooms: return "Rooms, bed spaces, partitions and flats for rent"
+        case .jobs: return "UAE job openings and members looking for work"
+        case .businesses: return "Special offers and deals from member businesses"
+        case .ourBusinesses: return "Directory of businesses run by our members"
+        case .events: return "Community gatherings, programmes and family events"
+        case .demise: return "Condolence notices and Janaza prayer details"
+        case .classifieds: return "Buy, sell or give away items with members"
+        case .news: return "Community updates and important UAE news"
+        case .innovation: return "Quran, Hadith, helpful tips and daily knowledge"
+        case .committee: return "Official notices from the FCB Dubai committee"
+        case .support: return "Community welfare and support initiatives"
+        case .ladies: return "Safe community space exclusively for our sisters"
+        case .ladiesDiscount: return "Exclusive discounts and offers for our sisters"
+        case .schoolBook: return "Share or find used school textbooks"
+        case .schoolUniform: return "Pass on or find school uniforms"
+        case .schoolRideRequest, .schoolRideOffer: return "Trusted school pick-up and drop sharing"
+        case .schoolTuition: return "Home tuition teachers and study support"
+        case .schoolMadrasa: return "Madrasa classes and Islamic studies for kids"
+        case .carpoolOffer, .carpoolRequest: return "Share daily commutes and rides across the UAE"
+        case .hajj: return "Connect with members travelling for Hajj or Umrah"
+        case .carry: return "Free help carrying small parcels or documents between UAE & Kerala"
+        case .gems: return "Favourite places and hidden gems shared by members"
+        case .freebies: return "Free items, giveaways, events and community offers"
+        case .memberPicks: return "Trusted services, shops and places recommended by members"
+        case .seniorTravel: return "Find a member on the same UAE–Kerala flight to help elderly parents"
+        }
+    }
 
     static func of(_ id: String?) -> Cat { Cat(rawValue: id ?? "") ?? .help }
 
     /// Categories a member can pick on the general Create Post screen.
-    static let postable: [Cat] = [.help, .blood, .rooms, .jobs, .businesses, .events, .demise, .classifieds, .news, .innovation,
-                                  .carpoolOffer, .carpoolRequest]
+    static let postable: [Cat] = [.help, .blood, .rooms,   // 3.0.0: Blood is back (Emergency and Help & Blood)
+                                   .jobs, .businesses, .events, .demise, .classifieds, .news, .innovation,
+                                  .carpoolOffer, .carpoolRequest, .hajj, .carry, .freebies, .memberPicks, .seniorTravel]   // 2.8.5, 2.9.0, 2.9.4
+}
+
+let MEMBER_PICK_TAGS: [String] = [
+    "Doctors", "Mechanic", "PRO / Typing", "Shops", "Restaurants", "Tailors",
+    "AC / Home Repair", "Tutors", "Driving", "Movers", "Travel", "Other",
+]
+
+func sectionSubtitle(_ key: String) -> String? {
+    switch key {
+    case "all": return "Latest posts from across the community"
+    case "market": return "Supermarket prices, member deals and freebies"
+    case "ourthekkepuram": return "Our heritage, family diaries and community podcast"
+    case "helpvol": return "Help, volunteering, travel companions and trusted picks"
+    case "roomsrides": return "Rooms, daily rides and affordable UAE areas"
+    case "funfit": return "Games, walking club, sports, tools and hidden gems"
+    case "volunteer": return "Join hands for community volunteering opportunities"
+    case "carpool": return "Share daily commutes and rides across the UAE"
+    case "supermarket": return "Weekly flyers and daily supermarket prices"
+    case "govt": return "Official UAE rules, advisories and public updates"
+    case "school": return "Books, uniforms, school rides, tuition and madrasa"
+    case "sports": return "Join friendly cricket, football and badminton games"
+    case "ladies": return "Safe community space exclusively for our sisters"
+    case "biz": return "Find businesses owned and run by our members"
+    case "flights": return "Compare UAE–Kerala flight fares by date"
+    case "walkers": return "Daily step goals and friendly walking challenges"
+    case "funtime": return "Light games, quizzes and community fun"
+    case "podcast": return "Stories and talks from our Thekkepuram family"
+    case "history": return "Memories and heritage of Kuttichira & Thekkepuram"
+    case "diaries": return "Photos and cherished moments shared by members"
+    case "uaeguide": return "Essential tips for members newly arrived in the UAE"
+    default: return nil
+    }
 }
 
 /// Notification preference keys (Settings + background checks). Locked ones are not listed here.
@@ -234,6 +331,7 @@ enum NotifKeys {
     static let ladies = "ladies"
     static let rates = "rates"
     static let digest = "digest"
+    static let bigmove = "bigmove"   // 2.5.0 #94 automatic >5% gold / exchange move alert (topic alert_bigmove)
     static let carpool = "carpool"
     // 2.0.5: one switch per tab
     static let innovation = "innovation"
@@ -246,9 +344,9 @@ enum NotifKeys {
     static let choices: [(String, String)] = [
         ("Jobs", jobs), ("Rooms for rent", rooms), ("Blood requests (my group)", blood),
         ("Help requests", help), ("Classifieds", classifieds), ("School", school),
-        ("Businesses", businesses), ("News", news), ("Carpool", carpool),
+        ("Offers & Deals", businesses), ("News", news), ("Carpool", carpool),
         // 2.0.5
-        ("Innovation", innovation), ("Volunteer", volunteer), ("UAE Govt Announcements", govt), ("Walkers", walkers),
+        ("Knowledge (Tips)", innovation), ("Volunteer", volunteer), ("UAE Govt Announcements", govt), ("Walkers", walkers),
     ]
 
     static func forCategory(_ c: Cat) -> String? {
