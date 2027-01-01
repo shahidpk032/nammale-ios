@@ -8,10 +8,13 @@ struct CarpoolScreen: View {
     @StateObject private var vm = FeedModel(cats: [Cat.carpoolOffer.rawValue, Cat.carpoolRequest.rawValue])
     @State private var filter = "All"
     @State private var query = ""
+    @State private var searchOpen = false
     @State private var emirate = "All"   // 2.8.0
 
     var body: some View {
-        Screen("Carpool", onBack: { nav.back() }, subtitle: sectionSubtitle("carpool")) {
+        Screen("Carpool", onBack: { nav.back() }, subtitle: sectionSubtitle("carpool"), actions: {
+            HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
+        }) {
             NtCard {
                 Heading("Going to work or school?")
                 Note("Offer the free seats in your car, or ask if anyone is going your way. Share the fuel cost between you.")
@@ -20,7 +23,7 @@ struct CarpoolScreen: View {
                     Pill(text: "Find a ride", filled: false, expand: true) { nav.go(.create(cat: Cat.carpoolRequest.rawValue, share: false, edit: nil)) }
                 }
             }
-            Field("Search area, e.g. Al Nahda", $query)
+            ExpandableSearchBar308(placeholder: "Search area, e.g. Al Nahda", text: $query, isOpen: $searchOpen)
             ChipRow(options: ["All", "Offers", "Requests"], selected: filter) { filter = $0 }
             V280EmirateChips(selected: $emirate)
             if let all = vm.posts {

@@ -298,10 +298,13 @@ struct LadiesScreen: View {
     @State private var query = ""
     @StateObject private var posts = FeedModel(cats: [Cat.ladies.rawValue], ladies: true)
     @StateObject private var discounts = FeedModel(cats: [Cat.ladiesDiscount.rawValue], ladies: true)
+    @State private var searchOpen = false
 
     var body: some View {
         let allowed = Access.canSeeLadies()
-        Screen("Ladies Only", onBack: { nav.back() }, subtitle: sectionSubtitle("ladies")) {
+        Screen("Ladies Only", onBack: { nav.back() }, subtitle: sectionSubtitle("ladies"), actions: {
+            if allowed { HeaderSearchLensButton308(isOpen: $searchOpen, query: $query) }
+        }) {
             if !allowed {
                 NtCard {
                     HStack(spacing: 0) {
@@ -311,7 +314,7 @@ struct LadiesScreen: View {
                     Text("This section is open only to women members of the community and FCB Dubai admins.").foregroundColor(.muted)
                 }
             } else {
-                InlineSearchBar308(placeholder: "Search Ladies Only…", text: $query)
+                ExpandableSearchBar308(placeholder: "Search Ladies Only…", text: $query, isOpen: $searchOpen)
                 PillTabs(labels: ["Posts", "Discounts"], index: tab) { tab = $0 }
                 if let raw = (tab == 0 ? posts.posts : discounts.posts) {
                     let q = query.trimmed

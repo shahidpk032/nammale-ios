@@ -44,17 +44,26 @@ final class ReadPosts: ObservableObject {
     }
 }
 
-/// Wraps a post card: dimmed once opened, small unread dot on the left while unread. Taps work the same.
+/// 3.0.8: Wraps a post card with gentle read-state dimming; floating dot removed in favour of subtle bottom-left Read/Unread text.
 struct ReadStateCard<Content: View>: View {
     let postId: String
     @ViewBuilder var content: () -> Content
     @ObservedObject private var store = ReadPosts.shared
     var body: some View {
         let isRead = store.isRead(postId) && store.ids.contains(postId)
-        ZStack(alignment: .leading) {
-            content().opacity(isRead ? 0.55 : 1)
-            if !isRead { Circle().fill(Color.indigo).frame(width: fit(7), height: fit(7)).padding(.leading, fit(5)) }
-        }
+        content().opacity(isRead ? 0.72 : 1)
+    }
+}
+
+/// 3.0.8: Subtle small bottom-left Read / Unread label for post cards.
+struct ReadStatusLabel308: View {
+    let postId: String
+    @ObservedObject private var store = ReadPosts.shared
+    var body: some View {
+        let isRead = store.isRead(postId) && store.ids.contains(postId)
+        Text(isRead ? "Read" : "Unread")
+            .font(.nt(size: 11, weight: .medium))
+            .foregroundColor(isRead ? Color.muted.opacity(0.72) : Color.accentText.opacity(0.72))
     }
 }
 

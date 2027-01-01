@@ -228,9 +228,11 @@ struct QuranBookmarksSection302: View {
 /// 3.0.2 Categorized Hadith Study section — strictly verified Sahih al-Bukhari & Sahih Muslim only.
 struct CategorizedHadithStudySection302: View {
     @State private var selected = SahihHadithCatalog302.categories.first ?? "Character & Manners"
+    @State private var sharePayload: FaithSharePayload308? = nil
 
     var body: some View {
         let entries = SahihHadithCatalog302.byCategory(selected)
+        VStack(alignment: .leading, spacing: fit(12)) {
         NtCard {
             HStack(spacing: fit(8)) {
                 Heading("Hadith Study by Category")
@@ -278,9 +280,35 @@ struct CategorizedHadithStudySection302: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(fit(10))
                 .background(RoundedRectangle(cornerRadius: fit(12)).fill(Color.soft))
+                HStack {
+                    Spacer(minLength: 0)
+                    Button {
+                        sharePayload = FaithSharePayload308(
+                            kind: .hadith,
+                            arabic: h.arabic,
+                            english: h.english,
+                            malayalam: h.malayalam,
+                            citation: h.reference
+                        )
+                    } label: {
+                        HStack(spacing: fit(5)) {
+                            Image(systemName: "square.and.arrow.up").font(.system(size: fit(12), weight: .semibold))
+                            Text("Share Card").font(.nt(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundColor(.brandText)
+                        .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                        .background(Capsule().fill(Color.lavenderChip))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, fit(2))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
+        }
+        }
+        .sheet(item: $sharePayload) { payload in
+            ShareFaithCardSheet308(payload: payload)
         }
     }
 }
@@ -289,6 +317,7 @@ struct CategorizedHadithStudySection302: View {
 struct DailyReflectionCard302: View {
     @EnvironmentObject var nav: Nav
     private let r = DailyTips302.todaysReflection()
+    @State private var sharePayload: FaithSharePayload308? = nil
     var body: some View {
         NtCard {
             HStack {
@@ -313,6 +342,52 @@ struct DailyReflectionCard302: View {
             .buttonStyle(.plain)
             if !r.hadithRef.isEmpty { Text("\(r.hadithRef): “\(r.hadithText)”").font(.nt(size: 13.5)).foregroundColor(.ink).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
             Text("Practice today: \(r.tip)").font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText)
+            HStack(spacing: fit(8)) {
+                Button {
+                    sharePayload = FaithSharePayload308(
+                        kind: .quran,
+                        arabic: "",
+                        english: r.quranText,
+                        malayalam: "",
+                        citation: r.quranRef
+                    )
+                } label: {
+                    HStack(spacing: fit(4)) {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: fit(11.5), weight: .semibold))
+                        Text("Share Verse Card").font(.nt(size: 12, weight: .semibold))
+                    }
+                    .foregroundColor(.brandText)
+                    .padding(.horizontal, fit(11)).padding(.vertical, fit(6))
+                    .background(Capsule().fill(Color.lavenderChip))
+                }
+                .buttonStyle(.plain)
+
+                if !r.hadithRef.isEmpty {
+                    Button {
+                        sharePayload = FaithSharePayload308(
+                            kind: .hadith,
+                            arabic: "",
+                            english: r.hadithText,
+                            malayalam: "",
+                            citation: r.hadithRef
+                        )
+                    } label: {
+                        HStack(spacing: fit(4)) {
+                            Image(systemName: "sparkles").font(.system(size: fit(11.5), weight: .semibold))
+                            Text("Share Hadith Card").font(.nt(size: 12, weight: .semibold))
+                        }
+                        .foregroundColor(.brandText)
+                        .padding(.horizontal, fit(11)).padding(.vertical, fit(6))
+                        .background(Capsule().fill(Color.lavenderChip))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.top, fit(2))
+        }
+        .sheet(item: $sharePayload) { payload in
+            ShareFaithCardSheet308(payload: payload)
         }
     }
 }

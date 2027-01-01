@@ -447,6 +447,244 @@ struct PostCard: View {
                     onShare: showShare ? { Outbound.shareToWhatsApp(p) } : nil,
                     showContact: Outbound.showsDirectContact(p)
                 )
+                .padding(.top, fit(2))
+            }
+            HStack {
+                ReadStatusLabel308(postId: p.id)
+                Spacer(minLength: 0)
+            }
+            .padding(.top, fit(2))
+        }
+    }
+}
+
+/// 3.0.8: Small round magnifying-glass lens button in the top header bar for category screens.
+struct HeaderSearchLensButton308: View {
+    @Binding var isOpen: Bool
+    @Binding var query: String
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                if isOpen {
+                    query = ""
+                    isOpen = false
+                } else {
+                    isOpen = true
+                }
+            }
+        } label: {
+            Image(systemName: isOpen ? "xmark" : "magnifyingglass")
+                .font(.system(size: fit(14), weight: .semibold))
+                .foregroundColor(isOpen ? .white : .brandText)
+                .frame(width: fit(34), height: fit(34))
+                .background(Circle().fill(isOpen ? Color.indigo : Color.cardBg.opacity(0.92)))
+                .overlay(Circle().stroke(Color.line.opacity(0.75), lineWidth: 1))
+        }
+        .buttonStyle(PressStyle320())
+        .accessibilityLabel(isOpen ? "Close search" : "Search")
+    }
+}
+
+/// 3.0.8: Expandable inline search field revealed only when the header lens button is tapped.
+struct ExpandableSearchBar308: View {
+    let placeholder: String
+    @Binding var text: String
+    @Binding var isOpen: Bool
+    @FocusState private var focused: Bool
+    var body: some View {
+        if isOpen || !text.isEmpty {
+            HStack(spacing: fit(8)) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: fit(14), weight: .semibold))
+                    .foregroundColor(.muted)
+                TextField(placeholder, text: $text)
+                    .font(.nt(size: 14))
+                    .foregroundColor(.ink)
+                    .submitLabel(.search)
+                    .focused($focused)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        text = ""
+                        focused = false
+                        isOpen = false
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: fit(16)))
+                        .foregroundColor(.muted)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, fit(14))
+            .frame(height: fit(42))
+            .background(RoundedRectangle(cornerRadius: fit(14)).fill(Color.cardBg))
+            .overlay(RoundedRectangle(cornerRadius: fit(14)).stroke(Color.line, lineWidth: 1))
+            .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { focused = true } }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+}
+
+/// 3.0.8: Right-side rounded event poster thumbnail used on both Featured Hero and Event Row cards.
+struct EventPosterThumb308: View {
+    let p: Post
+    var width: CGFloat = 86
+    var height: CGFloat = 104
+    @State private var img: UIImage? = nil
+    var body: some View {
+        ZStack {
+            if let img = img {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: fit(width), height: fit(height))
+                    .clipped()
+            } else {
+                LinearGradient(
+                    colors: [Color.indigo.opacity(0.88), Color.violet.opacity(0.85)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .frame(width: fit(width), height: fit(height))
+                .overlay(
+                    VStack(spacing: fit(4)) {
+                        Image("LogoWhite")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: fit(width * 0.62))
+                        Text(p.isEidEvent ? "EID 2027" : "EVENT")
+                            .font(.nt(size: 9.5, weight: .bold))
+                            .foregroundColor(Color(argb: 0xFFF5D76E))
+                    }
+                    .padding(fit(6))
+                )
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: fit(14), style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: fit(14), style: .continuous)
+                .stroke(Color.white.opacity(0.28), lineWidth: 1)
+        )
+        .task(id: PhotoStore.key(p)) {
+            guard !p.photoUrl.isBlank || p.inlinePhoto else { return }
+            if let loaded = await PhotoStore.load(p) { img = loaded }
+        }
+    }
+}
+
+/// 3.0.8: Featured top hero Event card with uniform 16pt padding, Eid Day rule, and right-side event poster thumbnail.
+struct EventHeroCard308: View {
+    let p: Post
+    let onOpen: () -> Void
+    var body: some View {
+        let dateText = p.eventDisplayDate(DateWords.short(p.xs("eventDate")))
+        let venue = p.xs("venue").ifBlank(dedupPlace(p.area, p.emirate))
+        Button(action: onOpen) {
+            HStack(alignment: .top, spacing: fit(14)) {
+                VStack(alignment: .leading, spacing: fit(7)) {
+                    Text("FEATURED EVENT")
+                        .font(.nt(size: 10.5, weight: .bold))
+                        .foregroundColor(Color(argb: 0xFFF5D76E))
+                        .padding(.horizontal, fit(9)).padding(.vertical, fit(3))
+                        .background(Capsule().fill(Color.white.opacity(0.16)))
+                    Text(p.title)
+                        .font(.head(17))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    if !dateText.isBlank {
+                        HStack(spacing: fit(5)) {
+                            Image(systemName: "calendar").font(.system(size: fit(11.5), weight: .semibold))
+                            Text(dateText).font(.nt(size: 13, weight: .bold))
+                        }
+                        .foregroundColor(.white.opacity(0.95))
+                    }
+                    if p.isEidEvent {
+                        Text("Date may change with moon sighting")
+                            .font(.nt(size: 11))
+                            .foregroundColor(.white.opacity(0.78))
+                    }
+                    if !venue.isBlank {
+                        HStack(spacing: fit(5)) {
+                            Image(systemName: "mappin.and.ellipse").font(.system(size: fit(11.5)))
+                            Text(venue).font(.nt(size: 12.5)).lineLimit(1)
+                        }
+                        .foregroundColor(.white.opacity(0.86))
+                    }
+                    HStack(spacing: fit(8)) {
+                        Text(p.needsReg304 ? "Register" : "View Event")
+                            .font(.nt(size: 13, weight: .bold))
+                            .foregroundColor(.indigo)
+                            .padding(.horizontal, fit(16)).padding(.vertical, fit(8))
+                            .background(Capsule().fill(Color.white))
+                    }
+                    .padding(.top, fit(4))
+                }
+                Spacer(minLength: 0)
+                EventPosterThumb308(p: p, width: 92, height: 116)
+            }
+            .padding(fit(16))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(BrandGloss())
+            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        }
+        .buttonStyle(PressStyle320())
+    }
+}
+
+/// 3.0.8: Event row card with uniform 16pt padding, right-side poster thumbnail, Eid Day support, Register button, and bottom-left Read/Unread.
+struct EventRowCard308: View {
+    let p: Post
+    let onOpen: () -> Void
+    var body: some View {
+        let dateText = p.eventDisplayDate(DateWords.short(p.xs("eventDate")))
+        let venue = p.xs("venue").ifBlank(dedupPlace(p.area, p.emirate))
+        ReadStateCard(postId: p.id) {
+            NtCard(onClick: onOpen) {
+                HStack(alignment: .top, spacing: fit(14)) {
+                    VStack(alignment: .leading, spacing: fit(6)) {
+                        HStack(spacing: fit(6)) {
+                            TagChip("Event", bg: pageOf(.events).color.opacity(0.45))
+                            if !dateText.isBlank {
+                                Text(dateText)
+                                    .font(.nt(size: 12, weight: .bold))
+                                    .foregroundColor(.accentText)
+                            }
+                        }
+                        Text(p.title)
+                            .font(.nt(size: 16, weight: .bold))
+                            .foregroundColor(.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        if p.isEidEvent {
+                            Text("Date may change with moon sighting")
+                                .font(.nt(size: 11))
+                                .foregroundColor(.muted)
+                        }
+                        if !venue.isBlank {
+                            HStack(spacing: fit(4)) {
+                                Image(systemName: "mappin.and.ellipse").font(.system(size: fit(11.5))).foregroundColor(.muted)
+                                Text(venue).font(.nt(size: 12.5)).foregroundColor(.muted).lineLimit(1)
+                            }
+                        }
+                        HStack(spacing: fit(10)) {
+                            Text(p.needsReg304 ? "Register" : "View details")
+                                .font(.nt(size: 12.5, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, fit(14)).padding(.vertical, fit(7))
+                                .background(Capsule().fill(Color.indigo))
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, fit(2))
+                    }
+                    Spacer(minLength: 0)
+                    EventPosterThumb308(p: p, width: 82, height: 100)
+                }
+                HStack {
+                    ReadStatusLabel308(postId: p.id)
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, fit(2))
             }
         }
     }

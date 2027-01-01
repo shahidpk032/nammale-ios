@@ -154,6 +154,7 @@ private struct CategoryList: View {
     private var gems: Bool { cat == .gems }
     private func setQuiet() { V270AdState.shared.quiet = knowledge && (0...1).contains(knowTab) }   // 2.8.7: the tile hub keeps the banner;   // no banner on Quran / Hadith
     @State private var query = ""
+    @State private var searchOpen = false
     /// 2.0.5: "New since your last visit" (read before this visit is recorded)
     @State private var since: Int64 = 0
     @StateObject private var snaps = SnapTracker()   // 2.8.5: iPhone port of the Android vanish animation for expired posts
@@ -168,6 +169,7 @@ private struct CategoryList: View {
     init(id: String, cat: Cat?, focus: String? = nil, initialQuery: String = "") {
         self.id = id; self.cat = cat; self.focus = focus
         _query = State(initialValue: initialQuery)
+        _searchOpen = State(initialValue: !initialQuery.isBlank)
         // 3.0.0: Quran, Hadith, Tips and Did you know are pages of their own in Prayer & Knowledge
         if cat == .innovation, let f = focus, let i = ["quran", "hadith", "tips", "dyk"].firstIndex(of: f) { _knowTab = State(initialValue: i) }
         else if cat == .innovation, let f = focus, !f.isEmpty { _knowTab = State(initialValue: 2) }   // 2.8.7: a Home tip opens Tips
@@ -243,7 +245,11 @@ private struct CategoryList: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil) {
+            Screen(title300, onBack: { if knowledge && knowTab >= 0 && (focus ?? "").isEmpty { knowTab = -1 } else { nav.back() } }, subtitle: cat == nil ? "From every category, newest first" : nil, actions: {
+                if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) {
+                    HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
+                }
+            }) {
                 LazyVStack(alignment: .leading, spacing: fit(12)) {
                     VStack(alignment: .leading, spacing: fit(8)) {
                         if knowledge && knowTab < 0 { KnowledgeHub { knowTab = $0 } }   // 2.8.7 round-icon tiles (was the 2.8.5 pills)
@@ -266,7 +272,7 @@ private struct CategoryList: View {
                         }
                     }   // 3.0.0: Classifieds holds cars, rooms, school, rides and the businesses
                         if gems { PillTabs(labels: ["Weekly Gems", "Member Places"], index: gemsTab) { gemsTab = $0 } }   // 2.8.7 existing pill tabs
-                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { InlineSearchBar308(placeholder: "Search…", text: $query) }
+                        if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ExpandableSearchBar308(placeholder: "Search…", text: $query, isOpen: $searchOpen) }
                         if SurprisesLogic290.matchesHeritageQuery(query) { HeritageMemoryCard(query: query) }
                         // 3.0.8: Uncluttered feed — keep real posts as hero right at the top
                         if (!knowledge || knowTab == 2) && !(gems && gemsTab == 0) { ScrollView(.horizontal, showsIndicators: false) {
@@ -370,9 +376,17 @@ private struct CategoryList: View {
                             let jm = p.isSeeker ? [] : JobMatch.matches(p, jobTerms)   // 2.8.4: no match line on Job Seeker posts
                             JobMatchLine(skills: jm)   // 2.6.0 #100: shown only on matching jobs
                             SuggestLine(p: p, shownMatch: !jm.isEmpty)   // 2.7.0 #105
-                            PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
-                                     onCall: { Outbound.call(Outbound.contactFor(p)) },
-                                     onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+                            if cat == .events {
+                                if i == 0 && query.isBlank {
+                                    EventHeroCard308(p: p) { nav.go(.post(p.id)) }
+                                } else {
+                                    EventRowCard308(p: p) { nav.go(.post(p.id)) }
+                                }
+                            } else {
+                                PostCard(p: p, onOpen: { nav.go(.post(p.id)) },
+                                         onCall: { Outbound.call(Outbound.contactFor(p)) },
+                                         onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
+                            }
                                 .id(p.id)
                                 .onAppear {
                                     if i >= min(visibleCount, list.count) - 2 && visibleCount < list.count {

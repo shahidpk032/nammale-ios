@@ -386,12 +386,20 @@ extension String {
     var capitalizedFirst: String { isEmpty ? self : prefix(1).uppercased() + dropFirst() }
 }
 
-/// 3.0.8: Deduplicate area + emirate when identical (e.g. "Dubai, Dubai" -> "Dubai").
+/// 3.0.8: Deduplicate repeated comma-separated segments case-insensitively
+/// (e.g. "Al Manhal, Abu Dhabi, Abu Dhabi" -> "Al Manhal, Abu Dhabi", "Dubai, Dubai" -> "Dubai").
 func dedupPlace(_ area: String, _ emirate: String) -> String {
-    let a = area.trimmingCharacters(in: .whitespacesAndNewlines)
-    let e = emirateName(emirate).trimmingCharacters(in: .whitespacesAndNewlines)
-    if a.isEmpty { return e }
-    if e.isEmpty { return a }
-    if a.caseInsensitiveCompare(e) == .orderedSame { return e }
-    return "\(a), \(e)"
+    let rawParts = (area.split(separator: ",").map(String.init) + emirateName(emirate).split(separator: ",").map(String.init))
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty }
+    var seen: [String] = []
+    var out: [String] = []
+    for part in rawParts {
+        let key = part.lowercased()
+        if !seen.contains(key) {
+            seen.append(key)
+            out.append(part)
+        }
+    }
+    return out.joined(separator: ", ")
 }

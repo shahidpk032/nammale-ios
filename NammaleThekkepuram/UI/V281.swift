@@ -172,6 +172,7 @@ struct HomeFeedCard: View {
                         Text(timeAgo(r.at)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     Text(r.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                    ReadStatusLabel308(postId: r.key)
                 }
                 if let t = thumb {
                     Image(uiImage: t).resizable().scaledToFill().frame(width: fit(56), height: fit(56))

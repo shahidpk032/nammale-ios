@@ -856,6 +856,7 @@ struct CategoriesScreen300: View {
     @State private var edit = false
     @State private var started = false
     @State private var q = ""
+    @State private var searchOpen = false
     @State private var keys: [String] = Home300.load()
 
     private func open(_ p: V3.Page) { opened300(p); nav.go(p.route) }
@@ -875,8 +876,13 @@ struct CategoriesScreen300: View {
     var body: some View {
         Screen(edit ? "Edit Home" : "Categories", onBack: editing ? { nav.back() } : nil,
                subtitle: edit ? "Choose 9 for Home (\(keys.count) of 9)" : "Everything in 9 categories",
-               actions: { Pill(text: edit ? "Done" : "Edit Home", filled: edit) { done() } }) {
-            InlineSearchBar308(placeholder: "Search: ride, tailor, room…", text: $q)
+               actions: {
+                   HStack(spacing: fit(8)) {
+                       HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
+                       Pill(text: edit ? "Done" : "Edit Home", filled: edit) { done() }
+                   }
+               }) {
+            ExpandableSearchBar308(placeholder: "Search: ride, tailor, room…", text: $q, isOpen: $searchOpen)
             if !q.isBlank { results } else if edit { chooser } else { overview }
         }
         .fab(Route?.none)
@@ -1032,6 +1038,7 @@ struct GroupScreen300: View {
     @EnvironmentObject var nav: Nav
     @ObservedObject private var feed = Feed300.shared
     @State private var query = ""
+    @State private var searchOpen = false
     @State private var selectedFilter = "All"
 
     private func defaultCreateCat(for groupKey: String) -> String? {
@@ -1053,10 +1060,12 @@ struct GroupScreen300: View {
         let items = filteredPosts(pages: pages, filterPages: filterPages)
         let createCat = defaultCreateCat(for: page.key)
 
-        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub) {
+        Screen(page.label, onBack: { nav.back() }, subtitle: page.sub, actions: {
+            HeaderSearchLensButton308(isOpen: $searchOpen, query: $query)
+        }) {
             VStack(alignment: .leading, spacing: fit(10)) {
                 HorizontalIconStrip308(pages: pages) { p in opened300(p); nav.go(p.route) }
-                InlineSearchBar308(placeholder: "Search in \(page.label)…", text: $query)
+                ExpandableSearchBar308(placeholder: "Search in \(page.label)…", text: $query, isOpen: $searchOpen)
                 if filterOptions.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: fit(7)) {

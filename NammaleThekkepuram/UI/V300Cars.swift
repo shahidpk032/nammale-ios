@@ -11,11 +11,14 @@ struct CarsScreen: View {
     @EnvironmentObject var nav: Nav
     @StateObject private var vm = FeedModel(cats: [Cat.classifieds.rawValue])
     @State private var q = ""
+    @State private var searchOpen = false
     @State private var price = 0
 
     var body: some View {
-        Screen("Cars", onBack: { nav.back() }) {
-            Field("Search make, model or year", Binding(get: { q }, set: { q = $0.take(60) }))
+        Screen("Cars", onBack: { nav.back() }, actions: {
+            HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
+        }) {
+            ExpandableSearchBar308(placeholder: "Search make, model or year", text: Binding(get: { q }, set: { q = $0.take(60) }), isOpen: $searchOpen)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: fit(8)) {
                     ForEach(CarLogic.prices.indices, id: \.self) { i in ChoiceChip(text: CarLogic.prices[i].label, on: i == price) { price = i } }

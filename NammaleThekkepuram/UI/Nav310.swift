@@ -8,7 +8,7 @@ import SwiftUI
 // =====================================================================================
 
 enum NavConst310 {
-    static var navClear: CGFloat { fit(112) }   // 3.0.8: clean clearance for floating nav + AdMob banner
+    static var navClear: CGFloat { fit(128) }   // 3.0.8: generous Apple-style clearance for floating nav, + Post & AdMob banner
     static var drawerWidth: CGFloat { fit(296) }
     static let tabs: [Route] = [.home, .categories, .prayer, .emergency]
 }

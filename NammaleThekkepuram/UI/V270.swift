@@ -168,10 +168,13 @@ struct SupermarketScreen: View {
     @State private var cat = "All"
     @State private var tab = 0
     @State private var q = ""   // 3.0.0 search
+    @State private var searchOpen = false
 
     var body: some View {
-        Screen("Supermarket", onBack: { nav.back() }) {
-            Field("Search tomato, thakkali, തക്കാളി…", Binding(get: { q }, set: { q = $0.take(40) }))
+        Screen("Supermarket", onBack: { nav.back() }, actions: {
+            HeaderSearchLensButton308(isOpen: $searchOpen, query: $q)
+        }) {
+            ExpandableSearchBar308(placeholder: "Search tomato, thakkali, തക്കാളി…", text: Binding(get: { q }, set: { q = $0.take(40) }), isOpen: $searchOpen)
             PillTabs(labels: ["Today's prices", "Weekly offers"], index: tab) { tab = $0 }
             SmUpdatedLine(d: data)
             if let d = data {

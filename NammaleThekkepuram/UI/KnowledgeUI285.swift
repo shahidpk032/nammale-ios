@@ -223,6 +223,7 @@ struct AyahCard: View {
     var highlighted: Bool = false
     @ObservedObject private var qPref = QuranPref302.shared
     @State private var saved = false
+    @State private var showShare = false
     var body: some View {
         NtCard {
             HStack(spacing: fit(6)) {
@@ -232,7 +233,7 @@ struct AyahCard: View {
                 let sa = keyOf(a.key)
                 let bm = qPref.isBookmarked(surah: sa.0, ayah: sa.1)
                 Text(bm ? "★ Bookmarked" : "☆ Bookmark").font(.nt(size: 12, weight: .semibold)).foregroundColor(bm ? .accentText : .muted)
-                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // next update: keep "Bookmark" on one line
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     .onTapGesture { qPref.toggleBookmark(surah: sa.0, ayah: sa.1, surahName: surahName) }
                 Text(saved ? "Saved" : "Save").font(.nt(size: 12, weight: .semibold)).foregroundColor(.muted)
                     .onTapGesture { KnowPrefs.toggle(a.key); saved.toggle() }
@@ -240,8 +241,31 @@ struct AyahCard: View {
             if !a.ar.isBlank { Text(a.ar).font(.nt(size: 22)).lineSpacing(10).foregroundColor(.brandText).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
             if qPref.showMeaning && !a.en.isBlank { Text(a.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3) }
             if qPref.showMeaning && !a.ml.isBlank { Text(a.ml).font(.nt(size: 14)).foregroundColor(.muted).lineSpacing(4) }
+            HStack {
+                Spacer(minLength: 0)
+                Button { showShare = true } label: {
+                    HStack(spacing: fit(5)) {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: fit(12), weight: .semibold))
+                        Text("Share Card").font(.nt(size: 12.5, weight: .semibold))
+                    }
+                    .foregroundColor(.brandText)
+                    .padding(.horizontal, fit(12)).padding(.vertical, fit(6))
+                    .background(Capsule().fill(Color.lavenderChip))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, fit(2))
         }
         .onAppear { saved = KnowPrefs.isSaved(a.key) }
+        .sheet(isPresented: $showShare) {
+            ShareFaithCardSheet308(payload: FaithSharePayload308(
+                kind: .quran,
+                arabic: a.ar,
+                english: a.en,
+                malayalam: a.ml,
+                citation: [surahName.isBlank ? "Quran" : "Surah \(surahName)", "(\(a.key))"].joined(separator: " ")
+            ))
+        }
     }
 }
 
@@ -250,22 +274,26 @@ private func keyOf(_ k: String) -> (Int, Int) { let p = k.split(separator: ":");
 private struct QuranTab: View {
     @EnvironmentObject var nav: Nav
     @State private var q = ""
-    @State private var chip = "Ayah of the day"
+    @State private var chip = "Mushaf"
+    @State private var mushafPage: Int = {
+        let saved = UserDefaults.standard.integer(forKey: "mushaf_last_page_308")
+        return (1...604).contains(saved) ? saved : 1
+    }()
     @State private var surahs: [Surah] = []
     @State private var hits: (Int, [QHit])? = nil
     @State private var busy = false
     var body: some View {
         let key = KnowledgeLogic.parseVerseKey(q, surahs.map { $0.count })
         VStack(alignment: .leading, spacing: fit(12)) {
-            DailyReflectionCard302()
-            RamadanKhatamCard302 { nav.go(.khatam) }
-            QuranBookmarksSection302()
-            Field("Search the Quran (word or surah:ayah)", Binding(get: { q }, set: { q = $0.take(80) }))
+            ChipRow(options: ["Mushaf", "Surah", "Juz", "Bookmarks"], selected: chip) { chip = $0 }
+            if chip != "Mushaf" {
+                Field("Search the Quran (word or surah:ayah)", Binding(get: { q }, set: { q = $0.take(80) }))
+            }
             if let k = key {
                 Pill(text: "Open " + (surahs.count >= k.0 ? surahs[k.0 - 1].name : "Surah") + " \(k.0):\(k.1)", filled: true, expand: true) {
                     nav.go("knowledge/surah/\(k.0)?a=\(k.1)") }
             }
-            if q.trimmed.count >= 3 && key == nil {
+            if chip != "Mushaf" && q.trimmed.count >= 3 && key == nil {
                 if busy || hits == nil { ProgressView().tint(.accentText) }
                 else if let h = hits {
                     Note("\(h.0) ayahs found for \"\(q.trimmed)\" · search by Quran.com")
@@ -281,9 +309,10 @@ private struct QuranTab: View {
                     }
                 }
             } else {
-                ChipRow(options: ["Ayah of the day", "Browse surahs", "Saved"], selected: chip) { chip = $0 }
                 switch chip {
-                case "Browse surahs":
+                case "Mushaf":
+                    MushafQuranView308(surahs: surahs, page: $mushafPage)
+                case "Surah":
                     if surahs.isEmpty { ProgressView().tint(.accentText) }
                     ForEach(surahs) { s in
                         Button { nav.go("knowledge/surah/\(s.n)") } label: {
@@ -302,10 +331,19 @@ private struct QuranTab: View {
                             .contentShape(RoundedRectangle(cornerRadius: Corner.card))
                         }.buttonStyle(PressStyle320())
                     }
-                case "Saved": SavedAyahs(surahs: surahs)
-                default: AyahOfDay(surahs: surahs)
+                case "Juz":
+                    MushafJuzListView308 { targetPage in
+                        mushafPage = targetPage
+                        chip = "Mushaf"
+                    }
+                default:
+                    DailyReflectionCard302()
+                    RamadanKhatamCard302 { nav.go(.khatam) }
+                    QuranBookmarksSection302()
+                    AyahOfDay(surahs: surahs)
+                    SavedAyahs(surahs: surahs)
                 }
-                Note("Quran text from Quran.com: Arabic (Uthmani), English (Saheeh International) and Malayalam (Muhammad Karakunnu & Vanidas Elayavoor).")
+                Note("Quran text in Uthmani script with English & മലയാളം meanings.")
             }
         }
         .task { DailyTips302.recordInterest("quran"); surahs = await KnowRepo.chapters() }
@@ -399,7 +437,7 @@ struct SurahScreen: View {
                             }
                         } else { ProgressView().tint(.accentText).frame(maxWidth: .infinity).padding(fit(24)) }
                         Note("Text from Quran.com (Uthmani script, Saheeh International, Muhammad Karakunnu & Vanidas Elayavoor).")
-                    }.padding(.bottom, fit(40))
+                    }.padding(.bottom, 72 + NavConst310.navClear)
                 }
                 .onChange(of: ayahs?.count ?? 0) { c in
                     if c > 0 && focusAyah >= 1 && !scrolled {
@@ -432,18 +470,40 @@ struct HadithCard: View {
     let h: HadithItem
     let full: Bool
     var onOpen: (() -> Void)? = nil
+    @State private var showShare = false
     var body: some View {
         let g = KnowledgeLogic.overall(h.book, h.grades)
+        let citation = KnowledgeLogic.book(h.book).name + " " + h.n
         GradeCard(g: g, onClick: onOpen) {
             HStack(spacing: fit(6)) {
-                TagChip(KnowledgeLogic.book(h.book).name + " " + h.n)
+                TagChip(citation)
                 TagChip(KnowledgeLogic.gradeLabel(g), bg: gradeChip(g), fg: .white)
+                Spacer(minLength: 0)
+                Button { showShare = true } label: {
+                    HStack(spacing: fit(4)) {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: fit(11.5), weight: .semibold))
+                        Text("Share Card").font(.nt(size: 11.5, weight: .semibold))
+                    }
+                    .foregroundColor(.brandText)
+                    .padding(.horizontal, fit(10)).padding(.vertical, fit(5))
+                    .background(Capsule().fill(Color.lavenderChip))
+                }
+                .buttonStyle(.plain)
             }
             let nar = KnowledgeLogic.narrator(h.en)
             if !nar.isBlank { Text("Narrated by " + nar).font(.nt(size: 13, weight: .semibold)).foregroundColor(.accentText) }
             Text(h.en).font(.nt(size: 14)).foregroundColor(.ink).lineSpacing(3).lineLimit(full ? nil : 6).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             let by = KnowledgeLogic.gradedBy(h.book, h.grades)
             if !by.isBlank { Text("Grade: " + by).font(.nt(size: 12)).foregroundColor(.muted) }
+        }
+        .sheet(isPresented: $showShare) {
+            ShareFaithCardSheet308(payload: FaithSharePayload308(
+                kind: .hadith,
+                arabic: "",
+                english: h.en,
+                malayalam: "",
+                citation: citation
+            ))
         }
     }
 }

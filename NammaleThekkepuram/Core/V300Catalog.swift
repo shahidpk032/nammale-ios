@@ -40,7 +40,7 @@ enum V3 {
         Page("map", "Community Map", "map", "biz?map=1", yellow, "Live traffic, businesses and member spots"),
         Page("offers", "Offers & Deals", "offers", "cat/businesses", yellow, "Special offers from member businesses", "businesses"),
         Page("freebies", "Freebies", "freebies", "cat/freebies", yellow, "Free items, giveaways, events and offers", "freebies"),
-        Page("jobs", "Jobs", "jobs", "cat/jobs", yellow, "UAE job openings and members looking for work", "jobs"),
+        Page("jobs", "Jobs", "jobs", "cat/jobs", yellow, "UAE job openings & job seekers", "jobs"),
         Page("cv", "CV Maker", "cv", "jobs/cv", yellow, "A one-page CV with Smart CV Helper"),
         Page("market", "Supermarket", "market", "supermarket", yellow, "Weekly flyers and daily supermarket prices"),
         Page("weather", "Weather", "weather", "weather", sky, "7-day forecast, air quality and dust"),

@@ -22,6 +22,7 @@ struct CompactHomeCard: View {
                         Text(timeAgo(p.approvedAt > 0 ? p.approvedAt : p.createdAt)).font(.nt(size: 12)).foregroundColor(.muted)
                     }
                     Text(p.title).font(.nt(size: 16, weight: .bold)).foregroundColor(.ink).lineLimit(2)
+                    ReadStatusLabel308(postId: p.id)
                 }
                 if let t = thumb {
                     Image(uiImage: t).resizable().scaledToFill().frame(width: fit(56), height: fit(56))
