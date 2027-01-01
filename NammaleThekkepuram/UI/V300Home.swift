@@ -1072,7 +1072,7 @@ struct GroupScreen300: View {
                     Empty(query.isBlank ? "Tap any icon above or + Post to share with the community." : "No posts match your search.")
                 } else {
                     ForEach(items) { p in
-                        PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { callIfAny(p) }, onWhatsApp: { waIntro(p) })
+                        PostCard(p: p, onOpen: { nav.go(.post(p.id)) }, onCall: { Outbound.call(Outbound.contactFor(p)) }, onWhatsApp: { Outbound.whatsApp(Outbound.contactFor(p), Outbound.introFor(p)) })
                     }
                 }
             }
